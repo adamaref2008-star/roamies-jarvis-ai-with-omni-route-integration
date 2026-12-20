@@ -490,10 +490,10 @@ class HoloAvatar:
         verts, norms = self._pose()
 
         # ── aura ────────────────────────────────────────────────────────────
-        ar = r * 1.95
+        ar = r * 1.55
         grad = QRadialGradient(cx, cy, ar)
-        grad.setColorAt(0.00, _c(primary, 34 + 66 * amp))
-        grad.setColorAt(0.38, _c(primary, 20 + 40 * amp))
+        grad.setColorAt(0.00, _c(primary, 22 + 50 * amp))
+        grad.setColorAt(0.45, _c(primary, 10 + 26 * amp))
         grad.setColorAt(1.00, _c(primary, 0))
         p.setPen(Qt.PenStyle.NoPen)
         p.setBrush(QBrush(grad))
@@ -506,10 +506,49 @@ class HoloAvatar:
         xs = cx + verts[:, 0] * k
         ys = cy - verts[:, 1] * k
 
+        self._paint_base(p, cx, float(ys.max()), r, primary, amp)
         if self.shaded:
             self._paint_surface(p, xs, ys, norms, verts, primary, bg, amp)
         self._paint_wire(p, xs, ys, norms, verts, primary, bg, amp)
         self._paint_features(p, xs, ys, norms, r, primary, accent, bg, amp)
+        self._paint_scanlines(p, xs, ys, bg)
+
+    def _paint_base(self, p: QPainter, cx: float, bottom: float, r: float,
+                    primary: QColor, amp: float) -> None:
+        """A projector plinth under the neck: two thin ellipses and a faint
+        light cone, so the head reads as a projection rather than a cut-out."""
+        y = bottom + r * 0.02
+        w = r * 0.95
+        cone = QRadialGradient(cx, y, w)
+        cone.setColorAt(0.0, _c(primary, 46 + 40 * amp))
+        cone.setColorAt(1.0, _c(primary, 0))
+        p.setPen(Qt.PenStyle.NoPen)
+        p.setBrush(QBrush(cone))
+        p.drawEllipse(QRectF(cx - w, y - w * 0.16, w * 2, w * 0.32))
+        p.setBrush(Qt.BrushStyle.NoBrush)
+        for k, a in ((1.0, 120), (0.68, 70)):
+            p.setPen(QPen(_c(primary, a + 60 * amp), 1.2))
+            p.drawEllipse(QRectF(cx - w * k, y - w * k * 0.11,
+                                 w * k * 2, w * k * 0.22))
+        # rotating tick on the outer plinth
+        ang = self._scan * 2.2
+        tx = cx + math.cos(ang) * w
+        ty = y + math.sin(ang) * w * 0.11
+        p.setPen(Qt.PenStyle.NoPen)
+        p.setBrush(QBrush(_c(primary, 220)))
+        p.drawEllipse(QPointF(tx, ty), 2.4, 2.4)
+
+    def _paint_scanlines(self, p: QPainter, xs, ys, bg: QColor) -> None:
+        """Fine interlace over the head: the cue that says "hologram"."""
+        x0, x1 = float(xs.min()), float(xs.max())
+        y0, y1 = float(ys.min()), float(ys.max())
+        p.setPen(QPen(_c(bg, 70), 1.0))
+        y = y0 - (y0 % 3.0)
+        lines = []
+        while y < y1:
+            lines.append(QLineF(x0, y, x1, y))
+            y += 3.0
+        p.drawLines(lines)
 
     def _paint_surface(self, p: QPainter, xs, ys, norms, verts,
                        primary: QColor, bg: QColor, amp: float) -> None:
@@ -529,6 +568,14 @@ class HoloAvatar:
         ref = norms[a] + norms[b] + norms[c]
         fn *= np.sign((fn * ref).sum(1))[:, None]
 
+        # Blend in the smooth vertex normals: flat normals alone carve the
+        # mesh into visible triangles, smooth alone blanks the anatomy. Half
+        # and half keeps the nose, lips and brow but loses the faceting.
+        sm = (norms[a] + norms[b] + norms[c])
+        sm /= np.maximum(np.linalg.norm(sm, axis=1, keepdims=True), 1e-9)
+        fn = 0.35 * fn + 0.65 * sm
+        fn /= np.maximum(np.linalg.norm(fn, axis=1, keepdims=True), 1e-9)
+
         nz = fn[:, 2]
         area = np.abs((xs[b] - xs[a]) * (ys[c] - ys[a])
                       - (xs[c] - xs[a]) * (ys[b] - ys[a]))
@@ -547,7 +594,9 @@ class HoloAvatar:
         # every front-facing facet returns the same value, which is a flat mask.
         fres = np.clip(1.0 - nz, 0.0, 2.0) ** 1.7
         lam = np.clip(fn[:, 0] * -0.55 + fn[:, 1] * 0.50 + nz * 0.52, 0.0, 1.0)
-        bright = 0.26 + 0.20 * fres + 0.66 * lam ** 1.05
+        # Clean glass: a dark, low-contrast body (so the facets stop reading
+        # as a low-poly model) with the light gathered at the rim.
+        bright = 0.13 + 0.58 * np.clip(fres, 0.0, 1.0) + 0.30 * lam ** 1.4
         bright *= (self._fade[a][vis] + self._fade[b][vis] + self._fade[c][vis]) / 3.0
         bright *= 0.88 + 0.24 * amp
 
@@ -584,8 +633,10 @@ class HoloAvatar:
             # float on top of the face — cull them and let the wire read as
             # structure lines over skin.
             front = nz > -0.05
-            va = np.where(front, 0.10 + 0.42 * fres, 0.0)
-            va += 0.30 * np.exp(-((verts[:, 1] - self._scan) / 0.13) ** 2) * front
+            # Clean look: no standing lattice. The wire only shows where the
+            # energy sweep passes, so the structure flashes up and fades away.
+            va = np.zeros_like(nz)
+            # (no sweep either: it scribbled lines across the jaw)
         else:
             va = np.where(nz < 0.0, 0.13 + 0.26 * fres, 0.28 + 0.72 * fres)
             va += 0.42 * np.exp(-((verts[:, 1] - self._scan) / 0.13) ** 2)

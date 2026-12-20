@@ -339,7 +339,10 @@ def _describe_limits(has_vision: bool, has_mic: bool, has_watch: bool = False) -
         out.append(
             "- Your sight is not continuous. You see nothing until you call a "
             "vision tool, and then only that single frame at that moment — you "
-            "cannot watch, monitor or notice something changing on screen.")
+            "cannot watch, monitor or notice something changing on screen. But "
+            "you can ALWAYS look at and draw on anything on the screen with "
+            "annotate_screen — any app, the web browser, the desktop — so never "
+            "say you cannot see or annotate it: call the tool.")
     else:
         out.append("- You have no sight at all in this build.")
     if has_mic:

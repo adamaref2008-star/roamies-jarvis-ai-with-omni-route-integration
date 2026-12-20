@@ -5,7 +5,9 @@ Applied to every block of speech just before it reaches the speakers, only
 while Ultron is in charge (plugins/ultron_takeover). The chain, all streaming
 and stateful so block edges never click:
 
-    pitch down ~2.5 semitones   deeper, calmer, heavier          (delay-line shifter)
+    pitch down ~3 semitones     deeper, calmer, heavier          (delay-line shifter)
+    + a detuned double          the faint two-voices shimmer
+    + a short dark hall         presence, as if in a large room
     + sub-octave double, low    a machine resonance under the words
     + metallic comb resonance   the "built, not born" timbre      (short feedback comb)
     + low-shelf warmth, soft saturation, gentle limiter
@@ -96,21 +98,35 @@ class _OnePole:
 
 
 class UltronVoice:
+    """Deep, smooth and quietly synthetic, the way a film treats a machine
+    that has learned to speak beautifully: a lowered voice, a slightly
+    detuned double under it (the faint "two voices at once" shimmer), a thin
+    metallic resonance and a short hall around it. Nothing harsh: he should
+    sound calm and in control, not like a cheap robot."""
+
     def __init__(self):
-        self.main = _PitchShifter(-2.5, 1440)
+        self.main = _PitchShifter(-3.0, 1440)
+        self.double = _PitchShifter(-3.35, 1680)       # detuned double
         self.sub = _PitchShifter(-12.0, 1920)
-        self.comb = _Comb(0.0042, 0.40)
-        self.low = _OnePole(220.0)
+        self.comb = _Comb(0.0042, 0.36)
+        self.low = _OnePole(240.0)
+        # a small, dark hall: three feedback combs at unrelated lengths
+        self.hall = [_Comb(0.0297, 0.62), _Comb(0.0371, 0.58), _Comb(0.0411, 0.55)]
+        self.hall_lp = _OnePole(2600.0)
 
     def process(self, pcm16: bytes) -> bytes:
         x = np.frombuffer(pcm16, dtype=np.int16).astype(np.float32) / 32768.0
         if x.size == 0:
             return pcm16
         main = self.main.process(x)
+        dbl = self.double.process(x)
         sub = self.sub.process(x)
         ring = self.comb.process(main) - main          # just the resonance
         warmth = self.low.process(main)
-        y = main * 0.92 + sub * 0.16 + ring * 0.22 + warmth * 0.35
+        dry = main * 0.86 + dbl * 0.24 + sub * 0.14 + ring * 0.16 + warmth * 0.34
+        wet = sum(c.process(dry) - dry for c in self.hall) / 3.0
+        wet = self.hall_lp.process(wet)
+        y = dry + wet * 0.16
         y = np.tanh(y * 1.25) / np.tanh(1.25)          # soft saturation
         peak = float(np.max(np.abs(y))) or 1.0
         if peak > 0.97:

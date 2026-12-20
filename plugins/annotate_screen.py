@@ -401,9 +401,22 @@ def _job(params: dict, player) -> None:
                                 else "detailed",
                                 where=where, elements="\n".join(lines) or "(no controls reported — use boxes)")
         _log(player, "SYS: Annotating the screen…")
-        resp = gemini.call([prompt, img], tier=gemini.SMART, timeout_ms=60_000, vision=True)
-        raw = (getattr(resp, "text", None) or "") if resp is not None else ""
-        data = gemini.parse_json(raw, default=None)
+        data = None
+        # Two tries: a model that answers with prose, an empty list or times
+        # out gets one firmer second ask, so a drawing request is dependable.
+        for attempt in range(2):
+            ask = prompt if attempt == 0 else (
+                prompt + "\n\nIMPORTANT: answer with valid JSON only, and include at least 3 marks. "
+                         "There is always something worth marking: the main content, the active control, "
+                         "the title. Never return an empty list.")
+            resp = gemini.call([ask, img], tier=gemini.SMART if attempt == 0 else gemini.FAST,
+                               timeout_ms=60_000 if attempt == 0 else 40_000, vision=True)
+            raw = (getattr(resp, "text", None) or "") if resp is not None else ""
+            data = gemini.parse_json(raw, default=None)
+            if params.get("gen") != _gen[0]:
+                return
+            if isinstance(data, dict) and data.get("marks"):
+                break
         if not isinstance(data, dict) or not data.get("marks"):
             try:
                 player.roamies({"stop_thinking": True})

@@ -534,8 +534,8 @@ class HudCanvas(QWidget):
         if self.hud_style in ULTRON_STYLES and self._ultron is not None:
             return self._ultron_geometry(W, H, band_t, band_h)
         if self.hud_style == "face" and self._avatar is not None:
-            r_head = min(fw * 0.355, band_h / (self._avatar.SPAN + 0.08))
-            head_cy = band_t + (band_h - self._avatar.SPAN * r_head) / 2.0 + r_head
+            r_head = min(fw * 0.30, band_h / (self._avatar.SPAN + 0.42))
+            head_cy = band_t + (band_h - (self._avatar.SPAN + 0.3) * r_head) / 2.0 + r_head
             return cx, head_cy, r_head * 1.05
         if self._reactor is not None:
             ext = Reactor3D.TOP + Reactor3D.BOTTOM
@@ -1021,8 +1021,8 @@ class HudCanvas(QWidget):
             gx, gy, r = self.core_geometry()
             self._paint_deck(p, gx, gy, r)
         elif self._avatar is not None and self.hud_style == "face":
-            r_head = min(fw * 0.355, band_h / (self._avatar.SPAN + 0.08))
-            head_cy = band_t + (band_h - self._avatar.SPAN * r_head) / 2.0 + r_head
+            r_head = min(fw * 0.30, band_h / (self._avatar.SPAN + 0.42))
+            head_cy = band_t + (band_h - (self._avatar.SPAN + 0.3) * r_head) / 2.0 + r_head
             if self.muted:
                 main = acc = qcol(C.MUTED_C)
             else:

@@ -2683,7 +2683,7 @@ class MainWindow(QMainWindow):
         dock.finish()
         QTimer.singleShot(400, self._sync_dock)
         self._status_strip = dock
-        dock.set_right("F6 STUDIO · F7 SHARE · F8 BUDDY · CTRL+SHIFT+A EXPLAIN")
+        dock.set_right("F8 ROAMIE · CTRL+SHIFT+A EXPLAIN")
         self._refresh_status_strip()
         return dock
 
@@ -3353,6 +3353,21 @@ class MainWindow(QMainWindow):
             ultron = bool(get_plugin_config("ultron_takeover").get("active"))
             sharing = bool(getattr(self, "_sharing", False))
             style = get_hud_style()
+            # Keep the look and the identity in step. If the app was closed in
+            # the middle of a switch, the saved look can be Ultron's while
+            # JARVIS is in charge (or the other way round): repair it here
+            # instead of showing one assistant in the other's body.
+            from memory.config_manager import ULTRON_STYLES, JARVIS_STYLES
+            if getattr(self, "_fx", None) is not None:
+                pass        # a takeover scene is playing; it sets the look itself
+            elif not ultron and style in ULTRON_STYLES:
+                orig = (get_plugin_config("ultron_takeover").get("orig") or {})
+                style = orig.get("hud") if orig.get("hud") in JARVIS_STYLES else "deck"
+                self._set_hud_style(style)
+            elif ultron and style not in ULTRON_STYLES:
+                view = get_plugin_config("ultron_takeover").get("view")
+                style = view if view in ULTRON_STYLES else "ublob"
+                self._set_hud_style(style)
         except Exception:
             return
         if getattr(self, "_buddy", None) is not None:

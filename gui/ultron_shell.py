@@ -764,7 +764,8 @@ class UltronShell(QWidget):
 
     def _paint_bearing(self, p, cx, cy, r):
         """A bearing scale round the core, like JARVIS's deck — turning slowly."""
-        R1 = r * 1.92
+        # Stay clear of the header above and the status line below.
+        R1 = max(r * 1.25, min(r * 1.92, cy - 110, self.height() - 190 - cy))
         rot = self.scene.t * 6.0
         p.setBrush(Qt.BrushStyle.NoBrush)
         p.setPen(QPen(_a(RED, 0.22), 1.0))

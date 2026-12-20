@@ -446,6 +446,16 @@ class UltronScene:
         g.setColorAt(1.0, QColor(12, 13, 16))
         return QBrush(g)
 
+    def _chrome(self, x0, y0, x1, y1, dark=0.0):
+        """Polished silver for the face plates: brighter than the body metal."""
+        g = QLinearGradient(x0, y0, x1, y1)
+        k = 1.0 - dark
+        g.setColorAt(0.0, QColor(int(214 * k), int(220 * k), int(230 * k)))
+        g.setColorAt(0.35, QColor(int(140 * k), int(147 * k), int(158 * k)))
+        g.setColorAt(0.75, QColor(int(72 * k), int(77 * k), int(86 * k)))
+        g.setColorAt(1.0, QColor(int(36 * k), int(38 * k), int(44 * k)))
+        return QBrush(g)
+
     def _tube(self, p: QPainter, path: QPainterPath, w: float, glow: QColor | None = None):
         """A metal band: dark body, a bright edge on top, a red rim beneath."""
         p.setBrush(Qt.BrushStyle.NoBrush)
@@ -587,122 +597,170 @@ class UltronScene:
             p.drawLine(T(-0.14, y), T(0.14, y))
 
     def _armor_head(self, p: QPainter, W: int, H: int, cx: float, cy: float, r: float) -> None:
+        """Ultron's head: a chrome skull with a heavy V brow, narrow burning
+        eye slits, layered cheek plates and an articulated metal mouth that
+        moves with his voice. Original artwork in the spirit of the film."""
         e, amp, t = self.energy, self.amp, self.t
         yaw = self.yaw * 0.6
         sq = 0.92 + 0.08 * math.cos(yaw)
         fx = math.sin(yaw) * r * 0.16
+        talk = min(1.0, amp * 2.4) if self.speaking else 0.0
+        self._jaw = getattr(self, "_jaw", 0.0) + (talk - getattr(self, "_jaw", 0.0)) * 0.45
+        jaw = self._jaw
 
         def P(x, y, turn=1.0):                  # head-space → screen
             return QPointF(cx + x * r * sq + fx * turn * (1 - abs(x) * 0.6), cy + y * r)
 
-        # ── head ───────────────────────────────────────────────────────────
+        def poly(pts, close=True):
+            path = QPainterPath()
+            path.moveTo(P(*pts[0]))
+            for q in pts[1:]:
+                path.lineTo(P(*q))
+            if close:
+                path.closeSubpath()
+            return path
+
+        dark = QColor(7, 8, 10)
+        seam_pen = QPen(dark, max(1.0, r * 0.016))
+        seam_pen.setJoinStyle(Qt.PenJoinStyle.MiterJoin)
+        hi_pen = QPen(QColor(222, 228, 238, 150), max(0.8, r * 0.007))
+
+        def plate(path, x0, y0, x1, y1, dk=0.0):
+            p.setPen(seam_pen)
+            p.setBrush(self._chrome(cx + x0 * r, cy + y0 * r, cx + x1 * r, cy + y1 * r, dark=dk))
+            p.drawPath(path)
+
+        # ── skull: wide cranium tapering to a narrow chin ─────────────────
         head = QPainterPath()
-        head.moveTo(P(0, -1.24))
-        head.cubicTo(P(0.40, -1.24), P(0.60, -0.98), P(0.60, -0.56))
-        head.cubicTo(P(0.62, -0.18), P(0.62, 0.14), P(0.50, 0.40))
-        head.cubicTo(P(0.42, 0.64), P(0.26, 0.90), P(0.13, 0.97))
-        head.lineTo(P(-0.13, 0.97))
-        head.cubicTo(P(-0.26, 0.90), P(-0.42, 0.64), P(-0.50, 0.40))
-        head.cubicTo(P(-0.62, 0.14), P(-0.62, -0.18), P(-0.60, -0.56))
-        head.cubicTo(P(-0.60, -0.98), P(-0.40, -1.24), P(0, -1.24))
-        p.setPen(QPen(_a(HOT, 0.6), 3.2))
-        p.setBrush(self._metal(cx - r * 0.7, cy - r * 1.2, cx + r * 0.5, cy + r, dark=0.0))
+        head.moveTo(P(0, -1.22))
+        head.cubicTo(P(0.42, -1.22), P(0.62, -0.96), P(0.62, -0.55))
+        head.cubicTo(P(0.63, -0.25), P(0.58, 0.05), P(0.50, 0.30))
+        head.lineTo(P(0.30, 0.78))
+        head.cubicTo(P(0.22, 0.92), P(0.10, 0.98), P(0, 0.98))
+        head.cubicTo(P(-0.10, 0.98), P(-0.22, 0.92), P(-0.30, 0.78))
+        head.lineTo(P(-0.50, 0.30))
+        head.cubicTo(P(-0.58, 0.05), P(-0.63, -0.25), P(-0.62, -0.55))
+        head.cubicTo(P(-0.62, -0.96), P(-0.42, -1.22), P(0, -1.22))
+        p.setPen(QPen(_a(HOT, 0.55), max(1.5, r * 0.02)))     # red rim light
+        p.setBrush(self._chrome(cx - r * 0.7, cy - r * 1.2, cx + r * 0.6, cy + r, dark=0.1))
         p.drawPath(head)
-        # specular sheen on the dome
-        sh = QRadialGradient(cx - r * 0.18 + fx * 0.6, cy - r * 0.85, r * 0.55)
-        sh.setColorAt(0.0, QColor(235, 240, 248, 120))
-        sh.setColorAt(1.0, QColor(235, 240, 248, 0))
+        sh = QRadialGradient(cx - r * 0.2 + fx * 0.6, cy - r * 0.9, r * 0.6)
+        sh.setColorAt(0.0, QColor(240, 244, 250, 130))
+        sh.setColorAt(1.0, QColor(240, 244, 250, 0))
         p.setPen(Qt.PenStyle.NoPen)
         p.setBrush(QBrush(sh))
         p.drawPath(head)
 
-        # crest and dome grooves
-        crest = QPainterPath()
-        crest.moveTo(P(0, -1.22))
-        crest.cubicTo(P(0.02, -0.9), P(0.0, -0.6), P(0, -0.34))
-        self._tube(p, crest, r * 0.06)
+        # ── forehead plate: a central ridge and two swept panels ──────────
         for sgn in (-1, 1):
-            g = QPainterPath()
-            g.moveTo(P(sgn * 0.16, -1.17))
-            g.cubicTo(P(sgn * 0.36, -1.0), P(sgn * 0.46, -0.75), P(sgn * 0.44, -0.44))
-            p.setPen(QPen(QColor(10, 11, 13), max(1.0, r * 0.025)))
-            p.setBrush(Qt.BrushStyle.NoBrush)
-            p.drawPath(g)
+            panel = poly([(sgn * 0.05, -1.16), (sgn * 0.40, -1.02), (sgn * 0.55, -0.60),
+                          (sgn * 0.50, -0.38), (sgn * 0.06, -0.24)])
+            plate(panel, sgn * 0.05, -1.1, sgn * 0.55, -0.3, dk=0.05 + (0.12 if sgn > 0 else 0.0))
+        ridge = QPainterPath()
+        ridge.moveTo(P(0, -1.20))
+        ridge.lineTo(P(0, -0.30))
+        self._tube(p, ridge, r * 0.05)
 
-        # cheek loops: the bands that circle the eyes and run down the face
+        # ── cheek plates and jaw plates ───────────────────────────────────
         for sgn in (-1, 1):
-            loop = QPainterPath()
-            c = P(sgn * 0.31, 0.10)
-            rx, ry = r * 0.17 * sq, r * 0.47
-            tilt = math.radians(12 * sgn)
-            for i in range(73):
-                a = i / 72 * math.tau
-                x0, y0 = math.cos(a) * rx, math.sin(a) * ry
-                pt = QPointF(c.x() + x0 * math.cos(tilt) - y0 * math.sin(tilt),
-                             c.y() + x0 * math.sin(tilt) + y0 * math.cos(tilt))
-                (loop.moveTo if i == 0 else loop.lineTo)(pt)
-            # the dark socket inside the loop
-            p.setPen(Qt.PenStyle.NoPen)
-            p.setBrush(QBrush(QColor(8, 8, 10, 235)))
-            p.drawPath(loop)
-            self._tube(p, loop, r * 0.085)
+            dk = 0.10 + (0.18 if sgn > 0 else 0.0)
+            cheek = poly([(sgn * 0.55, -0.30), (sgn * 0.52, 0.22), (sgn * 0.34, 0.50),
+                          (sgn * 0.20, 0.30), (sgn * 0.17, 0.02), (sgn * 0.26, -0.10)])
+            plate(cheek, sgn * 0.55, -0.3, sgn * 0.2, 0.5, dk=dk)
+            # cheekbone highlight
+            p.setPen(hi_pen)
+            p.drawLine(P(sgn * 0.52, -0.22), P(sgn * 0.27, -0.06))
+            jaw_pl = poly([(sgn * 0.50, 0.30), (sgn * 0.34, 0.52), (sgn * 0.24, 0.80 + jaw * 0.05),
+                           (sgn * 0.30, 0.78), (sgn * 0.48, 0.36)])
+            plate(jaw_pl, sgn * 0.5, 0.3, sgn * 0.25, 0.8, dk=dk + 0.1)
+            # vertical vents on the jaw
+            p.setPen(QPen(dark, max(1.0, r * 0.010)))
+            for k in range(3):
+                x = sgn * (0.40 - k * 0.04)
+                p.drawLine(P(x, 0.40 + k * 0.05), P(x - sgn * 0.02, 0.56 + k * 0.05))
 
-        # muzzle plate
-        muz = QPainterPath()
-        muz.moveTo(P(-0.17, 0.10))
-        muz.lineTo(P(0.17, 0.10))
-        muz.cubicTo(P(0.25, 0.30), P(0.24, 0.55), P(0.12, 0.80))
-        muz.lineTo(P(-0.12, 0.80))
-        muz.cubicTo(P(-0.24, 0.55), P(-0.25, 0.30), P(-0.17, 0.10))
-        p.setPen(QPen(QColor(6, 7, 9), max(1.0, r * 0.02)))
-        p.setBrush(self._metal(cx - r * 0.25, cy, cx + r * 0.25, cy + r * 0.8, dark=0.1))
-        p.drawPath(muz)
-        # the mouth: a slit that opens a little with the voice, lit from inside
-        open_ = r * (0.012 + 0.05 * min(1.0, amp * 2.2 if self.speaking else 0.0))
-        my = cy + r * 0.40
-        mouth = QRectF(P(-0.16, 0.40).x(), my - open_, (P(0.16, 0.40).x() - P(-0.16, 0.40).x()), open_ * 2)
-        mg = QRadialGradient(mouth.center(), mouth.width() * 0.6)
-        mg.setColorAt(0.0, _a(HOT, 0.4 + 0.6 * min(1.0, amp * 2) if self.speaking else 0.25))
-        mg.setColorAt(1.0, _a(QColor("#200005"), 1.0))
-        p.setBrush(QBrush(mg))
-        p.setPen(QPen(QColor(4, 4, 6), 1.0))
-        p.drawRoundedRect(mouth, open_, open_)
-        p.setPen(QPen(QColor(30, 32, 36), max(1.0, r * 0.012)))
-        for k in range(-3, 4):
-            x = P(k * 0.04, 0.4).x()
-            p.drawLine(QPointF(x, my - open_ - r * 0.05), QPointF(x, my + open_ + r * 0.05))
+        # ── nose bridge ────────────────────────────────────────────────────
+        nose = poly([(-0.06, -0.24), (0.06, -0.24), (0.09, 0.12), (0.0, 0.18), (-0.09, 0.12)])
+        plate(nose, -0.08, -0.24, 0.08, 0.18, dk=0.0)
+        p.setPen(hi_pen)
+        p.drawLine(P(-0.02, -0.20), P(-0.03, 0.12))
 
-        # brow: a hard V over the eyes
-        brow = QPainterPath()
-        brow.moveTo(P(-0.52, -0.40))
-        brow.lineTo(P(0, -0.16))
-        brow.lineTo(P(0.52, -0.40))
-        self._tube(p, brow, r * 0.07)
-
-        # eyes: red, burning brighter as he speaks or thinks
+        # ── eye sockets and burning slits ─────────────────────────────────
         heat = 0.55 + 0.45 * min(1.0, e + amp * 1.5)
-        flick = 0.9 + 0.1 * math.sin(t * 23)
+        flick = 0.92 + 0.08 * math.sin(t * 23)
         for sgn in (-1, 1):
-            ec = P(sgn * 0.26, -0.15)
-            glow = QRadialGradient(ec, r * 0.30)
-            glow.setColorAt(0.0, _a(QColor("#ff3040"), 0.55 * heat))
-            glow.setColorAt(1.0, _a(QColor("#ff0020"), 0.0))
+            sock = poly([(sgn * 0.07, -0.24), (sgn * 0.50, -0.38), (sgn * 0.47, -0.16),
+                         (sgn * 0.26, -0.06), (sgn * 0.09, -0.10)])
             p.setPen(Qt.PenStyle.NoPen)
+            p.setBrush(QBrush(QColor(5, 4, 6)))
+            p.drawPath(sock)
+            ec = P(sgn * 0.27, -0.205)
+            glow = QRadialGradient(ec, r * 0.34)
+            glow.setColorAt(0.0, _a(QColor("#ff3040"), 0.60 * heat))
+            glow.setColorAt(0.4, _a(QColor("#ff1028"), 0.18 * heat))
+            glow.setColorAt(1.0, _a(QColor("#ff0020"), 0.0))
             p.setBrush(QBrush(glow))
-            p.drawEllipse(ec, r * 0.30, r * 0.30)
-            eye = QPainterPath()
-            w, h = r * 0.095 * sq, r * 0.040
-            eye.moveTo(QPointF(ec.x() - w, ec.y() + h * 0.3 * sgn * 0))
-            eye.quadTo(QPointF(ec.x(), ec.y() - h * 1.4), QPointF(ec.x() + w, ec.y()))
-            eye.quadTo(QPointF(ec.x(), ec.y() + h * 1.4), QPointF(ec.x() - w, ec.y()))
-            ig = QRadialGradient(ec, w)
-            ig.setColorAt(0.0, QColor(255, 235, 235))
-            ig.setColorAt(0.35, _a(QColor("#ff2a3a"), 1.0))
-            ig.setColorAt(1.0, _a(QColor("#a0000f"), 1.0))
+            p.drawEllipse(ec, r * 0.34, r * 0.34)
+            slit = poly([(sgn * 0.12, -0.20), (sgn * 0.42, -0.29), (sgn * 0.40, -0.21),
+                         (sgn * 0.14, -0.155)])
+            ig = QLinearGradient(P(sgn * 0.12, -0.2), P(sgn * 0.42, -0.25))
+            ig.setColorAt(0.0, QColor(255, 220, 220))
+            ig.setColorAt(0.45, _a(QColor("#ff2a3a"), 1.0))
+            ig.setColorAt(1.0, _a(QColor("#b0000f"), 1.0))
             p.setBrush(QBrush(ig))
-            p.drawPath(eye)
-            p.setBrush(QBrush(_a(QColor(255, 255, 255), 0.9 * flick * heat)))
-            p.drawEllipse(ec, r * 0.018, r * 0.018)
+            p.drawPath(slit)
+            p.setBrush(QBrush(_a(QColor(255, 250, 250), 0.85 * flick * heat)))
+            p.drawEllipse(P(sgn * 0.22, -0.20), r * 0.022, r * 0.012)
+
+        # ── brow: the heavy V that gives him his scowl ─────────────────────
+        for sgn in (-1, 1):
+            b = QPainterPath()
+            b.moveTo(P(sgn * 0.58, -0.44))
+            b.lineTo(P(sgn * 0.05, -0.22))
+            self._tube(p, b, r * 0.075)
+
+        # ── mouth: articulated lips over a lit throat ─────────────────────
+        gap = r * (0.010 + 0.085 * jaw)
+        my = cy + r * 0.47
+        lx0, lx1 = P(-0.20, 0.47).x(), P(0.20, 0.47).x()
+        cav = QPainterPath()
+        cav.moveTo(QPointF(lx0, my))
+        cav.cubicTo(QPointF(lx0 + (lx1 - lx0) * 0.3, my - gap), QPointF(lx0 + (lx1 - lx0) * 0.7, my - gap),
+                    QPointF(lx1, my))
+        cav.cubicTo(QPointF(lx0 + (lx1 - lx0) * 0.7, my + gap * 1.2), QPointF(lx0 + (lx1 - lx0) * 0.3, my + gap * 1.2),
+                    QPointF(lx0, my))
+        mg = QRadialGradient(QPointF((lx0 + lx1) / 2, my), (lx1 - lx0) * 0.6)
+        mg.setColorAt(0.0, _a(HOT, 0.35 + 0.65 * jaw))
+        mg.setColorAt(1.0, QColor(24, 0, 5))
+        p.setPen(QPen(dark, max(1.0, r * 0.012)))
+        p.setBrush(QBrush(mg))
+        p.drawPath(cav)
+        # upper lip plate
+        up = QPainterPath()
+        up.moveTo(QPointF(lx0 - r * 0.03, my))
+        up.cubicTo(QPointF(lx0 + (lx1 - lx0) * 0.3, my - gap), QPointF(lx0 + (lx1 - lx0) * 0.7, my - gap),
+                   QPointF(lx1 + r * 0.03, my))
+        up.lineTo(P(0.14, 0.36))
+        up.lineTo(P(0.0, 0.33))
+        up.lineTo(P(-0.14, 0.36))
+        up.closeSubpath()
+        plate(up, -0.2, 0.33, 0.2, 0.47, dk=0.02)
+        # lower lip plate, riding on the jaw
+        low = QPainterPath()
+        low.moveTo(QPointF(lx0 - r * 0.02, my + gap * 0.2))
+        low.cubicTo(QPointF(lx0 + (lx1 - lx0) * 0.3, my + gap * 1.2), QPointF(lx0 + (lx1 - lx0) * 0.7, my + gap * 1.2),
+                    QPointF(lx1 + r * 0.02, my + gap * 0.2))
+        low.lineTo(P(0.12, 0.62 + jaw * 0.08))
+        low.lineTo(P(-0.12, 0.62 + jaw * 0.08))
+        low.closeSubpath()
+        plate(low, -0.2, 0.5, 0.2, 0.7, dk=0.08)
+        p.setPen(hi_pen)
+        p.drawLine(QPointF(lx0 + r * 0.04, my - gap - r * 0.03), QPointF(lx1 - r * 0.04, my - gap - r * 0.03))
+
+        # ── chin ───────────────────────────────────────────────────────────
+        chin = poly([(-0.12, 0.66 + jaw * 0.08), (0.12, 0.66 + jaw * 0.08),
+                     (0.10, 0.93 + jaw * 0.05), (-0.10, 0.93 + jaw * 0.05)])
+        plate(chin, -0.12, 0.66, 0.12, 0.95, dk=0.12)
 
     def paint_face_scene(self, p: QPainter, W: int, H: int, cx: float, cy: float, r: float) -> None:
         p.save()
@@ -727,7 +785,8 @@ class UltronScene:
             q.end()
             self._terrain_pm, self._terrain_key = pm, tkey
         p.drawPixmap(0, 0, self._terrain_pm)
-        self._paint_bolts(p, W, H, e)
+        if self.form != "armor":
+            self._paint_bolts(p, W, H, e)     # the clean armour look has no lightning
         if self.form == "armor":
             self._paint_armor(p, W, H, cx, cy, r)
             p.restore()
@@ -745,11 +804,11 @@ class UltronScene:
             p.setBrush(QBrush(_a(QColor("#1a0006"), 0.55)))
             p.drawPolygon(solid)
             p.setBrush(Qt.BrushStyle.NoBrush)
-            p.setPen(QPen(_a(HOT if depth < 0.15 else RED, 0.22 + 0.55 * (1 - depth)), 1.0 + 0.6 * (1 - depth)))
+            p.setPen(QPen(_a(HOT if depth < 0.15 else RED, 0.10 + 0.30 * (1 - depth)), 0.8 + 0.5 * (1 - depth)))
             p.drawPolyline(QPolygonF(pts))
         # vertical struts on the nearest range make it read as a wireframe
         xs, ys, _ = rows[0]
-        p.setPen(QPen(_a(RED, 0.25), 0.8))
+        p.setPen(QPen(_a(RED, 0.12), 0.8))
         for i in range(0, len(xs), 3):
             p.drawLine(QLineF(float(xs[i]), float(ys[i]), float(xs[i]), H))
 

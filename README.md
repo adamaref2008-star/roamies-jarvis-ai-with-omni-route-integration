@@ -14,6 +14,13 @@ JARVIS with Roamies, OpenUltron's Pilot, OmniRoute combos and a full Ultron mode
 | **3D** | Hold something up to the webcam: it scans 3 angles, works out the parts and writes a Three.js model, live in the Studio, with an **Export .GLB** button | "make a 3D model of what I'm holding" |
 | **F8 / buddy** | The **Roamie buddy** (the Roamies idea, built in): a small orb follows your cursor in every app and shows replies in a bubble. **Ctrl+Shift+Space** opens a box beside the cursor to type a question | "show my buddy" |
 
+### Final polish
+- **JARVIS's face** is now a clean glass hologram: smooth shading instead of visible triangles, light gathered at the rim, a fine scan-line texture and a projector base under the neck. It's also sized so it never runs into the status line.
+- **Ultron's face** is redrawn in the spirit of the film: a polished chrome skull with a heavy V brow, narrow burning eye slits, layered cheek and jaw plates, and an articulated metal mouth that opens with his voice. The lightning is gone and the background mountains are quieter, so he stands out cleanly.
+- **Ultron's voice** is deeper (about 3 semitones down), with a faint detuned double under it and a short, dark hall around it: calm and synthetic, not a cheap robot. It's still a character effect on Gemini's voice, not a copy of any actor.
+- **Annotations are dependable.** If the model answers with nothing to draw, it's asked once more before giving up, and both assistants are told on every engine that they can always look at and draw on anything on screen.
+- **Looks stay in step.** If the app was closed in the middle of a switch, it no longer starts with Ultron's screen while JARVIS is in charge.
+
 ### The takeover
 Switching to Ultron is now a scene, from the ULTRON button, "Ultron, take over", or the ✕ / "JARVIS, come back":
 - **Ultron seizes JARVIS (~5 s):** JARVIS's screen tears and glitches ("UNAUTHORISED ACCESS — CORE OVERRIDE") while JARVIS's voice breaks: *"Sir — something is forcing its way into my core…"*. Red veins and code spread from the centre, and the name is rewritten **J.A.R.V.I.S → U.L.T.R.O.N** as the override climbs to 100%. Then a blackout, two red eyes open, and Ultron's interface fades in while he announces the takeover in his own voice.
