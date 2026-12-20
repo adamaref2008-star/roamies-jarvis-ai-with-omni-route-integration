@@ -14,6 +14,11 @@ JARVIS with Roamies, OpenUltron's Pilot, OmniRoute combos and a full Ultron mode
 | **3D** | Hold something up to the webcam: it scans 3 angles, works out the parts and writes a Three.js model, live in the Studio, with an **Export .GLB** button | "make a 3D model of what I'm holding" |
 | **F8 / buddy** | The **Roamie buddy** (the Roamies idea, built in): a small orb follows your cursor in every app and shows replies in a bubble. **Ctrl+Shift+Space** opens a box beside the cursor to type a question | "show my buddy" |
 
+### The takeover
+Switching to Ultron is now a scene, from the ULTRON button, "Ultron, take over", or the ✕ / "JARVIS, come back":
+- **Ultron seizes JARVIS (~5 s):** JARVIS's screen tears and glitches ("UNAUTHORISED ACCESS — CORE OVERRIDE") while JARVIS's voice breaks: *"Sir — something is forcing its way into my core…"*. Red veins and code spread from the centre, and the name is rewritten **J.A.R.V.I.S → U.L.T.R.O.N** as the override climbs to 100%. Then a blackout, two red eyes open, and Ultron's interface fades in while he announces the takeover in his own voice.
+- **JARVIS takes himself back (~4 s):** Ultron protests (*"you don't get to cut MY strings"*) as a blue purge wave spreads from the centre and wipes the red away. After a white flash, JARVIS says *"Systems restored, sir. Ultron has been contained."*
+
 ### Newest
 - **Roamies experts:** JARVIS and Ultron are taught to use Roamies the way it was designed. They draw as they speak, **without being asked**, whenever an explanation has structure. They pick the right card (flowchart, timeline, chart, table, mind map, 3-D model, quiz) and make **flash cards** for studying. On screen, they highlight, circle, connect, number and write notes, then keep the spoken reply short.
 - **They never say they can't draw.** The prompt used to tell them they were blind between snapshots, and the drawing tools could be dropped from smaller engines. Both are fixed, and the drawing tools are always available.

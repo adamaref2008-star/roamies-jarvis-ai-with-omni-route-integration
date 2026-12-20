@@ -166,6 +166,7 @@ class MainWindow(QMainWindow):
     _roamies_sig    = pyqtSignal(object)     # Roamies: {"draw": spec} | {"clear"} | {"look": ...} | {"show": bool}
     _minimise_sig   = pyqtSignal()           # step aside so the user's own window is in front
     _pilot_sig      = pyqtSignal(bool)       # the AI has the mouse: coloured cursor + aura
+    _fx_sig         = pyqtSignal(str)        # the takeover scene: "ultron" seizes / "jarvis" takes back
 
     def __init__(self, face_path: str):
         super().__init__()
@@ -488,6 +489,8 @@ class MainWindow(QMainWindow):
         self._minimise_sig.connect(self.showMinimized)
         self._aura = None
         self._pilot_sig.connect(self._pilot_visual)
+        self._fx = None
+        self._fx_sig.connect(self._play_takeover_fx)
         try:
             from core import pilot_cursor
             pilot_cursor.recover_after_crash()      # a run that died while piloting
@@ -2860,6 +2863,7 @@ class MainWindow(QMainWindow):
                             w.hide()
                     self.hud.setUpdatesEnabled(False)   # it is covered: stop painting it
                     sh.start()
+                    self._keep_fx_on_top()
                     QTimer.singleShot(0, self._fit_shell)
                     QTimer.singleShot(50, self._fit_studio)
                     self._fit_shell()
@@ -2870,6 +2874,7 @@ class MainWindow(QMainWindow):
                     if w is not None:
                         w.show()
                 self.hud.setUpdatesEnabled(True)
+                self._keep_fx_on_top()
                 QTimer.singleShot(0, self._fit_studio)
         except Exception as e:
             self._log.append_log(f"ERR: Ultron interface — {e}")
@@ -3096,6 +3101,30 @@ class MainWindow(QMainWindow):
                 return
             cb(text)
         return send
+
+    def _play_takeover_fx(self, kind: str) -> None:
+        """Ultron seizing JARVIS (kind='ultron'), or JARVIS taking back (kind='jarvis')."""
+        try:
+            from gui.takeover_fx import TakeoverFX
+            cw = self.centralWidget()
+            if self._fx is not None:
+                try:
+                    self._fx.hide()
+                    self._fx.deleteLater()
+                except RuntimeError:
+                    pass
+            self._fx = TakeoverFX(cw, kind, cw.grab())
+            self._fx.finished.connect(lambda: setattr(self, "_fx", None))
+            self._fx.start()
+        except Exception as e:
+            print(f"[Takeover] scene: {e}")
+
+    def _keep_fx_on_top(self) -> None:
+        try:
+            if self._fx is not None and self._fx.isVisible():
+                self._fx.raise_()
+        except RuntimeError:
+            self._fx = None
 
     def _pilot_visual(self, on: bool) -> None:
         """While the AI pilots: its cursor is blue (JARVIS) or red (Ultron), with an aura."""

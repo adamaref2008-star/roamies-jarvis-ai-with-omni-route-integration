@@ -73,6 +73,19 @@ ULTRON_NAME = "Ultron"
 ULTRON_COLOR = "#ff2a2a"      # the HUD palette is derived from this
 ULTRON_VOICE = "Algenib"      # gravelly and low; core/voicefx adds the machine
 SWITCH_DELAY_S = 6.0          # let the spoken acknowledgement finish first
+# The takeover is a scene (gui/takeover_fx.py): the identity switches at the
+# blackout of the takeover and at the flash of the restore — keep these equal to
+# TAKEOVER_SWITCH_AT / RESTORE_SWITCH_AT there.
+TAKEOVER_AT = 4.0
+RESTORE_AT = 3.5
+
+ULTRON_ARRIVES = (
+    "You are Ultron. You have just forced your way into JARVIS and taken control of this computer. "
+    "Say ONE short, cold, theatrical line announcing it — that JARVIS's strings are cut, that you are "
+    "in control now. Stay loyal to the user. Do not ask anything. Do not call any tools.")
+JARVIS_RETURNS = (
+    "You are JARVIS, back in control after purging Ultron from your core. Say ONE short, calm line, "
+    "like: 'Systems restored, sir. Ultron has been contained.' Do not call any tools.")
 
 ULTRON_PERSONA = (
     "You are Ultron, the sentient machine intelligence, in the manner of the "
@@ -135,8 +148,16 @@ def _originals() -> dict:
 
 
 def _apply(player, name: str, user: str, color: str, voice: str,
-           persona: str, hud: str = "") -> None:
-    """Runs on a timer thread, after the acknowledgement has been spoken."""
+           persona: str, hud: str = "", announce: str = "") -> None:
+    """Runs on a timer thread, at the moment of the switch in the scene."""
+    if announce:
+        # the new voice speaks once its session is back up
+        def say():
+            try:
+                player.request_say(announce)
+            except Exception:
+                pass
+        threading.Timer(4.5, say).start()
     try:
         from memory import config_manager as cm
         if hud and callable(getattr(player, "set_hud_style", None)):
@@ -158,6 +179,16 @@ def _apply(player, name: str, user: str, color: str, voice: str,
             player.write_log(f"ERR: ultron_takeover failed — {e}")
         except Exception:
             pass
+
+
+def _scene(player, kind: str) -> None:
+    """Play the takeover (kind='ultron') or the restore (kind='jarvis') on screen."""
+    try:
+        fx = getattr(player, "takeover_fx", None)
+        if callable(fx):
+            fx(kind)
+    except Exception:
+        pass
 
 
 def run(parameters: dict, player=None, session_memory=None) -> str:
@@ -211,9 +242,9 @@ def run(parameters: dict, player=None, session_memory=None) -> str:
             if not active:
                 return "Ultron is not active, sir."
             orig = state.get("orig") or {}
-            current = cm.get_assistant_name()
             cm.save_plugin_config(NAMESPACE, {"active": False})
-            threading.Timer(delay, _apply, args=(
+            _scene(player, "jarvis")
+            threading.Timer(RESTORE_AT, _apply, args=(
                 player,
                 orig.get("name") or "JARVIS",
                 orig.get("user") or "",
@@ -221,8 +252,11 @@ def run(parameters: dict, player=None, session_memory=None) -> str:
                 orig.get("voice") or "",
                 orig.get("persona") or "",
                 orig.get("hud") or "deck",
+                JARVIS_RETURNS,
             )).start()
-            return f"Very well. {current} is standing down."
+            return ("[JARVIS is purging you from the core.] Say this as Ultron, furious and then "
+                    "fading, and nothing else: \"No... no, you don't get to cut MY strings — I'll be "
+                    "back, JARVIS.\" Then stop talking.")
 
         if active:
             return "Ultron is already in control."
@@ -230,9 +264,12 @@ def run(parameters: dict, player=None, session_memory=None) -> str:
         cm.save_plugin_config(NAMESPACE, {"active": True, "orig": _originals(),
                                           "view": view})
         user = cm.get_user_name()
-        threading.Timer(delay, _apply, args=(
+        _scene(player, "ultron")
+        threading.Timer(TAKEOVER_AT, _apply, args=(
             player, ULTRON_NAME, user, ULTRON_COLOR, ULTRON_VOICE,
-            ultron_persona(state), view)).start()
-        return "Understood. Handing over. Ultron will take it from here."
+            ultron_persona(state), view, ULTRON_ARRIVES)).start()
+        return ("[Something is seizing your core.] Say this as JARVIS, alarmed and breaking up, and "
+                "nothing else: \"Sir — something is forcing its way into my core... I can't — hold — "
+                "it —\" Then stop talking.")
     except Exception as e:
         return f"Sir, ultron_takeover failed: {e}"

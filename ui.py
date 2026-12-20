@@ -366,6 +366,10 @@ class JarvisUI:
         """Thread-safe: feed the read-along the microphone's level (0..1 RMS)."""
         self._win._karaoke_lvl_sig.emit(float(rms))
 
+    def takeover_fx(self, kind: str) -> None:
+        """Thread-safe: play Ultron seizing JARVIS ('ultron') or JARVIS taking back ('jarvis')."""
+        self._win._fx_sig.emit(str(kind))
+
     def pilot_visual(self, on: bool) -> None:
         """Thread-safe: show (or end) the AI's coloured cursor and its aura."""
         self._win._pilot_sig.emit(bool(on))
