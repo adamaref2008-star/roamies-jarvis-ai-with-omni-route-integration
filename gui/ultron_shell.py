@@ -861,6 +861,8 @@ class UltronShell(QWidget):
         for key, text in (("view", "Switch blob / face"), ("pilot", "Pilot mode…"),
                           ("explain", "Explain something on screen  (Ctrl+Shift+A)"),
                           ("model3d", "3-D model from the camera…"), ("omni", "OmniRoute & combos…"),
+                          ("face_model", "Use my own 3-D model as his face (.obj / .glb)…"),
+                          ("face_builtin", "Use the built-in 3-D face"),
                           ("buddy", "Roamies companion on / off  (F8)"),
                           ("voiceid", "Voice ID — learn my voice again"),
                           ("voiceid_off", "Voice ID off (answer anyone)"),
@@ -876,10 +878,34 @@ class UltronShell(QWidget):
             k = a.data()
             if k == "view":
                 self.view_toggled.emit()
+            elif k in ("face_model", "face_builtin"):
+                self._choose_face_model(k == "face_model")
             elif k == "jarvis":
                 self.stand_down.emit()
             else:
                 self.menu_action.emit(k)
+
+    def _choose_face_model(self, pick: bool) -> None:
+        """Point Ultron's face at a .obj / .glb file, or back at the built-in head."""
+        from PyQt6.QtWidgets import QFileDialog, QMessageBox
+        from memory.config_manager import save_plugin_config
+        path = ""
+        if pick:
+            path, _ = QFileDialog.getOpenFileName(self, "Ultron's face — choose a 3-D model", "",
+                                                  "3-D models (*.obj *.glb)")
+            if not path:
+                return
+            try:
+                from core import ultron3d
+                mesh = ultron3d.load_model(path)
+            except Exception as ex:
+                QMessageBox.warning(self, "Ultron's face", f"That model could not be used:\n{ex}")
+                return
+            msg = (f"Loaded — {len(mesh['faces'])} triangles after thinning.\n\n"
+                   "Tip: if he faces sideways or away, say \"Ultron, turn your model 90 degrees\".")
+        save_plugin_config("ultron_takeover", {"face_model": path, "face_3d": True})
+        if pick:
+            QMessageBox.information(self, "Ultron's face", msg)
 
     def mousePressEvent(self, e):
         pos = e.position()

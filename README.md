@@ -14,6 +14,11 @@ JARVIS with Roamies, OpenUltron's Pilot, OmniRoute combos and a full Ultron mode
 | **3D** | Hold something up to the webcam: it scans 3 angles, works out the parts and writes a Three.js model, live in the Studio, with an **Export .GLB** button | "make a 3D model of what I'm holding" |
 | **F8 / buddy** | The **Roamie buddy** (the Roamies idea, built in): a small orb follows your cursor in every app and shows replies in a bubble. **Ctrl+Shift+Space** opens a box beside the cursor to type a question | "show my buddy" |
 
+### Ultron's 3-D face
+- **A real 3-D head.** Ultron's face is now a 3-D chrome model, not a drawing. It's an original design in the spirit of the film: a polished skull, a heavy V brow bar, burning eye slits, armour-plate seams and a jaw that drops as he speaks, with a red glow from inside his mouth. It reflects a studio and a red room, catches a moving highlight as his head sways and turns, and runs on the CPU with no GPU needed (about 15–25 ms a frame).
+- **Your own model as his face.** In Ultron's menu (the sliders button), choose **"Use my own 3-D model as his face"** and pick a `.obj` or `.glb` file, or say *"Ultron, use C:\path\to\model.glb as your face"*. The model is centred, sized and thinned to about 3,600 triangles so it stays smooth, then lit in chrome and red. If it faces the wrong way, say *"turn your model 90 degrees"*. *"Use your built-in face"* goes back. With your own model the app can't know where its eyes and mouth are, so instead of a moving jaw the face glows red from within as he speaks. Use a model you made or have the rights to use.
+- *"Ultron, use your flat face"* brings back the previous drawn face.
+
 ### Final polish
 - **JARVIS's face** is now a clean glass hologram: smooth shading instead of visible triangles, light gathered at the rim, a fine scan-line texture and a projector base under the neck. It's also sized so it never runs into the status line.
 - **Ultron's face** is redrawn in the spirit of the film: a polished chrome skull with a heavy V brow, narrow burning eye slits, layered cheek and jaw plates, and an articulated metal mouth that opens with his voice. The lightning is gone and the background mountains are quieter, so he stands out cleanly.

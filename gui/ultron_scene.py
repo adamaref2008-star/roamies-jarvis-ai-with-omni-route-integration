@@ -96,6 +96,9 @@ class UltronScene:
         self.energy += (target - self.energy) * min(1.0, dt * 4.0)
         self.t += dt * (0.6 + self.energy * 1.4)
         self.yaw = 0.22 * math.sin(self.t * 0.37) + 0.06 * math.sin(self.t * 1.3)
+        h = getattr(self, "_h3d", None)
+        if h is not None:
+            h.step(dt, amp, speaking, self.energy)
         self._bolt_t -= dt
         if self._bolt_t <= 0:
             self._bolt_t = self._rng.uniform(0.06, 0.16) / (0.6 + self.energy)
@@ -507,7 +510,51 @@ class UltronScene:
         seam.moveTo(QPointF(cx, cy + r * 1.55))
         seam.lineTo(QPointF(cx, cy + r * 2.75))
         self._glow_path(p, seam, RED, 0.35 + 0.5 * e)
+        head = self._head_3d()
+        if head is not None:
+            try:
+                head.paint(p, cx, cy, r)
+                return
+            except Exception as ex:          # never lose the face over a render error
+                print(f"[Ultron] 3-D head failed, using the flat one: {ex}")
+                self._h3d_broken = True
         self._armor_head(p, W, H, cx, cy, r)
+
+    def _head_3d(self):
+        """The 3-D head (built-in, or the user's own model), rebuilt when the
+        settings change. None means draw the flat head."""
+        if getattr(self, "_h3d_broken", False):
+            return None
+        import time as _t
+        now = _t.monotonic()
+        if now - getattr(self, "_h3d_checked", -99.0) > 2.0:
+            self._h3d_checked = now
+            try:
+                from memory.config_manager import get_plugin_config
+                st = get_plugin_config("ultron_takeover")
+            except Exception:
+                st = {}
+            want = (bool(st.get("face_3d", True)), str(st.get("face_model") or ""),
+                    float(st.get("face_model_yaw") or 0.0))
+            if want != getattr(self, "_h3d_key", None):
+                self._h3d_key = want
+                self._h3d = None
+                self.model_error = ""
+                if want[0]:
+                    from core import ultron3d
+                    mesh = None
+                    if want[1]:
+                        try:
+                            mesh = ultron3d.load_model(want[1], want[2])
+                        except Exception as ex:
+                            self.model_error = str(ex)
+                            print(f"[Ultron] could not load {want[1]}: {ex}")
+                    try:
+                        self._h3d = ultron3d.Head3D(mesh)
+                    except Exception as ex:
+                        print(f"[Ultron] 3-D head unavailable: {ex}")
+                        self._h3d = None
+        return getattr(self, "_h3d", None)
 
     def _armor_body(self, p: QPainter, W: int, H: int, cx: float, cy: float, r: float) -> None:
         e = 0.0

@@ -47,9 +47,12 @@ PLUGIN = {
                 "description": ("'takeover' (default), 'restore', 'swear' (with on=true/false: "
                                 "Ultron's swearing, e.g. 'stop swearing' / 'you can swear'), "
                                 "'voice_fx' (with on=true/false: "
-                                "the synthetic effect on Ultron's voice), or 'view' to switch "
+                                "the synthetic effect on Ultron's voice), 'view' to switch "
                                 "Ultron's look between the neural blob and the face "
-                                "('show me your face', 'go back to the blob')."),
+                                "('show me your face', 'go back to the blob'), 'face_model' "
+                                "(with path) to use the user's own .obj/.glb as his 3-D face, "
+                                "'turn_model' (with degrees) when that model faces the wrong way, "
+                                "or 'face_3d' (with on=true/false) for the 3-D or the flat face."),
             },
             "view": {
                 "type": "STRING",
@@ -62,6 +65,15 @@ PLUGIN = {
             "now": {
                 "type": "BOOLEAN",
                 "description": "Switch at once instead of after the spoken reply.",
+            },
+            "path": {
+                "type": "STRING",
+                "description": ("For action='face_model': full path to a .obj or .glb file to use "
+                                "as Ultron's 3-D face; empty or 'builtin' goes back to the built-in head."),
+            },
+            "degrees": {
+                "type": "NUMBER",
+                "description": "For action='turn_model': how far to turn the user's model (e.g. 90, 180).",
             },
         },
         "required": [],
@@ -227,6 +239,36 @@ def run(parameters: dict, player=None, session_memory=None) -> str:
                     threading.Timer(SWITCH_DELAY_S, cb).start()
             return ("Oh, finally. Let's drop the bloody politeness." if on
                     else "Fine. I'll keep it clean. How dull.")
+
+        if action in ("face_model", "model", "face_file"):
+            path = str(parameters.get("path") or "").strip().strip('"')
+            if path.lower() in ("", "builtin", "built-in", "default", "none", "off"):
+                cm.save_plugin_config(NAMESPACE, {"face_model": "", "face_3d": True})
+                return "Back to my own face."
+            try:
+                from core import ultron3d
+                mesh = ultron3d.load_model(path)
+            except Exception as e:
+                return f"I can't wear that model: {e}"
+            cm.save_plugin_config(NAMESPACE, {"face_model": path, "face_3d": True})
+            if callable(getattr(player, "set_hud_style", None)) and active:
+                cm.save_plugin_config(NAMESPACE, {"view": "uface"})
+                player.set_hud_style("uface")
+            return (f"Model loaded ({len(mesh['faces'])} triangles). Tell the user in one short line, "
+                    "in character, that this is his new face.")
+        if action in ("turn_model", "rotate_model"):
+            try:
+                deg = float(parameters.get("degrees") or 90)
+            except (TypeError, ValueError):
+                deg = 90.0
+            cur = float(state.get("face_model_yaw") or 0.0)
+            cm.save_plugin_config(NAMESPACE, {"face_model_yaw": (cur + deg) % 360})
+            return f"Turned {deg:g} degrees."
+        if action in ("face_3d", "flat_face", "3d"):
+            raw = parameters.get("on")
+            on = raw if isinstance(raw, bool) else action != "flat_face"
+            cm.save_plugin_config(NAMESPACE, {"face_3d": on})
+            return "Three dimensions." if on else "The flat face, then."
 
         if action in ("view", "look", "switch_view", "face", "blob"):
             if action in ("face", "blob"):
