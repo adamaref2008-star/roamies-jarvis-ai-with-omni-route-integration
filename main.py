@@ -1480,6 +1480,11 @@ class JarvisLive:
     def interrupt(self) -> None:
         """Stop JARVIS mid-speech: drain queued audio and open mic immediately."""
         self._interrupted = True
+        try:
+            from core import backing
+            backing.stop()              # an interrupted song stops with its band
+        except Exception:
+            pass
         q = self.audio_in_queue
         if q:
             drained = 0
@@ -2576,6 +2581,11 @@ class JarvisLive:
                     ):
                         self.set_speaking(False)
                         self._turn_done_event.clear()
+                        try:
+                            from core import backing
+                            backing.end_of_turn()       # the song is over
+                        except Exception:
+                            pass
                     continue
 
                 self.set_speaking(True)
@@ -2603,8 +2613,18 @@ class JarvisLive:
                 # own voice. The batch is up to 200 ms long, so we hand over a
                 # *schedule* of 20 ms viseme frames instead of a single averaged
                 # level and let the HUD play it out in step with the audio.
+                # While a song is on (plugins/sing), the backing band is mixed
+                # under the voice. The mouth still follows the voice alone; the
+                # echo guard and the speakers get the mix.
+                played = batch
+                try:
+                    from core import backing
+                    played = bytearray(backing.apply(bytes(batch)))
+                except Exception:
+                    played = batch
                 try:
                     pcm = np.frombuffer(bytes(batch), dtype=np.int16)
+                    heard = np.frombuffer(bytes(played), dtype=np.int16)
                     hop = _VIS_HOP / RECEIVE_SAMPLE_RATE
                     frames = _pcm_visemes(pcm, sr=RECEIVE_SAMPLE_RATE)
                     # When does this batch become audible? The stream was
@@ -2639,18 +2659,18 @@ class JarvisLive:
                         # Barge-in needs to know what we are playing, not just
                         # how loud: the guard subtracts this from the microphone.
                         self._out_level = max(f[0] for f in frames)
-                        self._echo.note_output(pcm, RECEIVE_SAMPLE_RATE,
-                                               self._out_level)
+                        self._echo.note_output(heard, RECEIVE_SAMPLE_RATE,
+                                               max(self._out_level, _pcm_level(heard)))
                     else:
                         lvl = _pcm_level(pcm)
                         self.ui.set_audio_level(lvl)
                         self._out_level = lvl
-                        self._echo.note_output(pcm, RECEIVE_SAMPLE_RATE, lvl)
+                        self._echo.note_output(heard, RECEIVE_SAMPLE_RATE, _pcm_level(heard))
                 except Exception:
                     pass
 
                 try:
-                    await asyncio.to_thread(stream.write, bytes(batch))
+                    await asyncio.to_thread(stream.write, bytes(played))
                 except (RuntimeError, asyncio.CancelledError):
                     break   # executor shutting down — exit cleanly
         except Exception as e:
