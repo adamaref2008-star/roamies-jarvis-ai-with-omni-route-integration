@@ -27,7 +27,8 @@ _SCREEN_VERBS = ("annotate", "highlight", "circle", "underline", "point at", "po
 # verbs that mean "draw something" (cards, or marks if it is about the screen)
 _DRAW_VERBS = ("draw", "sketch", "diagram", "make a diagram", "make a chart", "chart ", "graph ",
                "make a flowchart", "flowchart", "timeline of", "make a timeline", "mind map", "mindmap",
-               "quiz me", "visualise", "visualize", "illustrate", "explain this on screen",
+               "quiz me", "flash card", "flashcard", "make flash cards", "make flashcards",
+               "make me flash cards", "make me flashcards", "test me on", "visualise", "visualize", "illustrate", "explain this on screen",
                "explain this screen", "explain my screen", "explain what's on my screen")
 _SCREEN_WORDS = re.compile(r"\b(this|that|these|here|there|screen|page|window|code|button|error|"
                            r"tab|menu|app|site|website|line|field|box|setting)\b", re.I)

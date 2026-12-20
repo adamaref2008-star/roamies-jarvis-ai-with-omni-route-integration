@@ -98,6 +98,34 @@ from gui.widgets import (AppTiles, ArcLogo, CommandFrame, DataRow, HeaderBar,
                          StateChip, StatusStrip, TaskRow)
 
 
+class _CaptureGuard(QObject):
+    """Marks each of the app's top-level windows 'exclude from capture' as it is
+    shown (core/frontwin.py). Off with "hide_self_from_capture": false in config."""
+
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self._done: set[int] = set()
+        try:
+            from memory.config_manager import load_api_keys
+            self.on = load_api_keys().get("hide_self_from_capture", True) is not False
+        except Exception:
+            self.on = True
+
+    def eventFilter(self, obj, ev):
+        try:
+            from PyQt6.QtCore import QEvent
+            if self.on and ev.type() == QEvent.Type.Show and getattr(obj, "isWindow", None) \
+                    and obj.isWidgetType() and obj.isWindow():
+                wid = int(obj.winId())
+                if wid not in self._done:
+                    from core import frontwin
+                    if frontwin.exclude_from_capture(wid):
+                        self._done.add(wid)
+        except Exception:
+            pass
+        return False
+
+
 class MainWindow(QMainWindow):
     _log_sig        = pyqtSignal(str)
     _state_sig      = pyqtSignal(str)
@@ -136,6 +164,8 @@ class MainWindow(QMainWindow):
     _karaoke_sig    = pyqtSignal(object, object)   # Voice ID read-along: (lines, done callback)
     _karaoke_lvl_sig = pyqtSignal(float)           # mic level for the read-along
     _roamies_sig    = pyqtSignal(object)     # Roamies: {"draw": spec} | {"clear"} | {"look": ...} | {"show": bool}
+    _minimise_sig   = pyqtSignal()           # step aside so the user's own window is in front
+    _pilot_sig      = pyqtSignal(bool)       # the AI has the mouse: coloured cursor + aura
 
     def __init__(self, face_path: str):
         super().__init__()
@@ -455,6 +485,18 @@ class MainWindow(QMainWindow):
         self._annot = None
         self._picker = None
         self._ushell = None                     # Ultron's own interface (gui/ultron_shell.py)
+        self._minimise_sig.connect(self.showMinimized)
+        self._aura = None
+        self._pilot_sig.connect(self._pilot_visual)
+        try:
+            from core import pilot_cursor
+            pilot_cursor.recover_after_crash()      # a run that died while piloting
+        except Exception:
+            pass
+        # Every window of ours stays out of screenshots and the live share, so the
+        # assistant explains the user's screen, never its own interface (Windows).
+        self._capture_guard = _CaptureGuard(self)
+        QApplication.instance().installEventFilter(self._capture_guard)
         self._log_sig.connect(self._shell_from_log)
         self.centralWidget().installEventFilter(self)
         self._annot_sig.connect(self._on_annot)
@@ -2802,6 +2844,11 @@ class MainWindow(QMainWindow):
                     sh.stand_down.connect(self._shell_stand_down)
                     sh.menu_action.connect(self._shell_menu)
                     self._ushell = sh
+                    # keep the chips current (OmniRoute, Roamies, Voice ID) while it is up
+                    self._facts_tmr = QTimer(self)
+                    self._facts_tmr.timeout.connect(
+                        lambda: self._ushell.isVisible() and self._shell_facts(self._ushell))
+                    self._facts_tmr.start(4000)
                 sh = self._ushell
                 sh.view = style if style in ("ublob", "uface") else sh.view
                 sh.vision = bool(getattr(self, "_sharing", False))
@@ -2839,6 +2886,12 @@ class MainWindow(QMainWindow):
         except Exception:
             pass
         try:
+            from core import omniroute as _om
+            sh.omni = bool(_om.settings().get("connected"))
+        except Exception:
+            pass
+        sh.roamies = self._roamies_on()
+        try:
             from memory.config_manager import get_input_device, get_plugin_config, get_voice
             sh.ears = get_input_device() or "Default microphone"
             sh.voice_name = f"Ultron ({get_voice()})"
@@ -2857,6 +2910,12 @@ class MainWindow(QMainWindow):
             sh.add_line("you", t[4:].strip())
         elif name and t.startswith(name + ":"):
             sh.add_line("ultron", t[len(name) + 1:].strip())
+        elif "not my creator's voice" in t:
+            sh.alarm()
+        elif "learning your voice…" in t:
+            sh.voice_state = "learning " + t.rsplit("…", 1)[-1].strip()
+        elif "I know your voice now" in t:
+            sh.voice_state, sh.voice_id = "creator", "on"
         elif t.startswith("PILOT:"):
             sh.now_text = "Piloting your PC"
         elif "Pilot stopped" in t or "Pilot engaged" in t:
@@ -2899,16 +2958,11 @@ class MainWindow(QMainWindow):
             self._toggle_drawer(True)
 
     def _voice_id_enrol(self) -> None:
-        from PyQt6.QtWidgets import QMessageBox
-        r = QMessageBox.question(
-            self, "Voice ID",
-            "Ultron will learn your voice so he answers only you.\n\n"
-            "After you press Yes, read anything out loud in your normal voice for about "
-            "15 seconds (a paragraph from any page is perfect). Keep the room quiet.\n\nReady?")
-        if r == QMessageBox.StandardButton.Yes:
-            self._run_tool_async("voice_id", {"action": "enrol"}, speak=False)
+        """Learn the owner's voice: nothing to read — it listens to the next few
+        seconds of ordinary speech (core/voiceid listen-once)."""
+        self._run_tool_async("voice_id", {"action": "enrol"}, speak=False)
+        self._log.append_log("SYS: Voice ID — just talk normally for a few seconds; I'm learning your voice.")
 
-    # ── Roamies, built in (gui/roamies_host.py) ─────────────────────────────
     def _roamies_on(self) -> bool:
         return self._roamies is not None and self._roamies.visible()
 
@@ -3042,6 +3096,28 @@ class MainWindow(QMainWindow):
                 return
             cb(text)
         return send
+
+    def _pilot_visual(self, on: bool) -> None:
+        """While the AI pilots: its cursor is blue (JARVIS) or red (Ultron), with an aura."""
+        try:
+            from core import pilot_cursor
+            from memory.config_manager import get_plugin_config
+            ultron = bool(get_plugin_config("ultron_takeover").get("active"))
+            color = "#ff2030" if ultron else "#1e90ff"
+            if self._ushell is not None:
+                self._ushell.pilot = bool(on)
+            if on:
+                if self._aura is None:
+                    from gui.pilot_aura import PilotAura
+                    self._aura = PilotAura()
+                self._aura.start(color)
+                pilot_cursor.colour(color)
+            else:
+                if self._aura is not None:
+                    self._aura.stop()
+                pilot_cursor.restore()
+        except Exception as e:
+            print(f"[Pilot] cursor visual: {e}")
 
     def _save_roamie(self, on: bool) -> None:
         try:

@@ -47,6 +47,8 @@ PLUGIN = {
         "required": [],
     },
     "behavior": "NON_BLOCKING",
+    "tier": "extra",
+    "brief": 'Make a 3-D model from the webcam.'
 }
 
 _busy = threading.Lock()

@@ -242,6 +242,13 @@ class UltronShell(QWidget):
         self.ears = "Default microphone"
         self.voice_name = "Ultron"
         self.voice_id = ""                     # "", "on", "off"
+        self.voice_state = ""                  # "creator", "learning 40%", "intruder" (flashes)
+        self.pilot = False
+        self.omni = False
+        self.roamies = False
+        self._alarm_t = 0.0                    # a stranger's voice was rejected
+        self._preview = None                   # QImage of the shared screen, while vision is on
+        self._preview_t = 0.0
         self.transcript_open = True
         self.system_open = True
         self.history_big = False
@@ -330,6 +337,7 @@ class UltronShell(QWidget):
         self.scene.step(dt, amp, speaking, state in ("THINKING", "PROCESSING"), muted)
         self.b_mic.on = muted
         self.pill.on = self.b_eye.on = self.vision
+        self._refresh_preview()
         if self.isVisible() and not (self.window().isMinimized()):
             self.update()
 
@@ -373,12 +381,92 @@ class UltronShell(QWidget):
             self._core_rect = QRectF(cx - r * 1.2, cy - r * 1.2, r * 2.4, r * 2.4)
 
         self._paint_header(p, W)
+        self._paint_chips(p, W)
+        self._paint_alarm(p, W, H)
         self._paint_transcript(p, W, H)
         self._paint_system(p, W, H)
         self._paint_connectors(p)
         self._paint_status(p, W, H)
         self._paint_bar(p)
         p.end()
+
+    # ── status chips, the intruder pulse, the live preview ──────────────────
+    def alarm(self):
+        """A voice that is not the creator's was just refused."""
+        self._alarm_t = time.time()
+        self.voice_state = "intruder"
+
+    def _chip(self, p, x, y, text, on, col=None):
+        f = _mono(8, QFont.Weight.Bold, 1.5)
+        p.setFont(f)
+        w = QFontMetrics(f).horizontalAdvance(text) + 22
+        r = QRectF(x, y, w, 18)
+        c = col or (RED if on else DIM)
+        p.setPen(QPen(_a(c, 0.9 if on else 0.4), 1.0))
+        p.setBrush(QBrush(_a(c, 0.16 if on else 0.04)))
+        p.drawRoundedRect(r, 9, 9)
+        p.setPen(Qt.PenStyle.NoPen)
+        p.setBrush(QBrush(_a(c, (0.6 + 0.4 * math.sin(time.time() * 4)) if on else 0.4)))
+        p.drawEllipse(QPointF(x + 9, y + 9), 3, 3)
+        p.setPen(QPen(INK if on else DIM))
+        p.drawText(QRectF(x + 15, y, w - 17, 18), Qt.AlignmentFlag.AlignVCenter, text)
+        return w + 6
+
+    def _paint_chips(self, p, W):
+        x, y = 18.0, 66.0
+        vs = self.voice_state
+        if vs == "intruder" and time.time() - self._alarm_t > 6:
+            self.voice_state = vs = "creator" if self.voice_id == "on" else ""
+        if vs == "intruder":
+            x += self._chip(p, x, y, "VOICE: NOT MY CREATOR", True, QColor("#ff4d2e"))
+        elif vs.startswith("learning"):
+            x += self._chip(p, x, y, f"VOICE: {vs.upper()}", True, GOLD)
+        elif self.voice_id == "on":
+            x += self._chip(p, x, y, "VOICE: CREATOR", True)
+        else:
+            x += self._chip(p, x, y, "VOICE: OPEN", False)
+        x += self._chip(p, x, y, "VISION LIVE" if self.vision else "VISION", self.vision)
+        x += self._chip(p, x, y, "PILOT ACTIVE" if self.pilot else "PILOT", self.pilot)
+        x += self._chip(p, x, y, "OMNIROUTE", self.omni)
+        self._chip(p, x, y, "ROAMIES", self.roamies)
+
+    def _paint_alarm(self, p, W, H):
+        age = time.time() - self._alarm_t
+        if age > 1.6:
+            return
+        a = (1 - age / 1.6) * (0.5 + 0.5 * math.sin(age * 18))
+        g = QRadialGradient(W / 2, H / 2, max(W, H) * 0.75)
+        g.setColorAt(0.55, _a(QColor("#ff2a3d"), 0.0))
+        g.setColorAt(1.0, _a(QColor("#ff2a3d"), 0.45 * a))
+        p.setPen(Qt.PenStyle.NoPen)
+        p.setBrush(QBrush(g))
+        p.drawRect(QRectF(0, 0, W, H))
+
+    def _refresh_preview(self):
+        """A small live picture of the shared screen for the NOW card (1 a second)."""
+        if not self.vision or time.time() - self._preview_t < 1.0 or getattr(self, "_grabbing", False):
+            return
+        self._preview_t = time.time()
+        self._grabbing = True
+
+        def work():
+            try:
+                import mss
+                from PIL import Image
+                from PyQt6.QtGui import QImage
+                with mss.mss() as sct:
+                    mon = sct.monitors[1] if len(sct.monitors) > 1 else sct.monitors[0]
+                    shot = sct.grab(mon)
+                img = Image.frombytes("RGB", shot.size, shot.rgb)
+                img.thumbnail((400, 225))
+                data = img.tobytes("raw", "RGB")
+                q = QImage(data, img.width, img.height, img.width * 3, QImage.Format.Format_RGB888).copy()
+                self._preview = q
+            except Exception:
+                self._preview = None
+            finally:
+                self._grabbing = False
+        threading.Thread(target=work, daemon=True, name="ultron-preview").start()
 
     def _paint_header(self, p, W):
         p.setFont(_mono(15, QFont.Weight.Bold, 7))
@@ -445,7 +533,7 @@ class UltronShell(QWidget):
     def _paint_transcript(self, p, W, H):
         w = min(300.0, W * 0.24)
         big = self.history_big
-        x, y = 18.0, 82.0
+        x, y = 18.0, 92.0
         if not self.transcript_open:
             self._card(p, QRectF(x, y, w, 32), "TRANSCRIPT", False, "transcript")
             return
@@ -512,7 +600,7 @@ class UltronShell(QWidget):
     def _paint_system(self, p, W, H):
         d = _STATS.d if _STATS else {}
         w = min(320.0, W * 0.26)
-        x, y = W - w - 18, 82.0
+        x, y = W - w - 18, 92.0
         if not self.system_open:
             rect = QRectF(x, y, w, 32)
             self._card(p, rect, "SYSTEM", False, "system")
@@ -591,7 +679,7 @@ class UltronShell(QWidget):
             up = int(time.time() - _START)
             for k, v in (("MODEL", self.model), ("GRAPHICS", d.get("gpu_name") or "—"),
                          ("SPEED", fw_txt), ("EARS", self.ears), ("VOICE", self.voice_name),
-                         ("VOICE ID", {"on": "only you", "off": "off"}.get(self.voice_id, "not set up")),
+                         ("VOICE ID", {"on": "creator only", "off": "off"}.get(self.voice_id, "listening to learn")),
                          ("UPTIME", f"{up // 3600}h {up % 3600 // 60}m")):
                 if cy + 14 > rect.bottom() - 6:
                     break
@@ -599,8 +687,23 @@ class UltronShell(QWidget):
                 cy += 17
             ny = rect.bottom() + 10
         word, _c = self._state_word()
-        now = QRectF(x, ny, w, 32)
+        prev = self._preview if self.vision else None
+        now = QRectF(x, ny, w, 32 + (int(w * 9 / 16) - 20 if prev is not None else 0))
         self._card(p, now, "NOW", False, "now", extra=self.now_text if word == "STANDBY" else word.title())
+        if prev is not None and now.bottom() < H - 10:
+            pr = QRectF(x + 12, ny + 34, w - 24, (w - 24) * 9 / 16)
+            p.save()
+            path = QPainterPath()
+            path.addRoundedRect(pr, 6, 6)
+            p.setClipPath(path)
+            p.drawImage(pr, prev)
+            p.restore()
+            p.setPen(QPen(_a(RED, 0.6), 1.0))
+            p.setBrush(Qt.BrushStyle.NoBrush)
+            p.drawRoundedRect(pr, 6, 6)
+            p.setFont(_mono(8, QFont.Weight.Bold, 1.5))
+            p.setPen(QPen(RED))
+            p.drawText(QPointF(pr.left() + 8, pr.top() + 14), "● LIVE")
 
     def _paint_status(self, p, W, H):
         word, col = self._state_word()
@@ -758,7 +861,7 @@ class UltronShell(QWidget):
                           ("explain", "Explain something on screen  (Ctrl+Shift+A)"),
                           ("model3d", "3-D model from the camera…"), ("omni", "OmniRoute & combos…"),
                           ("buddy", "Roamies companion on / off  (F8)"),
-                          ("voiceid", "Voice ID — teach Ultron your voice…"),
+                          ("voiceid", "Voice ID — learn my voice again"),
                           ("voiceid_off", "Voice ID off (answer anyone)"),
                           ("studio", "Studio  (F6)"), ("setup", "Settings…"), (None, None),
                           ("jarvis", "Stand down — back to JARVIS")):

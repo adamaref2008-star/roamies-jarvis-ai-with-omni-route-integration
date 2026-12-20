@@ -33,6 +33,7 @@ MODEL_URL = ("https://github.com/k2-fsa/sherpa-onnx/releases/download/"
              "speaker-recongition-models/wespeaker_en_voxceleb_resnet34.onnx")
 MODEL_NAME = "wespeaker_en_voxceleb_resnet34.onnx"
 DEFAULT_THRESHOLD = 0.45
+LEARN_SECONDS = 10.0          # how much of the owner's natural speech the voiceprint is made from
 _BASE = Path(__file__).resolve().parent.parent
 
 
@@ -184,9 +185,16 @@ class MicGate:
         self.print = load_print()
         cfg = settings()
         self.threshold = float(cfg.get("threshold") or DEFAULT_THRESHOLD)
-        self.on_reject = None               # callable(score) — for the UI, optional
+        self.on_reject = None               # callable(score, clear) — "you are not my creator"
+        self.on_learned = None              # callable(quality) — the voice was learned
+        self.on_learning = None             # callable(fraction) — progress while learning
         self._cfg_t = 0.0
         self._enabled = False
+        self._auto = False                  # listen-once learning armed (not enrolled yet)
+        self._learn: list[bytes] = []
+        self._learn_s = 0.0
+        self._learning = False
+        self._last_pct = -1
 
     def enabled(self) -> bool:
         now = time.monotonic()
@@ -194,6 +202,7 @@ class MicGate:
             self._cfg_t = now
             cfg = settings()
             self._enabled = bool(cfg.get("on")) and bool(cfg.get("enrolled"))
+            self._auto = (not cfg.get("enrolled")) and cfg.get("auto_learn", True) is not False
             self.threshold = float(cfg.get("threshold") or DEFAULT_THRESHOLD)
             if self._enabled and self.print is None:
                 self.print = load_print()
@@ -213,13 +222,18 @@ class MicGate:
         self._verdict = ok
         if not ok and callable(self.on_reject):
             try:
-                self.on_reject(self.last_score)
+                # "clear": far enough under the line that it is surely somebody else,
+                # not the owner having an odd moment — only then is it said out loud.
+                clear = self.last_score is not None and self.last_score < self.threshold - 0.10
+                self.on_reject(self.last_score, clear)
             except Exception:
                 pass
 
     def feed(self, block: bytes, level: float) -> list[bytes]:
         """One microphone block in, the blocks to send now out (maybe none)."""
         if not self.enabled():
+            if self._auto:
+                self._listen_once(block, level)
             return [block]
         dur = len(block) / 2 / self.sr
         loud = level > max(0.012, self.noise * 3.0)
@@ -280,6 +294,51 @@ class MicGate:
             return [block]
 
         return []                                # CLOSED
+
+    # ── listen once: the owner's first ~10 s of speech becomes the voiceprint ──
+    def _listen_once(self, block: bytes, level: float) -> None:
+        if self._learning or level < 0.015 or not available()[0]:
+            return
+        self._learn.append(block)
+        self._learn_s += len(block) / 2 / self.sr
+        pct = int(min(1.0, self._learn_s / LEARN_SECONDS) * 100) // 20 * 20
+        if pct != self._last_pct:
+            self._last_pct = pct
+            if callable(self.on_learning):
+                try:
+                    self.on_learning(pct / 100)
+                except Exception:
+                    pass
+        if self._learn_s >= LEARN_SECONDS:
+            self._learning = True
+            pcm, self._learn = b"".join(self._learn), []
+            threading.Thread(target=self._finish_learning, args=(pcm,), daemon=True,
+                             name="voice-id-learn").start()
+
+    def _finish_learning(self, pcm: bytes) -> None:
+        try:
+            from memory.config_manager import save_plugin_config
+            x = to_float(pcm)
+            vp, quality = enrol_from(x, self.sr)
+            thr = calibrate(x, vp, self.sr)
+            save_print(vp)
+            save_plugin_config("voice_id", {"enrolled": True, "on": True, "threshold": round(thr, 3),
+                                            "quality": round(quality, 3), "how": "listened once",
+                                            "when": time.strftime("%Y-%m-%d")})
+            self.print, self.threshold = vp, thr
+            self._cfg_t = 0.0
+            if callable(self.on_learned):
+                self.on_learned(quality)
+        except Exception as e:
+            print(f"[VoiceID] learning failed, will listen again: {e}")
+        finally:
+            self._learn_s, self._learning, self._last_pct = 0.0, False, -1
+
+    def relearn(self) -> None:
+        """Forget the voiceprint and learn it again from the next ~10 s of speech."""
+        self.print = None
+        self._learn, self._learn_s, self._learning, self._last_pct = [], 0.0, False, -1
+        self._cfg_t = 0.0
 
     def _reset(self):
         self.state = self.IDLE

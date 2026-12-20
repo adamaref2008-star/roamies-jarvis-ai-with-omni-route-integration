@@ -18,19 +18,22 @@ import time
 PLUGIN = {
     "name": "voice_id",
     "description": (
-        "Voice ID: makes the assistant respond ONLY to the user's own voice and "
-        "ignore other people, the TV or videos. action='enrol' for 'learn my "
-        "voice', 'set up voice ID', 'only listen to me' when not set up yet; "
+        "Voice ID: makes the assistant respond ONLY to the user's own voice (its creator) and "
+        "ignore other people, the TV or videos — strangers are told 'you are not my creator'. "
+        "It learns the voice by itself from the first seconds of normal speech. action='enrol' "
+        "for 'learn my voice (again)', 'only listen to me'; 'read' only if they ask to read lines; "
         "'on' / 'off' to switch it; 'stricter' / 'looser' if it ignores the user "
         "or lets others through; 'status'."
     ),
     "parameters": {
         "type": "OBJECT",
         "properties": {"action": {"type": "STRING",
-                                  "description": "enrol | on | off | stricter | looser | status"}},
+                                  "description": "enrol (listen once) | read | on | off | stricter | looser | status"}},
         "required": [],
     },
     "behavior": "NON_BLOCKING",
+    "tier": "core",
+    "brief": "Voice ID: learn the user's voice and ignore other voices."
 }
 
 NS = "voice_id"
@@ -148,7 +151,22 @@ def run(parameters: dict, player=None, session_memory=None) -> str:
         cfg = get_plugin_config(NS)
         ok, why = voiceid.available()
 
-        if action in ("enrol", "enroll", "learn", "setup", "set_up"):
+        if action in ("enrol", "enroll", "learn", "setup", "set_up", "relearn", "listen"):
+            # Listen once: no reading. The next ~10 s of the owner's ordinary speech
+            # becomes the voiceprint (core/voiceid.MicGate._listen_once).
+            if not ok:
+                return f"Voice ID can't run here: {why}."
+            save_plugin_config(NS, {"enrolled": False, "on": True, "auto_learn": True})
+            try:
+                voiceid.print_path().unlink()
+            except Exception:
+                pass
+            if player is not None and callable(getattr(player, "voice_relearn", None)):
+                player.voice_relearn()
+            return ("Just keep talking to me normally for a few seconds — I'm learning your voice "
+                    "as you speak. No reading needed.")
+
+        if action in ("read", "read_along", "karaoke"):
             if not ok:
                 return f"Voice ID can't run here: {why}."
             if player is None or not callable(getattr(player, "set_mic_tap", None)):

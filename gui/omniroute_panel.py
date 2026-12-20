@@ -73,6 +73,19 @@ class OmniRoutePanel(QDialog):
         lay.addWidget(self.first)
         lay.addWidget(self.coding)
 
+        try:
+            from memory.config_manager import load_api_keys
+            has_key = bool(load_api_keys().get("gemini_api_key"))
+        except Exception:
+            has_key = False
+        roles = QLabel(
+            "<b>How they share the work:</b> your <b>Gemini key</b> runs the live voice conversation"
+            + (" ✓" if has_key else " (no key set — add one in Setup)") +
+            ". <b>OmniRoute</b> handles background thinking, coding, websites, drawings and pictures. "
+            "If OmniRoute is closed or busy, Gemini takes over instantly; when it is back, it is used "
+            "again straight away. You can also add your Gemini key inside OmniRoute so its combos can use it.")
+        roles.setWordWrap(True)
+        lay.addWidget(roles)
         self.status = QLabel("Connected." if s["connected"] else "Not connected yet.")
         self.status.setWordWrap(True)
         lay.addWidget(self.status)

@@ -27,16 +27,14 @@ import time
 PLUGIN = {
     "name": "annotate_screen",
     "description": (
-        "ALWAYS call this IMMEDIATELY when the user says draw / annotate / highlight / circle / "
-        "underline / mark / point at / show me where — never describe a drawing in words instead. "
-        "DRAWS ON THE USER'S SCREEN to explain it: circles, arrows, boxes and "
-        "numbered labels over the real app they are using. Use for 'what am I "
-        "looking at', 'explain this screen / this page / this error', 'how do I "
-        "do X here' (mode=walkthrough: step-by-step, highlights each control and "
-        "waits for their click), 'where is the X button' (mode=point), 'next' / "
-        "'back' during a walkthrough, and 'clear the screen' / 'remove the "
-        "drawings' (mode=clear). Prefer this over a spoken-only answer whenever "
-        "the question is about something visible on screen."
+        "DRAWS ON ANYTHING ON THE USER'S SCREEN — any app, their web browser, the desktop, a "
+        "game in a window: rings, highlights, hand-drawn circles and boxes, arrows, notes and "
+        "step-by-step walkthroughs over the real thing. You CAN always do this; never say you "
+        "cannot. Call it at once for draw / annotate / highlight / circle / underline / mark / "
+        "point at / show me where / explain this screen or page or error / how do I do X here "
+        "(mode=walkthrough), where is X (mode=point), next / back, clear (mode=clear). "
+        "fast=true for 'quickly'/'just'; thorough=true for 'in depth'. Also call it on your own "
+        "whenever you talk about something visible on their screen."
     ),
     "parameters": {
         "type": "OBJECT",
@@ -56,6 +54,8 @@ PLUGIN = {
         "required": [],
     },
     "behavior": "NON_BLOCKING",
+    "tier": "core",
+    "brief": "Draw on anything on the user's screen: highlight, circle, arrows, notes, walkthroughs."
 }
 
 _busy = threading.Lock()          # kept for compatibility; no longer blocks a new request
@@ -301,7 +301,23 @@ def _job(params: dict, player) -> None:
             pass
         time.sleep(0.25)
         fast = bool(params.get("fast"))
+        # The user just spoke to us or pressed our button, so OUR window is in front.
+        # Explain theirs: bring the window they were using forward first.
+        try:
+            from core import frontwin
+            if frontwin.focus_user_window():
+                time.sleep(0.35)
+        except Exception:
+            pass
         view = screenview.look(budget_s=1.0 if fast else 2.0)
+        if getattr(view, "source", "") == "self":
+            # still us in front (another OS, or the bring-forward was refused): step aside
+            try:
+                player.minimise_main()
+                time.sleep(0.7)
+                view = screenview.look(budget_s=1.0 if fast else 2.0)
+            except Exception:
+                pass
         mon = screenview.monitor_rect(view)
         img, mrect, k = screenview.capture(mon)
         area = mrect

@@ -14,6 +14,16 @@ JARVIS with Roamies, OpenUltron's Pilot, OmniRoute combos and a full Ultron mode
 | **3D** | Hold something up to the webcam: it scans 3 angles, works out the parts and writes a Three.js model, live in the Studio, with an **Export .GLB** button | "make a 3D model of what I'm holding" |
 | **F8 / buddy** | The **Roamie buddy** (the Roamies idea, built in): a small orb follows your cursor in every app and shows replies in a bubble. **Ctrl+Shift+Space** opens a box beside the cursor to type a question | "show my buddy" |
 
+### Newest
+- **Roamies experts:** JARVIS and Ultron are taught to use Roamies the way it was designed. They draw as they speak, **without being asked**, whenever an explanation has structure. They pick the right card (flowchart, timeline, chart, table, mind map, 3-D model, quiz) and make **flash cards** for studying. On screen, they highlight, circle, connect, number and write notes, then keep the spoken reply short.
+- **They never say they can't draw.** The prompt used to tell them they were blind between snapshots, and the drawing tools could be dropped from smaller engines. Both are fixed, and the drawing tools are always available.
+- **EXPLAIN explains your app, not JARVIS:** if JARVIS is in front, the window you were using is brought forward first. On Windows, all of JARVIS's own windows are also excluded from screenshots and the live share, so it never describes its own interface. This works for any app, the desktop and your **web browser**, which Pilot can also control.
+- **Screen share, much better:** no repeated lines (each line is checked against the last 20), a close-up of whatever just changed, knowledge of the app or page you're in, a circle or highlight on what it's talking about, smarter timing, and one voice instead of two.
+- **Voice ID listens once:** no reading. It learns your voice from the first ~10 seconds you talk normally. After that, anyone else hears **"You are not my creator."** (politely from JARVIS), at most every 30 s, and only when the voice is clearly someone else's. Say "learn my voice again" to redo it.
+- **Pilot cursor:** while the AI drives, your cursor turns **blue with a blue aura** (JARVIS) or **red with a red aura** (Ultron). Your own cursor comes back afterwards, even after a crash.
+- **OmniRoute + Gemini:** a closed OmniRoute is skipped instantly (Gemini answers). A busy one is rested for a minute, not half an hour, and changing its settings revives it at once. The OMNI window explains who does what.
+- **Ultron's screen:** live status chips (Voice ID, Vision, Pilot, OmniRoute, Roamies), a red pulse when a stranger speaks, and a live preview of your shared screen.
+
 ### Latest
 - **Ultron swears.** It's on by default and woven into his menace and humour (damn, hell, shit, the odd f-word). There are no slurs, nothing sexual, and no real abuse aimed at you. Say "Ultron, stop swearing" or "you can swear" to switch it.
 - **"Explain it thoroughly"** works with JARVIS and Ultron. They switch from short answers to a real lesson: small steps, examples and analogies, checking that you follow, a recap and a quiz. They also show it, either by drawing a slow, detailed lesson on your screen or by putting a series of Roamies cards beside your work.

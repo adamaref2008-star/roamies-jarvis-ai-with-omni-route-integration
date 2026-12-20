@@ -21,16 +21,14 @@ import time
 PLUGIN = {
     "name": "roamies",
     "description": (
-        "ALWAYS call this IMMEDIATELY (action=draw) when the user says draw / sketch / diagram / "
-        "chart / flowchart / timeline / mind map / quiz me — never describe a drawing in words instead. "
-        "The built-in Roamies companion that rides beside the cursor (it is part of "
-        "this assistant; never launch an external Roamies app). action='draw' to "
-        "DRAW CARDS beside the user's work: charts (bars, graph), timelines, tables, "
-        "flowcharts, mind maps, checklists, 3-D models of physical things, quizzes "
-        "('quiz me on…'), geometry figures — pass what to draw in `request`. "
-        "'show' / 'hide' the companion, 'ask' opens a box beside the cursor, "
-        "'clear' removes drawings. For marking things that are ON the screen "
-        "(buttons, errors, walkthroughs in an app) use annotate_screen instead."
+        "ROAMIES, your own pen and cards beside the cursor (part of you; never launch an "
+        "external app). action=draw draws an explanation: cards (flowchart, timeline, chart, "
+        "table, mind map, checklist, 3-D model, quiz / FLASH CARDS, geometry) beside the user's "
+        "work plus highlights and drawings on related things on screen. Call it at once for "
+        "draw / sketch / diagram / chart / flowchart / timeline / mind map / quiz me / flash "
+        "cards, AND on your own whenever an explanation has structure (steps, history, numbers, "
+        "comparisons, a process, a physical thing). deep=true for a thorough lesson, fast=true "
+        "for quick. show / hide the companion, ask, clear."
     ),
     "parameters": {
         "type": "OBJECT",
@@ -44,6 +42,8 @@ PLUGIN = {
         "required": [],
     },
     "behavior": "NON_BLOCKING",
+    "tier": "core",
+    "brief": 'Your Roamies pen: draw explanations as cards (charts, flowcharts, timelines, flash cards) beside the work.'
 }
 
 _gen = [0]                        # the newest drawing request wins
@@ -70,7 +70,12 @@ Cards (kind and fields):
 - model: title, parts [{{shape: box|sphere|cylinder|cone|torus, at [x,y,z], size [x,y,z], rot [x,y,z] in -1..1, tone, label, motion {{do: spin|orbit|slide|pulse, axis, around, to, secs}}}}]  (a physical thing, up to 40 parts)
 - quiz: title, questions [{{text, options (2-4), answer (an option word for word), explain}}]
 - geometry: title, vertices [{{id, x, y}}] (y up), lines [{{from, to, label, dash}}], angles [{{at, from, to, label}}], circles [{{at, r, label}}]
-Optional on any card: card_size small|normal|large. Keep text short and real (no placeholders). Use the user's data exactly."""
+Optional on any card: card_size small|normal|large. Keep text short and real (no placeholders). Use the user's data exactly.
+FLASH CARDS / study / revise / memorise: make a quiz card titled "Flash cards — <topic>" with 6 to 15 questions; each
+question is one fact, 3-4 options, the answer word for word, and "explain" is the back of the card (one or two lines
+that teach it). Put a short summary card before it when the topic is new to them.
+DETAIL: unless asked to be quick, make every card full and specific — real names, numbers, steps and examples; prefer
+2-4 cards that build on each other over one thin card."""
 
 
 def _clean(spec: dict) -> dict | None:

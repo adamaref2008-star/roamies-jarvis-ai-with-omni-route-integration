@@ -328,6 +328,10 @@ def _loop(goal: str, mode: str, minutes: int, player) -> None:
     history: list[str] = []
     logf = _logfile()
     ending = "stopped"
+    try:
+        player.pilot_visual(True)          # the AI's cursor: blue (JARVIS) / red (Ultron) with an aura
+    except Exception:
+        pass
     summary = ""
     prev_digest, still, fails, denials = None, 0, 0, 0
     last_pos = None
@@ -429,6 +433,10 @@ def _loop(goal: str, mode: str, minutes: int, player) -> None:
     finally:
         with _lock:
             _state["running"] = False
+        try:
+            player.pilot_visual(False)
+        except Exception:
+            pass
         mins = max(1, round((time.monotonic() - started) / 60))
         _log(player, f"Autopilot finished ({ending}) after {_state['step']} steps / {mins} min. Log: {logf}")
         tail = {"done": "It completed the goal.", "gave_up": "It could not finish the goal.",

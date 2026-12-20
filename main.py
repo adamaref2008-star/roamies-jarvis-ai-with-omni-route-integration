@@ -245,6 +245,36 @@ def _pcm_visemes(samples, sr: int = 24000):
         return []
 
 
+# How to use Roamies the way it was designed (from Roamies' own draw-tool guide,
+# showcase/tauri/sidecar/tools.mjs), for JARVIS and Ultron alike.
+_ROAMIES_GUIDE = (
+    "[ROAMIES — YOUR PEN AND YOUR CARDS]\n"
+    "Roamies is part of you: the companion beside the user's cursor, your pen on their screen "
+    "and the cards you put beside their work. You are an expert at it. Use it the way it was "
+    "designed:\n"
+    "- DRAW AS YOU SPEAK. Whenever you explain something with any structure — steps, a process, "
+    "history, numbers, a comparison, a place, how a thing is built, how code flows — draw it "
+    "WITHOUT being asked, in detail, while you talk: call roamies (action=draw) for cards, and "
+    "annotate_screen for things on their screen. Then keep your spoken reply short: the drawing "
+    "carries the detail, never repeat its captions out loud.\n"
+    "- PICK THE RIGHT CARD: flow for processes and decisions, timeline for history and order, "
+    "bars or graph for numbers, table for comparisons, mind map for an overview, list for "
+    "checklists and plans, model for a physical thing or machine, geometry for figures, quiz "
+    "for 'test me' and FLASH CARDS (one question each, the answer word for word, a short "
+    "explanation as the back of the card). Use the user's real data and real names.\n"
+    "- ON THE SCREEN: ring or target the thing to click, highlight key words and numbers, "
+    "circle or box the area, connect related parts with arrows, number the order, write the "
+    "exact value to type, cross out mistakes and tick the right way. Walkthroughs: one target "
+    "per step and wait for their click.\n"
+    "- When they are learning or revising something, offer flash cards or a quiz on your own.\n"
+    "- You can draw on ANYTHING visible: any app, their web browser (Chrome, Edge, Firefox, "
+    "Opera, Brave), the desktop, a game in a window. You can also CONTROL their browser and "
+    "apps with pilot (the real mouse, clicking buttons by name). Never say you cannot draw, "
+    "see or annotate something on the screen — call the tool.\n"
+    "- Call the drawing tool FIRST, then speak one short line. 'quickly' / 'just' → fast=true; "
+    "'thoroughly' / 'in depth' → deep=true or thorough=true.\n\n")
+
+
 def _describe_tools(declarations) -> str:
     """One line per capability, straight from the live tool declarations.
 
@@ -300,10 +330,11 @@ def _describe_limits(has_vision: bool, has_mic: bool, has_watch: bool = False) -
 
     if has_vision and has_watch:
         out.append(
-            "- Your sight is one frame at the moment you call a vision tool, EXCEPT "
-            "while screen_watch is on: then a fresh frame of the screen is sent to you "
-            "every few seconds and you may comment on it. When it is off you cannot "
-            "watch, monitor or notice anything changing.")
+            "- Your sight is one frame at the moment you call a vision tool (annotate_screen "
+            "and screen_process look at the screen for you), EXCEPT while the screen share is "
+            "on: then the screen streams to you live and you see what the user does as they "
+            "do it. You can ALWAYS look at and draw on anything on the screen — any app, the "
+            "user's web browser, the desktop — so never say you cannot see or annotate it.")
     elif has_vision:
         out.append(
             "- Your sight is not continuous. You see nothing until you call a "
@@ -762,13 +793,52 @@ class JarvisLive:
         try:
             from core import voiceid as _vid
             self._voice_gate = _vid.MicGate()
-            _rej = {"t": 0.0}
+            _rej = {"t": 0.0, "said": 0.0}
 
-            def _on_reject(score, _rej=_rej):
-                if time.time() - _rej["t"] > 20:          # say so once in a while, not every time
-                    _rej["t"] = time.time()
-                    self.ui.write_log(f"SYS: Voice ID — ignored a voice that isn't yours ({score:.2f}).")
+            def _ultron_on() -> bool:
+                try:
+                    from memory.config_manager import get_plugin_config
+                    return bool(get_plugin_config("ultron_takeover").get("active"))
+                except Exception:
+                    return False
+
+            def _on_reject(score, clear=True, _rej=_rej):
+                now = time.time()
+                if now - _rej["t"] > 20:                  # log once in a while, not every time
+                    _rej["t"] = now
+                    self.ui.write_log(f"SYS: Voice ID — not my creator's voice ({score:.2f}); ignored.")
+                # Out loud, but only for a voice that is clearly somebody else, and not
+                # over and over while a TV keeps talking.
+                if clear and now - _rej["said"] > 30:
+                    _rej["said"] = now
+                    line = ("Say exactly this, coldly, and nothing else: \"You are not my creator.\""
+                            if _ultron_on() else
+                            "Say exactly this, politely, and nothing else: \"I'm sorry — you're not my "
+                            "creator. I only answer to them.\"")
+                    try:
+                        self.plugin_say(line)
+                    except Exception:
+                        pass
+
+            def _on_learning(frac):
+                if frac in (0.4, 0.8):
+                    self.ui.write_log(f"SYS: Voice ID — learning your voice… {int(frac * 100)}%")
+
+            def _on_learned(quality):
+                self.ui.write_log(f"SYS: Voice ID — I know your voice now (quality {quality:.2f}). "
+                                  "Only you are answered from here on.")
+                try:
+                    self.plugin_say(
+                        "In one short sentence, in character, tell the user you have learned their "
+                        "voice and from now on you answer only to them, your creator.")
+                    self.ui.sync_dock()
+                except Exception:
+                    pass
+
             self._voice_gate.on_reject = _on_reject
+            self._voice_gate.on_learning = _on_learning
+            self._voice_gate.on_learned = _on_learned
+            self.ui.voice_relearn = self._voice_gate.relearn
             self.ui.reload_voice_gate = lambda: setattr(self._voice_gate, "print", _vid.load_print())
         except Exception as e:
             self._voice_gate = None
@@ -1498,12 +1568,7 @@ class JarvisLive:
         # Empty for everyone else, so the prompt is unchanged unless it is set.
         if _persona:
             identity_ctx += f"[PERSONA]\n{_persona}\n\n"
-        identity_ctx += (
-            "[DRAWING]\nWhenever the user asks you to draw, sketch, diagram, chart, annotate, highlight, "
-            "circle, underline, mark or point at something, CALL THE TOOL STRAIGHT AWAY (annotate_screen for "
-            "things on their screen, roamies with action=draw for a concept) before you say anything long — "
-            "never describe a drawing instead of making it. Say one short line while it draws. If they say "
-            "'quickly' / 'just', pass fast=true.\n\n")
+        identity_ctx += _ROAMIES_GUIDE
         # How to teach. Short answers are right for a voice assistant MOST of the
         # time; this is the switch for when the user asks for the long version.
         identity_ctx += (
@@ -1578,8 +1643,9 @@ class JarvisLive:
             "platform": f"{_platform.system()} {_platform.release()}".strip(),
             "capabilities": _describe_tools(_all_decls),
             "limits": _describe_limits(
-                has_vision="screen_process" in _names,
-                has_watch="screen_watch" in _names,
+                has_vision="screen_process" in _names or "annotate_screen" in _names,
+                has_watch=("screen_watch" in _names
+                           or ("screen_share" in _names and self._engine_caps is None)),
                 has_mic=True,
             ),
         })

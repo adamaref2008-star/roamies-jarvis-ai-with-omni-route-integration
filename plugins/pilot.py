@@ -41,7 +41,8 @@ except Exception:                       # loaded by path: import the helper by p
 PLUGIN = {
     "name": "pilot",
     "description": (
-        "PILOT MODE: the AI drives the user's PC with the real mouse and keyboard, "
+        "PILOT MODE: the AI drives the user's PC — any app AND their own web browser "
+        "(Chrome, Edge, Firefox…: open sites, search, click links, fill forms) — with the real mouse and keyboard, "
         "clicking buttons by their on-screen names, to finish a goal in desktop "
         "apps or the browser (e.g. 'pilot mode, add 12 and 30 in the calculator', "
         "'pilot mode, open YouTube and play lo-fi', 'find flights from A to B "
@@ -59,6 +60,8 @@ PLUGIN = {
         "required": [],
     },
     "behavior": "NON_BLOCKING",
+    "tier": "core",
+    "brief": "Pilot mode: drive the user's PC and browser with the real mouse by clicking named buttons."
 }
 
 MAX_STEPS = 40
@@ -239,6 +242,10 @@ def _loop(goal: str, app: str, player) -> None:
     _state["stop"].clear()
     threading.Thread(target=_watch_escape, daemon=True, name="pilot-esc").start()
     try:
+        player.pilot_visual(True)          # the AI's cursor: blue (JARVIS) / red (Ultron) with an aura
+    except Exception:
+        pass
+    try:
         _log(player, f"SYS: Pilot engaged — {goal[:120]}  (Esc ×2 or move the mouse to stop)")
         try:
             player.show_content("PILOT MODE", f"Goal: {goal}\n\nEsc twice or move the mouse to stop.")
@@ -250,6 +257,16 @@ def _loop(goal: str, app: str, player) -> None:
             history.append(f"open {app}: {out}")
             time.sleep(1.8)
             hwnd = uia.find_hwnd(app)
+        if not hwnd:
+            # start in the user's own app or browser, never in the assistant's window
+            try:
+                from core import frontwin
+                if frontwin.ours_in_front():
+                    other = frontwin.frontmost_other()
+                    if other and frontwin.bring_forward(other):
+                        hwnd = other
+            except Exception:
+                pass
         hwnd = hwnd or uia.find_hwnd("")
         uia.last_cursor = uia.cursor_pos()
         finished = ""
@@ -290,6 +307,10 @@ def _loop(goal: str, app: str, player) -> None:
     finally:
         _state["running"] = False
         uia.last_cursor = None
+        try:
+            player.pilot_visual(False)
+        except Exception:
+            pass
 
 
 def run(parameters: dict, player=None, session_memory=None) -> str:

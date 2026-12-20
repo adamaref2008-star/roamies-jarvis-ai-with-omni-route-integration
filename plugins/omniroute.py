@@ -39,6 +39,8 @@ PLUGIN = {
         },
         "required": [],
     },
+    "tier": "core",
+    "brief": 'OmniRoute gateway: connect, check connection, choose combos.'
 }
 
 

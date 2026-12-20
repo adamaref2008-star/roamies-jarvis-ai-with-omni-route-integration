@@ -24,6 +24,8 @@ PLUGIN = {
         "properties": {"action": {"type": "STRING", "description": "show (default) | hide"}},
         "required": [],
     },
+    "tier": "extra",
+    "brief": 'Show or hide the Roamies companion.'
 }
 
 

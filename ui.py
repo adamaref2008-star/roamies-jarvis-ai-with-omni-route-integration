@@ -366,6 +366,14 @@ class JarvisUI:
         """Thread-safe: feed the read-along the microphone's level (0..1 RMS)."""
         self._win._karaoke_lvl_sig.emit(float(rms))
 
+    def pilot_visual(self, on: bool) -> None:
+        """Thread-safe: show (or end) the AI's coloured cursor and its aura."""
+        self._win._pilot_sig.emit(bool(on))
+
+    def minimise_main(self) -> None:
+        """Thread-safe: minimise the main window so the user's own window is in front."""
+        self._win._minimise_sig.emit()
+
     def roamies_active(self) -> bool:
         """True while the built-in Roamies companion is on screen."""
         try:

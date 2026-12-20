@@ -269,7 +269,14 @@ _gone: set[str] = set()
 _cool_lock = threading.Lock()
 
 
+_PROVIDER_MAX_REST = 60.0     # a provider (OmniRoute, a local model) is never set aside for long
+
+
 def _cool(model: str, seconds: float = _COOLDOWN_SECONDS) -> None:
+    if str(model).startswith(PROVIDER_PREFIX):
+        # A provider is the user's own setup: it may be started, fixed or reconfigured at
+        # any moment, so one failure must not take it off the ladder for half an hour.
+        seconds = min(seconds, _PROVIDER_MAX_REST)
     with _cool_lock:
         _cooldown[model] = time.monotonic() + seconds
         if seconds >= _GONE_SECONDS:
@@ -634,7 +641,15 @@ def _provider_settings() -> tuple[str, bool]:
         pid, first = "", False
 
     with _prov_lock:
+        changed = _prov_cache[0] != -1.0
         _prov_cache = (mtime, pid, first)
+    if changed:
+        # The settings changed (OmniRoute connected, a combo picked, a key fixed):
+        # give every provider rung a fresh chance at once.
+        with _cool_lock:
+            for k in [k for k in _cooldown if str(k).startswith(PROVIDER_PREFIX)]:
+                _cooldown.pop(k, None)
+                _gone.discard(k)
     return pid, first
 
 
@@ -688,6 +703,34 @@ def _to_openai_messages(contents, config) -> tuple[list[dict], Optional[float]]:
     return messages, temperature
 
 
+_reach_cache: dict[str, tuple[float, bool]] = {}
+
+
+def _reachable(base_url: str) -> bool:
+    """Is anything listening at this provider's address? A sub-second TCP check,
+    remembered for 10 s. Hosted APIs (https) are assumed up."""
+    from urllib.parse import urlparse
+    u = urlparse(base_url if "://" in base_url else "http://" + base_url)
+    if u.scheme == "https" or not u.hostname:
+        return True
+    host = "127.0.0.1" if u.hostname == "localhost" else u.hostname
+    port = u.port or 80
+    key = f"{host}:{port}"
+    now = time.monotonic()
+    hit = _reach_cache.get(key)
+    if hit and now - hit[0] < 10.0:
+        return hit[1]
+    import socket
+    ok = False
+    try:
+        with socket.create_connection((host, port), timeout=0.8):
+            ok = True
+    except OSError:
+        ok = False
+    _reach_cache[key] = (now, ok)
+    return ok
+
+
 def _provider_call(model: str, contents, config, timeout_ms: int,
                    job: str = ""):
     """One generation through a configured provider. Raises like every other
@@ -700,6 +743,10 @@ def _provider_call(model: str, contents, config, timeout_ms: int,
 
     pid = model[len(PROVIDER_PREFIX):]
     cfg = get_provider_config(pid)
+    if not _reachable(cfg.get("base_url") or ""):
+        # Not running (OmniRoute not started, Ollama closed): skip it at once and let
+        # Gemini answer, instead of waiting out a long timeout first.
+        raise RuntimeError(f"{pid} is not running at {cfg.get('base_url')} — skipped, Gemini answers")
     if job and pid.endswith("@omniroute"):
         try:
             from core import omniroute
@@ -827,14 +874,15 @@ def call(contents, tier: str = FAST, config=None,
             elif is_quota_error(msg):
                 _cool(model)
                 print(f"[Gemini] {model}: out of quota — skipping it for "
-                      f"{_COOLDOWN_SECONDS // 60} minutes")
+                      + ("a minute" if model.startswith(PROVIDER_PREFIX) else f"{_COOLDOWN_SECONDS // 60} minutes"))
             elif is_gone_error(msg):
                 _cool(model, _GONE_SECONDS)
-                print(f"[Gemini] {model}: unavailable to this key — set aside")
+                print(f"[Gemini] {model}: unavailable — set aside"
+                      + (" for a minute" if model.startswith(PROVIDER_PREFIX) else ""))
             elif is_unavailable_error(msg):
                 _cool(model, _UNAVAILABLE_SECONDS)
                 print(f"[Gemini] {model}: not answering — resting it for "
-                      f"{_UNAVAILABLE_SECONDS // 60} minutes")
+                      + ("a minute" if model.startswith(PROVIDER_PREFIX) else f"{_UNAVAILABLE_SECONDS // 60} minutes"))
             else:
                 print(f"[Gemini] {model}: {type(e).__name__}: {msg[:140]}")
     return None
