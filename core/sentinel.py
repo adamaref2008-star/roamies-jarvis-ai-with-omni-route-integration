@@ -262,8 +262,8 @@ def _signals(now: float) -> None:
             _offer(f"quiz:{doc}", 25 * 60,
                    f"The owner has been reading '{doc}' ({topic}) for {int(s['doc_active'] // 60)} active "
                    "minutes and hasn't tested themselves. Offer to quiz them on it. If they accept, call "
-                   f"roamies with a flash-card or quiz request on '{topic}', then call sentinel with "
-                   "action='quizzed'.")
+                   f"recall with action='quiz', topic='{topic}' and lecture='{doc}' (it makes cards from "
+                   "the lecture if there are none), and run the quiz.")
     # stuck on a part
     hits = [t for t in _returns.get(doc, []) if now - t < STUCK_WINDOW]
     if kind == "study" and len(hits) >= STUCK_RETURNS:
@@ -315,8 +315,8 @@ def _tick(title: str, exe: str, idle: float, now: float) -> None:
                 _offer(f"revise:{s['topic']}", 20 * 3600,
                        f"The owner just opened '{doc}' — {s['topic']}, which they last studied {days} days "
                        "ago. Offer a quick recall quiz before they reread it (testing first strengthens "
-                       f"memory). If they accept, call roamies with a short quiz on '{s['topic']}', then "
-                       "sentinel action='quizzed'.")
+                       f"memory). If they accept, call recall with action='quiz' and "
+                       f"topic='{s['topic']}'.")
             rec["sessions"] = rec.get("sessions", 0) + (1 if now - rec.get("last", 0) > 3600 else 0)
             if doc not in rec["docs"]:
                 rec["docs"] = (rec["docs"] + [doc])[-12:]

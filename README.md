@@ -14,6 +14,29 @@ JARVIS with Roamies, OpenUltron's Pilot, OmniRoute combos and a full Ultron mode
 | **3D** | Hold something up to the webcam: it scans 3 angles, works out the parts and writes a Three.js model, live in the Studio, with an **Export .GLB** button | "make a 3D model of what I'm holding" |
 | **F8 / buddy** | The **Roamie buddy** (the Roamies idea, built in): a small orb follows your cursor in every app and shows replies in a bubble. **Ctrl+Shift+Space** opens a box beside the cursor to type a question | "show my buddy" |
 
+### The study assistant: Professor, Recall and Examiner
+First, tell Ultron where your lectures are: *"Ultron, read my lectures in Documents\Uni\Year 2"*. He reads every PDF, PowerPoint (with speaker notes) and Word file there and keeps them searchable on your PC (`memory/study/`). Scanned PDFs with no text can't be read. Everything below teaches and tests **from your own lectures**, citing the page.
+
+**Professor: a tutor, not an answer machine**
+- *"Teach me stratified epithelium from lecture 4"*: by default it's **Socratic**. He asks what you know, leads you step by step with questions, waits for your answers, and gives hints before answers. Say *"just explain it"* for a straight explanation, or *"give me an oral exam"* for a viva.
+- *"I don't get it"*: the same idea again, one level simpler, with an everyday analogy.
+- **Teach-Back:** *"Let me explain epithelium to you"*. You explain it in your own words; he checks it against the lecture, praises what's right, corrects any misconception, then asks **one guiding question** that leads you to what you missed rather than telling you. The gaps become flashcards.
+- He remembers what you've got wrong before and checks you on it.
+
+**Recall: what you've actually learned**
+- *"Make flash cards from this lecture"* (the one on screen) or *"…from lecture 5 on cartilage"*: one fact per card, each linked to its page.
+- *"Quiz me"*: a spoken review. He asks, you answer out loud, and he marks it fairly (different wording is fine) and tells you the right answer. Cards come back on a spaced-repetition schedule: tomorrow, in 3 days, a week, and so on.
+- *"What do I need to revise?"*: the mastery table. **Mastered**, **Needs revision**, **Weak**, **Learning**, or **Read, not tested** (Sentinel saw you read it). Status comes from your answers; opening a PDF never counts as knowing it.
+
+**Examiner: mock exams**
+- *"Give me a 20-question mock exam on lectures 4 to 6"*: MCQs (five options), short answers and clinical cases, written from your lectures. Answer by letter or in words.
+- **Practice mode** marks each answer straight away, with the explanation.
+- **Exam Pressure Mode** (*"…under exam conditions, 30 minutes"*): timed, a Focus session runs, Sentinel goes quiet, and nothing is marked until the end.
+- **The report:** score by topic, every wrong answer with the right one and why, and topics where you lost marks more than once flagged as recurring. It's shown and saved in `memory/study/exams/`. Every mistake becomes a Recall card.
+- *"Exam me on my weak areas"*: a new exam aimed at exactly what you got wrong.
+
+Sentinel's "you've been reading for 20 minutes" offer now starts a Recall quiz on that lecture, making the cards first if there are none.
+
 ### Sentinel: it knows what you're doing
 Sentinel watches the **title of the active window, which app it is, and how long since you last touched the keyboard or mouse**. That's all: no screenshots, no keystrokes, and nothing leaves your PC. A model only sees a document's *title*, once, to name its subject and topic (e.g. "Histology — Epithelial tissue"). JARVIS and Ultron always know what you're on, so *"what am I studying?"* just works. Windows only.
 
