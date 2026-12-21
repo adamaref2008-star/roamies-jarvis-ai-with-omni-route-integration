@@ -57,6 +57,33 @@ _COPY_SKIP = {"memory", "config", ".lab", ".git", "__pycache__", "models", "repo
 _lock = threading.RLock()
 _job: dict = {}
 _player = None
+PREFS = updater.EVO / "preferences.json"
+MODES = ("ask", "autopilot", "full")
+
+
+def mode() -> str:
+    """ask: proposals wait for CONFIRM · autopilot: the owner's own requests install
+    themselves once every check passes (not high-risk ones) · full: autopilot, and it
+    may also start fixing recurring problems Phoenix records. Protected files and the
+    launcher's crash rollback apply in every mode."""
+    try:
+        from memory.config_manager import load_api_keys
+        m = str(load_api_keys().get("evolution_mode") or "ask").lower()
+    except Exception:
+        m = "ask"
+    return m if m in MODES else "ask"
+
+
+def preferences() -> list[str]:
+    try:
+        return json.loads(PREFS.read_text(encoding="utf-8"))
+    except Exception:
+        return []
+
+
+def set_preferences(items: list[str]) -> None:
+    PREFS.parent.mkdir(parents=True, exist_ok=True)
+    PREFS.write_text(json.dumps([str(x)[:300] for x in items][-30:], indent=1), encoding="utf-8")
 
 
 def protected(rel: str) -> bool:
@@ -158,6 +185,9 @@ _PROMPT = """You are THE ENGINEER: you improve the source code of the AI assista
 touches the running app until the owner approves your finished proposal.
 
 GOAL (from the owner): {goal}
+
+THE OWNER'S STANDING PREFERENCES for how Ultron should look and behave (respect them in every change):
+{prefs}
 
 RECENT PROBLEMS THE APP RECORDED (may be relevant):
 {issues}
@@ -284,7 +314,8 @@ def _run(goal: str, jid: str) -> None:
         for rnd in range(1, MAX_ROUNDS + 1):
             if _job.get("cancel") or time.time() - t0 > MAX_MINUTES * 60:
                 break
-            prompt = _PROMPT.format(goal=goal, issues=issues or "(none)", protected=", ".join(PROTECTED),
+            prompt = _PROMPT.format(goal=goal, prefs="\n".join(f"- {x}" for x in preferences()) or "(none yet)",
+                                    issues=issues or "(none)", protected=", ".join(PROTECTED),
                                     round=rnd, max_rounds=MAX_ROUNDS, notes="\n".join(_job["notes"][-12:]) or "(none)",
                                     results="\n\n".join(results[-6:]) or "(none yet)")
             d = gemini.as_json(prompt, tier=gemini.SMART, timeout_ms=120_000)
@@ -361,6 +392,16 @@ def _finish(jid: str, lab: Path | None, d: dict | None, why: str = "") -> None:
         except Exception:
             pass
     _log(f"SYS: The Engineer finished — {prop['title']} ({len(changed)} files, all checks passed)")
+    if mode() in ("autopilot", "full") and prop["risk"] != "high":
+        _say(f"[ENGINEER] '{prop['title']}' passed every check, and evolution is on {mode()}, so I'm installing it "
+             "now and restarting. Tell the owner in one sentence; the launcher undoes it if it fails to start.")
+        try:
+            from core import hive_notify
+            hive_notify.send("Ultron upgraded himself", f"{prop['title']} — installed after passing every check.")
+        except Exception:
+            pass
+        threading.Timer(6.0, _install, args=(jid, _player)).start()
+        return
     _say(f"[ENGINEER] The improvement is ready: {prop['title']} ({len(changed)} files, risk {prop['risk']}), "
          "and every check passed in the lab. Summarise it for the owner in two sentences and ask if they "
          f"want it installed. If yes, call evolution with action='apply' and proposal='{jid}'.")
@@ -418,23 +459,32 @@ def apply(pid: str, player) -> str:
     from core import confirm
 
     def do_it() -> str:
-        files = {rel: pdir / "files" / rel for rel in prop["files"]}
-        res = updater.install_files(files, [], "engineer", prop["title"])
-        errs = updater.compile_tree(ROOT)
-        if errs:
-            updater.rollback("it didn't compile in place")
-            prop["status"] = "rolled back"
-            (pdir / "proposal.json").write_text(json.dumps(prop, indent=1), encoding="utf-8")
-            return "It didn't compile once installed, so I undid it."
-        prop["status"] = "installed"
-        (pdir / "proposal.json").write_text(json.dumps(prop, indent=1), encoding="utf-8")
-        from core import evolution
-        evolution.request_restart(player)
-        return (f"Installed {res['installed']} files. Restarting to load it; if it fails to start, "
-                "the launcher puts the old version back.")
+        return _install(pid, player)
     global _player
     _player = player
     return confirm.request("engineer_apply", f"Install: {prop['title']}",
                            f"{len(prop['files'])} files · risk {prop['risk']} · all checks passed in the lab",
                            run=do_it,
                            report=lambda r: _say(f"[ENGINEER] Tell the owner in one sentence: {r}"))
+
+
+def _install(pid: str, player) -> str:
+    """Install a checked proposal (after CONFIRM, or by itself in autopilot/full mode)."""
+    pdir = PROPOSALS / pid
+    prop = json.loads((pdir / "proposal.json").read_text(encoding="utf-8"))
+    if [r for r in prop["files"] if protected(r)]:
+        return "Refused: it touches protected files."
+    files = {rel: pdir / "files" / rel for rel in prop["files"]}
+    res = updater.install_files(files, [], "engineer", prop["title"])
+    errs = updater.compile_tree(ROOT)
+    if errs:
+        updater.rollback("it didn't compile in place")
+        prop["status"] = "rolled back"
+        (pdir / "proposal.json").write_text(json.dumps(prop, indent=1), encoding="utf-8")
+        return "It didn't compile once installed, so I undid it."
+    prop["status"] = "installed"
+    (pdir / "proposal.json").write_text(json.dumps(prop, indent=1), encoding="utf-8")
+    from core import evolution
+    evolution.request_restart(player)
+    return (f"Installed {res['installed']} files. Restarting to load it; if it fails to start, "
+            "the launcher puts the old version back.")

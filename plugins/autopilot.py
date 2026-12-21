@@ -327,6 +327,7 @@ def _loop(goal: str, mode: str, minutes: int, player) -> None:
     deadline = started + minutes * 60
     history: list[str] = []
     logf = _logfile()
+    _state["log"] = str(logf)          # Game Pilot reads it afterwards to learn from the session
     ending = "stopped"
     try:
         player.pilot_visual(True)          # the AI's cursor: blue (JARVIS) / red (Ultron) with an aura

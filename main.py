@@ -1413,7 +1413,9 @@ class JarvisLive:
         manual = self._dashboard.get_manual_url()
         # The bind error travels with the URL because the UI has no reference to
         # this object — it only ever sees what this callback returns.
-        return (url, key, f"{url}/auto-login?key={key}", manual,
+        # The QR opens the Ultron Hive phone app and pairs it in one scan
+        # (dashboard/hive.py); the 8-letter key still works by hand.
+        return (url, key, f"{url}/hive?pin={key}", manual,
                 getattr(self._dashboard, "_bind_error", "") or "")
 
     def _on_text_command(self, text: str):

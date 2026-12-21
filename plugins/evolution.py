@@ -17,14 +17,17 @@ PLUGIN = {
         "or improvement). THE ENGINEER — improving his own code in an isolated lab, tested, installed "
         "only after the owner confirms: 'improve' (goal: what to get better at or fix), "
         "'engineer_status', 'cancel', 'proposals', 'apply' (proposal id — shows a CONFIRM button), "
-        "'discard' (proposal id). SELF-KNOWLEDGE: 'limitations' (what works, what's missing or broken, "
+        "'discard' (proposal id), 'mode' (value ask|autopilot|full: how independently changes install), "
+        "'preference' (value: a standing wish for how he should look/behave, used in every change). LIVE "
+        "INTEGRATION: 'integrate' (value: path to a .zip/.7z/.rar or folder of new feature files, e.g. one "
+        "Claude made) — unpacks, places, scans, tests in a lab, then installs with backup. SELF-KNOWLEDGE: 'limitations' (what works, what's missing or broken, "
         "and why — use for 'what can't you do?', 'what's wrong with you?', 'run a diagnostic')."
     ),
     "parameters": {"type": "OBJECT", "properties": {
         "action": {"type": "STRING"},
         "goal": {"type": "STRING", "description": "For improve."},
         "proposal": {"type": "STRING", "description": "For apply/discard."},
-        "value": {"type": "STRING", "description": "For channel: auto | ask | off."}},
+        "value": {"type": "STRING", "description": "For channel: auto|ask|off. For mode: ask|autopilot|full. For preference: the wish. For integrate: the file or folder path."}},
         "required": []},
     "behavior": "NON_BLOCKING",
     "tier": "core",
@@ -162,6 +165,44 @@ def run(parameters: dict, player=None, session_memory=None) -> str:
                              for x in ps)
         if a == "apply":
             return engineer.apply(str(p.get("proposal") or ""), player)
+        if a in ("mode", "evolution_mode"):
+            v = str(p.get("value") or "").lower()
+            if v not in engineer.MODES:
+                return f"Evolution mode is '{engineer.mode()}'. Options: ask, autopilot, full."
+            from memory.config_manager import update_config
+            update_config(evolution_mode=v)
+            return {"ask": "I'll propose every change and wait for your CONFIRM.",
+                    "autopilot": "Changes you ask for will install themselves once every check passes (not high-risk ones).",
+                    "full": "Autopilot, and I'll also start fixing components that keep failing. Protected systems stay off-limits."}[v]
+        if a in ("preference", "preferences", "prefer"):
+            prefs = engineer.preferences()
+            v = str(p.get("value") or p.get("goal") or "").strip()
+            if v.lower().startswith(("forget", "remove", "clear")):
+                engineer.set_preferences([] if "all" in v.lower() or v.lower() == "clear" else
+                                         [x for x in prefs if v.split(None, 1)[-1].lower() not in x.lower()])
+                return "Done."
+            if v:
+                engineer.set_preferences(prefs + [v])
+                return f"I'll keep that in mind for every change I make to myself: {v}"
+            return "My standing preferences: " + ("; ".join(prefs) or "none yet")
+        if a in ("integrate", "install_package", "add_files"):
+            from core.evolution import integrate
+            path = str(p.get("value") or p.get("goal") or "").strip()
+            if not path:
+                return "Which file or folder? Give me its full path (e.g. from Downloads)."
+            rep = integrate.inspect(path)
+            if not rep.get("ok"):
+                return rep.get("error", "Couldn't read it.")
+            text = integrate.describe(rep)
+            if rep.get("status") != "ready":
+                return text
+            if engineer.mode() in ("autopilot", "full") and not rep["flags"] and not rep["new_packages"]:
+                return text + "\n" + integrate.install(rep["id"], player)
+            from core import confirm
+            return text + "\n" + confirm.request(
+                "integrate", f"Integrate {rep['source'].split('/')[-1].split(chr(92))[-1]}",
+                f"{len(rep['new'])} new, {len(rep['changed'])} changed files · all checks passed",
+                run=lambda: integrate.install(rep["id"], player))
         if a == "discard":
             import json
             f = engineer.PROPOSALS / str(p.get("proposal") or "") / "proposal.json"

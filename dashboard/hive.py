@@ -117,6 +117,12 @@ def status() -> dict:
     except Exception:
         out["missions"] = []
     try:
+        from core import game_pilot
+        g = game_pilot.status()
+        out["game"] = {k: g.get(k) for k in ("watching", "watch_game", "watch_state", "playing", "game", "goal", "step", "last")}
+    except Exception:
+        out["game"] = None
+    try:
         from core import navigator
         from plugins import pilot
         out["ai_driving"] = bool(navigator.running() or pilot._state.get("running"))
@@ -315,7 +321,10 @@ def install(app, server, auth, valid) -> None:
 
     @app.get("/hive/manifest.json")
     async def manifest():
-        return JSONResponse({"name": "Ultron", "short_name": "Ultron", "start_url": "/hive", "display": "standalone",
+        # No start_url on purpose: iOS then opens the home-screen app at the address the page
+        # had when it was added, which carries the pairing over (Safari and home-screen
+        # apps don't share storage).
+        return JSONResponse({"name": "Ultron", "short_name": "Ultron", "display": "standalone",
                              "background_color": "#05070b", "theme_color": "#05070b",
                              "icons": [{"src": "/hive/icon.png", "sizes": "180x180", "type": "image/png"}]})
 
@@ -477,6 +486,16 @@ def install(app, server, auth, valid) -> None:
             return JSONResponse({"ok": False, "error": "Say what to do."}, status_code=400)
         m = delegate.add(text, d.get("when") or {"type": "now"}, int(d.get("priority") or 2))
         return JSONResponse({"ok": True, "mission": delegate.describe(m)})
+
+    @app.post("/api/hive/game")
+    async def game(req: Request):
+        if not auth(req):
+            return deny()
+        d = await req.json()
+        from plugins import game_pilot
+        params = {k: d[k] for k in ("action", "goal", "game", "minutes", "on") if k in d}
+        res = await threaded(lambda: game_pilot.run(params, getattr(server, "_player", None)))
+        return JSONResponse({"ok": True, "result": str(res)[:600]})
 
     @app.post("/api/hive/notify")
     async def notify_setup(req: Request):

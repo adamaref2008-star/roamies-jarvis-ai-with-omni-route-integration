@@ -14,8 +14,39 @@ JARVIS with Roamies, OpenUltron's Pilot, OmniRoute combos and a full Ultron mode
 | **3D** | Hold something up to the webcam: it scans 3 angles, works out the parts and writes a Three.js model, live in the Studio, with an **Export .GLB** button | "make a 3D model of what I'm holding" |
 | **F8 / buddy** | The **Roamie buddy** (the Roamies idea, built in): a small orb follows your cursor in every app and shows replies in a bubble. **Ctrl+Shift+Space** opens a box beside the cursor to type a question | "show my buddy" |
 
+### Game Pilot: he learns games, coaches you, and plays them
+- **Watch:** *"watch my game"*. Every few seconds he looks at the game and says something only when it matters: a danger, an opportunity, a tip.
+- **Assist:** *"what should I do here?"*, *"how do I beat this?"*. He answers from what's on screen and what he knows about the game.
+- **Autopilot:** *"Ultron, start a survival world and build a house before the first night"*. He plays toward the goal with the keyboard and mouse, using his knowledge of that game. It runs through the Autopilot engine:
+  - it asks you to CONFIRM before starting;
+  - to stop him, slam the mouse into the top-left corner or say "stop";
+  - moving the mouse pauses him;
+  - anything that spends money, deletes saves or trades waits for your approval;
+  - sessions are capped at 2 hours.
+- **He teaches himself each game:** *"research Elden Ring"* reads guides and wikis in the background. Controls, mechanics, tips and risks are saved **with their source and confidence** (from a guide, seen on screen, or learned by playing), so guesses never pass as facts. After every play session he studies its log and saves **lessons**: what worked and what failed. Each game has its own profile (`memory/games/`), and knowledge never leaks between games.
+- **Rules:** competitive online games with anti-cheat (Valorant, CS2, Fortnite, League, Apex, Overwatch and others) are **watch and coach only**; their rules forbid bots and accounts get banned. He only uses the screen and the same keyboard and mouse you do: no memory reading or tampering.
+- **Honest limit:** each decision takes 1–4 seconds. Turn-based, strategy, survival and building, farming, puzzles and RPG exploring work; fast reflex games (shooters, racing, rhythm, fighting) don't.
+- The **Hive phone app** has a Game Pilot card: see what he's playing, start play or watching, stop. Starting play asks for approval, which can come to your phone.
+
+### Custom Evolution and Live Integration
+- **Choose how independently he upgrades himself:** *"set evolution to ask / autopilot / full"*.
+  - **Ask** (the default): every change waits for your CONFIRM.
+  - **Autopilot:** changes you ask for install themselves once every check passes (high-risk ones still wait for you). You get a phone notification when one installs.
+  - **Full:** autopilot, plus he starts fixing components that keep crashing himself (at most once a day each).
+  - In every mode, his safety, update and recovery code is protected, and the launcher undoes anything that stops him starting.
+- **Standing preferences:** *"remember: keep my interface red and black"*. Every change he makes to himself respects them.
+- **Live Integration:** give him a feature someone made for him, like a ZIP from a Claude chat: *"integrate C:\Users\me\Downloads\New-Feature.zip"* (.zip, or .7z/.rar with 7-Zip, or a folder). He:
+  - unpacks it safely and puts each file where it belongs (a whole project maps one-to-one; a single plugin goes in `plugins/`; a file named like an existing one goes where its closest match lives);
+  - **refuses** protected files and anything touching your settings or memory;
+  - flags risky code (running programs, deleting files, network calls, hidden code) and lists any new packages it needs;
+  - tests everything in a copy of the app;
+  - backs up, installs and restarts. In "ask" mode, or whenever something was flagged, it asks for your CONFIRM first.
+  - *"Undo that"* rolls it back.
+  - The tests import the new code, so only integrate files from sources you trust.
+
 ### Ultron Hive: your iPhone as a second control center
-**Set up once:** on the iPhone, open Safari at `http://<your PC's address>:8000/hive` (Ultron tells you the address: *"how do I open you on my phone?"*). Tap **Share → Add to Home Screen**, open the new **Ultron** icon, and pair it with the key from **Remote Control** on the PC. The phone stays paired, even after restarts, until you revoke it.
+**Quickest:** press **Remote Control** on the PC and scan the QR code with the iPhone camera. Safari opens Ultron already paired; tap **Share → Add to Home Screen**, and the home-screen app opens paired too.
+**Or by hand:** on the iPhone, open Safari at `http://<your PC's address>:8000/hive` (Ultron tells you the address: *"how do I open you on my phone?"*). Tap **Share → Add to Home Screen**, open the new **Ultron** icon, and pair it with the key from **Remote Control** on the PC. The phone stays paired, even after restarts, until you revoke it.
 - **Home:** what Ultron is doing, approvals waiting (**Approve / Decline** from the phone), alerts, PC load, live activity, **■ STOP EVERYTHING**, and **Lock PC**.
 - **Screen:** your PC's screen, live. Tap to click, double-tap to double-click, press and hold to right-click, type, keys, scroll, switch apps, choose a monitor. When Ultron is driving, you see his goal and last action over the screen; touching the screen **takes control** and stops his automation at once.
 - **Missions:** tell Ultron something now, or queue it for later (see Delegate).

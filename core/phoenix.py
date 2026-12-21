@@ -81,6 +81,7 @@ def _check_components(now: float) -> None:
             c["gave_up"] = True
             c["status"] = "stopped"
             issue("gave_up", name, f"failed {MAX_RESTARTS} times in {WINDOW // 60} minutes; left off")
+            _maybe_engineer(name)
             _log(f"ERR: Phoenix — {name} keeps failing, so I've left it off. Say 'what's wrong with you?' for details.")
             continue
         c["restarts"].append(now)
@@ -93,6 +94,23 @@ def _check_components(now: float) -> None:
         except Exception as e:
             c["status"] = "failing"
             issue("restart_failed", name, str(e))
+
+
+_engineer_asked: dict[str, float] = {}
+
+
+def _maybe_engineer(component: str) -> None:
+    """Evolution on 'full': ask The Engineer to fix a component that keeps failing —
+    at most once a day per component. Its fix still has to pass every check."""
+    try:
+        from core.evolution import engineer
+        if engineer.mode() != "full" or time.time() - _engineer_asked.get(component, 0) < 86400:
+            return
+        _engineer_asked[component] = time.time()
+        engineer.start(f"{component} keeps crashing and Phoenix had to leave it off. Find out why from the "
+                       f"recorded issues and the code, and fix it safely, with a test.", _player)
+    except Exception:
+        pass
 
 
 def _check_resources(now: float) -> None:

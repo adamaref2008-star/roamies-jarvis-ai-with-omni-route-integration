@@ -67,3 +67,5 @@ memory/forge/
 config/hive_devices.json
 memory/delegate/
 memory/echo/
+memory/games/
+memory/integrations/

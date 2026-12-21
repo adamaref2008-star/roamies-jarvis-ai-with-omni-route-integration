@@ -77,6 +77,10 @@
     <div class="card"><div class="sys" id="systems"></div><div class="muted" id="load" style="margin-top:8px"></div></div>
     <div class="card" id="drivingCard" style="display:none"><h3>Ultron is driving your PC</h3><div id="drivingGoal"></div><div class="muted" id="drivingLast"></div>
       <div class="row" style="margin-top:8px"><button onclick="show('screen')">Watch</button><button class="primary" onclick="stopAll()">Take over</button></div></div>
+    <div class="card"><h3>Game Pilot</h3><div id="gameState" class="muted">Idle.</div>
+      <input id="gameGoal" placeholder="e.g. build a house before night (game on screen)" style="margin-top:8px">
+      <div class="row" style="margin-top:8px"><button class="primary" onclick="game('play')">Play</button><button onclick="game('watch')">Watch &amp; coach</button><button onclick="game('stop')">Stop</button></div>
+      <p class="muted" style="margin:8px 0 0">Starting play asks for your approval (it'll appear above). Competitive online games are watch-only.</p></div>
     <div class="card"><h3>Observing</h3><div id="now" class="muted">—</div></div>
     <div class="card"><h3>Needs you / alerts</h3><div id="alerts" class="muted">Nothing.</div></div>
     <div class="card feed"><h3>Activity</h3><div id="feed"></div></div>
@@ -144,6 +148,11 @@
 <div class="toast" id="toast"></div>
 
 <script>
+// Pairing carried in the address: from the PC's QR code (?pin=) or, in the
+// home-screen app, from the address it was added with (?dev=).
+const Q = new URLSearchParams(location.search);
+const STANDALONE = navigator.standalone || matchMedia("(display-mode: standalone)").matches;
+if (Q.get("dev")) { localStorage.setItem("hive_dev", Q.get("dev")); if (STANDALONE) history.replaceState(null, "", "/hive"); }
 let token = "", dev = localStorage.getItem("hive_dev") || "", page = "home", mon = 1, frameGap = 700, lastApproval = "", lastUp = "";
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
@@ -166,7 +175,12 @@ async function pair(){
   const r = await fetch("/api/hive/pair",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({pin, name: navigator.userAgent.includes("iPhone")?"iPhone":"Phone"})});
   const d = await r.json();
   if (!d.ok) { $("pairMsg").textContent = d.error || "Couldn't pair."; return; }
-  token = d.token; dev = d.device_token; localStorage.setItem("hive_dev", dev); start();
+  token = d.token; dev = d.device_token; localStorage.setItem("hive_dev", dev);
+  if (!STANDALONE) {      // in Safari: keep the pairing in the address so "Add to Home Screen" carries it
+    history.replaceState(null, "", "/hive?dev=" + encodeURIComponent(dev));
+    toast("Paired! Now tap Share → Add to Home Screen to keep Ultron as an app.");
+  }
+  start();
 }
 function showPair(){ $("appView").style.display="none"; $("pairView").style.display="block"; }
 function show(p){
@@ -189,6 +203,9 @@ async function refresh(){
     const ap = d.approval;
     $("approvalCard").style.display = ap ? "block" : "none";
     if (ap) { $("apTitle").textContent = ap.title; $("apDetail").textContent = ap.detail || ""; lastApproval = ap.title; }
+    const g = d.game;
+    $("gameState").textContent = !g ? "Unavailable." : g.playing ? `Playing ${g.game}: ${g.goal} — step ${g.step}. ${g.last||""}`
+      : g.watching ? `Watching ${g.watch_game}: ${g.watch_state||"…"}` : "Idle.";
     $("drivingCard").style.display = d.ai_driving ? "block" : "none";
     $("drivingGoal").textContent = d.ai_goal || ""; $("drivingLast").textContent = d.ai_last ? "Last: "+d.ai_last : "";
     const f = $("follow"); f.style.display = d.ai_driving ? "block" : "none";
@@ -218,6 +235,12 @@ function typeIt(){ const t=$("typeText").value; if(!t) return; input({action:"ty
 function key(k){ input({action:"key",key:k}); }
 function scrollIt(dy){ input({action:"scroll",dy}); }
 
+async function game(action){
+  const body = {action}; if (action==="play") { body.goal = $("gameGoal").value.trim(); if(!body.goal){ toast("Say what to do in the game."); return; } }
+  if (action==="watch") body.on = true;
+  const d=await api("/api/hive/game",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)});
+  toast((d.result||"").slice(0,180)); refresh();
+}
 async function stopAll(){ const d=await api("/api/hive/stop",{method:"POST"}); toast(d.result||"Stopped."); refresh(); }
 async function lockPc(){ if(!confirm("Lock your PC?")) return; const d=await api("/api/hive/lock",{method:"POST"}); toast(d.result); }
 async function approve(yes){
@@ -274,7 +297,10 @@ async function outbox(){
 }
 
 async function start(){
-  if (!token && !(await resume())) { showPair(); return; }
+  if (!token && !(await resume())) {
+    if (Q.get("pin")) { $("pin").value = Q.get("pin"); showPair(); return pair(); }   // one scan of the PC's QR code
+    showPair(); return;
+  }
   $("pairView").style.display="none"; $("appView").style.display="block";
   refresh(); setInterval(refresh, 4000);
   document.addEventListener("visibilitychange", ()=>{ if(!document.hidden){ refresh(); frame(); } });
