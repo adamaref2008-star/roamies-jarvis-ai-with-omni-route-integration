@@ -862,6 +862,14 @@ class JarvisLive:
         except Exception as e:
             print(f"[Tasks] background tasks unavailable: {e}")
 
+        # Navigator (core/navigator.py): if a goal was cut off by a restart,
+        # offer to finish it. It never resumes on its own.
+        try:
+            from core import navigator as _navigator
+            threading.Timer(12.0, _navigator.on_startup, args=(self.ui,)).start()
+        except Exception as e:
+            print(f"[Navigator] resume check unavailable: {e}")
+
         # Routines (core/routines): the opening briefing, the check-in, the news
         # watch and every scheduled thing the user sets up. If they cannot load,
         # _routines stays None and the fixed schedules they replaced run instead.

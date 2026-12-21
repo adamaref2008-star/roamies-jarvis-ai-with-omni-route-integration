@@ -2941,7 +2941,9 @@ class MainWindow(QMainWindow):
         self._toggle_ultron()
 
     def _shell_menu(self, key: str) -> None:
-        if key == "pilot":
+        if key == "navigator":
+            self._ask_navigator()
+        elif key == "pilot":
             self._ask_pilot()
         elif key == "explain":
             self._pick_region()
@@ -3392,6 +3394,15 @@ class MainWindow(QMainWindow):
                                         "(Esc twice or move the mouse to stop me.)")
         if ok and goal.strip():
             self._run_tool_async("pilot", {"goal": goal.strip()}, speak=True)
+
+    def _ask_navigator(self) -> None:
+        from PyQt6.QtWidgets import QInputDialog
+        goal, ok = QInputDialog.getText(self, "Navigator",
+                                        "What should I get done on your PC?\n"
+                                        "(I plan it and work through it. Esc twice stops me;\n"
+                                        "moving the mouse pauses me.)")
+        if ok and goal.strip():
+            self._run_tool_async("navigator", {"goal": goal.strip()}, speak=True)
 
     def _ask_camera_model(self) -> None:
         from PyQt6.QtWidgets import QInputDialog
