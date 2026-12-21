@@ -668,6 +668,22 @@ def _provider_rungs(tier: str) -> tuple[str, ...]:
     return (PROVIDER_PREFIX + pid,) if pid else ()
 
 
+def _local_rung(tier: str) -> tuple[str, ...]:
+    """Ultron's local core (core/local_core.py), when it is on: the answer of
+    last resort, always at the END of the ladder, so with no internet or no
+    cloud model left a one-shot job is still answered on this PC. It never
+    displaces the configured side-call provider."""
+    if tier == SEARCH:
+        return ()
+    try:
+        from core import local_core
+        if local_core.enabled():
+            return (PROVIDER_PREFIX + local_core.PID,)
+    except Exception:
+        pass
+    return ()
+
+
 def _provider_first() -> bool:
     return _provider_settings()[1]
 
@@ -803,6 +819,10 @@ def call(contents, tier: str = FAST, config=None,
     if rungs:
         ladder = (rungs + tuple(ladder)) if _provider_first() \
             else (tuple(ladder) + rungs)
+    local = tuple(r for r in _local_rung(tier) if r not in rungs)
+    if local:
+        ladder = tuple(ladder) + local
+        rungs = tuple(rungs) + local
 
     # A service the caller chose for THIS job — dev_agent's coding model — goes
     # in front of everything, because somebody picked it on purpose. The rest
@@ -889,21 +909,22 @@ def call(contents, tier: str = FAST, config=None,
 
 
 def text(contents, tier: str = FAST, config=None,
-         timeout_ms: int = DEFAULT_TIMEOUT_MS, key: str = "", default: str = "") -> str:
+         timeout_ms: int = DEFAULT_TIMEOUT_MS, key: str = "", default: str = "",
+         provider: str = "") -> str:
     """`call`, reduced to the reply text. `default` when nothing answered."""
     resp = call(contents, tier=tier, config=config,
-                timeout_ms=timeout_ms, key=key)
+                timeout_ms=timeout_ms, key=key, provider=provider)
     if resp is None:
         return default
     return (getattr(resp, "text", None) or "").strip() or default
 
 
 def as_json(contents, tier: str = FAST, config=None,
-            timeout_ms: int = DEFAULT_TIMEOUT_MS, key: str = "", default=None):
+            timeout_ms: int = DEFAULT_TIMEOUT_MS, key: str = "", default=None, provider: str = ""):
     """`text`, parsed as JSON, tolerating the fences, reasoning and prose a
     model wraps it in. `default` when nothing answered or the answer would not
     parse. See parse_json."""
-    raw = text(contents, tier=tier, config=config, timeout_ms=timeout_ms, key=key)
+    raw = text(contents, tier=tier, config=config, timeout_ms=timeout_ms, key=key, provider=provider)
     if not raw:
         return default
     value = parse_json(raw, default=_MISSING)

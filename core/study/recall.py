@@ -156,7 +156,9 @@ def grade(card: dict, said: str) -> tuple[str, str]:
         return "right", "Exactly."
     try:
         from core import gemini
-        data = gemini.as_json(_GRADE.format(q=card["q"], a=card["a"], said=said[:600]), tier=gemini.FAST)
+        from core import local_core
+        data = gemini.as_json(_GRADE.format(q=card["q"], a=card["a"], said=said[:600]), tier=gemini.FAST,
+                              provider=local_core.private("grading"))   # your answers stay on this PC when it can
         if isinstance(data, dict) and data.get("verdict") in ("right", "partial", "wrong"):
             return data["verdict"], str(data.get("feedback") or "")[:200]
     except Exception:

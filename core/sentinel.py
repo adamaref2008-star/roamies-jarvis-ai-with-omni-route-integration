@@ -167,6 +167,15 @@ def _save_topics() -> None:
         pass
 
 
+def _private() -> str:
+    """Your window titles are private: the local model names them when it's on."""
+    try:
+        from core import local_core
+        return local_core.private("titles")
+    except Exception:
+        return ""
+
+
 def _name_topic(doc: str) -> str:
     """'Histology — Epithelial tissue' from a document title; cached; falls back to the title."""
     if doc in _topic_cache:
@@ -178,7 +187,7 @@ def _name_topic(doc: str) -> str:
             "A student has this document open: " + json.dumps(doc) + ". Name the subject and the "
             "specific topic it covers, as JSON {\"subject\":\"...\",\"topic\":\"...\"}. Short, e.g. "
             "{\"subject\":\"Histology\",\"topic\":\"Epithelial tissue\"}. If unclear, use the title's "
-            "words. JSON only.", tier=gemini.FAST)
+            "words. JSON only.", tier=gemini.FAST, provider=_private())
         if isinstance(data, dict) and data.get("topic"):
             subj = str(data.get("subject") or "").strip()
             topic = (f"{subj} — " if subj else "") + str(data["topic"]).strip()

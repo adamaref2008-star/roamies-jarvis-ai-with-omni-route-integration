@@ -211,7 +211,7 @@ def _confirm_and_run(step: dict, view, player, stop: threading.Event, run_step):
                     str(step.get("why") or step.get("say") or "")[:240], _run, on_cancel=_cancel)
     _say(player, "I need you to confirm the next step on the HUD before I do it: "
                  + str(step.get("say") or step.get("action")))
-    deadline = time.monotonic() + getattr(confirm, "TIMEOUT_SECONDS", 90.0) + 5
+    deadline = time.monotonic() + confirm.current_timeout() + 5
     while not done.is_set() and time.monotonic() < deadline and not stop.is_set():
         done.wait(0.5)
     return box["ran"], box["ok"], box["desc"]

@@ -228,8 +228,10 @@ def _mark(q: dict, said: str) -> dict:
         return {"score": 0.0, "verdict": "wrong", "feedback": "No answer given."}
     try:
         from core import gemini
+        from core import local_core
         d = gemini.as_json(_MARK.format(stem=q["stem"], points=json.dumps(q.get("points", [])),
-                                        model=q.get("model_answer", ""), said=said[:1200]), tier=gemini.FAST)
+                                        model=q.get("model_answer", ""), said=said[:1200]), tier=gemini.FAST,
+                           provider=local_core.private("marking"))
         if isinstance(d, dict) and "score" in d:
             s = max(0.0, min(1.0, float(d["score"])))
             v = d.get("verdict") if d.get("verdict") in ("right", "partial", "wrong") else \

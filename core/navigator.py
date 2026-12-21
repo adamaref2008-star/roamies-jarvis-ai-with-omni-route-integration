@@ -151,7 +151,7 @@ def _approve(player, title: str, detail: str) -> bool:
                            run=lambda: (yes.set() or "approved"), on_cancel=no.set)
     _say(player, line)
     _record("approval_asked", {"title": title, "detail": detail})
-    end = time.monotonic() + getattr(confirm, "TIMEOUT_SECONDS", 60) + 5
+    end = time.monotonic() + confirm.current_timeout() + 5
     while time.monotonic() < end and not (yes.is_set() or no.is_set() or _stop.is_set()):
         time.sleep(0.2)
     _record("approval", {"title": title, "approved": yes.is_set()})
@@ -261,6 +261,17 @@ def _make_plan(goal: str, obs: dict, note: str = "") -> list[dict]:
     g = _gemini()
     ctx = f"\nWhy re-planning: {note}\nAlready done: " + "; ".join(
         s["step"] for s in (_S.get("plan") or []) if s.get("status") == "done") if note else ""
+    if not note:
+        try:                                    # ECHO: how a similar goal went before
+            from core import echo_memory as echo
+            past = echo.recall(goal)
+            if past:
+                echo.note_used(past["goal"])
+                _S["echo"] = past["goal"]
+                ctx += ("\nLAST TIME the owner asked for something similar ('" + past["goal"][:200] + "'), "
+                        "this plan worked — reuse it, adapted to today:\n- " + "\n- ".join(past["steps"]))
+        except Exception:
+            pass
     data = g.as_json(_PLAN.format(goal=goal, active=obs.get("active", ""),
                                   windows=json.dumps(obs.get("windows", []))[:900], context=ctx),
                      tier=g.SMART)
@@ -377,6 +388,13 @@ def _user_took_mouse() -> bool:
 
 def _end(player, status: str, say: str) -> None:
     _S["status"] = status
+    if status == "done":
+        try:                                    # ECHO: remember how it was done
+            from core import echo_memory as echo
+            echo.remember(_S.get("goal", ""), [p["step"] for p in _S.get("plan") or []],
+                          [r for r in _S.get("recent", []) if not r.startswith("(")][-20:])
+        except Exception:
+            pass
     _S["ended"] = datetime.now().isoformat(timespec="seconds")
     _save()
     _record("end", {"status": status, "say": say})

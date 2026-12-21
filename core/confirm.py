@@ -44,6 +44,9 @@ from typing import Callable, Optional
 # normal "hang on, let me look at the screen" pause without leaving a live
 # shutdown button sitting on the HUD for the rest of the day.
 TIMEOUT_SECONDS = 90.0
+# When the owner is away and the question went to their phone (core/hive_notify),
+# 90 seconds is no time at all: it waits a quarter of an hour instead.
+AWAY_TIMEOUT_SECONDS = 15 * 60.0
 
 
 @dataclass
@@ -59,6 +62,7 @@ class _Pending:
     # (plugins/screen_agent) is released at once.
     report:    Optional[Callable[[str], None]] = None
     on_cancel: Optional[Callable[[], None]] = None
+    timeout:   float = 90.0      # longer when the question also went to the owner's phone
 
 
 _pending: Optional[_Pending] = None
@@ -132,6 +136,16 @@ def request(key: str, title: str, detail: str, run: Callable[[], str],
         return f"Could not ask for confirmation: {e}. Nothing was done."
 
     _log(f"SYS: Awaiting confirmation — {title}")
+    # Away from the desk? The approval goes to the owner's phone as well
+    # (core/hive_notify), can be answered in the Hive app, and waits longer.
+    try:
+        from core import hive_notify
+        if hive_notify.approval(title, detail):
+            with _lock:
+                if _pending is not None and _pending.title == title:
+                    _pending.timeout = AWAY_TIMEOUT_SECONDS
+    except Exception:
+        pass
     return (
         f"[CONFIRMATION_PENDING] I have put a confirmation on screen for: {title}. "
         f"Say ONE short sentence in the user's own language telling them you need "
@@ -159,7 +173,7 @@ def resolve(accepted: bool) -> None:
     if p is None:
         return
 
-    if time.monotonic() - p.at > TIMEOUT_SECONDS:
+    if time.monotonic() - p.at > p.timeout:
         _log(f"SYS: Confirmation expired — {p.title}")
         _call(p.on_cancel)
         return
@@ -182,12 +196,23 @@ def resolve(accepted: bool) -> None:
                      name=f"confirm-{p.key}").start()
 
 
+def current_timeout() -> float:
+    """How long the question waiting now may wait (callers poll this long)."""
+    with _lock:
+        return _pending.timeout if _pending is not None else TIMEOUT_SECONDS
+
+
+def pending_detail() -> str:
+    with _lock:
+        return _pending.detail if _pending is not None else ""
+
+
 def pending_title() -> str:
     """'' when nothing is waiting. Lets an action avoid stacking two banners."""
     with _lock:
         if _pending is None:
             return ""
-        if time.monotonic() - _pending.at > TIMEOUT_SECONDS:
+        if time.monotonic() - _pending.at > _pending.timeout:
             return ""
         return _pending.title
 
@@ -212,6 +237,6 @@ def pending_since() -> Optional[float]:
     """When (time.monotonic) the waiting question was put on screen, or None.
     An answer that is not a press - a gesture - must have begun after it."""
     with _lock:
-        if _pending is None or time.monotonic() - _pending.at > TIMEOUT_SECONDS:
+        if _pending is None or time.monotonic() - _pending.at > _pending.timeout:
             return None
         return _pending.at

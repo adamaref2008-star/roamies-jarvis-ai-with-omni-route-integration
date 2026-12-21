@@ -286,7 +286,7 @@ def _ask_approval(player, title: str, detail: str) -> bool:
     line = confirm.request("autopilot_step", title, detail,
                            run=lambda: (yes.set() or "approved"), on_cancel=no.set)
     _say(player, line)
-    end = time.monotonic() + confirm.TIMEOUT_SECONDS + 5
+    end = time.monotonic() + confirm.current_timeout() + 5
     while time.monotonic() < end and not (yes.is_set() or no.is_set() or _state["stop"].is_set()):
         time.sleep(0.25)
     return yes.is_set()

@@ -14,6 +14,32 @@ JARVIS with Roamies, OpenUltron's Pilot, OmniRoute combos and a full Ultron mode
 | **3D** | Hold something up to the webcam: it scans 3 angles, works out the parts and writes a Three.js model, live in the Studio, with an **Export .GLB** button | "make a 3D model of what I'm holding" |
 | **F8 / buddy** | The **Roamie buddy** (the Roamies idea, built in): a small orb follows your cursor in every app and shows replies in a bubble. **Ctrl+Shift+Space** opens a box beside the cursor to type a question | "show my buddy" |
 
+### Ultron Hive: your iPhone as a second control center
+**Set up once:** on the iPhone, open Safari at `http://<your PC's address>:8000/hive` (Ultron tells you the address: *"how do I open you on my phone?"*). Tap **Share → Add to Home Screen**, open the new **Ultron** icon, and pair it with the key from **Remote Control** on the PC. The phone stays paired, even after restarts, until you revoke it.
+- **Home:** what Ultron is doing, approvals waiting (**Approve / Decline** from the phone), alerts, PC load, live activity, **■ STOP EVERYTHING**, and **Lock PC**.
+- **Screen:** your PC's screen, live. Tap to click, double-tap to double-click, press and hold to right-click, type, keys, scroll, switch apps, choose a monitor. When Ultron is driving, you see his goal and last action over the screen; touching the screen **takes control** and stops his automation at once.
+- **Missions:** tell Ultron something now, or queue it for later (see Delegate).
+- **Camera:** photograph a diagram, slide, notes or an error. **Explain it**, **Make notes** (turned into clean notes and added to your lecture library), **Diagnose error**, or ask anything.
+- **Files:** send files to the PC, then **Open on PC**, **Add to lectures** or **Make flashcards**. Files from the PC (*"send this PDF to my phone"*) appear here to save.
+- **Notifications:** tap **Phone notifications**, install the free **ntfy** app, and subscribe to the private topic shown. Missions finishing or failing, and approvals while you're away, arrive as real push notifications. Only short text is sent through ntfy, never files or screenshots.
+- **Away from home:** install **Tailscale** (free) on the PC and the iPhone, signed in to the same account. The Hive then works anywhere at the PC's Tailscale address, encrypted end to end, with nothing opened to the internet.
+- iPhone limit: iOS doesn't let one app control other apps, so Ultron can't tap around inside your iPhone's apps. Everything else above works.
+
+### Ultron Delegate: work done while you're out
+*"When I'm out, organise my anatomy lectures and make 30 flashcards from lecture 5, done by 7 PM"*, *"at 5 PM research X"*, *"every Sunday at 6, make my revision plan"*, *"when I get home, open my study setup"*. Or use the Missions tab on the phone.
+- Each mission is handled by the Council, so one sentence can mix research, PC work, study tools and building.
+- **Timing:** missions run by priority, one at a time. A timed mission waits for its time. "When I'm back" runs the next time you use the PC after being away. Weekly missions book themselves again.
+- **While you're away:** the **PC is kept awake** while missions are queued, then allowed to sleep. You get a push notification when one finishes or fails. Anything risky still needs your approval, which you can give from the phone. While you're away, approvals wait 15 minutes instead of 90 seconds.
+- Missions survive restarts. Your home PC needs to stay on.
+
+### Local Core: Ultron's own brain on your PC
+*"Set up your local brain"* checks your graphics card and picks models that fit it: with 12 GB+ of video memory, a 14-billion-parameter model (larger GPUs get larger ones). It connects them through **Ollama** (install free from ollama.com) and downloads them in the background.
+- **Private jobs stay on your PC:** naming what you study from your window titles, grading your flashcard answers, and marking your exams go to the local model first.
+- **Offline backup:** the local model is the last resort for every background job, so with no internet Ultron still answers. The live voice conversation still needs Gemini.
+- *"Local core status"* shows installed and loaded models and GPU memory. *"Free the GPU memory"* unloads them; *"local core off"* turns it off.
+- **Echo, workflow memory:** when Navigator finishes a goal, it remembers how. *"Organise my physiology lectures like last time"* reuses the plan that worked.
+- **Start with Windows:** *"start with Windows"* starts Ultron at login through the launcher, so updates and crash recovery apply.
+
 ### The Council: specialist agents working together
 For big goals that need several kinds of work: *"prepare a presentation about the brachial plexus"*, *"plan my revision for the histology exam in three weeks"*, *"make Ultron better at studying medical lectures"*.
 - The **Commander** breaks the goal into tasks and assigns them to specialists:

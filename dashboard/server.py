@@ -940,7 +940,9 @@ class DashboardServer:
             self._tokens[tok] = time.time()
             self._token_keys[tok] = key
             self._aes_key(key)
-            self._device_sessions[dev_tok] = {"session_key": key}
+            from dashboard.hive import h as _h, save_devices as _save_devs
+            self._device_sessions[_h(dev_tok)] = {"session_key": key, "added": time.time()}
+            _save_devs(self._device_sessions)
 
             if self._connect_callback:
                 self._connect_callback()
@@ -973,9 +975,10 @@ class DashboardServer:
             except Exception:
                 return JSONResponse({"ok": False}, status_code=400)
             dev_tok = (body.get("device_token") or "").strip()
-            if not dev_tok or dev_tok not in self._device_sessions:
+            from dashboard.hive import h as _h
+            if not dev_tok or _h(dev_tok) not in self._device_sessions:
                 return JSONResponse({"ok": False}, status_code=401)
-            session_key = self._device_sessions[dev_tok]["session_key"]
+            session_key = self._device_sessions[_h(dev_tok)]["session_key"]
             tok = secrets.token_urlsafe(32)
             self._tokens[tok] = time.time()
             self._token_keys[tok] = session_key
@@ -1005,6 +1008,11 @@ class DashboardServer:
             count = len(self._device_sessions)
             live  = len(self._tokens) - (1 if mine in self._tokens else 0)
             self._device_sessions.clear()
+            try:
+                from dashboard.hive import save_devices as _save_devs
+                _save_devs({})                       # forgotten on disk too
+            except Exception:
+                pass
             keep = self._tokens.get(mine)
             self._tokens.clear()
             self._token_keys = {k: v for k, v in self._token_keys.items() if k == mine}
@@ -1182,6 +1190,13 @@ class DashboardServer:
                 pass
             finally:
                 self._clients.discard(websocket)
+
+        # ULTRON HIVE — the phone app (dashboard/hive.py), behind the same login.
+        try:
+            from dashboard import hive
+            hive.install(app, self, _auth, _valid)
+        except Exception as e:
+            print(f"[Hive] unavailable: {e}")
 
         return app
 

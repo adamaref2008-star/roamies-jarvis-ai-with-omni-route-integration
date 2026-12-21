@@ -1,0 +1,285 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Ultron">
+<meta name="theme-color" content="#05070b">
+<link rel="apple-touch-icon" href="/hive/icon.png">
+<link rel="manifest" href="/hive/manifest.json">
+<title>Ultron</title>
+<style>
+  :root { --bg:#05070b; --panel:#0c1118; --line:#1b2633; --text:#e6edf5; --dim:#7d8a99; --acc:#ff3346; --good:#25d07d; --warn:#ffb547; }
+  * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  html,body { margin:0; background:var(--bg); color:var(--text); font:15px/1.45 -apple-system,system-ui,sans-serif; height:100%; }
+  header { padding:calc(env(safe-area-inset-top) + 10px) 16px 10px; display:flex; align-items:center; gap:10px; border-bottom:1px solid var(--line); position:sticky; top:0; background:var(--bg); z-index:5; }
+  header .name { font-weight:700; letter-spacing:5px; color:var(--acc); font-size:19px; }
+  header .state { margin-left:auto; font-size:12px; color:var(--dim); }
+  .dot { display:inline-block; width:8px; height:8px; border-radius:50%; background:var(--good); margin-right:6px; }
+  main { padding:14px 14px calc(env(safe-area-inset-bottom) + 84px); }
+  .card { background:var(--panel); border:1px solid var(--line); border-radius:14px; padding:14px; margin-bottom:12px; }
+  .card h3 { margin:0 0 8px; font-size:11px; letter-spacing:2.5px; color:var(--dim); font-weight:600; text-transform:uppercase; }
+  .muted { color:var(--dim); font-size:13px; }
+  button { font:inherit; border-radius:11px; border:1px solid var(--line); background:#121a24; color:var(--text); padding:11px 14px; }
+  button.primary { background:var(--acc); border-color:var(--acc); color:#fff; font-weight:600; }
+  button.good { background:#0f2b1e; border-color:#1d6b45; color:#7ff0b4; }
+  button.big { width:100%; padding:15px; font-size:16px; font-weight:700; }
+  .row { display:flex; gap:8px; flex-wrap:wrap; }
+  .row > * { flex:1; }
+  input, select, textarea { font:inherit; color:var(--text); background:#0a0f15; border:1px solid var(--line); border-radius:11px; padding:11px; width:100%; }
+  textarea { min-height:76px; resize:vertical; }
+  nav { position:fixed; bottom:0; left:0; right:0; display:flex; background:rgba(5,7,11,.96); border-top:1px solid var(--line); padding-bottom:env(safe-area-inset-bottom); z-index:9; }
+  nav button { flex:1; border:none; background:none; border-radius:0; padding:10px 0 12px; font-size:11px; color:var(--dim); letter-spacing:.5px; }
+  nav button.on { color:var(--acc); }
+  nav svg { display:block; margin:0 auto 3px; width:22px; height:22px; stroke:currentColor; fill:none; stroke-width:1.8; }
+  .page { display:none; } .page.on { display:block; }
+  .sys { display:grid; grid-template-columns:1fr 1fr; gap:8px; }
+  .sys div { background:#0a0f15; border:1px solid var(--line); border-radius:10px; padding:10px; font-size:13px; }
+  .sys b { display:block; font-size:14px; }
+  .approval { border-color:var(--warn); background:#1d1608; }
+  .feed div { padding:5px 0; border-bottom:1px solid #111a24; font-size:13px; }
+  .feed span { color:var(--dim); margin-right:6px; }
+  #screenWrap { position:relative; background:#000; border-radius:12px; overflow:hidden; border:1px solid var(--line); }
+  #screen { width:100%; display:block; touch-action:manipulation; }
+  .follow { position:absolute; left:8px; right:8px; top:8px; background:rgba(40,8,12,.88); border:1px solid var(--acc); border-radius:10px; padding:8px 10px; font-size:13px; display:none; }
+  .result { white-space:pre-wrap; font-size:14px; }
+  .mission { padding:9px 0; border-bottom:1px solid #111a24; font-size:14px; display:flex; gap:8px; align-items:center; }
+  .mission small { color:var(--dim); display:block; }
+  .pair { max-width:420px; margin:12vh auto 0; text-align:center; }
+  .pair input { text-align:center; font-size:24px; letter-spacing:6px; text-transform:uppercase; }
+  .toast { position:fixed; left:16px; right:16px; bottom:calc(env(safe-area-inset-bottom) + 86px); background:#1a2430; border:1px solid var(--line); border-radius:12px; padding:12px; font-size:14px; display:none; z-index:20; }
+</style>
+</head>
+<body>
+<div id="pairView" style="display:none">
+  <div class="pair">
+    <div style="font-size:34px;letter-spacing:10px;color:var(--acc);font-weight:700">ULTRON</div>
+    <p class="muted">On your PC, press <b>Remote Control</b> and type the 8-character key shown there.</p>
+    <input id="pin" maxlength="8" autocomplete="one-time-code" autocapitalize="characters" placeholder="KEY">
+    <p><button class="primary big" onclick="pair()">Connect</button></p>
+    <p class="muted" id="pairMsg"></p>
+    <p class="muted" style="margin-top:28px">Tip: in Safari tap <b>Share → Add to Home Screen</b> first, then pair inside the app.</p>
+  </div>
+</div>
+
+<div id="appView" style="display:none">
+<header><span class="name" id="persona">ULTRON</span><span class="state"><span class="dot" id="dot"></span><span id="conn">connecting…</span></span></header>
+<main>
+  <section class="page on" id="p-home">
+    <div class="card approval" id="approvalCard" style="display:none">
+      <h3>Needs your approval</h3>
+      <div id="apTitle" style="font-weight:600"></div><div class="muted" id="apDetail"></div>
+      <div class="row" style="margin-top:10px"><button class="good" onclick="approve(true)">Approve</button><button onclick="approve(false)">Decline</button></div>
+    </div>
+    <div class="card"><div class="sys" id="systems"></div><div class="muted" id="load" style="margin-top:8px"></div></div>
+    <div class="card" id="drivingCard" style="display:none"><h3>Ultron is driving your PC</h3><div id="drivingGoal"></div><div class="muted" id="drivingLast"></div>
+      <div class="row" style="margin-top:8px"><button onclick="show('screen')">Watch</button><button class="primary" onclick="stopAll()">Take over</button></div></div>
+    <div class="card"><h3>Observing</h3><div id="now" class="muted">—</div></div>
+    <div class="card"><h3>Needs you / alerts</h3><div id="alerts" class="muted">Nothing.</div></div>
+    <div class="card feed"><h3>Activity</h3><div id="feed"></div></div>
+    <div class="row"><button class="primary big" onclick="stopAll()">■ STOP EVERYTHING</button></div>
+    <div class="row" style="margin-top:8px"><button onclick="lockPc()">Lock PC</button><button onclick="setupNotify()">Phone notifications</button></div>
+    <div class="card" id="notifyCard" style="display:none;margin-top:12px"><h3>Notifications</h3><div id="notifyInfo" class="result"></div></div>
+    <p class="muted" id="away" style="margin-top:12px"></p>
+  </section>
+
+  <section class="page" id="p-screen">
+    <div id="screenWrap"><img id="screen" alt="PC screen"><div class="follow" id="follow"></div></div>
+    <p class="muted">Tap to click · double-tap to double-click · press and hold to right-click. Touching the screen takes control from Ultron.</p>
+    <div class="row"><input id="typeText" placeholder="Type on the PC…"><button onclick="typeIt()" style="flex:0 0 70px">Send</button></div>
+    <div class="row" style="margin-top:8px">
+      <button onclick="key('enter')">Enter</button><button onclick="key('esc')">Esc</button><button onclick="key('tab')">Tab</button><button onclick="key('backspace')">⌫</button>
+    </div>
+    <div class="row" style="margin-top:8px">
+      <button onclick="scrollIt(-1)">Scroll ▲</button><button onclick="scrollIt(1)">Scroll ▼</button><button onclick="key('alt+tab')">Switch app</button><button onclick="key('win')">Start</button>
+    </div>
+    <div class="row" style="margin-top:8px"><select id="monitor" onchange="mon=+this.value"><option value="1">Screen 1</option><option value="2">Screen 2</option><option value="3">Screen 3</option></select>
+      <select id="fps" onchange="frameGap=+this.value"><option value="250">Smooth</option><option value="700" selected>Balanced</option><option value="1500">Data saver</option></select></div>
+  </section>
+
+  <section class="page" id="p-do">
+    <div class="card"><h3>Tell Ultron</h3>
+      <textarea id="cmd" placeholder="e.g. organise my anatomy lectures and make flashcards from lecture 5 (tap 🎤 on the keyboard to speak)"></textarea>
+      <div class="row" style="margin-top:8px"><button class="primary" onclick="sendNow()">Do it now</button><button onclick="queueIt()">Add as a mission</button></div>
+      <div class="row" style="margin-top:8px">
+        <select id="when" onchange="whenChanged()"><option value="now">As soon as possible</option><option value="at">At a time…</option><option value="back">When I'm back at the PC</option><option value="weekly">Every week…</option><option value="by">Done by…</option></select>
+      </div>
+      <div class="row" id="whenExtra" style="margin-top:8px;display:none"><select id="day"><option>sunday</option><option>monday</option><option>tuesday</option><option>wednesday</option><option>thursday</option><option>friday</option><option>saturday</option></select><input id="time" type="time" value="19:00"></div>
+    </div>
+    <div class="card"><h3>Missions</h3><div id="missions" class="muted">None.</div></div>
+  </section>
+
+  <section class="page" id="p-camera">
+    <div class="card"><h3>Show Ultron something</h3>
+      <input id="photo" type="file" accept="image/*" capture="environment">
+      <input id="question" placeholder="Question (optional): what is this structure?" style="margin-top:8px">
+      <div class="row" style="margin-top:8px"><button class="primary" onclick="vision('explain')">Explain it</button><button onclick="vision('notes')">Make notes</button></div>
+      <div class="row" style="margin-top:8px"><button onclick="vision('error')">Diagnose error</button><button onclick="vision('ask')">Just ask</button></div>
+    </div>
+    <div class="card"><h3>Ultron says</h3><div id="visionOut" class="result muted">Take or choose a photo, then pick what to do.</div></div>
+  </section>
+
+  <section class="page" id="p-files">
+    <div class="card"><h3>Send to your PC</h3>
+      <input id="upload" type="file">
+      <div class="row" style="margin-top:8px"><button class="primary" onclick="uploadIt()">Send</button></div>
+      <div id="afterUpload" style="display:none;margin-top:10px"><div class="muted" id="upName"></div>
+        <div class="row" style="margin-top:8px"><button onclick="fileAct('open')">Open on PC</button><button onclick="fileAct('lectures')">Add to lectures</button><button onclick="fileAct('quiz')">Make flashcards</button></div></div>
+    </div>
+    <div class="card"><h3>From your PC (Documents\Ultron Outbox)</h3><div id="outbox" class="muted">Empty.</div></div>
+  </section>
+</main>
+
+<nav>
+  <button class="on" data-p="home" onclick="show('home')"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3"/></svg>Home</button>
+  <button data-p="screen" onclick="show('screen')"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></svg>Screen</button>
+  <button data-p="do" onclick="show('do')"><svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h10M4 18h7"/><path d="M17 15l2 2 3-4"/></svg>Missions</button>
+  <button data-p="camera" onclick="show('camera')"><svg viewBox="0 0 24 24"><rect x="3" y="7" width="18" height="13" rx="2"/><circle cx="12" cy="13.5" r="3.5"/><path d="M8 7l2-3h4l2 3"/></svg>Camera</button>
+  <button data-p="files" onclick="show('files')"><svg viewBox="0 0 24 24"><path d="M6 3h8l4 4v14H6z"/><path d="M14 3v4h4"/></svg>Files</button>
+</nav>
+</div>
+<div class="toast" id="toast"></div>
+
+<script>
+let token = "", dev = localStorage.getItem("hive_dev") || "", page = "home", mon = 1, frameGap = 700, lastApproval = "", lastUp = "";
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+function toast(t){ const el=$("toast"); el.textContent=t; el.style.display="block"; clearTimeout(el._t); el._t=setTimeout(()=>el.style.display="none",3500); }
+
+async function api(path, opts={}, retry=true){
+  opts.headers = Object.assign({"Authorization":"Bearer "+token}, opts.headers||{});
+  const r = await fetch(path, opts);
+  if (r.status === 401 && retry && await resume()) return api(path, opts, false);
+  if (r.status === 401) { showPair(); throw new Error("not paired"); }
+  return r.json();
+}
+async function resume(){
+  if (!dev) return false;
+  try { const r = await fetch("/api/hive/resume",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({device_token:dev})});
+        if (!r.ok) return false; token = (await r.json()).token; return true; } catch(e){ return false; }
+}
+async function pair(){
+  const pin = $("pin").value.trim().toUpperCase();
+  const r = await fetch("/api/hive/pair",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({pin, name: navigator.userAgent.includes("iPhone")?"iPhone":"Phone"})});
+  const d = await r.json();
+  if (!d.ok) { $("pairMsg").textContent = d.error || "Couldn't pair."; return; }
+  token = d.token; dev = d.device_token; localStorage.setItem("hive_dev", dev); start();
+}
+function showPair(){ $("appView").style.display="none"; $("pairView").style.display="block"; }
+function show(p){
+  page = p;
+  document.querySelectorAll(".page").forEach(s=>s.classList.toggle("on", s.id==="p-"+p));
+  document.querySelectorAll("nav button").forEach(b=>b.classList.toggle("on", b.dataset.p===p));
+  if (p==="screen") frame(); if (p==="files") outbox(); if (p==="do") missions();
+}
+
+async function refresh(){
+  try {
+    const d = await api("/api/hive/status");
+    $("conn").textContent = "connected"; $("dot").style.background = "var(--good)";
+    $("persona").textContent = (d.persona||"ULTRON").toUpperCase().split("").join(" ");
+    $("systems").innerHTML = (d.systems||[]).map(s=>`<div><b style="color:${s.ok?'var(--good)':'var(--warn)'}">${esc(s.state)}</b>${esc(s.name)}<br><span class="muted">${esc(s.detail)}</span></div>`).join("");
+    if (d.load) $("load").textContent = `PC load: CPU ${Math.round(d.load.cpu)}% · RAM ${Math.round(d.load.ram)}%`;
+    $("now").textContent = d.now || "—";
+    $("alerts").innerHTML = (d.alerts||[]).map(a=>"• "+esc(a.text)).join("<br>") || "Nothing needs you.";
+    $("feed").innerHTML = (d.activity||[]).slice().reverse().map(a=>`<div><span>${new Date(a.t*1000).toLocaleTimeString([], {hour:"2-digit",minute:"2-digit"})}</span>${esc(a.kind)} ${esc(a.text)}</div>`).join("") || '<div class="muted">Quiet.</div>';
+    const ap = d.approval;
+    $("approvalCard").style.display = ap ? "block" : "none";
+    if (ap) { $("apTitle").textContent = ap.title; $("apDetail").textContent = ap.detail || ""; lastApproval = ap.title; }
+    $("drivingCard").style.display = d.ai_driving ? "block" : "none";
+    $("drivingGoal").textContent = d.ai_goal || ""; $("drivingLast").textContent = d.ai_last ? "Last: "+d.ai_last : "";
+    const f = $("follow"); f.style.display = d.ai_driving ? "block" : "none";
+    f.innerHTML = d.ai_driving ? `<b>Ultron is working:</b> ${esc(d.ai_goal)}<br><span class="muted">${esc(d.ai_last||"")}</span>` : "";
+    $("away").textContent = d.tailscale ? `Away from home: open http://${d.tailscale}:8000/hive (Tailscale).` : "To use this away from home, install Tailscale on the PC and this phone.";
+    if (page==="do") renderMissions(d.missions||[]);
+  } catch(e) { $("conn").textContent = "offline"; $("dot").style.background = "var(--acc)"; }
+}
+
+let frameBusy = false;
+function frame(){
+  if (page!=="screen" || frameBusy || document.hidden) return;
+  frameBusy = true;
+  const img = $("screen"), url = `/api/hive/screen?token=${encodeURIComponent(token)}&w=${Math.min(1600, Math.round(innerWidth*devicePixelRatio))}&m=${mon}&t=${Date.now()}`;
+  img.onload = () => { frameBusy = false; setTimeout(frame, frameGap); };
+  img.onerror = async () => { frameBusy = false; await resume(); setTimeout(frame, 1500); };
+  img.src = url;
+}
+function rel(ev){ const r=$("screen").getBoundingClientRect(); const t=ev.changedTouches?ev.changedTouches[0]:ev; return {x:(t.clientX-r.left)/r.width, y:(t.clientY-r.top)/r.height}; }
+let lastTap=0, holdT=null, held=false;
+$("screen").addEventListener("touchstart", ev=>{ held=false; const p=rel(ev); holdT=setTimeout(()=>{held=true; input({action:"right",...p});},550); }, {passive:true});
+$("screen").addEventListener("touchend", ev=>{ clearTimeout(holdT); if (held) return; ev.preventDefault(); const p=rel(ev), now=Date.now();
+  if (now-lastTap<300) input({action:"double",...p}); else input({action:"tap",...p}); lastTap=now; });
+$("screen").addEventListener("click", ev=>{ if (!("ontouchstart" in window)) input({action:"tap",...rel(ev)}); });
+async function input(d){ d.monitor=mon; try{ await api("/api/hive/input",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(d)}); }catch(e){} setTimeout(frame,150); }
+function typeIt(){ const t=$("typeText").value; if(!t) return; input({action:"type",text:t}); $("typeText").value=""; }
+function key(k){ input({action:"key",key:k}); }
+function scrollIt(dy){ input({action:"scroll",dy}); }
+
+async function stopAll(){ const d=await api("/api/hive/stop",{method:"POST"}); toast(d.result||"Stopped."); refresh(); }
+async function lockPc(){ if(!confirm("Lock your PC?")) return; const d=await api("/api/hive/lock",{method:"POST"}); toast(d.result); }
+async function approve(yes){
+  const d=await api("/api/hive/approve",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({accept:yes,title:lastApproval})});
+  toast(d.result); refresh();
+}
+async function setupNotify(){
+  const d=await api("/api/hive/notify",{method:"POST"});
+  $("notifyCard").style.display="block";
+  $("notifyInfo").innerHTML = `1. Install the free <b>ntfy</b> app from the App Store.<br>2. Tap <b>+</b>, and subscribe to this topic:<br><b style="font-size:16px;color:var(--acc);word-break:break-all">${esc(d.topic)}</b><br>(server: ${esc(d.server)})<br>3. You should get a test notification now.<br><span class="muted">Keep the topic secret: anyone with it can read your notifications.</span>`;
+}
+
+function whenChanged(){ const w=$("when").value; $("whenExtra").style.display = (w==="at"||w==="weekly"||w==="by")?"flex":"none"; $("day").style.display = w==="weekly"?"block":"none"; }
+async function sendNow(){
+  const t=$("cmd").value.trim(); if(!t) return;
+  await api("/api/command",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({text:t})});
+  toast("Sent to Ultron."); $("cmd").value="";
+}
+async function queueIt(){
+  const t=$("cmd").value.trim(); if(!t) return;
+  const w=$("when").value, when={type:w};
+  if (w==="at"||w==="by"||w==="weekly") when.time=$("time").value;
+  if (w==="weekly") when.day=$("day").value;
+  const d=await api("/api/hive/missions",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({text:t,when})});
+  toast(d.ok?"Mission added: "+d.mission:(d.error||"Couldn't add it.")); $("cmd").value=""; missions();
+}
+async function missions(){ const d=await api("/api/hive/missions"); renderMissions(d.missions||[]); }
+function renderMissions(ms){
+  $("missions").innerHTML = ms.slice().reverse().map(m=>`<div class="mission"><div style="flex:1">${esc(m.text)}<small>${esc(m.describe.split(" — ").slice(1).join(" — "))}</small></div>${["queued","running","waiting"].includes(m.status)?`<button onclick="cancelM('${m.id}')" style="flex:0 0 auto">Cancel</button>`:""}</div>`).join("") || "None yet.";
+}
+async function cancelM(id){ const d=await api("/api/hive/missions",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({cancel:id})}); toast(d.result); missions(); }
+
+async function vision(mode){
+  const f=$("photo").files[0]; if(!f){ toast("Take or choose a photo first."); return; }
+  $("visionOut").textContent="Looking…";
+  const fd=new FormData(); fd.append("image", await shrink(f)); fd.append("mode",mode); fd.append("question",$("question").value);
+  const d=await api("/api/hive/vision",{method:"POST",body:fd});
+  $("visionOut").textContent = (d.text||"") + (d.saved ? `\n\nSaved to your notes and lecture library:\n${d.saved}` : "");
+}
+function shrink(file){ return new Promise(res=>{ const img=new Image(); img.onload=()=>{ const s=Math.min(1,1800/Math.max(img.width,img.height)); const c=document.createElement("canvas"); c.width=img.width*s; c.height=img.height*s; c.getContext("2d").drawImage(img,0,0,c.width,c.height); c.toBlob(b=>res(b||file),"image/jpeg",0.85); }; img.onerror=()=>res(file); img.src=URL.createObjectURL(file); }); }
+
+async function uploadIt(){
+  const f=$("upload").files[0]; if(!f) return;
+  const fd=new FormData(); fd.append("file", f);
+  toast("Sending…");
+  const d=await api("/api/upload",{method:"POST",body:fd});
+  if (d.ok){ lastUp=d.name; $("afterUpload").style.display="block"; $("upName").textContent=`${d.name} is on your PC (Downloads\\JARVIS Uploads). What next?`; toast("Sent."); }
+  else toast(d.error||"Couldn't send it.");
+}
+async function fileAct(a){ if(!lastUp) return; toast("Working…"); const d=await api("/api/hive/file-action",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({name:lastUp,action:a})}); toast(d.result); }
+async function outbox(){
+  const d=await api("/api/hive/outbox");
+  $("outbox").innerHTML = (d.files||[]).map(f=>`<div class="mission"><div style="flex:1">${esc(f.name)}<small>${f.kb} KB</small></div><a href="/api/hive/outbox/${encodeURIComponent(f.name)}?token=${encodeURIComponent(token)}" download><button style="flex:0 0 auto">Save</button></a></div>`).join("") || "Empty. Ask Ultron to send you a file.";
+}
+
+async function start(){
+  if (!token && !(await resume())) { showPair(); return; }
+  $("pairView").style.display="none"; $("appView").style.display="block";
+  refresh(); setInterval(refresh, 4000);
+  document.addEventListener("visibilitychange", ()=>{ if(!document.hidden){ refresh(); frame(); } });
+}
+start();
+</script>
+</body>
+</html>

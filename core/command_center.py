@@ -218,7 +218,9 @@ def overview() -> dict:
         {"name": "Study System", "state": "Ready", "ok": True,
          "detail": f"{len(st.get('lectures', []))} lectures · {st.get('due', 0)} cards due"},
         {"name": "Evolution", "state": "Monitoring" if evo.get("launcher") else "Unprotected",
-         "ok": bool(evo.get("launcher")), "detail": f"v{evo.get('version', '?')} · updates {evo.get('channel', '?')}"},
+         "ok": bool(evo.get("launcher")),
+         "detail": (f"v{evo['version']}" if evo.get("version") not in (None, "", "unknown") else "version unknown")
+                   + f" · updates {evo.get('channel', '?')}"},
     ]
     active = [c for c in comps if c["state"] not in ("idle", "off", "hidden", "ready", "nothing due", "starting")]
     alerts = []

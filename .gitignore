@@ -64,3 +64,6 @@ memory/evolution/
 memory/phoenix/
 memory/council/
 memory/forge/
+config/hive_devices.json
+memory/delegate/
+memory/echo/

@@ -887,6 +887,13 @@ class JarvisLive:
         except Exception as e:
             print(f"[Phoenix] unavailable: {e}")
 
+        # Delegate (core/delegate.py): the mission queue for when the owner is away.
+        try:
+            from core import delegate as _delegate
+            _delegate.attach(self.ui)
+        except Exception as e:
+            print(f"[Delegate] unavailable: {e}")
+
         # The Council: offer to resume a mission a restart cut off.
         try:
             from core import council as _council
@@ -3223,6 +3230,7 @@ class JarvisLive:
         try:
             from dashboard.server import DashboardServer
             self._dashboard = DashboardServer()
+            self._dashboard._player = self.ui
             self._dashboard.set_connect_callback(self._on_phone_connected)
             self._keep_task(asyncio.create_task(self._dashboard.serve()))
             # Runs for the whole lifetime, not just inside an active session

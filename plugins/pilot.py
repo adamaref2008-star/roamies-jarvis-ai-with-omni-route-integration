@@ -91,7 +91,7 @@ def _approve(player, title: str, detail: str) -> bool:
     line = confirm.request("pilot_step", title, detail,
                            run=lambda: (yes.set() or "approved"), on_cancel=no.set)
     _say(player, line)
-    end = time.monotonic() + getattr(confirm, "TIMEOUT_SECONDS", 60) + 5
+    end = time.monotonic() + confirm.current_timeout() + 5
     while time.monotonic() < end and not (yes.is_set() or no.is_set() or _state["stop"].is_set()):
         time.sleep(0.2)
     return yes.is_set()
