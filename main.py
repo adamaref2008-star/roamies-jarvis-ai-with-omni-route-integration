@@ -887,6 +887,13 @@ class JarvisLive:
         except Exception as e:
             print(f"[Phoenix] unavailable: {e}")
 
+        # The Council: offer to resume a mission a restart cut off.
+        try:
+            from core import council as _council
+            threading.Timer(20.0, _council.on_startup, args=(self.ui,)).start()
+        except Exception as e:
+            print(f"[Council] resume check unavailable: {e}")
+
         # Navigator (core/navigator.py): if a goal was cut off by a restart,
         # offer to finish it. It never resumes on its own.
         try:

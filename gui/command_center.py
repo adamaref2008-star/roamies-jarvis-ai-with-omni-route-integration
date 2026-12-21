@@ -8,6 +8,8 @@ gui/command_center.py — ULTRON / JARVIS COMMAND CENTER: everything he is doing
     PC Control    Navigator's goal, its plan ticking off, every action it took
     Evolution     version, updates, rollback, The Engineer's proposals (approve /
                   discard), Phoenix health
+    Council       the current mission: every agent's task, status and output
+    Workshop      the apps the Forge built for you: open, change, folder
     Study Center  lectures, mastery table, cards due, exam scores
     Security      the safety rules, approvals asked and given, what is stored
                   where (and a button to clear it), what is protected
@@ -32,8 +34,8 @@ from PyQt6.QtWidgets import (QComboBox, QFileDialog, QFrame, QHBoxLayout, QInput
 
 from gui.theme import C
 
-SECTIONS = ["Overview", "Intelligence", "Companions", "PC Control", "Evolution", "Study Center",
-            "Security", "Activity"]
+SECTIONS = ["Overview", "Intelligence", "Companions", "PC Control", "Council", "Workshop", "Evolution",
+            "Study Center", "Security", "Activity"]
 GOOD, WARN, BAD = "#00ff88", "#ffb547", "#ff3355"
 
 
@@ -206,6 +208,8 @@ class CommandCenter(QWidget):
             [[("in_models", "Models"), ("in_persona", "Persona & memory")]],
             [[("co_list", "Companions")], [("co_ctrl", "Controls")]],
             [[("pc_goal", "Navigator")], [("pc_plan", "Plan"), ("pc_log", "Actions taken")]],
+            [[("cn_mission", "Mission")], [("cn_tasks", "The agents' work")], [("cn_hist", "Past missions")]],
+            [[("ws_apps", "Built for you")], [("ws_status", "The Forge")]],
             [[("ev_ver", "Version & updates"), ("ev_phx", "Phoenix — health")],
              [("ev_prop", "The Engineer — proposals")], [("ev_hist", "History")]],
             [[("st_sum", "Overview"), ("st_ex", "Exam scores")], [("st_mast", "Mastery (from your answers)")],
@@ -234,6 +238,20 @@ class CommandCenter(QWidget):
         g.button("Continue", lambda: self._tool("navigator", {"action": "resume"}, True))
         g.button("Stop", lambda: self._tool("navigator", {"action": "stop"}, True), "danger")
         g.end_buttons()
+        m = c["cn_mission"]
+        m.button("Give the council a goal…", self._ask_council)
+        m.button("Resume", lambda: self._tool("council", {"action": "resume"}, True))
+        m.button("Cancel", lambda: self._tool("council", {"action": "cancel"}, True), "danger")
+        m.end_buttons()
+        w = c["ws_status"]
+        w.button("Build something…", self._ask_forge)
+        self.app_pick = QComboBox()
+        self.app_pick.setMinimumWidth(220)
+        w.buttons.addWidget(self.app_pick)
+        w.button("Open", lambda: self.app_pick.currentText() and self._tool("forge", {"action": "open", "app": self.app_pick.currentText()}))
+        w.button("Change it…", self._ask_forge_update)
+        w.button("Open folder", self._open_forge_folder)
+        w.end_buttons()
         v = c["ev_ver"]
         v.button("Check for updates", lambda: self._tool("evolution", {"action": "check"}, True))
         v.button("Install update", lambda: self._tool("evolution", {"action": "install"}, True))
@@ -334,7 +352,9 @@ class CommandCenter(QWidget):
         need = [a for a in alerts if a["level"] == "action"]
         self.h_state.setText(f"● {len(need)} WAITING FOR YOU" if need else "● SYSTEM ONLINE")
         self.h_state.setStyleSheet(f"color: {WARN if need else GOOD}")
-        self.n_foot.setText(f"{persona} · v{evo.get('version', '?')}\nupdated {time.strftime('%H:%M:%S')}")
+        ver = evo.get("version") or "unknown"
+        self.n_foot.setText(f"{persona} · " + (f"v{ver}" if ver != "unknown" else "version unknown")
+                            + f"\nupdated {time.strftime('%H:%M:%S')}")
 
         # overview
         rows = "".join(
@@ -383,6 +403,38 @@ class CommandCenter(QWidget):
         self.cards["pc_log"].set("<br>".join(
             f"<span style='color:{C.TEXT_DIM}'>{esc(a['t'])}</span> <b>{esc(a['what'])}</b> → {esc(a['result'])}"
             for a in reversed(pc.get("actions", [])[-14:])) or "Nothing done yet.")
+
+        # council
+        cn = d.get("council", {})
+        cmark = {"done": (GOOD, "✓"), "working": (C.PRI, "▶"), "waiting": (C.TEXT_DIM, "○"), "failed": (BAD, "✕")}
+        self.cards["cn_mission"].set(
+            (f"<b>{esc(cn.get('title'))}</b> — <span style='color:{C.PRI}'>{esc(cn.get('status'))}</span><br>"
+             f"<span style='color:{C.TEXT_DIM}'>{esc(cn.get('goal'))[:300]}</span>"
+             + (f"<br>Report: {esc(cn.get('report'))}" if cn.get("report") else ""))
+            if cn.get("goal") else "No mission yet. Try: <i>prepare a presentation about the brachial plexus</i>.")
+        self.cards["cn_tasks"].set("<br><br>".join(
+            f"<span style='color:{cmark.get(t['status'], cmark['waiting'])[0]}'>{cmark.get(t['status'], cmark['waiting'])[1]}</span> "
+            f"<b>{esc(t['agent'].capitalize())}</b> — {esc(t['task'])}"
+            + (f"<br><span style='color:{C.TEXT_DIM}'>{esc(t['output'])[:260]}</span>" if t.get("output") else "")
+            for t in cn.get("tasks", [])) or "—")
+        self.cards["cn_hist"].set("<br>".join(f"{esc(h['title'])} — {esc(h['status'])} ({ago(h['when'])})"
+                                              for h in cn.get("history", [])) or "None yet.")
+        # workshop
+        ws = d.get("workshop", {})
+        self.cards["ws_apps"].set("<br><br>".join(
+            f"<b>{esc(a['name'])}</b> <span style='color:{C.TEXT_DIM}'>({'web app' if a['kind'] == 'web' else 'Python tool'}"
+            f"{', v' + str(a['versions'] + 1) if a['versions'] else ''}, {ago(a['updated'])})</span><br>{esc(a['summary'])[:240]}"
+            for a in ws.get("apps", [])) or "Nothing built yet. Try: <i>build me an app that tracks my assignments</i>.")
+        self.cards["ws_status"].set(f"{esc(ws.get('status'))}<br><span style='color:{C.TEXT_DIM}'>Apps live in "
+                                    f"{esc(ws.get('folder'))}</span>")
+        names = [a["name"] for a in ws.get("apps", [])]
+        if [self.app_pick.itemText(i) for i in range(self.app_pick.count())] != names:
+            cur = self.app_pick.currentText()
+            self.app_pick.clear()
+            self.app_pick.addItems(names)
+            if cur in names:
+                self.app_pick.setCurrentText(cur)
+        self._forge_folder = ws.get("folder", "")
 
         # evolution
         if self.channel.currentText() != evo.get("channel") and not self.channel.view().isVisible():
@@ -483,6 +535,8 @@ class CommandCenter(QWidget):
         self._tool("navigator", {"action": "stop"})
         self._tool("pilot", {"action": "stop"})
         self._tool("evolution", {"action": "cancel"})
+        self._tool("council", {"action": "cancel"})
+        self._tool("forge", {"action": "cancel"})
         try:
             from core.study import examiner
             if examiner.active():
@@ -505,6 +559,38 @@ class CommandCenter(QWidget):
                                         "and ask before installing anything.)")
         if ok and goal.strip():
             self._tool("evolution", {"action": "improve", "goal": goal.strip()}, True)
+
+    def _ask_council(self) -> None:
+        goal, ok = QInputDialog.getText(self, "The Council", "What should the council take on?")
+        if ok and goal.strip():
+            self._tool("council", {"goal": goal.strip()}, True)
+
+    def _ask_forge(self) -> None:
+        req, ok = QInputDialog.getText(self, "The Forge", "What should I build for you?")
+        if ok and req.strip():
+            self._tool("forge", {"request": req.strip()}, True)
+
+    def _ask_forge_update(self) -> None:
+        app = self.app_pick.currentText()
+        if not app:
+            return
+        req, ok = QInputDialog.getText(self, "The Forge", f"What should change in {app}?")
+        if ok and req.strip():
+            self._tool("forge", {"action": "update", "app": app, "request": req.strip()}, True)
+
+    def _open_forge_folder(self) -> None:
+        import os
+        from pathlib import Path
+        folder = Path(getattr(self, "_forge_folder", "") or ".")
+        folder.mkdir(parents=True, exist_ok=True)
+        try:
+            if os.name == "nt":
+                os.startfile(str(folder))   # noqa
+            else:
+                import webbrowser
+                webbrowser.open(folder.resolve().as_uri())
+        except Exception:
+            pass
 
     def _approve(self) -> None:
         pid = self.prop_pick.currentData()

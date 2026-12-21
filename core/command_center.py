@@ -96,6 +96,11 @@ def companions() -> list[dict]:
     out.append({"name": "Examiner", "role": "mock exams", "state": "exam running" if ex else "idle",
                 "detail": f"question {ex['n']} of {ex['of']}" if ex else "Say 'give me a mock exam'."})
     from core.evolution import engineer
+    from core import council as _c, forge as _f
+    out.append({"name": "The Council", "role": "agents working a big goal together",
+                "state": "in session" if _c.running() else "idle", "detail": _c.status()})
+    out.append({"name": "The Forge", "role": "builds apps and tools for you",
+                "state": "building" if _f._job.get("running") else "idle", "detail": _f.status()})
     out.append({"name": "The Engineer", "role": "improves his own code",
                 "state": "working" if engineer._job.get("running") else "idle", "detail": engineer.status()})
     cfg = _cfg()
@@ -122,6 +127,25 @@ def pc_control() -> dict:
     return {"platform": f"{platform.system()} {platform.release()}", "windows_only_ok": platform.system() == "Windows",
             "goal": s.get("goal", ""), "status": s.get("status", "idle"), "plan": plan,
             "question": s.get("question", ""), "actions": acts[-20:]}
+
+
+def council() -> dict:
+    from core import council as c
+    cur = c._M if c._M else (c.missions(1) or [{}])[0]
+    tasks = [{"id": t["id"], "agent": t["agent"], "task": t["task"][:160], "status": t["status"],
+              "output": (t.get("output") or "")[:400]} for t in cur.get("tasks", [])]
+    return {"running": c.running(), "title": cur.get("title") or cur.get("goal", "")[:80],
+            "goal": cur.get("goal", ""), "status": cur.get("status", ""), "tasks": tasks,
+            "report": cur.get("report", ""),
+            "history": [{"title": m.get("title") or m.get("goal", "")[:60], "status": m.get("status"),
+                         "when": m.get("created", 0)} for m in c.missions(8)]}
+
+
+def workshop() -> dict:
+    from core import forge
+    return {"folder": str(forge.workshop()), "status": forge.status(), "running": bool(forge._job.get("running")),
+            "apps": [{"name": a["name"], "kind": a["kind"], "summary": a.get("summary", ""), "path": a["path"],
+                      "updated": a.get("updated", 0), "versions": a.get("versions", 0)} for a in forge.apps()]}
 
 
 def evolution() -> dict:
@@ -223,5 +247,6 @@ def overview() -> dict:
 def snapshot() -> dict:
     return {"overview": _safe(overview, {}), "intelligence": _safe(intelligence, {}),
             "companions": _safe(companions, []), "pc": _safe(pc_control, {}),
+            "council": _safe(council, {}), "workshop": _safe(workshop, {}),
             "evolution": _safe(evolution, {}), "study": _safe(study, {}),
             "security": _safe(security, {}), "t": time.time()}

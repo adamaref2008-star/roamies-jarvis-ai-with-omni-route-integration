@@ -19,7 +19,8 @@ PLUGIN = {
 }
 
 _ALIAS = {"pc": "pc control", "study": "study center", "updates": "evolution", "safety": "security",
-          "log": "activity", "models": "intelligence"}
+          "log": "activity", "models": "intelligence", "apps": "workshop", "forge": "workshop",
+          "agents": "council", "mission": "council"}
 
 
 def run(parameters: dict, player=None, session_memory=None) -> str:

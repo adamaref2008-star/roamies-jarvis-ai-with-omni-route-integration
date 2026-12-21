@@ -14,6 +14,31 @@ JARVIS with Roamies, OpenUltron's Pilot, OmniRoute combos and a full Ultron mode
 | **3D** | Hold something up to the webcam: it scans 3 angles, works out the parts and writes a Three.js model, live in the Studio, with an **Export .GLB** button | "make a 3D model of what I'm holding" |
 | **F8 / buddy** | The **Roamie buddy** (the Roamies idea, built in): a small orb follows your cursor in every app and shows replies in a bubble. **Ctrl+Shift+Space** opens a box beside the cursor to type a question | "show my buddy" |
 
+### The Council: specialist agents working together
+For big goals that need several kinds of work: *"prepare a presentation about the brachial plexus"*, *"plan my revision for the histology exam in three weeks"*, *"make Ultron better at studying medical lectures"*.
+- The **Commander** breaks the goal into tasks and assigns them to specialists:
+  - the **Scientist** researches the web (the research engine, with no access to your private memory);
+  - the **Strategist** plans;
+  - the **Architect** designs;
+  - the **Analyst** analyses;
+  - the **Professor** works from your own lectures;
+  - the **Navigator** operates your PC (with its usual confirmations);
+  - the **Forge** builds an app;
+  - the **Engineer** improves Ultron's own code (you approve the proposal).
+- Each agent's output is handed to the tasks that depend on it; no agent edits another's work. Everything is recorded in one shared mission file, saved after every task.
+- The **Auditor** checks the finished work against your goal. If it finds problems, the Commander adds fix tasks **once** and re-checks, so it never loops.
+- It runs in the background and reports when done: a short spoken summary, plus the full report on screen and saved in `memory/council/`. Watch it live in the Command Center's **Council** section. After a restart, it asks whether to resume.
+
+### The Forge: he builds apps for you
+*"Build me an app that tracks my university assignments"*, *"a revision timetable planner"*, *"a flashcard app for my anatomy terms"*, *"a script that sorts my Downloads folder"*.
+- **Web apps** (the default) are self-contained: HTML, CSS and JavaScript in one folder, with data saved in your browser. No server, no installs, nothing fetched from the internet, and the browser keeps them sandboxed.
+- **Python tools** are used when the job needs your files.
+- Every app gets its own folder in **Documents\Ultron Forge**, never inside Ultron's own code.
+- **Tested before you get it:** web apps are loaded in a real browser engine, and every JavaScript error is sent back to be fixed; Python files must compile. It can't hand an app over until the checks pass. Then it opens the app and puts a shortcut on your desktop.
+- **It maintains what it built:** *"add due-date reminders to my assignment tracker"*. The current version is saved first, and if the change can't be made to work, your app is put back as it was.
+- **Python tools are never run by the Forge on its own:** *"run Downloads Sorter"* shows a CONFIRM button first.
+- See and manage everything it built in the Command Center's **Workshop** section.
+
 ### Command Center
 One window showing everything he's doing. Open it with the **COMMAND** button on the dock, **F9**, Ultron's menu, or by saying *"show me what you're doing"* (or *"show my study progress"*, *"show me your updates"*, and so on). It takes on JARVIS's cyan or Ultron's red automatically, refreshes every 2 seconds in the background, and every button goes through the same tools as voice commands, so the same confirmations and limits apply.
 - **Overview:** the four systems (Intelligence, PC Control, Study, Evolution) with their state; what's running now; what **needs you** (a CONFIRM waiting, an improvement to approve, Navigator's question, an update); what Sentinel sees you doing; the latest activity.
@@ -24,7 +49,8 @@ One window showing everything he's doing. Open it with the **COMMAND** button on
 - **Study Center:** lectures, cards due, the mastery table, exam scores. Add a lecture folder, quiz, or mock exam.
 - **Security:** the safety rules, every approval asked and given, **what's stored where** (with a button to clear any of it), and what The Engineer can never change.
 - **Activity:** the live stream of everything he logs.
-- **■ STOP EVERYTHING** stops Navigator, Pilot, The Engineer and any running exam at once.
+- **Council** and **Workshop:** the current mission with each agent's task, status and output; the apps the Forge built for you.
+- **■ STOP EVERYTHING** stops Navigator, Pilot, The Engineer, the Council, the Forge and any running exam at once.
 
 ### Ultron 2.0: he updates, repairs and improves himself
 **Start him with `python launcher.py`** (or double-click **Start Mark LVIII.bat**). The launcher is a small separate program that keeps him healthy; starting `main.py` directly still works, but without these protections.

@@ -62,3 +62,5 @@ config/api_keys.last-good.json
 config/api_keys.broken.json
 memory/evolution/
 memory/phoenix/
+memory/council/
+memory/forge/
