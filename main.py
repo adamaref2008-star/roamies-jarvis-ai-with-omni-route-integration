@@ -862,6 +862,14 @@ class JarvisLive:
         except Exception as e:
             print(f"[Tasks] background tasks unavailable: {e}")
 
+        # Sentinel (core/sentinel.py): what the owner is doing, for every
+        # request and for the offers it makes on its own. Windows only.
+        try:
+            from core import sentinel as _sentinel
+            _sentinel.attach(self.ui)
+        except Exception as e:
+            print(f"[Sentinel] unavailable: {e}")
+
         # Navigator (core/navigator.py): if a goal was cut off by a restart,
         # offer to finish it. It never resumes on its own.
         try:

@@ -14,6 +14,26 @@ JARVIS with Roamies, OpenUltron's Pilot, OmniRoute combos and a full Ultron mode
 | **3D** | Hold something up to the webcam: it scans 3 angles, works out the parts and writes a Three.js model, live in the Studio, with an **Export .GLB** button | "make a 3D model of what I'm holding" |
 | **F8 / buddy** | The **Roamie buddy** (the Roamies idea, built in): a small orb follows your cursor in every app and shows replies in a bubble. **Ctrl+Shift+Space** opens a box beside the cursor to type a question | "show my buddy" |
 
+### Sentinel: it knows what you're doing
+Sentinel watches the **title of the active window, which app it is, and how long since you last touched the keyboard or mouse**. That's all: no screenshots, no keystrokes, and nothing leaves your PC. A model only sees a document's *title*, once, to name its subject and topic (e.g. "Histology — Epithelial tissue"). JARVIS and Ultron always know what you're on, so *"what am I studying?"* just works. Windows only.
+
+It speaks up on its own, once, with cooldowns (at most one suggestion every 8 minutes, never while Navigator or Pilot is working):
+- **20+ minutes reading one study document without testing yourself:** offers to quiz you on that topic (with Roamie).
+- **Coming back from the browser to the same document 5+ times in 15 minutes:** offers a simpler explanation of that part. (Switching between your PDF and your notes doesn't count; that's normal.)
+- **Opening a topic you last studied 2+ days ago:** offers a quick recall quiz before you reread it.
+- **An error window:** offers to look at it and explain.
+- **Drifting from studying to YouTube or games for a few minutes:** a light nudge, and an offer to start a Focus session.
+- **Back from a 10+ minute break:** offers a 30-second recap of where you were.
+
+It also keeps a history of every topic you've studied (how long, when, and whether you've been tested): *"what have I studied this week?"*, *"what haven't I revised?"*. Say *"Sentinel, be quiet for an hour"* or *"Sentinel off"* to stop it. Its data is in `memory/sentinel/`.
+
+### Focus: study sessions that protect themselves
+*"Ultron, focus mode for 90 minutes on histology"* (add *"and set up my PC"* to have Navigator arrange your windows first).
+- It counts focused time against distracted and away time, your longest focused stretch, and how often you switch windows. If you switch a dozen times in two minutes, it tells you your focus is fragmenting.
+- **Distractions:** after 20 seconds on YouTube, a game, Discord and so on, you get one light nudge. After 3 minutes, Ultron **offers** to block it for the session. It's blocked only if you say yes, and a blocked site or app is **minimised, never closed**, with your study window brought back. *"Unblock YouTube"* undoes it.
+- **Breaks:** after 50 focused minutes it suggests a short break; a break pauses the clock.
+- **Report:** when the session ends you get a short spoken summary, plus a full report on screen and saved in `memory/focus/reports/`: focused minutes and percentage, top distractions, topics studied, and one tip for next time.
+
 ### Navigator: give it a goal, it runs your PC
 Say *"Ultron, prepare my PC for a three-hour anatomy study session"*, *"find my anatomy lectures and sort them into folders by week"*, *"open my lecture and a notes document side by side"* or *"clean up my desktop"*. You can also use Ultron's menu → **Navigator**. (Windows only.)
 - **How it works:** it breaks the goal into steps, then does one action at a time: opening apps, arranging windows, working with files, driving the browser, or clicking and typing inside an app by its buttons' names. After every action it reads the desktop again to check that it worked. If a step keeps failing, it tries another way, re-plans, and asks you only when it's truly stuck. The plan ticks off live in the content panel.

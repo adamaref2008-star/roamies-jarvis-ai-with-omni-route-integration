@@ -54,3 +54,5 @@ config/voiceprint.npy         # Voice ID: your voiceprint (personal biometric da
 models/voiceid/*.part         # a speaker-model download still in progress
 providers/voices/             # Piper voices downloaded on demand
 memory/navigator/
+memory/sentinel/
+memory/focus/
