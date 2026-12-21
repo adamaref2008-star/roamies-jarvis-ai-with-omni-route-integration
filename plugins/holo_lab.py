@@ -11,14 +11,17 @@ PLUGIN = {
         "slides, symbol launcher), Games (chess, core keepers = tower defence, sky range = archery, comet guard = "
         "space, light paths = puzzle, rune duel = magic), Playground (physics, sand & water). Also: command mode "
         "(say 'initialize command mode': PC readings and Ultron status), theremin, beat maker, gears, symmetry, "
-        "star core. Actions: open (mode = any of those names), create (what: "
+        "star core. Energy also has arcana (hand powers that move objects, and realms) and elements; "
+        "Playground has god mode (everything in one shared physics world). action=realm (what: describe a new "
+        "environment or a change to this one). action=world (what: ball|block|core|explode|float|gravity|"
+        "freeze|slow|normal|clear) acts on the shared objects. Actions: open (mode = any of those names), create (what: "
         "design an interactive hologram of anything, e.g. 'a car engine'; for instruments open that instrument "
         "instead), save (keep the current creator hologram), load (what: a saved or built-in one), gesture (gesture: fist|swipe_left|swipe_right|two_fists|open_hold, does: "
         "activate|next_tool|previous_tool|next_experience|undo|none), calibrate, close. To add a brand new kind "
         "of experience, use evolution improve (new module in holo/)."
     ),
     "parameters": {"type": "OBJECT", "properties": {
-        "action": {"type": "STRING", "description": "open (default) | create | save | load | gesture | calibrate | close"},
+        "action": {"type": "STRING", "description": "open (default) | create | save | load | realm | world | gesture | calibrate | close"},
         "mode": {"type": "STRING"}, "what": {"type": "STRING"},
         "gesture": {"type": "STRING"}, "does": {"type": "STRING"}}, "required": []},
     "tier": "core",
@@ -41,6 +44,12 @@ def run(parameters: dict, player=None, session_memory=None) -> str:
     if action == "load":
         fn(f"saved:{str(p.get('what') or '')}")
         return "Opening it in the Holo Lab."
+    if action == "realm":
+        fn(f"realm:{str(p.get('what') or 'something new')}")
+        return "Shaping the realm in the Holo Lab. One short line."
+    if action == "world":
+        fn(f"world:{str(p.get('what') or '')}")
+        return "Done in the Holo Lab. One short line."
     if action == "calibrate":
         fn("calibrate:")
         return "Tell the owner to hold a comfortable pinch in front of the camera for three seconds, now."

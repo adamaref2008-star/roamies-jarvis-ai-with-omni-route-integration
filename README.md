@@ -23,10 +23,26 @@ Press **HOLO** on the dock, or say "open the holo lab". Pinch the tabs at the to
 | Create | **Creator** (robot, rocket, solar system, DNA, or "create a hologram of a car engine": grab parts with both hands, resize, pull apart, freeze, save by name, or scan an object you hold up), **Draw** (freehand in the air, rough shapes tidied, line/circle/square/triangle/star/hexagon, 3 layers, undo/redo, copy, connect, tilt in 3-D) and **Solids** (cube, sphere, pyramid, cylinder, ring; save as `.obj`) |
 | Music | **Laser harp**, **guitar** (chords, electric), **piano** (octaves, 4 sounds), **drums**, and a **Loop** button to record and layer them |
 | Science | **Globe**, **molecules**, **models** (your own `.obj`/`.glb`, or "create a hologram of a heart") |
-| Energy | **Powers** (energy orb you can push away, lightning, fire, shield, portals, black hole, freeze time) and **Particle lab** |
+| Energy | **Arcana** and **Elements** (see below), **Powers** (energy orb you can push away, lightning, fire, shield, portals, black hole, freeze time) and **Particle lab** |
 | Control | **Air mouse** (move, click, drag windows, scroll), **media buttons**, **volume & slides**, **symbol launcher** (draw a shape to open an app) |
 | Games | **Chess** (vs computer or two players), **Core Keepers** (tower defence), **Sky Range** (archery), **Comet Guard**, **Light Paths** (mirror puzzles), **Rune Duel** (draw spells) |
-| Playground | **Physics sandbox**, **sand & water** |
+| Playground | **God mode** (one shared physics world: grab, spawn, attract, repel, float, freeze, explode, slow time), **physics sandbox**, **sand & water** |
+
+**Arcana**, the lab's own power system (the world's objects react, and each use costs energy):
+
+| Do this | Result |
+|---|---|
+| Pinch, then release | Tide well that draws objects in |
+| Palm back, then forward | Sunburst shockwave |
+| Pinch with both hands together, stretch apart, release | Prism comet |
+| Hold one palm still | Mirror dome that bounces objects off (fist drops it) |
+| Swipe two fingers fast | Wind cut |
+| Point and hold | Beam |
+| Hold two fists, then open both hands | New realm with its own look and physics |
+
+"Make a realm like a frozen observatory" or "make it greener" designs or edits a realm.
+**Elements:** fire, ice, storm, water, wind, earth, shadow, light, gravity, plasma.
+The **Creator** library also has an Aegis frame suit and a robotic arm. Press **G** to turn gestures off.
 
 Also: **command mode** ("initialize command mode": PC readings and Ultron status), **theremin**, **beat maker**,
 **gears**, **symmetry** drawing and **star core**.

@@ -175,6 +175,8 @@ class HoloLab(QWidget):
         self.current = self.experiences[0]
         self.hands: list[holo.Hand] = []
         self.tab_down: set = set()
+        self.world = None                # shared physics, made when first needed
+        self.gestures_on = True
         self.capture = False             # hands are driving the PC: ignore tabs and gestures
         self._normal = None
         self._calibrate: list | None = None
@@ -243,7 +245,9 @@ class HoloLab(QWidget):
     def set_mode(self, mode: str) -> None:
         """By name or area: 'draw', 'piano', 'music', 'globe', 'build', 'strings'…"""
         m = str(mode or "").strip().lower()
-        m = {"command": "command mode", "reactor": "star core", "sand": "sand & water", "water": "sand & water",
+        m = {"domain": "arcana", "realm": "arcana", "cursed energy": "arcana", "powers lab": "arcana",
+             "elemental": "elements", "sandbox": "god mode", "armor": "creator", "armour": "creator",
+             "command": "command mode", "reactor": "star core", "sand": "sand & water", "water": "sand & water",
              "beats": "beat maker", "gear": "gears", "kaleidoscope": "symmetry", "game": "games", "tower defense": "core keepers", "tower defence": "core keepers",
              "archery": "sky range", "space": "comet guard", "puzzle": "light paths", "magic": "rune duel",
              "spells": "rune duel", "lightning": "powers", "portal": "powers", "superpowers": "powers", "mouse": "air mouse",
@@ -313,7 +317,8 @@ class HoloLab(QWidget):
                 tab.action()
                 continue
             rest.append(h)
-        for action in ([] if self.capture else self.gestures.read(rest, now)):
+        quiet = self.capture or not self.gestures_on or self.current.own_gestures
+        for action in ([] if quiet else self.gestures.read(rest, now)):
             if action == "next_experience":
                 self.pick(self.experiences[(self.experiences.index(self.current) + 1) % len(self.experiences)])
             else:
@@ -392,6 +397,9 @@ class HoloLab(QWidget):
             self.current.gesture("undo")
         elif k == Qt.Key.Key_S and hasattr(self.current, "table"):
             self.message = self.current.table.save()
+        elif k == Qt.Key.Key_G:
+            self.gestures_on = not self.gestures_on
+            self.message = "gestures on" if self.gestures_on else "gestures off (pinching still works)"
         elif k == Qt.Key.Key_C:
             self.calibrate()
         elif k in (Qt.Key.Key_Plus, Qt.Key.Key_Equal, Qt.Key.Key_Minus):

@@ -3452,6 +3452,12 @@ class MainWindow(QMainWindow):
             if verb == "create":
                 self._holo.set_mode("creator")
                 self._holo.experience("Creator").design(arg)
+            elif verb == "realm":
+                self._holo.set_mode("arcana")
+                self._holo.experience("Arcana").design(arg)
+            elif verb == "world":
+                self._holo.set_mode("god mode")
+                self._holo.experience("God mode").command(arg)
             elif verb == "saved":
                 self._holo.set_mode("creator")
                 if not self._holo.experience("Creator").open_saved(arg):

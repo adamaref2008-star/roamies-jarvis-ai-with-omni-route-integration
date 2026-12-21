@@ -30,7 +30,7 @@ class Powers(Experience):
         self.waves: list = []
         self.stroke: list = []
         self.sizes: dict = {}
-        self.world, self.frozen, self.t, self.aspect = 0, False, 0.0, 16 / 9
+        self.scenery, self.frozen, self.t, self.aspect = 0, False, 0.0, 16 / 9
         row = [("Freeze time", lambda: setattr(self, "frozen", not self.frozen)),
                ("Black hole", self.black_hole), ("World", self.next_world), ("Clear", self.clear)]
         for i, (label, fn) in enumerate(row):
@@ -47,8 +47,8 @@ class Powers(Experience):
         self.hole = None if self.hole else (.5, .45)
 
     def next_world(self):
-        self.world = (self.world + 1) % len(WORLDS)
-        self.say(f"portal world: {WORLDS[self.world][0]}")
+        self.scenery = (self.scenery + 1) % len(WORLDS)
+        self.say(f"portal world: {WORLDS[self.scenery][0]}")
 
     def gesture(self, action):
         if action == "activate":
@@ -116,7 +116,7 @@ class Powers(Experience):
                     r = (max(ys) - min(ys)) / 2
                     if r > .07:
                         self.portal, self.stroke = ((max(xs) + min(xs)) / 2, (max(ys) + min(ys)) / 2, r), []
-                        self.say(f"portal open: {WORLDS[self.world][0]} — Clear closes it")
+                        self.say(f"portal open: {WORLDS[self.scenery][0]} — Clear closes it")
         elif not points:
             self.stroke = []
         for h in hands:                                             # pinch drags the black hole
@@ -182,7 +182,7 @@ class Powers(Experience):
     def paint(self, p, W, H_, main):
         if self.portal:
             x, y, r = self.portal[0] * W, self.portal[1] * H_, self.portal[2] * H_
-            _name, back, star = WORLDS[self.world]
+            _name, back, star = WORLDS[self.scenery]
             p.setPen(Qt.PenStyle.NoPen)
             p.setBrush(QColor(back))
             p.drawEllipse(QPointF(x, y), r, r)

@@ -94,8 +94,34 @@ def built_in() -> list[dict]:
         helix += [_p(f"base {i + 1}a", "sphere", x, y, z, (.08,) * 3, "#22d3ff"),
                   _p(f"base {i + 1}b", "sphere", -x, y, -z, (.08,) * 3, "#ff5d8f"),
                   _p(f"bond {i + 1}", "cube", 0, y, 0, (.42, .012, .012), "#7dffa0", ry=-math.degrees(a))]
+    aegis = [_p("helmet", "sphere", 0, -.92, 0, (.19, .21, .19), "#7de8ff", "Helmet"),
+             _p("visor", "cube", 0, -.92, -.19, (.13, .03, .02), "#ffffff"),
+             _p("chest", "cube", 0, -.38, 0, (.34, .25, .2), "#4fb8a8", "Chest plate"),
+             _p("cell", "pyramid", 0, -.4, -.24, (.07, .11, .05), "#7dffa0", "Power cell", spin=[0, 90, 0]),
+             _p("waist", "cylinder", 0, -.02, 0, (.24, .1, .17), "#8b98a8", "Waist joint")]
+    for side, x in (("left", -1), ("right", 1)):
+        aegis += [_p(f"{side} shoulder", "pyramid", x * .5, -.62, 0, (.17, .13, .17), "#c59bff", "Shoulder"),
+                  _p(f"{side} elbow", "ring", x * .56, -.18, 0, (.09, .09, .09), "#ffd166"),
+                  _p(f"{side} upper arm", "cylinder", x * .55, -.38, 0, (.09, .17, .09), "#4fb8a8"),
+                  _p(f"{side} gauntlet", "cylinder", x * .6, .06, 0, (.11, .18, .11), "#7de8ff", "Gauntlet"),
+                  _p(f"{side} thigh", "cylinder", x * .18, .3, 0, (.12, .2, .12), "#4fb8a8"),
+                  _p(f"{side} knee", "sphere", x * .18, .55, 0, (.08, .08, .08), "#ffd166"),
+                  _p(f"{side} greave", "cylinder", x * .18, .78, 0, (.11, .2, .11), "#7de8ff"),
+                  _p(f"{side} boot", "cube", x * .18, 1.05, -.06, (.13, .07, .2), "#c59bff", "Boot")]
+    arm = [_p("base", "cylinder", 0, .85, 0, (.4, .1, .4), "#8b98a8", "Base"),
+           _p("turntable", "ring", 0, .7, 0, (.28, .08, .28), "#ffd166", "Turntable", spin=[0, 30, 0]),
+           _p("lower link", "cube", -.12, .3, 0, (.09, .4, .09), label="Lower link", rz=-18),
+           _p("elbow motor", "sphere", -.27, -.12, 0, (.14, .14, .14), "#ffd166", "Elbow motor"),
+           _p("upper link", "cube", .1, -.34, 0, (.4, .08, .08), label="Upper link", rz=-28),
+           _p("wrist", "ring", .47, -.55, 0, (.11, .11, .11), "#c59bff", "Wrist"),
+           _p("finger a", "cube", .6, -.73, 0, (.03, .14, .03), "#7dffa0", "Gripper", rz=22),
+           _p("finger b", "cube", .7, -.55, 0, (.14, .03, .03), "#7dffa0", rz=-22)]
+    for part in aegis:                     # a tall suit: fit it between the tabs and buttons
+        part["y"] *= .78
+        part["sy"] *= .85
     return [{"title": "Robot (grab the parts)", "parts": robot}, {"title": "Rocket", "parts": rocket},
-            {"title": "Solar system (not to scale)", "parts": solar}, {"title": "DNA double helix", "parts": helix}]
+            {"title": "Solar system (not to scale)", "parts": solar}, {"title": "DNA double helix", "parts": helix},
+            {"title": "Aegis frame suit", "parts": aegis}, {"title": "Robotic arm", "parts": arm}]
 
 
 class Creator(Orbit):

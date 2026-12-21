@@ -60,6 +60,20 @@ class Experience:
     category = "Playground"
     order = 50
     help = ""
+    own_gestures = False                # True: fists and swipes are the experience's own
+
+    @property
+    def world(self):
+        """The shared physics world, the same one in every experience."""
+        w = getattr(self.lab, "world", None)
+        if w is None:
+            from holo.physics import World
+            w = World()
+            if self.lab is not None:
+                self.lab.world = w
+            else:
+                self.lab = type("Own", (), {"world": w, "synth": None, "message": ""})()
+        return w
 
     def __init__(self, lab=None):
         self.lab = lab                      # .synth (may be None), .message
