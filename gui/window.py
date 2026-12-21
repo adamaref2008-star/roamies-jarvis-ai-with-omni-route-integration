@@ -168,6 +168,7 @@ class MainWindow(QMainWindow):
     _pilot_sig      = pyqtSignal(bool)       # the AI has the mouse: coloured cursor + aura
     _fx_sig         = pyqtSignal(str)        # the takeover scene: "ultron" seizes / "jarvis" takes back
     _cc_sig         = pyqtSignal(str)        # open the Command Center at a section
+    _holo_sig       = pyqtSignal(str)        # Holo Lab: "build" / "strings" / "close"
 
     def __init__(self, face_path: str):
         super().__init__()
@@ -493,6 +494,8 @@ class MainWindow(QMainWindow):
         self._fx = None
         self._fx_sig.connect(self._play_takeover_fx)
         self._cc_sig.connect(self._open_command_center)
+        self._holo_sig.connect(self._open_holo)
+        self._holo = None
         self._cc = None
         sc_cc = QShortcut(QKeySequence("F9"), self)
         sc_cc.setContext(Qt.ShortcutContext.ApplicationShortcut)
@@ -2677,6 +2680,9 @@ class MainWindow(QMainWindow):
         b.setToolTip("Explain something on your screen: drag round it (or click for the whole "
                      "screen) and it draws arrows and labels on it  [Ctrl+Shift+A]")
         b.clicked.connect(self._pick_region)
+        b = dock.add_button(DockButton("holo", "HOLO"))
+        b.setToolTip("Holo Lab — build holograms with your hands and play strings of light (camera)")
+        b.clicked.connect(lambda: self._open_holo(""))
         b = dock.add_button(DockButton("game", "GAME"))
         b.setToolTip("Game Pilot — Ultron plays, watches or studies your game")
         b.clicked.connect(self._open_game_pilot)
@@ -2695,7 +2701,7 @@ class MainWindow(QMainWindow):
         dock.finish()
         QTimer.singleShot(400, self._sync_dock)
         self._status_strip = dock
-        dock.set_right("F9 COMMAND · F8 ROAMIE")
+        dock.set_right("F9 COMMAND")
         self._refresh_status_strip()
         return dock
 
@@ -3432,6 +3438,23 @@ class MainWindow(QMainWindow):
             self._cc.refresh()
         except Exception as e:
             self._log.append_log(f"ERR: Command Center — {e}")
+
+    def _open_holo(self, mode: str = "") -> None:
+        try:
+            if mode == "close":
+                if self._holo is not None:
+                    self._holo.close()
+                return
+            if self._holo is None:
+                from gui.holo_lab import HoloLab
+                self._holo = HoloLab(self)
+            if mode:
+                self._holo.set_mode(mode)
+            self._holo.show()
+            self._holo.raise_()
+            self._holo.activateWindow()
+        except Exception as e:
+            self._log.append_log(f"ERR: Holo Lab — {e}")
 
     def _open_game_pilot(self) -> None:
         try:

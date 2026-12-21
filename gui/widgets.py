@@ -1228,6 +1228,16 @@ def paint_icon(p: QPainter, kind: str, r: QRectF, col: QColor) -> None:
         p.drawLine(QLineF(cx - s * 0.95, cy + s * 0.9, cx - s * 0.25, cy + s * 0.25))
         p.drawLine(QLineF(cx - s * 0.25, cy + s * 0.25, cx - s * 0.55, cy + s * 0.3))
         p.drawLine(QLineF(cx - s * 0.25, cy + s * 0.25, cx - s * 0.3, cy + s * 0.55))
+    elif kind == "holo":
+        t = s * 0.85
+        top = [QPointF(cx, cy - t), QPointF(cx + t * 0.85, cy - t * 0.45), QPointF(cx, cy + t * 0.1),
+               QPointF(cx - t * 0.85, cy - t * 0.45)]
+        for a, b in zip(top, top[1:] + top[:1]):
+            p.drawLine(QLineF(a, b))
+        for a in (top[1], top[2], top[3]):
+            p.drawLine(QLineF(a, a + QPointF(0, t * 0.9)))
+        p.drawLine(QLineF(top[3] + QPointF(0, t * 0.9), top[2] + QPointF(0, t * 0.9)))
+        p.drawLine(QLineF(top[2] + QPointF(0, t * 0.9), top[1] + QPointF(0, t * 0.9)))
     elif kind == "game":
         t = s * 0.9
         p.drawRoundedRect(QRectF(cx - t, cy - t * 0.55, t * 2, t * 1.1), t * 0.5, t * 0.5)
