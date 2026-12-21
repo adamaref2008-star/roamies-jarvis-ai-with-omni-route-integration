@@ -197,15 +197,15 @@ class Creator(Orbit):
                       "looking at your object")
 
     # ── geometry ──
-    def centres(self) -> list:
-        out, by_name = [], {}
-        for part in self.parts:
+    def centres(self, parts=None) -> list:
+        parts = self.parts if parts is None else parts
+        out = []
+        for part in parts:
             c = part["home"] + part["moved"]
             if part["orbit"]:
-                hub = next((o["home"] + o["moved"] for o in self.parts if o["name"] == part["orbit"][0]), np.zeros(3))
+                hub = next((o["home"] + o["moved"] for o in parts if o["name"] == part["orbit"][0]), np.zeros(3))
                 a = self.clock * part["orbit"][1]
                 c = hub + H.rotation(0, a, 0) @ (c - hub)
-            by_name[part["name"]] = c
             out.append(c * (1 + self.explode * .9))
         return out
 
@@ -273,12 +273,13 @@ class Creator(Orbit):
                 self.pitch = max(-1.4, min(1.4, self.pitch + dy * 5))
 
     def paint(self, p, W, H_, main):
-        if self.parts:
-            centres = self.centres()
-            order = sorted(range(len(self.parts)), key=lambda i: -self.screen([centres[i]], W / H_)[0][2])
+        parts = self.parts                  # a new design can arrive while we draw
+        if parts:
+            centres = self.centres(parts)
+            order = sorted(range(len(parts)), key=lambda i: -self.screen([centres[i]], W / H_)[0][2])
             held = [g["part"] for g in self.grab.values()]
             for i in order:
-                part = self.parts[i]
+                part = parts[i]
                 s = self.screen(self.vertices(part, centres[i]), W / H_) * (W, H_, 1)
                 edges = H._MESHES[part["shape"]][2]
                 glow(p, [QLineF(s[a][0], s[a][1], s[b][0], s[b][1]) for a, b in edges],

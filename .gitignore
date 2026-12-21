@@ -79,3 +79,5 @@ memory/games/
 memory/integrations/
 memory/hive_chat.json
 memory/holo/
+
+memory/crash*.log

@@ -7,7 +7,7 @@ import time
 from PyQt6.QtCore import QLineF, QPointF, QRectF, Qt
 from PyQt6.QtGui import QColor, QFont, QPainter, QPen
 
-CATEGORIES = ("Create", "Music", "Science", "Energy", "Control", "Playground")
+CATEGORIES = ("Create", "Music", "Science", "Energy", "Control", "Games", "Playground")
 PALETTE = ("#22d3ff", "#ffd166", "#ff5d8f", "#7dffa0", "#c59bff", "#ffffff")
 
 
@@ -161,6 +161,9 @@ class Looper:
 
     def note(self, *a, **k):
         return self.synth.note(*a, **k)
+
+    def tone(self, hz: float, vol: float) -> None:
+        self.synth.tone_hz, self.synth.tone_vol = hz, vol
 
     def close(self):
         self.synth.close()

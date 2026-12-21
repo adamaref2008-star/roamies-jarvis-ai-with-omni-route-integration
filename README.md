@@ -25,7 +25,11 @@ Press **HOLO** on the dock, or say "open the holo lab". Pinch the tabs at the to
 | Science | **Globe**, **molecules**, **models** (your own `.obj`/`.glb`, or "create a hologram of a heart") |
 | Energy | **Powers** (energy orb you can push away, lightning, fire, shield, portals, black hole, freeze time) and **Particle lab** |
 | Control | **Air mouse** (move, click, drag windows, scroll), **media buttons**, **volume & slides**, **symbol launcher** (draw a shape to open an app) |
-| Playground | **Physics sandbox** |
+| Games | **Chess** (vs computer or two players), **Core Keepers** (tower defence), **Sky Range** (archery), **Comet Guard**, **Light Paths** (mirror puzzles), **Rune Duel** (draw spells) |
+| Playground | **Physics sandbox**, **sand & water** |
+
+Also: **command mode** ("initialize command mode": PC readings and Ultron status), **theremin**, **beat maker**,
+**gears**, **symmetry** drawing and **star core**.
 
 | Hand | Does |
 |---|---|
@@ -39,6 +43,9 @@ Press **HOLO** on the dock, or say "open the holo lab". Pinch the tabs at the to
 
 Fist, swipes, two fists and a held palm can be changed by asking ("in the holo lab make a fist undo").
 Press **C** to calibrate your pinch, **+ / -** for sensitivity. The mouse works as a hand (right button draws).
+
+If something goes wrong the app now stays open and writes it to `memory/crash.log`; crashes inside
+system libraries are noted in `memory/crash_native.log`.
 
 Air mouse only touches your PC after you press Start; hold a fist to stop it.
 

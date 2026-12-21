@@ -30,6 +30,7 @@ _BONES = ((0, 1, 2, 3, 4), (0, 5, 6, 7, 8), (5, 9, 10, 11, 12), (9, 13, 14, 15, 
 
 class CameraFeed:
     """Newest camera frame and the hands in it."""
+    _device = threading.Lock()       # never open the camera while an old window still holds it
 
     def __init__(self):
         self.frame = None                # RGB array
@@ -53,11 +54,22 @@ class CameraFeed:
         return cap
 
     def _run(self) -> None:
+        while not self._device.acquire(timeout=0.1):
+            if self._stop.is_set():
+                return
+        try:
+            self._capture()
+        finally:
+            self._device.release()
+
+    def _capture(self) -> None:
         cap = None
         try:
             import cv2
             from core.handtrack import HandTracker
             tracker = HandTracker()
+            if self._stop.is_set():
+                return
             cap = self._open()
             misses = 0
             while not self._stop.is_set():
@@ -176,14 +188,13 @@ class HoloLab(QWidget):
     def _build_tabs(self) -> None:
         cats = [c for c in CATEGORIES if any(e.category == c for e in self.experiences)]
         cats += sorted({e.category for e in self.experiences} - set(cats))
-        self.tabs = [Button(c.upper(), .07 + i * .105, .035, lambda c=c: self.pick_category(c), w=.098, h=.05,
+        self.tabs = [Button(c.upper(), .052 + i * .093, .035, lambda c=c: self.pick_category(c), w=.088, h=.05,
                             on=lambda c=c: self.current.category == c) for i, c in enumerate(cats)]
         mine = [e for e in self.experiences if e.category == self.current.category]
         if len(mine) > 1:
-            self.tabs += [Button(e.name, .72 + i * .105, .035, lambda e=e: self.pick(e), w=.1, h=.05,
-                                 colour="#ffd166", on=lambda e=e: self.current is e) for i, e in enumerate(mine[:3])]
-            self.tabs += [Button(e.name, .72 + i * .105, .092, lambda e=e: self.pick(e), w=.1, h=.05,
-                                 colour="#ffd166", on=lambda e=e: self.current is e) for i, e in enumerate(mine[3:])]
+            self.tabs += [Button(e.name, .72 + (i % 3) * .105, .035 + (i // 3) * .057,
+                                 lambda e=e: self.pick(e), w=.1, h=.05, colour="#ffd166",
+                                 on=lambda e=e: self.current is e) for i, e in enumerate(mine)]
         if self.current.category == "Music":
             looping = lambda: getattr(self.synth, "state", "idle") != "idle"
             self.tabs += [Button("Loop", .84, .93, self.loop, w=.09, colour="#ff5d8f", on=looping),
@@ -201,6 +212,12 @@ class HoloLab(QWidget):
     def capture_hands(self, on: bool) -> None:
         """While your hands drive the PC the window shrinks into a corner and stays on top."""
         self.capture = on
+        QTimer.singleShot(0, self._resize_for_capture)      # not in the middle of a click or frame
+
+    def _resize_for_capture(self) -> None:
+        on = self.capture
+        if not self.isVisible():
+            return
         if on:
             self._normal = self.geometry()
             self.setWindowFlag(Qt.WindowType.WindowStaysOnTopHint, True)
@@ -226,7 +243,10 @@ class HoloLab(QWidget):
     def set_mode(self, mode: str) -> None:
         """By name or area: 'draw', 'piano', 'music', 'globe', 'build', 'strings'…"""
         m = str(mode or "").strip().lower()
-        m = {"lightning": "powers", "portal": "powers", "superpowers": "powers", "mouse": "air mouse",
+        m = {"command": "command mode", "reactor": "star core", "sand": "sand & water", "water": "sand & water",
+             "beats": "beat maker", "gear": "gears", "kaleidoscope": "symmetry", "game": "games", "tower defense": "core keepers", "tower defence": "core keepers",
+             "archery": "sky range", "space": "comet guard", "puzzle": "light paths", "magic": "rune duel",
+             "spells": "rune duel", "lightning": "powers", "portal": "powers", "superpowers": "powers", "mouse": "air mouse",
              "volume": "volume & slides", "slides": "volume & slides", "launcher": "symbol launcher",
              "robot": "creator", "solar system": "creator", "dna": "creator",
              "build": "solids", "strings": "laser harp", "harp": "laser harp", "earth": "globe",
@@ -385,6 +405,12 @@ class HoloLab(QWidget):
     # ── painting ──
     def paintEvent(self, _e):
         p = QPainter(self)
+        try:
+            self._draw(p)
+        finally:
+            p.end()                      # an unfinished painter would take the window down
+
+    def _draw(self, p):
         p.setRenderHint(QPainter.RenderHint.Antialiasing)
         W, H = self.width(), self.height()
         main, hot = QColor(C.PRI), QColor("#ffd166")

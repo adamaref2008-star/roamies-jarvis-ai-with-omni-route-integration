@@ -99,6 +99,8 @@ def _apply_ui_scale() -> None:
 
 class JarvisUI:
     def __init__(self, face_path: str, size=None):
+        from core import crashguard
+        crashguard.install()
         _apply_ui_scale()
         self._app = QApplication.instance() or QApplication(sys.argv)
         self._app.setStyle("Fusion")

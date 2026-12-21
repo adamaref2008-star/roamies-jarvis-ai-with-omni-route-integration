@@ -329,6 +329,8 @@ class Synth:
     def __init__(self, stream: bool = True):
         self.voices: list = []
         self.cache: dict = {}
+        self.tone_hz = self.tone_vol = 0.0      # one held tone (theremin)
+        self._phase = self._vol = 0.0
         self.stream = None
         if stream:
             try:
@@ -397,6 +399,11 @@ class Synth:
             v[1] = pos + frames
             if v[1] >= len(wave) and v in self.voices:
                 self.voices.remove(v)
+        if self.tone_vol > 0 or self._vol > 0.001:
+            vol = np.linspace(self._vol, self.tone_vol, frames, dtype=np.float32)    # no clicks
+            phase = self._phase + 2 * np.pi * self.tone_hz / self.RATE * np.arange(1, frames + 1)
+            out += (np.sin(phase) + .25 * np.sin(2 * phase)).astype(np.float32) * vol
+            self._phase, self._vol = float(phase[-1] % (2 * np.pi)), float(self.tone_vol)
         return np.tanh(out)
 
     def _fill(self, out, frames, _time, _status):

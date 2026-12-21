@@ -5,7 +5,7 @@ import math
 import threading
 
 import numpy as np
-from PyQt6.QtCore import QLineF, QPointF, Qt
+from PyQt6.QtCore import QLineF, QPointF, Qt, QTimer
 from PyQt6.QtGui import QColor
 
 from core import holo as H
@@ -180,7 +180,7 @@ class Models(Orbit):
         super().__init__(lab)
         self.parts: list = []
         self.title = "Nothing loaded — say: Ultron, create a hologram of a heart"
-        self.buttons = [Button("Open file…", .4, .11, self.open_file, w=.12),
+        self.buttons = [Button("Open file…", .4, .11, lambda: QTimer.singleShot(0, self.open_file), w=.12),
                         Button("Labels", .56, .11, lambda: setattr(self, "labels", not self.labels))]
         self.labels = True
 
