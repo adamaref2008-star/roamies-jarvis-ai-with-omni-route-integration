@@ -14,6 +14,18 @@ JARVIS with Roamies, OpenUltron's Pilot, OmniRoute combos and a full Ultron mode
 | **3D** | Hold something up to the webcam: it scans 3 angles, works out the parts and writes a Three.js model, live in the Studio, with an **Export .GLB** button | "make a 3D model of what I'm holding" |
 | **F8 / buddy** | The **Roamie buddy** (the Roamies idea, built in): a small orb follows your cursor in every app and shows replies in a bubble. **Ctrl+Shift+Space** opens a box beside the cursor to type a question | "show my buddy" |
 
+### Command Center
+One window showing everything he's doing. Open it with the **COMMAND** button on the dock, **F9**, Ultron's menu, or by saying *"show me what you're doing"* (or *"show my study progress"*, *"show me your updates"*, and so on). It takes on JARVIS's cyan or Ultron's red automatically, refreshes every 2 seconds in the background, and every button goes through the same tools as voice commands, so the same confirmations and limits apply.
+- **Overview:** the four systems (Intelligence, PC Control, Study, Evolution) with their state; what's running now; what **needs you** (a CONFIRM waiting, an improvement to approve, Navigator's question, an update); what Sentinel sees you doing; the latest activity.
+- **Intelligence:** which models are connected and what each is for, the persona, the voice, and the memory count.
+- **Companions:** Sentinel, Focus, Navigator, Pilot, Recall, Professor, Examiner, The Engineer and Roamie, each with its state, plus quick controls.
+- **PC Control:** Navigator's goal, its plan ticking off, and every action it took. Give it a goal, continue it, or stop it.
+- **Evolution:** version, update channel, last check, install, roll back; The Engineer's proposals with **Approve** (which still shows the CONFIRM banner) and **Discard**; Phoenix health; install history.
+- **Study Center:** lectures, cards due, the mastery table, exam scores. Add a lecture folder, quiz, or mock exam.
+- **Security:** the safety rules, every approval asked and given, **what's stored where** (with a button to clear any of it), and what The Engineer can never change.
+- **Activity:** the live stream of everything he logs.
+- **■ STOP EVERYTHING** stops Navigator, Pilot, The Engineer and any running exam at once.
+
 ### Ultron 2.0: he updates, repairs and improves himself
 **Start him with `python launcher.py`** (or double-click **Start Mark LVIII.bat**). The launcher is a small separate program that keeps him healthy; starting `main.py` directly still works, but without these protections.
 

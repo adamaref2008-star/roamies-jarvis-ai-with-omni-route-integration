@@ -167,6 +167,7 @@ class MainWindow(QMainWindow):
     _minimise_sig   = pyqtSignal()           # step aside so the user's own window is in front
     _pilot_sig      = pyqtSignal(bool)       # the AI has the mouse: coloured cursor + aura
     _fx_sig         = pyqtSignal(str)        # the takeover scene: "ultron" seizes / "jarvis" takes back
+    _cc_sig         = pyqtSignal(str)        # open the Command Center at a section
 
     def __init__(self, face_path: str):
         super().__init__()
@@ -491,6 +492,11 @@ class MainWindow(QMainWindow):
         self._pilot_sig.connect(self._pilot_visual)
         self._fx = None
         self._fx_sig.connect(self._play_takeover_fx)
+        self._cc_sig.connect(self._open_command_center)
+        self._cc = None
+        sc_cc = QShortcut(QKeySequence("F9"), self)
+        sc_cc.setContext(Qt.ShortcutContext.ApplicationShortcut)
+        sc_cc.activated.connect(lambda: self._open_command_center(""))
         try:
             from core import pilot_cursor
             pilot_cursor.recover_after_crash()      # a run that died while piloting
@@ -2671,6 +2677,9 @@ class MainWindow(QMainWindow):
         b.setToolTip("Explain something on your screen: drag round it (or click for the whole "
                      "screen) and it draws arrows and labels on it  [Ctrl+Shift+A]")
         b.clicked.connect(self._pick_region)
+        b = dock.add_button(DockButton("center", "COMMAND"))
+        b.setToolTip("Command Center — everything Ultron is doing, in one place  [F9]")
+        b.clicked.connect(lambda: self._open_command_center(""))
         b = dock.add_button(DockButton("omni", "OMNI"))
         b.setToolTip("OmniRoute — connect the gateway and choose combos")
         b.clicked.connect(self._open_omniroute)
@@ -2683,7 +2692,7 @@ class MainWindow(QMainWindow):
         dock.finish()
         QTimer.singleShot(400, self._sync_dock)
         self._status_strip = dock
-        dock.set_right("F8 ROAMIE · CTRL+SHIFT+A EXPLAIN")
+        dock.set_right("F9 COMMAND · F8 ROAMIE")
         self._refresh_status_strip()
         return dock
 
@@ -2941,7 +2950,9 @@ class MainWindow(QMainWindow):
         self._toggle_ultron()
 
     def _shell_menu(self, key: str) -> None:
-        if key == "navigator":
+        if key == "command":
+            self._open_command_center("")
+        elif key == "navigator":
             self._ask_navigator()
         elif key == "pilot":
             self._ask_pilot()
@@ -3394,6 +3405,25 @@ class MainWindow(QMainWindow):
                                         "(Esc twice or move the mouse to stop me.)")
         if ok and goal.strip():
             self._run_tool_async("pilot", {"goal": goal.strip()}, speak=True)
+
+    def _open_command_center(self, section: str = "") -> None:
+        """The Command Center window: everything he is doing, in one place."""
+        try:
+            if self._cc is None:
+                from gui.command_center import CommandCenter
+                self._cc = CommandCenter(
+                    run_tool=lambda n, p, speak=False: self._run_tool_async(n, p, speak=speak),
+                    say=self.say_cb,
+                    actions={"roamie": self._f8_buddy, "omniroute": self._open_omniroute,
+                             "settings": lambda: (self._drawer_btn.setChecked(True), self._toggle_drawer(True))})
+            if section:
+                self._cc.show_section(section)
+            self._cc.show()
+            self._cc.raise_()
+            self._cc.activateWindow()
+            self._cc.refresh()
+        except Exception as e:
+            self._log.append_log(f"ERR: Command Center — {e}")
 
     def _ask_navigator(self) -> None:
         from PyQt6.QtWidgets import QInputDialog

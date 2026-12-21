@@ -278,6 +278,15 @@ class JarvisUI:
 
     def write_log(self, text: str):
         self._win._log_sig.emit(text)
+        try:
+            from core import command_center
+            command_center.feed(text)          # the Command Center's live activity
+        except Exception:
+            pass
+
+    def open_command_center(self, section: str = "") -> None:
+        """Thread-safe: open the Command Center, optionally at a section."""
+        self._win._cc_sig.emit(str(section or ""))
 
     def wait_for_api_key(self):
         while not self._win._ready:

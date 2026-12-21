@@ -1228,6 +1228,14 @@ def paint_icon(p: QPainter, kind: str, r: QRectF, col: QColor) -> None:
         p.drawLine(QLineF(cx - s * 0.95, cy + s * 0.9, cx - s * 0.25, cy + s * 0.25))
         p.drawLine(QLineF(cx - s * 0.25, cy + s * 0.25, cx - s * 0.55, cy + s * 0.3))
         p.drawLine(QLineF(cx - s * 0.25, cy + s * 0.25, cx - s * 0.3, cy + s * 0.55))
+    elif kind == "center":
+        t = s * 0.78
+        g = t * 0.16
+        for dx in (-1, 1):
+            for dy in (-1, 1):
+                x0 = cx + (g / 2 if dx > 0 else -t)
+                y0 = cy + (g / 2 if dy > 0 else -t)
+                p.drawRect(QRectF(x0, y0, t - g / 2, t - g / 2))
     elif kind == "cube":
         t = s * 0.8
         front = QRectF(cx - t * 0.8, cy - t * 0.4, t * 1.2, t * 1.2)
