@@ -20,11 +20,11 @@ Press **HOLO** on the dock, or say "open the holo lab". Pinch the tabs at the to
 
 | Area | What's in it |
 |---|---|
-| Create | **Draw** (freehand in the air, rough shapes tidied, line/circle/square/triangle/star/hexagon, 3 layers, undo/redo, copy, connect, tilt in 3-D) and **Solids** (cube, sphere, pyramid, cylinder, ring; save as `.obj`) |
-| Music | **Laser harp**, **guitar** (chords, electric), **piano** (octaves, 4 sounds), **drums** |
+| Create | **Creator** (robot, rocket, solar system, DNA, or "create a hologram of a car engine": grab parts with both hands, resize, pull apart, freeze, save by name, or scan an object you hold up), **Draw** (freehand in the air, rough shapes tidied, line/circle/square/triangle/star/hexagon, 3 layers, undo/redo, copy, connect, tilt in 3-D) and **Solids** (cube, sphere, pyramid, cylinder, ring; save as `.obj`) |
+| Music | **Laser harp**, **guitar** (chords, electric), **piano** (octaves, 4 sounds), **drums**, and a **Loop** button to record and layer them |
 | Science | **Globe**, **molecules**, **models** (your own `.obj`/`.glb`, or "create a hologram of a heart") |
-| Energy | **Particle lab** |
-| Control | **Air controls**: media, volume and window keys |
+| Energy | **Powers** (energy orb you can push away, lightning, fire, shield, portals, black hole, freeze time) and **Particle lab** |
+| Control | **Air mouse** (move, click, drag windows, scroll), **media buttons**, **volume & slides**, **symbol launcher** (draw a shape to open an app) |
 | Playground | **Physics sandbox** |
 
 | Hand | Does |
@@ -39,6 +39,8 @@ Press **HOLO** on the dock, or say "open the holo lab". Pinch the tabs at the to
 
 Fist, swipes, two fists and a held palm can be changed by asking ("in the holo lab make a fist undo").
 Press **C** to calibrate your pinch, **+ / -** for sensitivity. The mouse works as a hand (right button draws).
+
+Air mouse only touches your PC after you press Start; hold a fist to stop it.
 
 Limits: designed models are simplified shapes, not medical-grade anatomy; the globe's coastlines are rough;
 there is no violin, DJ deck, sculpting or air keyboard yet. Each experience is one file in `holo/`, so a new

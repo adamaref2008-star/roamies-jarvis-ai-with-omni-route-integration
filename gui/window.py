@@ -3450,8 +3450,14 @@ class MainWindow(QMainWindow):
                 self._holo = HoloLab(self)
             verb, _, arg = mode.partition(":")
             if verb == "create":
-                self._holo.set_mode("models")
-                self._holo.experience("Models").design(arg)
+                self._holo.set_mode("creator")
+                self._holo.experience("Creator").design(arg)
+            elif verb == "saved":
+                self._holo.set_mode("creator")
+                if not self._holo.experience("Creator").open_saved(arg):
+                    self._log.append_log(f"ERR: Holo Lab — no saved hologram called '{arg}'")
+            elif verb == "save":
+                self._holo.experience("Creator").save()
             elif verb == "calibrate":
                 self._holo.calibrate()
             elif verb == "gesture":

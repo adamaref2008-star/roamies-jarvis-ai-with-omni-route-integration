@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import math
+import time
 
 from PyQt6.QtCore import QLineF, QPointF, QRectF, Qt
 from PyQt6.QtGui import QColor, QFont, QPainter, QPen
@@ -107,3 +108,59 @@ class Experience:
 
     def close(self) -> None:
         pass
+
+
+class Looper:
+    """Sits in front of the synth: records what you play on any instrument, then loops it."""
+
+    def __init__(self, synth):
+        self.synth = synth
+        self.events: list = []          # (seconds into the loop, midi, loudness, sound)
+        self.state = "idle"             # idle · recording · playing
+        self.start = self.length = 0.0
+        self.pos = -1.0
+
+    def play(self, midi, loud=0.8, kind="harp", now=None):
+        if self.state == "recording" and len(self.events) < 2000:
+            now = time.monotonic() if now is None else now
+            self.start = self.start or now
+            self.events.append((now - self.start, midi, loud, kind))
+        self.synth.play(midi, loud, kind)
+
+    def toggle(self, now=None) -> str:
+        """Record → loop what was recorded → (again) record a new layer on top."""
+        now = time.monotonic() if now is None else now
+        if self.state == "recording":
+            if not self.events:
+                self.state = "idle"
+                return "nothing recorded"
+            if not self.length:
+                self.length = max(1.0, now - self.start)
+            self.events = [(t % self.length, m, v, k) for t, m, v, k in self.events]
+            self.state, self.start, self.pos = "playing", now, -1.0
+            return "looping — press Loop again to add a layer"
+        if self.state == "playing":
+            self.state = "recording"            # keeps the same clock and length
+            return "recording a new layer"
+        self.state, self.start = "recording", 0.0
+        return "recording — play something, then press Loop"
+
+    def clear(self):
+        self.events, self.state, self.length, self.pos = [], "idle", 0.0, -1.0
+
+    def tick(self, now=None):
+        if not self.length or self.state == "idle":
+            return
+        now = time.monotonic() if now is None else now
+        pos = (now - self.start) % self.length
+        for t, midi, loud, kind in self.events:
+            due = self.pos < t <= pos if pos >= self.pos else t > self.pos or t <= pos
+            if due:
+                self.synth.play(midi, loud, kind)
+        self.pos = pos
+
+    def note(self, *a, **k):
+        return self.synth.note(*a, **k)
+
+    def close(self):
+        self.synth.close()

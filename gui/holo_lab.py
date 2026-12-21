@@ -22,7 +22,7 @@ from PyQt6.QtWidgets import QWidget
 
 from core import holo
 import holo as lab_modules
-from holo.base import CATEGORIES, Button
+from holo.base import CATEGORIES, Button, Looper
 from gui.theme import C
 
 _BONES = ((0, 1, 2, 3, 4), (0, 5, 6, 7, 8), (5, 9, 10, 11, 12), (9, 13, 14, 15, 16), (13, 17, 18, 19, 20), (0, 17))
@@ -163,6 +163,8 @@ class HoloLab(QWidget):
         self.current = self.experiences[0]
         self.hands: list[holo.Hand] = []
         self.tab_down: set = set()
+        self.capture = False             # hands are driving the PC: ignore tabs and gestures
+        self._normal = None
         self._calibrate: list | None = None
         self._seen = 0
         self._mouse = None               # (x, y, pressed, tool)
@@ -182,8 +184,37 @@ class HoloLab(QWidget):
                                  colour="#ffd166", on=lambda e=e: self.current is e) for i, e in enumerate(mine[:3])]
             self.tabs += [Button(e.name, .72 + i * .105, .092, lambda e=e: self.pick(e), w=.1, h=.05,
                                  colour="#ffd166", on=lambda e=e: self.current is e) for i, e in enumerate(mine[3:])]
+        if self.current.category == "Music":
+            looping = lambda: getattr(self.synth, "state", "idle") != "idle"
+            self.tabs += [Button("Loop", .84, .93, self.loop, w=.09, colour="#ff5d8f", on=looping),
+                          Button("Clear loop", .94, .93, self.loop_clear, w=.09, colour="#ff5d8f")]
+
+    def loop(self) -> None:
+        if isinstance(self.synth, Looper):
+            self.message = self.synth.toggle()
+
+    def loop_clear(self) -> None:
+        if isinstance(self.synth, Looper):
+            self.synth.clear()
+            self.message = "loop cleared"
+
+    def capture_hands(self, on: bool) -> None:
+        """While your hands drive the PC the window shrinks into a corner and stays on top."""
+        self.capture = on
+        if on:
+            self._normal = self.geometry()
+            self.setWindowFlag(Qt.WindowType.WindowStaysOnTopHint, True)
+            screen = self.screen().availableGeometry()
+            self.setGeometry(screen.right() - 440, screen.bottom() - 270, 420, 240)
+        else:
+            self.setWindowFlag(Qt.WindowType.WindowStaysOnTopHint, False)
+            if self._normal is not None:
+                self.setGeometry(self._normal)
+        self.show()
 
     def pick(self, experience) -> None:
+        if experience is not self.current:
+            self.current.close()
         self.current = experience
         self.current._down = set(self.tab_down)
         self.message = experience.help
@@ -195,7 +226,10 @@ class HoloLab(QWidget):
     def set_mode(self, mode: str) -> None:
         """By name or area: 'draw', 'piano', 'music', 'globe', 'build', 'strings'…"""
         m = str(mode or "").strip().lower()
-        m = {"build": "solids", "strings": "laser harp", "harp": "laser harp", "earth": "globe",
+        m = {"lightning": "powers", "portal": "powers", "superpowers": "powers", "mouse": "air mouse",
+             "volume": "volume & slides", "slides": "volume & slides", "launcher": "symbol launcher",
+             "robot": "creator", "solar system": "creator", "dna": "creator",
+             "build": "solids", "strings": "laser harp", "harp": "laser harp", "earth": "globe",
              "particles": "particle lab", "physics": "physics sandbox", "drawing": "draw",
              "anatomy": "models", "model": "models", "molecule": "molecules"}.get(m, m)
         hit = next((e for e in self.experiences if e.name.lower() == m), None) or \
@@ -211,12 +245,14 @@ class HoloLab(QWidget):
         if self.feed is None:
             self.feed = CameraFeed()
         if self._sound and self.synth is None:
-            self.synth = holo.Synth()
+            self.synth = Looper(holo.Synth())
         self.timer.start(33)
         super().showEvent(e)
 
     def closeEvent(self, e):
         self.timer.stop()
+        for experience in self.experiences:          # lets go of the mouse if it was held
+            experience.close()
         if self._own_feed and self.feed is not None:
             self.feed.close()
             self.feed = None
@@ -245,7 +281,7 @@ class HoloLab(QWidget):
                                        ("pinch" if tool == "pinch" else tool) if down else "other"))
         rest = []
         for h in hands:                          # the tabs come first
-            if not h.pinch:
+            if self.capture or not h.pinch:
                 self.tab_down.discard(h.key)
                 rest.append(h)
                 continue
@@ -257,7 +293,7 @@ class HoloLab(QWidget):
                 tab.action()
                 continue
             rest.append(h)
-        for action in self.gestures.read(rest, now):
+        for action in ([] if self.capture else self.gestures.read(rest, now)):
             if action == "next_experience":
                 self.pick(self.experiences[(self.experiences.index(self.current) + 1) % len(self.experiences)])
             else:
@@ -266,6 +302,8 @@ class HoloLab(QWidget):
             self.current.update(rest, self.width() / max(1, self.height()), now)
         except Exception as e:
             self.message = f"{self.current.name} had a problem: {e}"
+        if isinstance(self.synth, Looper):
+            self.synth.tick(now)
         if self.message and not self._message_at:
             self._message_at = now
         self.update()
@@ -374,7 +412,7 @@ class HoloLab(QWidget):
             for k in range(3):
                 p.drawArc(box, int((t * speed + k * 120) * 16), span * 16)
         self.current.paint(p, W, H, main)
-        for b in self.tabs:
+        for b in ([] if self.capture else self.tabs):
             b.paint(p, W, H, main)
         self._paint_hands(p, W, H, main, hot)
         note = (feed.problem if feed is not None else "") or self.message or self.current.help

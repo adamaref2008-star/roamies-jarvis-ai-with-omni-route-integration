@@ -112,12 +112,35 @@ class Hand:
         self.size = size          # palm length / picture height: bigger = nearer the camera
 
 
+class Steady:
+    """One-euro filter: very smooth when your hand is still, no lag when it moves fast."""
+
+    def __init__(self, min_cutoff: float = 1.4, beta: float = 9.0):
+        self.min_cutoff, self.beta = min_cutoff, beta
+        self.x = self.dx = None
+        self.t = 0.0
+
+    def __call__(self, value, t: float):
+        value = np.asarray(value, float)
+        if self.x is None or t - self.t > 0.5:
+            self.x, self.dx, self.t = value, np.zeros_like(value), t
+            return value
+        dt = max(1e-3, t - self.t)
+        alpha = lambda cut: 1.0 / (1.0 + 1.0 / (2 * math.pi * cut * dt))
+        self.dx = self.dx + alpha(1.0) * ((value - self.x) / dt - self.dx)
+        cut = self.min_cutoff + self.beta * np.abs(self.dx)
+        self.x = self.x + alpha(cut) * (value - self.x)
+        self.t = t
+        return self.x
+
+
 class HandReader:
     """Tracker points → Hands, with steady pinching and smoothed positions."""
 
     def __init__(self):
         self.prev: list[Hand] = []
         self.sensitivity = 1.0          # >1: pinches register with fingers further apart
+        self.filters: dict = {}
 
     def read(self, found: list[dict], width: int, height: int) -> list[Hand]:
         out, free = [], list(self.prev)
@@ -131,7 +154,6 @@ class HandReader:
             if before and math.hypot(before.x - x, before.y - y) < 0.25:
                 free.remove(before)
                 key = before.key
-                x, y = before.x * 0.35 + x * 0.65, before.y * 0.35 + y * 0.65
                 pinch = gap < (0.55 if before.pinch else 0.35) * self.sensitivity   # hysteresis
             else:
                 key, pinch = f"h{time.monotonic_ns()}{i}", gap < 0.35 * self.sensitivity
@@ -144,10 +166,13 @@ class HandReader:
             elif shape == "point" and gap > 0.45:
                 pinch = False
             gesture = "pinch" if pinch else shape
+            pts = self.filters.setdefault(key, Steady())(np.array([(x, y)] + tips), time.monotonic())
+            (x, y), tips = pts[0], [(float(a), float(b)) for a, b in pts[1:]]
             if gesture == "point":             # drawing follows the index fingertip
                 x, y = tips[1]
             out.append(Hand(key, pinch, float(x), float(y), float(roll), tips, gesture, palm / height))
         self.prev = out
+        self.filters = {h.key: self.filters[h.key] for h in out}
         return out
 
 
