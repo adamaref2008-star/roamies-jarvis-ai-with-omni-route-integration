@@ -870,6 +870,23 @@ class JarvisLive:
         except Exception as e:
             print(f"[Sentinel] unavailable: {e}")
 
+        # Phoenix (core/phoenix.py): restarts background parts that die, within
+        # limits; and whatever the launcher has to report (an update, a rollback,
+        # a recovered crash) is said once the voice is up.
+        try:
+            from core import phoenix as _phoenix
+            _phoenix.attach(self.ui)
+            from core import evolution as _evo
+
+            def _evo_notice():
+                note = _evo.startup_notice()
+                if note:
+                    self.ui.write_log(f"SYS: {note}")
+                    self.ui.request_say(f"[SYSTEM] Tell the owner briefly, in your manner: {note}")
+            threading.Timer(15.0, _evo_notice).start()
+        except Exception as e:
+            print(f"[Phoenix] unavailable: {e}")
+
         # Navigator (core/navigator.py): if a goal was cut off by a restart,
         # offer to finish it. It never resumes on its own.
         try:
@@ -3551,7 +3568,13 @@ def main():
             jarvis.finish()
         except Exception as e:
             print(f"[JARVIS] finish: {e!r}")
-    _exit_process(0)
+    # 75 asks launcher.py to start us again (after an update or an approved change)
+    try:
+        from core import evolution as _evo
+        _code = _evo.exit_code[0]
+    except Exception:
+        _code = 0
+    _exit_process(_code)
 
 if __name__ == "__main__":
     main()

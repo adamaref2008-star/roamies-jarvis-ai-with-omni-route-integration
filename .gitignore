@@ -57,3 +57,8 @@ memory/navigator/
 memory/sentinel/
 memory/focus/
 memory/study/
+.lab/
+config/api_keys.last-good.json
+config/api_keys.broken.json
+memory/evolution/
+memory/phoenix/

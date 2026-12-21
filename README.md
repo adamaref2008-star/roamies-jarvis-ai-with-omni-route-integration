@@ -14,6 +14,30 @@ JARVIS with Roamies, OpenUltron's Pilot, OmniRoute combos and a full Ultron mode
 | **3D** | Hold something up to the webcam: it scans 3 angles, works out the parts and writes a Three.js model, live in the Studio, with an **Export .GLB** button | "make a 3D model of what I'm holding" |
 | **F8 / buddy** | The **Roamie buddy** (the Roamies idea, built in): a small orb follows your cursor in every app and shows replies in a bubble. **Ctrl+Shift+Space** opens a box beside the cursor to type a question | "show my buddy" |
 
+### Ultron 2.0: he updates, repairs and improves himself
+**Start him with `python launcher.py`** (or double-click **Start Mark LVIII.bat**). The launcher is a small separate program that keeps him healthy; starting `main.py` directly still works, but without these protections.
+
+**Evolution: updates without downloading zips**
+- When he starts, at most every 6 hours, he checks this GitHub repository for a new version. If there is one, he downloads it, **compile-checks every file before touching anything**, and installs **only the files that changed**. Every replaced file is backed up first.
+- Your settings (`config/`) and everything he has learned and saved (`memory/`) are **never touched**.
+- If the new version crashes in its first 90 seconds, the launcher **puts the old version back by itself** and never installs that version again. He tells you what happened.
+- *"Check for updates"*, *"install the update"*, *"what changed recently?"*, *"roll back the last update"*.
+- *"Set updates to ask"* (download, then ask first) or *"…to off"*. The default is **auto**.
+- Updates aren't digitally signed: they're trusted because they come from this GitHub repository over HTTPS.
+
+**Phoenix: crash recovery**
+- If the app crashes, the launcher restarts it, but **at most 3 times in 10 minutes**, backing off a little each time. Then it stops and shows a message, rather than looping forever. Crashes are logged with the app's last output (`memory/phoenix/`).
+- A damaged settings file is replaced with its last good copy at start-up.
+- Inside the app, Phoenix restarts background parts that stop (like Sentinel), within the same limits, and notices memory leaks and runaway CPU.
+
+**The Engineer: he improves his own code, with your approval**
+- *"Ultron, get better at X"*, *"fix whatever keeps crashing"*, *"make the flashcards better"*.
+- The Engineer works in **an isolated copy of his code**. It reads and searches the code, edits it, writes new modules and tests, and runs the checks: every file compiles, every plugin still loads, the full test suite passes, and its own new tests pass. **It can't finish until all of that passes after its last edit.**
+- You then get a **proposal**: what changed and why, the risk, and the full diff on screen. **Nothing is installed until you press CONFIRM** (the AI can't press it for you). Then he restarts, and if he fails to start, the launcher rolls the change back.
+- **It can never change** the updater, the launcher, Phoenix, the confirmation button, the secret store, Navigator's and Pilot's safety rules, Voice ID, or your settings and data. That's enforced in code, not by asking nicely.
+
+**Self-knowledge:** *"Ultron, what are your limitations?"* or *"run a diagnostic"*. He checks for real: which packages are missing and what that disables, which models are configured, what crashed recently, whether the launcher is protecting him, and which improvements are waiting. Then he tells you honestly.
+
 ### The study assistant: Professor, Recall and Examiner
 First, tell Ultron where your lectures are: *"Ultron, read my lectures in Documents\Uni\Year 2"*. He reads every PDF, PowerPoint (with speaker notes) and Word file there and keeps them searchable on your PC (`memory/study/`). Scanned PDFs with no text can't be read. Everything below teaches and tests **from your own lectures**, citing the page.
 

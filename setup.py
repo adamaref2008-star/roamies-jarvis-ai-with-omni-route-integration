@@ -142,7 +142,8 @@ def main() -> None:
         )
 
     print("\n✅ Setup complete!")
-    print("   1) Launch it:  python main.py")
+    print("   1) Launch it:  python launcher.py   (or double-click 'Start Mark LVIII.bat')")
+    print("      The launcher keeps it updated and undoes any update that breaks it.")
     print("   2) Paste your free Gemini API key when the setup screen appears.")
     print("   3) (Optional) Enable 'Hey Jarvis' from ⚙ → WAKE WORD.")
 
