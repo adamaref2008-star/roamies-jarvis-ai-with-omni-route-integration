@@ -831,6 +831,11 @@ class DashboardServer:
     # ── broadcast ────────────────────────────────────────────────────────
 
     async def broadcast(self, msg: dict) -> None:
+        try:
+            from dashboard.hive import record
+            record(msg)                      # the phone app's chat shows the same conversation
+        except Exception:
+            pass
         self._history.append(msg)
         if len(self._history) > 300:
             self._history = self._history[-300:]

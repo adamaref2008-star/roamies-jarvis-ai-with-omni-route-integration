@@ -2677,6 +2677,9 @@ class MainWindow(QMainWindow):
         b.setToolTip("Explain something on your screen: drag round it (or click for the whole "
                      "screen) and it draws arrows and labels on it  [Ctrl+Shift+A]")
         b.clicked.connect(self._pick_region)
+        b = dock.add_button(DockButton("game", "GAME"))
+        b.setToolTip("Game Pilot — Ultron plays, watches or studies your game")
+        b.clicked.connect(self._open_game_pilot)
         b = dock.add_button(DockButton("center", "COMMAND"))
         b.setToolTip("Command Center — everything Ultron is doing, in one place  [F9]")
         b.clicked.connect(lambda: self._open_command_center(""))
@@ -2843,8 +2846,11 @@ class MainWindow(QMainWindow):
         sh.setGeometry(0, 0, w, cw.height())
 
     def _set_ultron_shell(self, on: bool, style: str = "") -> None:
-        """Swap JARVIS's interface for Ultron's, or back."""
+        """Ultron uses the same layout as JARVIS (in his red, with his own centrepiece).
+        His earlier full-screen interface is still there: ultron_layout = "classic"."""
         try:
+            from memory.config_manager import load_api_keys
+            on = bool(on) and str(load_api_keys().get("ultron_layout") or "").lower() == "classic"
             if on:
                 if self._ushell is None:
                     from gui.ultron_shell import UltronShell
@@ -2952,6 +2958,8 @@ class MainWindow(QMainWindow):
     def _shell_menu(self, key: str) -> None:
         if key == "command":
             self._open_command_center("")
+        elif key == "game":
+            self._open_game_pilot()
         elif key == "navigator":
             self._ask_navigator()
         elif key == "pilot":
@@ -3424,6 +3432,17 @@ class MainWindow(QMainWindow):
             self._cc.refresh()
         except Exception as e:
             self._log.append_log(f"ERR: Command Center — {e}")
+
+    def _open_game_pilot(self) -> None:
+        try:
+            if getattr(self, "_game_dlg", None) is None:
+                from gui.game_panel import GamePanel
+                self._game_dlg = GamePanel(self, run_tool=lambda p: self._run_tool_async("game_pilot", p, speak=False))
+            self._game_dlg.show()
+            self._game_dlg.raise_()
+            self._game_dlg.activateWindow()
+        except Exception as e:
+            self._log.append_log(f"ERR: Game Pilot — {e}")
 
     def _ask_navigator(self) -> None:
         from PyQt6.QtWidgets import QInputDialog

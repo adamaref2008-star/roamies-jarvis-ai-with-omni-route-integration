@@ -103,6 +103,7 @@ class JarvisUI:
         self._app = QApplication.instance() or QApplication(sys.argv)
         self._app.setStyle("Fusion")
         self._win = MainWindow(face_path)
+        self._win._player_ui = self        # panels that start long jobs talk back through this
         self.root = _RootShim(self._app)
         self._win.on_share_toggle = self._share_toggle
         self._win.show()

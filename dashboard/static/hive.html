@@ -12,141 +12,158 @@
 <link rel="manifest" href="/hive/manifest.json">
 <title>Ultron</title>
 <style>
-  :root { --bg:#05070b; --panel:#0c1118; --line:#1b2633; --text:#e6edf5; --dim:#7d8a99; --acc:#ff3346; --good:#25d07d; --warn:#ffb547; }
-  * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
-  html,body { margin:0; background:var(--bg); color:var(--text); font:15px/1.45 -apple-system,system-ui,sans-serif; height:100%; }
-  header { padding:calc(env(safe-area-inset-top) + 10px) 16px 10px; display:flex; align-items:center; gap:10px; border-bottom:1px solid var(--line); position:sticky; top:0; background:var(--bg); z-index:5; }
-  header .name { font-weight:700; letter-spacing:5px; color:var(--acc); font-size:19px; }
-  header .state { margin-left:auto; font-size:12px; color:var(--dim); }
-  .dot { display:inline-block; width:8px; height:8px; border-radius:50%; background:var(--good); margin-right:6px; }
-  main { padding:14px 14px calc(env(safe-area-inset-bottom) + 84px); }
-  .card { background:var(--panel); border:1px solid var(--line); border-radius:14px; padding:14px; margin-bottom:12px; }
-  .card h3 { margin:0 0 8px; font-size:11px; letter-spacing:2.5px; color:var(--dim); font-weight:600; text-transform:uppercase; }
-  .muted { color:var(--dim); font-size:13px; }
-  button { font:inherit; border-radius:11px; border:1px solid var(--line); background:#121a24; color:var(--text); padding:11px 14px; }
-  button.primary { background:var(--acc); border-color:var(--acc); color:#fff; font-weight:600; }
-  button.good { background:#0f2b1e; border-color:#1d6b45; color:#7ff0b4; }
-  button.big { width:100%; padding:15px; font-size:16px; font-weight:700; }
-  .row { display:flex; gap:8px; flex-wrap:wrap; }
-  .row > * { flex:1; }
-  input, select, textarea { font:inherit; color:var(--text); background:#0a0f15; border:1px solid var(--line); border-radius:11px; padding:11px; width:100%; }
-  textarea { min-height:76px; resize:vertical; }
-  nav { position:fixed; bottom:0; left:0; right:0; display:flex; background:rgba(5,7,11,.96); border-top:1px solid var(--line); padding-bottom:env(safe-area-inset-bottom); z-index:9; }
-  nav button { flex:1; border:none; background:none; border-radius:0; padding:10px 0 12px; font-size:11px; color:var(--dim); letter-spacing:.5px; }
-  nav button.on { color:var(--acc); }
-  nav svg { display:block; margin:0 auto 3px; width:22px; height:22px; stroke:currentColor; fill:none; stroke-width:1.8; }
-  .page { display:none; } .page.on { display:block; }
-  .sys { display:grid; grid-template-columns:1fr 1fr; gap:8px; }
-  .sys div { background:#0a0f15; border:1px solid var(--line); border-radius:10px; padding:10px; font-size:13px; }
-  .sys b { display:block; font-size:14px; }
-  .approval { border-color:var(--warn); background:#1d1608; }
-  .feed div { padding:5px 0; border-bottom:1px solid #111a24; font-size:13px; }
-  .feed span { color:var(--dim); margin-right:6px; }
-  #screenWrap { position:relative; background:#000; border-radius:12px; overflow:hidden; border:1px solid var(--line); }
-  #screen { width:100%; display:block; touch-action:manipulation; }
-  .follow { position:absolute; left:8px; right:8px; top:8px; background:rgba(40,8,12,.88); border:1px solid var(--acc); border-radius:10px; padding:8px 10px; font-size:13px; display:none; }
-  .result { white-space:pre-wrap; font-size:14px; }
-  .mission { padding:9px 0; border-bottom:1px solid #111a24; font-size:14px; display:flex; gap:8px; align-items:center; }
-  .mission small { color:var(--dim); display:block; }
-  .pair { max-width:420px; margin:12vh auto 0; text-align:center; }
-  .pair input { text-align:center; font-size:24px; letter-spacing:6px; text-transform:uppercase; }
-  .toast { position:fixed; left:16px; right:16px; bottom:calc(env(safe-area-inset-bottom) + 86px); background:#1a2430; border:1px solid var(--line); border-radius:12px; padding:12px; font-size:14px; display:none; z-index:20; }
+  :root{--bg:#06080d;--panel:rgba(22,29,42,.72);--solid:#121826;--line:rgba(255,255,255,.09);--text:#eef3fa;--dim:#8b97a9;
+        --acc:#ff4455;--acc2:#ff8a5c;--good:#2fe08c;--warn:#ffbc4f}
+  body.jarvis{--acc:#22c6ff;--acc2:#5b7cff}
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0;height:100%;background:var(--bg);color:var(--text);font:15px/1.45 -apple-system,system-ui,sans-serif}
+  body{background:radial-gradient(120% 60% at 50% -10%,color-mix(in srgb,var(--acc) 22%,transparent),transparent 60%),var(--bg);background-attachment:fixed}
+  header{position:sticky;top:0;z-index:6;display:flex;align-items:center;gap:12px;padding:calc(env(safe-area-inset-top) + 10px) 16px 10px;
+         background:rgba(6,8,13,.78);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);border-bottom:1px solid var(--line)}
+  .orb{width:34px;height:34px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#fff,var(--acc) 30%,#200308 78%);
+       box-shadow:0 0 18px var(--acc);animation:breathe 3.2s ease-in-out infinite;flex:none}
+  body.jarvis .orb{background:radial-gradient(circle at 35% 30%,#fff,var(--acc) 30%,#031525 78%)}
+  @keyframes breathe{50%{transform:scale(1.08);box-shadow:0 0 28px var(--acc)}}
+  header .name{font-weight:700;letter-spacing:3px;font-size:16px;line-height:1.1}
+  header .state{font-size:12px;color:var(--dim)}
+  .dot{display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--good);margin-right:5px}
+  header .stop{margin-left:auto;padding:8px 12px;font-size:12px;font-weight:700;background:rgba(255,50,70,.15);border-color:rgba(255,80,100,.45);color:#ff9aa6}
+  main{padding:14px 14px calc(env(safe-area-inset-bottom) + 96px)}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:20px;padding:16px;margin-bottom:12px;backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px)}
+  .card h3{margin:0 0 10px;font-size:11px;letter-spacing:2px;color:var(--dim);font-weight:700;text-transform:uppercase}
+  .muted{color:var(--dim);font-size:13px}
+  button{font:inherit;border-radius:14px;border:1px solid var(--line);background:rgba(255,255,255,.06);color:var(--text);padding:12px 14px;transition:transform .08s}
+  button:active{transform:scale(.96)}
+  button.primary{background:linear-gradient(135deg,var(--acc),var(--acc2));border-color:transparent;color:#fff;font-weight:700}
+  button.good{background:rgba(47,224,140,.14);border-color:rgba(47,224,140,.4);color:#8cf5c0}
+  button.big{width:100%;padding:16px;font-size:16px;font-weight:700}
+  .row{display:flex;gap:8px;flex-wrap:wrap}.row>*{flex:1}
+  input,select,textarea{font:inherit;font-size:16px;color:var(--text);background:rgba(0,0,0,.35);border:1px solid var(--line);border-radius:14px;padding:12px 14px;width:100%;outline:none}
+  input:focus,textarea:focus{border-color:var(--acc)}
+  textarea{min-height:76px;resize:vertical}
+  nav{position:fixed;left:10px;right:10px;bottom:calc(env(safe-area-inset-bottom) + 8px);display:flex;z-index:9;border-radius:24px;
+      background:rgba(16,21,32,.86);backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px);border:1px solid var(--line);padding:5px}
+  nav button{flex:1;border:none;background:none;border-radius:18px;padding:8px 0;font-size:10.5px;color:var(--dim)}
+  nav button.on{color:#fff;background:color-mix(in srgb,var(--acc) 26%,transparent)}
+  nav svg{display:block;margin:0 auto 2px;width:22px;height:22px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+  .page{display:none}.page.on{display:block;animation:in .22s ease}
+  @keyframes in{from{opacity:0;transform:translateY(8px)}}
+  /* chat */
+  #msgs{display:flex;flex-direction:column;gap:8px;padding-bottom:120px}
+  .msg{max-width:84%;padding:11px 14px;border-radius:20px;white-space:pre-wrap;overflow-wrap:anywhere;font-size:15.5px;animation:in .2s ease}
+  .msg.me{align-self:flex-end;background:linear-gradient(135deg,var(--acc),var(--acc2));color:#fff;border-bottom-right-radius:6px}
+  .msg.ultron{align-self:flex-start;background:var(--solid);border:1px solid var(--line);border-bottom-left-radius:6px}
+  .typing span{display:inline-block;width:7px;height:7px;margin:0 2px;border-radius:50%;background:var(--dim);animation:blink 1.2s infinite}
+  .typing span:nth-child(2){animation-delay:.2s}.typing span:nth-child(3){animation-delay:.4s}
+  @keyframes blink{30%{opacity:.2;transform:translateY(-3px)}}
+  #composer{position:fixed;left:10px;right:10px;bottom:calc(env(safe-area-inset-bottom) + 76px);z-index:8;display:none}
+  #composer.on{display:block}
+  .chips{display:flex;gap:6px;overflow-x:auto;padding:0 0 8px;scrollbar-width:none}
+  .chips button{flex:none;font-size:12.5px;padding:7px 12px;border-radius:99px;background:rgba(16,21,32,.9)}
+  .bar{display:flex;gap:8px;align-items:flex-end;background:rgba(16,21,32,.94);border:1px solid var(--line);border-radius:24px;padding:6px}
+  .bar textarea{min-height:40px;max-height:120px;height:40px;resize:none;border:none;background:none;padding:9px 10px}
+  .bar button{flex:none;width:42px;height:42px;border-radius:50%;padding:0;font-size:19px}
+  /* rest */
+  .sys{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+  .sys div{background:rgba(0,0,0,.28);border:1px solid var(--line);border-radius:14px;padding:11px;font-size:13px}
+  .sys b{display:block;font-size:14px}
+  .approval{border-color:var(--warn);background:rgba(70,48,8,.75)}
+  .feed div{padding:6px 0;border-bottom:1px solid var(--line);font-size:13px}.feed span{color:var(--dim);margin-right:6px}
+  #screenWrap{position:relative;background:#000;border-radius:18px;overflow:hidden;border:1px solid var(--line);min-height:190px}
+  #screen{width:100%;display:block;touch-action:manipulation}
+  .follow{position:absolute;left:8px;right:8px;top:8px;background:rgba(40,8,12,.9);border:1px solid var(--acc);border-radius:12px;padding:8px 10px;font-size:13px;display:none}
+  .mission{padding:10px 0;border-bottom:1px solid var(--line);font-size:14px;display:flex;gap:8px;align-items:center}
+  .mission small{color:var(--dim);display:block}
+  .result{white-space:pre-wrap;font-size:14px}
+  .pair{max-width:400px;margin:12vh auto 0;text-align:center;padding:0 18px}
+  .pair .orb{width:92px;height:92px;margin:0 auto 18px}
+  .pair input{text-align:center;font-size:24px;letter-spacing:6px;text-transform:uppercase}
+  .toast{position:fixed;left:16px;right:16px;top:calc(env(safe-area-inset-top) + 68px);background:rgba(30,39,56,.96);border:1px solid var(--line);border-radius:16px;padding:12px 14px;font-size:14px;display:none;z-index:20}
 </style>
 </head>
 <body>
 <div id="pairView" style="display:none">
   <div class="pair">
-    <div style="font-size:34px;letter-spacing:10px;color:var(--acc);font-weight:700">ULTRON</div>
-    <p class="muted">On your PC, press <b>Remote Control</b> and type the 8-character key shown there.</p>
+    <div class="orb"></div>
+    <div style="font-size:28px;letter-spacing:8px;font-weight:700">ULTRON</div>
+    <p class="muted">Scan the QR code under <b>Remote Control</b> on your PC, or type the 8-character key.</p>
     <input id="pin" maxlength="8" autocomplete="one-time-code" autocapitalize="characters" placeholder="KEY">
     <p><button class="primary big" onclick="pair()">Connect</button></p>
     <p class="muted" id="pairMsg"></p>
-    <p class="muted" style="margin-top:28px">Tip: in Safari tap <b>Share → Add to Home Screen</b> first, then pair inside the app.</p>
+    <p class="muted" style="margin-top:24px">In Safari, tap <b>Share → Add to Home Screen</b> to keep Ultron as an app.</p>
   </div>
 </div>
 
 <div id="appView" style="display:none">
-<header><span class="name" id="persona">ULTRON</span><span class="state"><span class="dot" id="dot"></span><span id="conn">connecting…</span></span></header>
+<header><div class="orb"></div><div><div class="name" id="persona">ULTRON</div><div class="state"><span class="dot" id="dot"></span><span id="conn">connecting…</span></div></div>
+  <button class="stop" onclick="stopAll()">■ STOP</button></header>
 <main>
-  <section class="page on" id="p-home">
-    <div class="card approval" id="approvalCard" style="display:none">
-      <h3>Needs your approval</h3>
-      <div id="apTitle" style="font-weight:600"></div><div class="muted" id="apDetail"></div>
-      <div class="row" style="margin-top:10px"><button class="good" onclick="approve(true)">Approve</button><button onclick="approve(false)">Decline</button></div>
-    </div>
-    <div class="card"><div class="sys" id="systems"></div><div class="muted" id="load" style="margin-top:8px"></div></div>
-    <div class="card" id="drivingCard" style="display:none"><h3>Ultron is driving your PC</h3><div id="drivingGoal"></div><div class="muted" id="drivingLast"></div>
-      <div class="row" style="margin-top:8px"><button onclick="show('screen')">Watch</button><button class="primary" onclick="stopAll()">Take over</button></div></div>
-    <div class="card"><h3>Game Pilot</h3><div id="gameState" class="muted">Idle.</div>
-      <input id="gameGoal" placeholder="e.g. build a house before night (game on screen)" style="margin-top:8px">
-      <div class="row" style="margin-top:8px"><button class="primary" onclick="game('play')">Play</button><button onclick="game('watch')">Watch &amp; coach</button><button onclick="game('stop')">Stop</button></div>
-      <p class="muted" style="margin:8px 0 0">Starting play asks for your approval (it'll appear above). Competitive online games are watch-only.</p></div>
-    <div class="card"><h3>Observing</h3><div id="now" class="muted">—</div></div>
-    <div class="card"><h3>Needs you / alerts</h3><div id="alerts" class="muted">Nothing.</div></div>
-    <div class="card feed"><h3>Activity</h3><div id="feed"></div></div>
-    <div class="row"><button class="primary big" onclick="stopAll()">■ STOP EVERYTHING</button></div>
-    <div class="row" style="margin-top:8px"><button onclick="lockPc()">Lock PC</button><button onclick="setupNotify()">Phone notifications</button></div>
-    <div class="card" id="notifyCard" style="display:none;margin-top:12px"><h3>Notifications</h3><div id="notifyInfo" class="result"></div></div>
-    <p class="muted" id="away" style="margin-top:12px"></p>
-  </section>
+  <div class="card approval" id="approvalCard" style="display:none">
+    <h3>Needs your approval</h3><div id="apTitle" style="font-weight:700"></div><div class="muted" id="apDetail"></div>
+    <div class="row" style="margin-top:10px"><button class="good" onclick="approve(true)">Approve</button><button onclick="approve(false)">Decline</button></div>
+  </div>
+
+  <section class="page on" id="p-chat"><div id="msgs"></div></section>
 
   <section class="page" id="p-screen">
     <div id="screenWrap"><img id="screen" alt="PC screen"><div class="follow" id="follow"></div></div>
-    <p class="muted">Tap to click · double-tap to double-click · press and hold to right-click. Touching the screen takes control from Ultron.</p>
-    <div class="row"><input id="typeText" placeholder="Type on the PC…"><button onclick="typeIt()" style="flex:0 0 70px">Send</button></div>
-    <div class="row" style="margin-top:8px">
-      <button onclick="key('enter')">Enter</button><button onclick="key('esc')">Esc</button><button onclick="key('tab')">Tab</button><button onclick="key('backspace')">⌫</button>
-    </div>
-    <div class="row" style="margin-top:8px">
-      <button onclick="scrollIt(-1)">Scroll ▲</button><button onclick="scrollIt(1)">Scroll ▼</button><button onclick="key('alt+tab')">Switch app</button><button onclick="key('win')">Start</button>
-    </div>
+    <p class="muted">Tap to click · double-tap to double-click · hold to right-click. Touching takes control from Ultron.</p>
+    <div class="row"><input id="typeText" placeholder="Type on the PC…"><button onclick="typeIt()" style="flex:0 0 72px">Send</button></div>
+    <div class="row" style="margin-top:8px"><button onclick="key('enter')">Enter</button><button onclick="key('esc')">Esc</button><button onclick="key('tab')">Tab</button><button onclick="key('backspace')">⌫</button></div>
+    <div class="row" style="margin-top:8px"><button onclick="scrollIt(-1)">▲</button><button onclick="scrollIt(1)">▼</button><button onclick="key('alt+tab')">Switch</button><button onclick="key('win')">Start</button></div>
     <div class="row" style="margin-top:8px"><select id="monitor" onchange="mon=+this.value"><option value="1">Screen 1</option><option value="2">Screen 2</option><option value="3">Screen 3</option></select>
       <select id="fps" onchange="frameGap=+this.value"><option value="250">Smooth</option><option value="700" selected>Balanced</option><option value="1500">Data saver</option></select></div>
   </section>
 
-  <section class="page" id="p-do">
-    <div class="card"><h3>Tell Ultron</h3>
-      <textarea id="cmd" placeholder="e.g. organise my anatomy lectures and make flashcards from lecture 5 (tap 🎤 on the keyboard to speak)"></textarea>
-      <div class="row" style="margin-top:8px"><button class="primary" onclick="sendNow()">Do it now</button><button onclick="queueIt()">Add as a mission</button></div>
-      <div class="row" style="margin-top:8px">
-        <select id="when" onchange="whenChanged()"><option value="now">As soon as possible</option><option value="at">At a time…</option><option value="back">When I'm back at the PC</option><option value="weekly">Every week…</option><option value="by">Done by…</option></select>
-      </div>
+  <section class="page" id="p-games">
+    <div class="card"><h3>Game Pilot</h3><div id="gameState" style="font-weight:600">Idle.</div><div class="muted" id="gameLast"></div></div>
+    <div class="card">
+      <input id="gameGoal" placeholder="What should I do? e.g. build a house">
+      <input id="gameName" placeholder="Game (optional): Roblox, Minecraft…" style="margin-top:8px">
+      <div class="row" style="margin-top:10px"><button class="primary" onclick="game('play')">▶ Play</button><button onclick="game('stop')">■ Stop</button></div>
+      <div class="row" style="margin-top:8px"><button onclick="game('watch')">Watch &amp; coach</button><button onclick="game('research')">Study game</button></div>
+      <p class="muted" style="margin:10px 0 0">Open the game on the PC first. Play asks you to approve. F12 on the PC stops it too.</p>
+    </div>
+    <div class="card"><h3>Games I know</h3><div id="profiles" class="muted">None yet.</div></div>
+  </section>
+
+  <section class="page" id="p-home">
+    <div class="card"><div class="sys" id="systems"></div><div class="muted" id="load" style="margin-top:8px"></div></div>
+    <div class="card" id="drivingCard" style="display:none"><h3>Ultron is driving your PC</h3><div id="drivingGoal"></div><div class="muted" id="drivingLast"></div>
+      <div class="row" style="margin-top:8px"><button onclick="show('screen')">Watch</button><button class="primary" onclick="stopAll()">Take over</button></div></div>
+    <div class="card"><h3>Observing</h3><div id="now" class="muted">—</div></div>
+    <div class="card"><h3>Alerts</h3><div id="alerts" class="muted">Nothing.</div></div>
+    <div class="card feed"><h3>Activity</h3><div id="feed"></div></div>
+  </section>
+
+  <section class="page" id="p-more">
+    <div class="card"><h3>New mission</h3>
+      <textarea id="cmd" placeholder="e.g. organise my anatomy lectures and make flashcards"></textarea>
+      <div class="row" style="margin-top:8px"><select id="when" onchange="whenChanged()"><option value="now">As soon as possible</option><option value="at">At a time…</option><option value="back">When I'm back at the PC</option><option value="weekly">Every week…</option><option value="by">Done by…</option></select></div>
       <div class="row" id="whenExtra" style="margin-top:8px;display:none"><select id="day"><option>sunday</option><option>monday</option><option>tuesday</option><option>wednesday</option><option>thursday</option><option>friday</option><option>saturday</option></select><input id="time" type="time" value="19:00"></div>
-    </div>
+      <div class="row" style="margin-top:8px"><button class="primary" onclick="queueIt()">Add mission</button></div></div>
     <div class="card"><h3>Missions</h3><div id="missions" class="muted">None.</div></div>
-  </section>
-
-  <section class="page" id="p-camera">
-    <div class="card"><h3>Show Ultron something</h3>
-      <input id="photo" type="file" accept="image/*" capture="environment">
-      <input id="question" placeholder="Question (optional): what is this structure?" style="margin-top:8px">
-      <div class="row" style="margin-top:8px"><button class="primary" onclick="vision('explain')">Explain it</button><button onclick="vision('notes')">Make notes</button></div>
-      <div class="row" style="margin-top:8px"><button onclick="vision('error')">Diagnose error</button><button onclick="vision('ask')">Just ask</button></div>
-    </div>
-    <div class="card"><h3>Ultron says</h3><div id="visionOut" class="result muted">Take or choose a photo, then pick what to do.</div></div>
-  </section>
-
-  <section class="page" id="p-files">
-    <div class="card"><h3>Send to your PC</h3>
-      <input id="upload" type="file">
+    <div class="card"><h3>Send a file to your PC</h3><input id="upload" type="file">
       <div class="row" style="margin-top:8px"><button class="primary" onclick="uploadIt()">Send</button></div>
       <div id="afterUpload" style="display:none;margin-top:10px"><div class="muted" id="upName"></div>
-        <div class="row" style="margin-top:8px"><button onclick="fileAct('open')">Open on PC</button><button onclick="fileAct('lectures')">Add to lectures</button><button onclick="fileAct('quiz')">Make flashcards</button></div></div>
-    </div>
-    <div class="card"><h3>From your PC (Documents\Ultron Outbox)</h3><div id="outbox" class="muted">Empty.</div></div>
+        <div class="row" style="margin-top:8px"><button onclick="fileAct('open')">Open</button><button onclick="fileAct('lectures')">To lectures</button><button onclick="fileAct('quiz')">Flashcards</button></div></div></div>
+    <div class="card"><h3>Files from your PC</h3><div id="outbox" class="muted">Empty.</div></div>
+    <div class="card"><h3>PC</h3><div class="row"><button onclick="lockPc()">Lock PC</button><button onclick="setupNotify()">Notifications</button></div>
+      <div id="notifyCard" style="display:none;margin-top:10px"><div id="notifyInfo" class="result"></div></div><p class="muted" id="away"></p></div>
   </section>
 </main>
 
-<nav>
-  <button class="on" data-p="home" onclick="show('home')"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3"/></svg>Home</button>
-  <button data-p="screen" onclick="show('screen')"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></svg>Screen</button>
-  <button data-p="do" onclick="show('do')"><svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h10M4 18h7"/><path d="M17 15l2 2 3-4"/></svg>Missions</button>
-  <button data-p="camera" onclick="show('camera')"><svg viewBox="0 0 24 24"><rect x="3" y="7" width="18" height="13" rx="2"/><circle cx="12" cy="13.5" r="3.5"/><path d="M8 7l2-3h4l2 3"/></svg>Camera</button>
-  <button data-p="files" onclick="show('files')"><svg viewBox="0 0 24 24"><path d="M6 3h8l4 4v14H6z"/><path d="M14 3v4h4"/></svg>Files</button>
-</nav>
+<div id="composer" class="on">
+  <div class="chips"><button onclick="quick('What are you doing right now?')">What are you doing?</button><button onclick="quick('Quiz me')">Quiz me</button>
+    <button onclick="quick('Give me my briefing')">Briefing</button><button onclick="quick('Explain it more simply')">Simpler</button></div>
+  <div class="bar"><button onclick="$('photo').click()" aria-label="Photo">📷</button>
+    <textarea id="say" rows="1" placeholder="Message…" enterkeyhint="send"></textarea>
+    <button class="primary" onclick="send()" aria-label="Send">↑</button></div>
+  <input id="photo" type="file" accept="image/*" capture="environment" style="display:none" onchange="photo()">
+</div>
+<nav><button class="on" data-p="chat" onclick="show('chat')"><svg viewBox="0 0 24 24"><path d="M4 5h16v11H9l-5 4z"/></svg>Chat</button><button data-p="screen" onclick="show('screen')"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></svg>Remote</button><button data-p="games" onclick="show('games')"><svg viewBox="0 0 24 24"><rect x="2" y="7" width="20" height="11" rx="5"/><path d="M7 10v5M4.5 12.5h5M16 11.5h.01M18 14h.01"/></svg>Games</button><button data-p="home" onclick="show('home')"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3"/></svg>Status</button><button data-p="more" onclick="show('more')"><svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16"/></svg>More</button></nav>
 </div>
 <div class="toast" id="toast"></div>
-
 <script>
 // Pairing carried in the address: from the PC's QR code (?pin=) or, in the
 // home-screen app, from the address it was added with (?dev=).
@@ -187,14 +204,16 @@ function show(p){
   page = p;
   document.querySelectorAll(".page").forEach(s=>s.classList.toggle("on", s.id==="p-"+p));
   document.querySelectorAll("nav button").forEach(b=>b.classList.toggle("on", b.dataset.p===p));
-  if (p==="screen") frame(); if (p==="files") outbox(); if (p==="do") missions();
+  $("composer").classList.toggle("on", p==="chat");
+  if (p==="screen") frame(); if (p==="more") { outbox(); missions(); } if (p==="chat") scrollEnd(); else window.scrollTo(0,0);
 }
 
 async function refresh(){
   try {
     const d = await api("/api/hive/status");
     $("conn").textContent = "connected"; $("dot").style.background = "var(--good)";
-    $("persona").textContent = (d.persona||"ULTRON").toUpperCase().split("").join(" ");
+    $("persona").textContent = (d.persona||"ULTRON").toUpperCase();
+    document.body.classList.toggle("jarvis", !/ultron/i.test(d.persona||""));
     $("systems").innerHTML = (d.systems||[]).map(s=>`<div><b style="color:${s.ok?'var(--good)':'var(--warn)'}">${esc(s.state)}</b>${esc(s.name)}<br><span class="muted">${esc(s.detail)}</span></div>`).join("");
     if (d.load) $("load").textContent = `PC load: CPU ${Math.round(d.load.cpu)}% · RAM ${Math.round(d.load.ram)}%`;
     $("now").textContent = d.now || "—";
@@ -204,14 +223,17 @@ async function refresh(){
     $("approvalCard").style.display = ap ? "block" : "none";
     if (ap) { $("apTitle").textContent = ap.title; $("apDetail").textContent = ap.detail || ""; lastApproval = ap.title; }
     const g = d.game;
-    $("gameState").textContent = !g ? "Unavailable." : g.playing ? `Playing ${g.game}: ${g.goal} — step ${g.step}. ${g.last||""}`
-      : g.watching ? `Watching ${g.watch_game}: ${g.watch_state||"…"}` : "Idle.";
+    $("gameState").textContent = !g ? "Unavailable." : g.playing ? `Playing ${g.game||"your game"} · ${g.status}`
+      : g.watching ? `Watching ${g.watch_game}` : "Idle.";
+    $("gameLast").textContent = !g ? "" : g.playing ? `Turn ${g.step}: ${g.last||""}` : g.watching ? (g.watch_state||"")
+      : (g.status||"").replace(/^idle:? ?/,"");
+    $("profiles").innerHTML = (g&&g.profiles||[]).map(p=>`<div class="mission"><div style="flex:1">${esc(p.name)}<small>${p.facts} things known · ${p.lessons} lessons · ${p.sessions} sessions</small></div></div>`).join("") || "None yet.";
     $("drivingCard").style.display = d.ai_driving ? "block" : "none";
     $("drivingGoal").textContent = d.ai_goal || ""; $("drivingLast").textContent = d.ai_last ? "Last: "+d.ai_last : "";
     const f = $("follow"); f.style.display = d.ai_driving ? "block" : "none";
     f.innerHTML = d.ai_driving ? `<b>Ultron is working:</b> ${esc(d.ai_goal)}<br><span class="muted">${esc(d.ai_last||"")}</span>` : "";
     $("away").textContent = d.tailscale ? `Away from home: open http://${d.tailscale}:8000/hive (Tailscale).` : "To use this away from home, install Tailscale on the PC and this phone.";
-    if (page==="do") renderMissions(d.missions||[]);
+    if (page==="more") renderMissions(d.missions||[]);
   } catch(e) { $("conn").textContent = "offline"; $("dot").style.background = "var(--acc)"; }
 }
 
@@ -238,6 +260,7 @@ function scrollIt(dy){ input({action:"scroll",dy}); }
 async function game(action){
   const body = {action}; if (action==="play") { body.goal = $("gameGoal").value.trim(); if(!body.goal){ toast("Say what to do in the game."); return; } }
   if (action==="watch") body.on = true;
+  const name = $("gameName").value.trim(); if (name && action!=="stop") body.game = name;
   const d=await api("/api/hive/game",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)});
   toast((d.result||"").slice(0,180)); refresh();
 }
@@ -254,11 +277,6 @@ async function setupNotify(){
 }
 
 function whenChanged(){ const w=$("when").value; $("whenExtra").style.display = (w==="at"||w==="weekly"||w==="by")?"flex":"none"; $("day").style.display = w==="weekly"?"block":"none"; }
-async function sendNow(){
-  const t=$("cmd").value.trim(); if(!t) return;
-  await api("/api/command",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({text:t})});
-  toast("Sent to Ultron."); $("cmd").value="";
-}
 async function queueIt(){
   const t=$("cmd").value.trim(); if(!t) return;
   const w=$("when").value, when={type:w};
@@ -273,12 +291,49 @@ function renderMissions(ms){
 }
 async function cancelM(id){ const d=await api("/api/hive/missions",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({cancel:id})}); toast(d.result); missions(); }
 
-async function vision(mode){
-  const f=$("photo").files[0]; if(!f){ toast("Take or choose a photo first."); return; }
-  $("visionOut").textContent="Looking…";
-  const fd=new FormData(); fd.append("image", await shrink(f)); fd.append("mode",mode); fd.append("question",$("question").value);
-  const d=await api("/api/hive/vision",{method:"POST",body:fd});
-  $("visionOut").textContent = (d.text||"") + (d.saved ? `\n\nSaved to your notes and lecture library:\n${d.saved}` : "");
+// ── chat ──
+let lastId = 0, waiting = 0;
+function scrollEnd(){ window.scrollTo(0, document.body.scrollHeight); }
+function bubble(who, text){ const d=document.createElement("div"); d.className="msg "+who; d.textContent=text; $("msgs").appendChild(d); return d; }
+function typing(on){
+  let t=$("typing");
+  if (on && !t) { t=document.createElement("div"); t.id="typing"; t.className="msg ultron typing"; t.innerHTML="<span></span><span></span><span></span>"; $("msgs").appendChild(t); scrollEnd(); }
+  if (!on && t) t.remove();
+}
+let polling = false;
+async function pollChat(){
+  if (polling || !token) return; polling = true;
+  try {
+    const d = await api("/api/hive/chat?after="+lastId);
+    for (const m of d.messages||[]) {
+      lastId = Math.max(lastId, m.id);
+      typing(false);
+      if (m.who==="me") { const p=[...document.querySelectorAll(".msg.pending")].find(e=>e.textContent===m.text); if (p) { p.classList.remove("pending"); continue; } waiting = Date.now(); }
+      else waiting = 0;
+      bubble(m.who, m.text); if (page==="chat") scrollEnd();
+    }
+    if (waiting && Date.now()-waiting < 90000) typing(true); else typing(false);
+    if (!$("msgs").children.length) bubble("ultron", "I'm here. Ask me anything, or tell me what to do on your PC.").classList.add("hello");
+  } catch(e) {}
+  polling = false;
+}
+async function send(){
+  const t=$("say").value.trim(); if(!t) return;
+  $("say").value=""; document.querySelectorAll(".hello").forEach(e=>e.remove());
+  typing(false); bubble("me", t).classList.add("pending"); waiting=Date.now(); typing(true); scrollEnd();
+  try { await api("/api/hive/chat",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({text:t})}); }
+  catch(e) { waiting=0; typing(false); toast("Not sent: can't reach your PC."); }
+  pollChat();
+}
+function quick(t){ $("say").value=t; send(); }
+$("say").addEventListener("keydown", ev=>{ if (ev.key==="Enter" && !ev.shiftKey) { ev.preventDefault(); send(); } });
+async function photo(){
+  const f=$("photo").files[0]; if(!f) return;
+  const q=$("say").value.trim(); $("say").value="";
+  waiting=Date.now(); typing(true);
+  const fd=new FormData(); fd.append("image", await shrink(f)); fd.append("mode", q ? "ask" : "explain"); fd.append("question", q);
+  try { const d=await api("/api/hive/vision",{method:"POST",body:fd}); if (d.saved) toast("Saved to your notes."); } catch(e) { toast("Couldn't send the photo."); }
+  $("photo").value=""; pollChat();
 }
 function shrink(file){ return new Promise(res=>{ const img=new Image(); img.onload=()=>{ const s=Math.min(1,1800/Math.max(img.width,img.height)); const c=document.createElement("canvas"); c.width=img.width*s; c.height=img.height*s; c.getContext("2d").drawImage(img,0,0,c.width,c.height); c.toBlob(b=>res(b||file),"image/jpeg",0.85); }; img.onerror=()=>res(file); img.src=URL.createObjectURL(file); }); }
 
@@ -303,6 +358,7 @@ async function start(){
   }
   $("pairView").style.display="none"; $("appView").style.display="block";
   refresh(); setInterval(refresh, 4000);
+  pollChat(); setInterval(pollChat, 1500);
   document.addEventListener("visibilitychange", ()=>{ if(!document.hidden){ refresh(); frame(); } });
 }
 start();

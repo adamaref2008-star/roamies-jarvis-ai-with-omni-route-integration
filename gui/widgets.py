@@ -1228,6 +1228,13 @@ def paint_icon(p: QPainter, kind: str, r: QRectF, col: QColor) -> None:
         p.drawLine(QLineF(cx - s * 0.95, cy + s * 0.9, cx - s * 0.25, cy + s * 0.25))
         p.drawLine(QLineF(cx - s * 0.25, cy + s * 0.25, cx - s * 0.55, cy + s * 0.3))
         p.drawLine(QLineF(cx - s * 0.25, cy + s * 0.25, cx - s * 0.3, cy + s * 0.55))
+    elif kind == "game":
+        t = s * 0.9
+        p.drawRoundedRect(QRectF(cx - t, cy - t * 0.55, t * 2, t * 1.1), t * 0.5, t * 0.5)
+        p.drawLine(QLineF(cx - t * 0.68, cy, cx - t * 0.26, cy))
+        p.drawLine(QLineF(cx - t * 0.47, cy - t * 0.21, cx - t * 0.47, cy + t * 0.21))
+        p.drawPoint(QPointF(cx + t * 0.38, cy - t * 0.12))
+        p.drawPoint(QPointF(cx + t * 0.62, cy + t * 0.14))
     elif kind == "center":
         t = s * 0.78
         g = t * 0.16

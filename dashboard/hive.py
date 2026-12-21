@@ -119,7 +119,8 @@ def status() -> dict:
     try:
         from core import game_pilot
         g = game_pilot.status()
-        out["game"] = {k: g.get(k) for k in ("watching", "watch_game", "watch_state", "playing", "game", "goal", "step", "last")}
+        out["game"] = {k: g.get(k) for k in ("watching", "watch_game", "watch_state", "playing", "game", "goal",
+                                             "step", "last", "status", "profiles")}
     except Exception:
         out["game"] = None
     try:
@@ -139,7 +140,8 @@ def stop_all() -> str:
                      ("Pilot", lambda: __import__("plugins.pilot", fromlist=["x"]).run({"action": "stop"})),
                      ("Council", lambda: __import__("core.council", fromlist=["x"]).cancel()),
                      ("Forge", lambda: __import__("core.forge", fromlist=["x"]).cancel()),
-                     ("Engineer", lambda: __import__("core.evolution.engineer", fromlist=["x"]).cancel())):
+                     ("Engineer", lambda: __import__("core.evolution.engineer", fromlist=["x"]).cancel()),
+                     ("Game Pilot", lambda: __import__("core.game_loop", fromlist=["x"]).stop())):
         try:
             fn()
             done.append(name)
@@ -300,6 +302,79 @@ def file_action(path: Path, action: str, player=None) -> str:
     return "Unknown action."
 
 
+# ── chat: text Ultron from the phone ────────────────────────────────────────
+CHAT = BASE / "memory" / "hive_chat.json"
+REPLY_WAIT = 30.0             # the voice session gets this long before the text brain answers
+_chat_lock = threading.RLock()
+
+
+def chat_history(after: int = 0) -> list[dict]:
+    try:
+        rows = json.loads(CHAT.read_text(encoding="utf-8"))
+    except Exception:
+        rows = []
+    return [r for r in rows if r["id"] > after]
+
+
+def chat_add(who: str, text: str) -> dict:
+    with _chat_lock:
+        rows = chat_history()
+        row = {"id": (rows[-1]["id"] + 1) if rows else 1, "who": who, "text": str(text)[:4000], "t": time.time()}
+        rows = (rows + [row])[-200:]
+        try:
+            CHAT.parent.mkdir(parents=True, exist_ok=True)
+            CHAT.write_text(json.dumps(rows, ensure_ascii=False), encoding="utf-8")
+        except Exception as e:
+            print(f"[Hive] chat not saved: {e}")
+        return row
+
+
+def record(msg: dict) -> None:
+    """Every conversation line the PC broadcasts, so the phone sees the same chat."""
+    if msg.get("type") == "log" and msg.get("text"):
+        who = "me" if msg.get("speaker") == "user" else "ultron"
+        last = chat_history()[-1:] or [{}]
+        if last[0].get("text") != msg["text"]:
+            chat_add(who, msg["text"])
+
+
+def direct_reply(text: str) -> str:
+    """Answer by text, without the voice session (it's off, asleep or slow)."""
+    from core import gemini
+    talk = "\n".join(f"{'Owner' if r['who'] == 'me' else 'You'}: {r['text'][:600]}" for r in chat_history()[-14:])
+    try:
+        s = status()
+        ctx = (f"Now on the PC: {s.get('now') or 'nothing noted'}. Persona: {s.get('persona', 'JARVIS')}.")
+        name = s.get("persona", "JARVIS")
+    except Exception:
+        ctx, name = "", "JARVIS"
+    prompt = (f"You are {name}, the owner's personal AI assistant, replying to a text from their phone. {ctx}\n"
+              "Reply in plain text, helpfully and briefly, in character. You are in text-only mode right now: you "
+              "can talk, explain and plan, but you cannot do things on the PC from this reply, so never claim "
+              "you did. To get something done, tell them to use Missions or wait for the voice session.\n\n"
+              f"Conversation:\n{talk}\nOwner: {text}\nYou:")
+    return gemini.text(prompt, tier=gemini.FAST, timeout_ms=45_000) or \
+        "I couldn't reach any AI model just now. Check the PC's internet and key, then try again."
+
+
+def chat_send(text: str, server=None) -> dict:
+    """The owner's message. Goes to the live assistant (which can act on the PC)
+    when it's up; otherwise, or if it stays silent, the text brain answers."""
+    mine = chat_add("me", text)
+
+    def fallback():
+        if not any(r["who"] == "ultron" for r in chat_history(mine["id"])):
+            chat_add("ultron", direct_reply(text))
+    ready = getattr(server, "_live_ready", None)
+    if callable(ready) and ready():
+        t = threading.Timer(REPLY_WAIT, fallback)
+        t.daemon = True
+        t.start()
+        return {"id": mine["id"], "route": "live"}
+    threading.Thread(target=fallback, daemon=True, name="hive-chat").start()
+    return {"id": mine["id"], "route": "text"}
+
+
 # ── routes ───────────────────────────────────────────────────────────────────
 def install(app, server, auth, valid) -> None:
     from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, Response
@@ -437,8 +512,10 @@ def install(app, server, auth, valid) -> None:
         data = await f.read()
         if len(data) > 15_000_000:
             return JSONResponse({"ok": False, "text": "That photo is too large."}, status_code=413)
-        res = await threaded(vision, data, getattr(f, "content_type", "image/jpeg"),
-                             str(form.get("mode") or "explain"), str(form.get("question") or ""))
+        mode, question = str(form.get("mode") or "explain"), str(form.get("question") or "")
+        chat_add("me", f"📷 {question or mode}")
+        res = await threaded(vision, data, getattr(f, "content_type", "image/jpeg"), mode, question)
+        chat_add("ultron", res.get("text", ""))
         return JSONResponse(res)
 
     @app.post("/api/hive/file-action")
@@ -486,6 +563,26 @@ def install(app, server, auth, valid) -> None:
             return JSONResponse({"ok": False, "error": "Say what to do."}, status_code=400)
         m = delegate.add(text, d.get("when") or {"type": "now"}, int(d.get("priority") or 2))
         return JSONResponse({"ok": True, "mission": delegate.describe(m)})
+
+    @app.get("/api/hive/chat")
+    async def chat_get(req: Request, after: int = 0):
+        if not auth(req):
+            return deny()
+        return JSONResponse({"messages": chat_history(after)})
+
+    @app.post("/api/hive/chat")
+    async def chat_post(req: Request):
+        if not auth(req):
+            return deny()
+        text = str((await req.json()).get("text") or "").strip()
+        if not text:
+            return JSONResponse({"ok": False}, status_code=400)
+        res = chat_send(text, server)
+        if res["route"] == "live":
+            await server._command_queue.put(text)
+            if server._wake_callback:
+                server._wake_callback()
+        return JSONResponse({"ok": True, **res})
 
     @app.post("/api/hive/game")
     async def game(req: Request):

@@ -52,7 +52,8 @@ PLUGIN = {
                                 "('show me your face', 'go back to the blob'), 'face_model' "
                                 "(with path) to use the user's own .obj/.glb as his 3-D face, "
                                 "'turn_model' (with degrees) when that model faces the wrong way, "
-                                "or 'face_3d' (with on=true/false) for the 3-D or the flat face."),
+                                "or 'face_3d' (with on=true/false) for the 3-D or the flat face; 'layout' "
+                                "(view='classic' or 'jarvis') to choose Ultron's screen layout."),
             },
             "view": {
                 "type": "STRING",
@@ -269,6 +270,13 @@ def run(parameters: dict, player=None, session_memory=None) -> str:
             on = raw if isinstance(raw, bool) else action != "flat_face"
             cm.save_plugin_config(NAMESPACE, {"face_3d": on})
             return "Three dimensions." if on else "The flat face, then."
+
+        if action in ("layout", "interface"):
+            want = "classic" if "classic" in str(parameters.get("view") or "").lower() else "jarvis"
+            cm.update_config(ultron_layout=want)
+            if callable(getattr(player, "sync_dock", None)):
+                player.sync_dock()
+            return "My old interface." if want == "classic" else "The same layout as his, in my colours."
 
         if action in ("view", "look", "switch_view", "face", "blob"):
             if action in ("face", "blob"):

@@ -4,7 +4,7 @@ from __future__ import annotations
 PLUGIN = {
     "name": "game_pilot",
     "description": (
-        "GAME PILOT. 'play' (goal, game optional = the one on screen, minutes): Ultron plays toward the goal "
+        "GAME PILOT — ALWAYS use this (never autopilot) to play any video game. 'play' (goal, game optional = the one on screen, minutes): Ultron moves the character and plays toward the goal "
         "with the keyboard and mouse ('start a survival world and build a house before night'); it confirms "
         "on screen first. 'watch' (on true/false): watches the game and coaches out loud. 'assist' (question): "
         "answers about the game on screen right now ('what should I do?', 'how do I beat this?'). 'research' "
@@ -39,8 +39,9 @@ def run(parameters: dict, player=None, session_memory=None) -> str:
             return gp.watch(on is not False, game, player=player)
         if a == "stop":
             gp.watch(False)
-            from plugins import autopilot
-            return autopilot.run({"action": "stop"}, player) if autopilot._state.get("running") else "Stopped."
+            from core import game_loop
+            game_loop.stop()
+            return "Stopped."
         if a == "research":
             name = game or gp.detect()["name"]
             gp.research(name, player)
@@ -61,7 +62,7 @@ def run(parameters: dict, player=None, session_memory=None) -> str:
                     + ".\n" + gp.knowledge_brief(name, 20))
         s = gp.status()
         if s["playing"]:
-            return f"Playing {s['game']}: {s['goal']} — step {s['step']}. Last: {s['last']}"
+            return f"Playing {s['game'] or 'your game'} ({s['status']}): {s['goal']} — turn {s['step']}. Now: {s['last']}"
         if s["watching"]:
             return f"Watching {s['watch_game']}: {s['watch_state']}"
         return "Game Pilot is idle. Known games: " + (", ".join(f"{x['name']} ({x['sessions']} sessions)" for x in s["profiles"]) or "none yet")

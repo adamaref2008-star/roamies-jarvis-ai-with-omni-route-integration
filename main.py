@@ -3233,6 +3233,7 @@ class JarvisLive:
             from dashboard.server import DashboardServer
             self._dashboard = DashboardServer()
             self._dashboard._player = self.ui
+            self._dashboard._live_ready = lambda: self.session is not None and not inputlock.held()
             self._dashboard.set_connect_callback(self._on_phone_connected)
             self._keep_task(asyncio.create_task(self._dashboard.serve()))
             # Runs for the whole lifetime, not just inside an active session

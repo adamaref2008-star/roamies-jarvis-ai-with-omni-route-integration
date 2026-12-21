@@ -46,8 +46,8 @@ PLUGIN = {
     "description": (
         "Takes over the mouse and keyboard to carry out a multi-step goal on the user's "
         "computer by looking at the screen: finishing a task in an app, filling forms, "
-        "organising things, grinding or playing a (preferably single-player / turn-based) game. "
-        "Use for 'do this for me while I'm away', 'play X for me', 'take over and ...', "
+        "organising things. NOT for playing video games — use game_pilot for every game. "
+        "Use for 'do this for me while I'm away', 'take over and ...', "
         "'work on my ... for me'. The user must confirm on screen first. Control with "
         "action='stop' ('stop autopilot', 'take your hands off'), 'status', 'pause', 'resume'. "
         "NOT for a single quick step like opening an app (open_app), one web task "

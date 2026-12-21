@@ -14,13 +14,22 @@ JARVIS with Roamies, OpenUltron's Pilot, OmniRoute combos and a full Ultron mode
 | **3D** | Hold something up to the webcam: it scans 3 angles, works out the parts and writes a Three.js model, live in the Studio, with an **Export .GLB** button | "make a 3D model of what I'm holding" |
 | **F8 / buddy** | The **Roamie buddy** (the Roamies idea, built in): a small orb follows your cursor in every app and shows replies in a bubble. **Ctrl+Shift+Space** opens a box beside the cursor to type a question | "show my buddy" |
 
+### Latest: playing games, the GAME button, the phone chat
+- **GAME button** on the dock: type what he should do, press **Play**, click into your game. **F12 stops him.** The same window has *Watch and coach*, *Study this game* and *Stop*.
+- **He now moves your character:** keys are sent as hardware scan codes, the camera turns with relative mouse movement, and he can hold several keys and a mouse button together (walk while jumping, move while mining). Each look plans a few seconds of moves.
+- **He only types into the game window.** Alt-tab and he releases every key and waits. He stops at purchase windows, never types into chat, and never presses Alt or the Windows key.
+- **He studies before playing:** built-in basics for Minecraft and Roblox, a quick web look-up for any game the first time, then deeper research in the background, all saved per game and reused. After each session he saves what worked and what didn't.
+- If a game runs as administrator, start Ultron as administrator too, or the game won't receive his input. Many Roblox experiences forbid auto-farming; use him where that's allowed. Competitive anti-cheat games remain watch-and-coach only.
+- **Ultron's screen** now uses the same layout as JARVIS, in his colours. *"Ultron, use your classic interface"* brings the old one back.
+- **Phone app:** redesigned, and it opens on a **chat**. Your messages go to the live assistant; if the voice session is off or silent for 30 seconds, a text-only reply comes back instead (it can talk, but not act on the PC). Send photos from the chat. Tabs: Chat, Remote, Games, Status, More.
+
 ### Game Pilot: he learns games, coaches you, and plays them
 - **Watch:** *"watch my game"*. Every few seconds he looks at the game and says something only when it matters: a danger, an opportunity, a tip.
 - **Assist:** *"what should I do here?"*, *"how do I beat this?"*. He answers from what's on screen and what he knows about the game.
-- **Autopilot:** *"Ultron, start a survival world and build a house before the first night"*. He plays toward the goal with the keyboard and mouse, using his knowledge of that game. It runs through the Autopilot engine:
-  - it asks you to CONFIRM before starting;
-  - to stop him, slam the mouse into the top-left corner or say "stop";
-  - moving the mouse pauses him;
+- **Autopilot:** *"Ultron, start a survival world and build a house before the first night"*. He plays toward the goal with the keyboard and mouse, using his knowledge of that game. It runs through his game controller:
+  - asked by voice or from the phone, it asks you to CONFIRM first;
+  - to stop him, press F12, say "stop" or press Stop;
+  - switching to another window pauses him;
   - anything that spends money, deletes saves or trades waits for your approval;
   - sessions are capped at 2 hours.
 - **He teaches himself each game:** *"research Elden Ring"* reads guides and wikis in the background. Controls, mechanics, tips and risks are saved **with their source and confidence** (from a guide, seen on screen, or learned by playing), so guesses never pass as facts. After every play session he studies its log and saves **lessons**: what worked and what failed. Each game has its own profile (`memory/games/`), and knowledge never leaks between games.

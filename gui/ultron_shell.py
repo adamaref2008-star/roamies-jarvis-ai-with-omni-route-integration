@@ -858,7 +858,7 @@ class UltronShell(QWidget):
         m = QMenu(self)
         m.setStyleSheet("QMenu { background: #12030a; color: #f3d6da; border: 1px solid #7a0d18; }"
                         "QMenu::item:selected { background: #3a0610; }")
-        for key, text in (("command", "Command Center  (F9)"), ("view", "Switch blob / face"),
+        for key, text in (("game", "Game Pilot…"), ("command", "Command Center  (F9)"), ("view", "Switch blob / face"),
                           ("navigator", "Navigator — give me a goal for your PC…"),
                           ("pilot", "Pilot mode…"),
                           ("explain", "Explain something on screen  (Ctrl+Shift+A)"),

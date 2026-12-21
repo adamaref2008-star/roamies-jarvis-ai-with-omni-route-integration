@@ -6,11 +6,9 @@ MODES
                objectives, danger, what to do next. Never touches the controls.
     assist     you ask ("what should I do?", "how do I beat this boss?") and it
                answers from the screen and what it knows about the game.
-    autopilot  plays toward the goal you give it, through the Autopilot engine
-               (plugins/autopilot.py, game mode): CONFIRM to start, the mouse
-               slammed into the top-left corner or "stop" to end it, it pauses
-               when you touch the mouse, and anything that spends money,
-               deletes or trades waits for your button.
+    play       plays toward the goal you give it (core/game_loop.py): real
+               key scan codes and camera movement, only into the game window,
+               F12 or "stop" ends it, and it stops at any purchase window.
 
 LEARNING — one profile per game (memory/games/<game>/profile.json)
     research   the background research engine reads guides and wikis; the
@@ -46,7 +44,7 @@ COMPETITIVE = re.compile(
     r"rocket league|marvel rivals|the finals|escape from tarkov|rust\b|deadlock|battlefield|"
     r"hearthstone|teamfight tactics|\btft\b|mobile legends|genshin.*(co-?op)|world of warcraft|\bwow\b", re.I)
 KNOWN = {  # title/exe fragment → canonical name
-    "minecraft": "Minecraft", "javaw": "Minecraft", "eldenring": "Elden Ring", "elden ring": "Elden Ring",
+    "roblox": "Roblox", "minecraft": "Minecraft", "javaw": "Minecraft", "eldenring": "Elden Ring", "elden ring": "Elden Ring",
     "stardew": "Stardew Valley", "terraria": "Terraria", "civilization": "Civilization", "civ6": "Civilization VI",
     "factorio": "Factorio", "rimworld": "RimWorld", "baldur": "Baldur's Gate 3", "bg3": "Baldur's Gate 3",
     "skyrim": "Skyrim", "the sims": "The Sims", "cities": "Cities: Skylines", "slay the spire": "Slay the Spire",
@@ -57,7 +55,6 @@ KNOWN = {  # title/exe fragment → canonical name
 _lock = threading.RLock()
 _player = None
 _watch = {"on": False, "game": "", "every": 20.0, "thread": None, "last": ""}
-_session = {"game": "", "goal": "", "started": 0.0, "mode": ""}
 
 
 def slug(name: str) -> str:
@@ -141,6 +138,54 @@ def knowledge_brief(name: str, limit: int = 40) -> str:
     for les in prof["lessons"][-12:]:
         rows.append(f"- [lesson from playing] {les['text']}")
     return "\n".join(rows)
+
+
+# Default PC controls of the two games asked for most, so play starts with the basics even
+# before any research (players can rebind them; what's seen on screen wins).
+BUILTIN = {
+    "minecraft": [
+        ("controls", "W A S D move; space jumps; left shift sneaks; left ctrl sprints"),
+        ("controls", "Mouse looks around; hold left mouse to mine or attack; right mouse places or uses"),
+        ("controls", "E opens the inventory; 1-9 pick a hotbar slot; scroll changes slot; esc closes menus; F5 changes view"),
+        ("mechanic", "Punch a tree to get logs; logs make planks; planks make a crafting table and sticks"),
+        ("tip", "Make a shelter and light before the first night; hostile mobs spawn in the dark"),
+    ],
+    "roblox": [
+        ("controls", "W A S D or arrow keys move; space jumps; shift toggles shift-lock where enabled"),
+        ("controls", "Hold right mouse and move to turn the camera; scroll zooms; 1-9 equip tools; left mouse uses them"),
+        ("controls", "E interacts with prompts in many experiences; esc opens the Roblox menu"),
+        ("mechanic", "Every Roblox experience has its own rules and goals: read the on-screen UI first"),
+        ("risk", "Robux purchase windows pop up in many experiences: never confirm them"),
+    ],
+}
+
+
+def ensure_knowledge(name: str, player=None) -> None:
+    """Before playing: the built-in basics, then (once per game) a quick web
+    look-up saved to the profile, with the deep research running behind it."""
+    key = next((k for k in BUILTIN if k in name.lower()), "")
+    if key:
+        add_facts(name, [{"kind": k, "text": t} for k, t in BUILTIN[key]], "built-in basics", "verified")
+    prof = profile(name)
+    if prof.get("researched") or prof.get("looked_up"):
+        return
+    try:
+        from core import gemini
+        text = gemini.text(f"How to play the video game '{name}' on PC: default controls and key bindings, what "
+                           "the player is trying to do, and the most important tips for a new player.",
+                           tier=gemini.SEARCH, timeout_ms=45_000)
+        if text:
+            data = gemini.as_json(_EXTRACT.format(game=name, text=text[:12000]), tier=gemini.FAST,
+                                  timeout_ms=45_000)
+            facts = (data or {}).get("facts", []) if isinstance(data, dict) else []
+            n = add_facts(name, facts, "web search", "guide")
+            prof = profile(name)
+            prof["looked_up"] = time.time()
+            save_profile(prof)
+            _log(f"SYS: Game Pilot looked up {name}: {n} things saved")
+    except Exception as e:
+        _log(f"ERR: quick game look-up — {e}")
+    research(name, player)          # the thorough pass, in the background; used as soon as it lands
 
 
 # ── research ────────────────────────────────────────────────────────────────
@@ -266,30 +311,19 @@ def watch(on: bool, name: str = "", every: float = 20.0, player=None) -> str:
     return f"Watching {g['name']}."
 
 
-# ── autopilot ───────────────────────────────────────────────────────────────
-def play(goal: str, name: str = "", minutes: int = 30, player=None) -> str:
+# ── playing ─────────────────────────────────────────────────────────────────
+def play(goal: str, name: str = "", minutes: int = 30, player=None, clicked: bool = False) -> str:
+    """Play toward `goal` through core/game_loop.py. `name` empty = whatever game
+    window is in front once it starts."""
     global _player
     _player = player or _player
-    g = detect() if not name else {"name": name, "competitive": bool(COMPETITIVE.search(name))}
-    if g["competitive"]:
-        return (f"{g['name']} is a competitive online game with anti-cheat: its rules forbid bots and accounts get "
+    if name and COMPETITIVE.search(name):
+        return (f"{name} is a competitive online game with anti-cheat: its rules forbid bots and accounts get "
                 "banned, so I'll only watch and coach there, not play. Say 'watch my game' for that.")
-    brief = knowledge_brief(g["name"])
-    full = (f"GAME: {g['name']}. GOAL: {goal}\n"
-            + (f"WHAT YOU KNOW ABOUT THIS GAME (use it; 'guide' = from guides, 'guess' = unconfirmed, "
-               f"'experience'/'lesson' = learned by playing):\n{brief}\n" if brief else
-               "You haven't played this game before: start by checking the controls and the screen carefully.\n")
-            + "RULES: never spend real money or in-game premium currency, never delete or overwrite saves, never "
-              "change account settings, never trade with other players. Save the game at safe moments when the game "
-              "allows it. If you're stuck or about to lose a lot of progress, stop and say so.")
-    from plugins import autopilot
-    out = autopilot.run({"goal": full, "mode": "game", "max_minutes": max(5, min(120, int(minutes)))}, player)
-    _session.update(game=g["name"], goal=goal, started=time.time(), mode="autopilot")
-    threading.Thread(target=_after_session, daemon=True, name="game-learn").start()
-    prof = profile(g["name"])
-    if not prof.get("researched"):
-        research(g["name"], player)
-        out += f" (I haven't studied {g['name']} before, so I'm researching it in the background too.)"
+    from core import game_loop
+    out = game_loop.request(goal, name, minutes, player, clicked=clicked)
+    if "roblox" in name.lower():
+        out += " (Heads up: many Roblox experiences forbid auto-farming, so keep it to ones where that's fine.)"
     return out
 
 
@@ -301,18 +335,6 @@ What did you learn about playing this game? JSON only:
 {{"lessons":[{{"text":"<a specific lesson: what worked, or what failed and why, and what to do instead>"}}],
   "outcome":"<one line: how far you got>"}}
 At most 8 lessons. Specific to this game; nothing generic like 'be careful'."""
-
-
-def _after_session() -> None:
-    """Wait for the autopilot session to end, then learn from its log."""
-    from plugins import autopilot
-    time.sleep(5)
-    t0 = time.time()
-    while time.time() - t0 < 3 * 3600:
-        if not autopilot._state.get("running") and time.time() - t0 > 10:
-            break
-        time.sleep(5)
-    learn_from_log(_session["game"], _session["goal"], autopilot._state.get("log", ""))
 
 
 def learn_from_log(name: str, goal: str, logpath: str) -> int:
@@ -343,11 +365,11 @@ def learn_from_log(name: str, goal: str, logpath: str) -> int:
 
 
 def status() -> dict:
-    from plugins import autopilot
+    from core import game_loop
+    g = game_loop.state()
     return {"watching": _watch["on"], "watch_game": _watch.get("game", ""), "watch_state": _watch.get("state", ""),
-            "playing": bool(autopilot._state.get("running")) and _session.get("mode") == "autopilot",
-            "game": _session.get("game", ""), "goal": _session.get("goal", ""),
-            "step": autopilot._state.get("step", 0), "last": autopilot._state.get("last", ""),
+            "playing": g["running"], "game": g["game"], "goal": g["goal"], "step": g["step"], "last": g["last"],
+            "status": g["status"],
             "profiles": [{"name": profile(p.name).get("name", p.name), "facts": len(profile(p.name).get("facts", [])),
                           "lessons": len(profile(p.name).get("lessons", [])), "sessions": profile(p.name).get("sessions", 0)}
-                         for p in sorted(DIR.iterdir()) if p.is_dir()] if DIR.exists() else []}
+                         for p in sorted(DIR.iterdir()) if p.is_dir() and p.name != "logs"] if DIR.exists() else []}

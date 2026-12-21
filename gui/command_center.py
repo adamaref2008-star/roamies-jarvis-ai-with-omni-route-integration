@@ -532,6 +532,7 @@ class CommandCenter(QWidget):
             fn()
 
     def _stop_all(self) -> None:
+        self._tool("game_pilot", {"action": "stop"})
         self._tool("navigator", {"action": "stop"})
         self._tool("pilot", {"action": "stop"})
         self._tool("evolution", {"action": "cancel"})
