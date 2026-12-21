@@ -1,23 +1,28 @@
 """
 gui/holo_lab.py — the Holo Lab window: your camera, with things of light on it.
+The experiences themselves live in holo/ (one module each, picked up automatically).
 
 The camera is read and hands are found on a worker thread; the window only
 paints. No camera (or none free)? The mouse works as a hand: hold the button to
 pinch. Nothing from the camera is saved or sent anywhere.
 
-Keys: 1 build · 2 strings · I next instrument · S save · C clear · F full screen · Esc close
+Pinch the tabs at the top to change area and experience; an open-palm swipe changes tool.
+Keys: 1-9 experience · Z undo · S save · C calibrate · + / - sensitivity · F full screen · Esc close
 """
 from __future__ import annotations
 
-import math
+import json
 import threading
 import time
+from pathlib import Path
 
 from PyQt6.QtCore import QLineF, QPointF, QRectF, Qt, QTimer
-from PyQt6.QtGui import QColor, QFont, QImage, QPainter, QPen, QPolygonF
+from PyQt6.QtGui import QColor, QImage, QPainter, QPen
 from PyQt6.QtWidgets import QWidget
 
 from core import holo
+import holo as lab_modules
+from holo.base import CATEGORIES, Button
 from gui.theme import C
 
 _BONES = ((0, 1, 2, 3, 4), (0, 5, 6, 7, 8), (5, 9, 10, 11, 12), (9, 13, 14, 15, 16), (13, 17, 18, 19, 20), (0, 17))
@@ -80,26 +85,126 @@ class CameraFeed:
         self.thread.join(timeout=2.0)
 
 
+# what each gesture does; change them in memory/holo/settings.json or by asking
+GESTURES = {"fist": "activate", "swipe_right": "next_tool", "swipe_left": "previous_tool",
+            "two_fists": "undo", "open_hold": "none"}
+ACTIONS = ("activate", "next_tool", "previous_tool", "next_experience", "undo", "none")
+SETTINGS = Path(__file__).resolve().parent.parent / "memory" / "holo" / "settings.json"
+
+
+def settings() -> dict:
+    try:
+        d = json.loads(SETTINGS.read_text(encoding="utf-8"))
+    except Exception:
+        d = {}
+    return {"sensitivity": float(d.get("sensitivity", 1.0)), "gestures": {**GESTURES, **(d.get("gestures") or {})}}
+
+
+def save_settings(d: dict) -> None:
+    SETTINGS.parent.mkdir(parents=True, exist_ok=True)
+    SETTINGS.write_text(json.dumps(d, indent=1), encoding="utf-8")
+
+
+class Gestures:
+    """Hand shapes over time → the owner's actions (fist, swipe, two fists, held palm)."""
+
+    def __init__(self, mapping: dict):
+        self.map = mapping
+        self.since: dict = {}             # hand → (shape, when it started, done)
+        self.trail: dict = {}
+        self.cooldown = 0.0
+
+    def read(self, hands, now: float) -> list[str]:
+        out = []
+        if len(hands) == 2 and all(h.gesture == "fist" for h in hands) and now > self.cooldown:
+            self.cooldown = now + 1.2
+            return [self.map.get("two_fists", "none")]
+        for h in hands:
+            shape, start, done = self.since.get(h.key, ("", now, False))
+            if shape != h.gesture:
+                shape, start, done = h.gesture, now, False
+            if not done and now > self.cooldown:
+                if shape == "fist" and now - start > .45:
+                    out.append(self.map.get("fist", "none"))
+                    done = True
+                elif shape == "open" and now - start > 1.6:
+                    out.append(self.map.get("open_hold", "none"))
+                    done = True
+            self.since[h.key] = (shape, start, done)
+            trail = [t for t in self.trail.get(h.key, []) if now - t[0] < .3] if shape == "open" else []
+            trail.append((now, h.x, h.y))
+            self.trail[h.key] = trail
+            if shape == "open" and len(trail) > 2 and now > self.cooldown:
+                dx, dy = h.x - trail[0][1], h.y - trail[0][2]
+                if abs(dx) > .22 and abs(dy) < .12:
+                    out.append(self.map.get("swipe_right" if dx > 0 else "swipe_left", "none"))
+                    self.cooldown, self.trail[h.key] = now + .8, []
+        return [a for a in out if a != "none"]
+
+
 class HoloLab(QWidget):
     def __init__(self, parent=None, feed=None, sound: bool = True):
         super().__init__(parent, Qt.WindowType.Window)
         self.setWindowTitle("Holo Lab")
-        self.resize(1100, 640)
+        self.resize(1200, 700)
         self.setMouseTracking(True)
         self.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
-        self.mode = "build"
         self.feed = feed
         self._own_feed = feed is None
         self._sound = sound
-        self.reader = holo.HandReader()
-        self.builder = holo.Builder()
         self.synth = None
-        self.strings = holo.Strings()
+        self.message = ""
+        self._message_at = 0.0
+        cfg = settings()
+        self.reader = holo.HandReader()
+        self.reader.sensitivity = cfg["sensitivity"]
+        self.gestures = Gestures(cfg["gestures"])
+        self.experiences = [cls(self) for cls in lab_modules.load()]
+        self.current = self.experiences[0]
         self.hands: list[holo.Hand] = []
+        self.tab_down: set = set()
+        self._calibrate: list | None = None
         self._seen = 0
-        self._mouse = None               # (x, y, pressed)
+        self._mouse = None               # (x, y, pressed, tool)
+        self._build_tabs()
         self.timer = QTimer(self)
         self.timer.timeout.connect(self.tick)
+
+    # ── choosing what to do ──
+    def _build_tabs(self) -> None:
+        cats = [c for c in CATEGORIES if any(e.category == c for e in self.experiences)]
+        cats += sorted({e.category for e in self.experiences} - set(cats))
+        self.tabs = [Button(c.upper(), .07 + i * .105, .035, lambda c=c: self.pick_category(c), w=.098, h=.05,
+                            on=lambda c=c: self.current.category == c) for i, c in enumerate(cats)]
+        mine = [e for e in self.experiences if e.category == self.current.category]
+        if len(mine) > 1:
+            self.tabs += [Button(e.name, .72 + i * .105, .035, lambda e=e: self.pick(e), w=.1, h=.05,
+                                 colour="#ffd166", on=lambda e=e: self.current is e) for i, e in enumerate(mine[:3])]
+            self.tabs += [Button(e.name, .72 + i * .105, .092, lambda e=e: self.pick(e), w=.1, h=.05,
+                                 colour="#ffd166", on=lambda e=e: self.current is e) for i, e in enumerate(mine[3:])]
+
+    def pick(self, experience) -> None:
+        self.current = experience
+        self.current._down = set(self.tab_down)
+        self.message = experience.help
+        self._build_tabs()
+
+    def pick_category(self, category: str) -> None:
+        self.pick(next(e for e in self.experiences if e.category == category))
+
+    def set_mode(self, mode: str) -> None:
+        """By name or area: 'draw', 'piano', 'music', 'globe', 'build', 'strings'…"""
+        m = str(mode or "").strip().lower()
+        m = {"build": "solids", "strings": "laser harp", "harp": "laser harp", "earth": "globe",
+             "particles": "particle lab", "physics": "physics sandbox", "drawing": "draw",
+             "anatomy": "models", "model": "models", "molecule": "molecules"}.get(m, m)
+        hit = next((e for e in self.experiences if e.name.lower() == m), None) or \
+            next((e for e in self.experiences if e.category.lower() == m), None)
+        if hit:
+            self.pick(hit)
+
+    def experience(self, name: str):
+        return next((e for e in self.experiences if e.name == name), None)
 
     # ── lifetime: the camera and speaker are only held while the window is open ──
     def showEvent(self, e):
@@ -107,7 +212,6 @@ class HoloLab(QWidget):
             self.feed = CameraFeed()
         if self._sound and self.synth is None:
             self.synth = holo.Synth()
-            self.strings.synth = self.synth
         self.timer.start(33)
         super().showEvent(e)
 
@@ -118,47 +222,103 @@ class HoloLab(QWidget):
             self.feed = None
         if self.synth is not None:
             self.synth.close()
-            self.synth = self.strings.synth = None
+            self.synth = None
         super().closeEvent(e)
-
-    def set_mode(self, mode: str) -> None:
-        self.mode = "strings" if str(mode).lower().startswith(("s", "m")) else "build"
-        self.builder.grabs.clear()
-        self.strings.last.clear()
-        self.update()
 
     # ── one frame ──
     def tick(self) -> None:
+        now = time.monotonic()
         feed = self.feed
         if feed is not None and feed.frame is not None:
             if feed.stamp != self._seen:
                 self._seen = feed.stamp
                 h, w = feed.frame.shape[:2]
                 self.hands = self.reader.read(feed.found, w, h)
+                self._calibration(feed.found, now)
         else:
             self.hands = []
         hands = list(self.hands)
-        if self._mouse and (self._mouse[2] or not hands):
-            x, y, down = self._mouse
-            hands.append(holo.Hand("mouse", down, x, y, 0.0, [(x, y)]))
-        aspect = self.width() / max(1, self.height())
-        if self.mode == "build":
-            self.builder.update(hands, aspect)
-        else:
-            self.strings.update(hands)
-        self.strings.shake = [s * 0.9 for s in self.strings.shake]
+        if self._mouse:
+            x, y, down, tool = self._mouse
+            if down or not hands:
+                hands.append(holo.Hand("mouse", tool == "pinch" and down, x, y, 0.0, [(x, y)] * 5,
+                                       ("pinch" if tool == "pinch" else tool) if down else "other"))
+        rest = []
+        for h in hands:                          # the tabs come first
+            if not h.pinch:
+                self.tab_down.discard(h.key)
+                rest.append(h)
+                continue
+            if h.key in self.tab_down:
+                continue
+            tab = next((b for b in self.tabs if b.hit(h.x, h.y)), None)
+            if tab:
+                self.tab_down.add(h.key)
+                tab.action()
+                continue
+            rest.append(h)
+        for action in self.gestures.read(rest, now):
+            if action == "next_experience":
+                self.pick(self.experiences[(self.experiences.index(self.current) + 1) % len(self.experiences)])
+            else:
+                self.current.gesture(action)
+        try:
+            self.current.update(rest, self.width() / max(1, self.height()), now)
+        except Exception as e:
+            self.message = f"{self.current.name} had a problem: {e}"
+        if self.message and not self._message_at:
+            self._message_at = now
         self.update()
 
+    def calibrate(self) -> None:
+        """Hold a comfortable pinch for 3 seconds: your pinch becomes the threshold."""
+        self._calibrate = [time.monotonic() + 3.0, []]
+        self.message = "hold a pinch now…"
+
+    def _calibration(self, found, now) -> None:
+        if not self._calibrate:
+            return
+        end, gaps = self._calibrate
+        for h in found[:1]:
+            p = h["points"]
+            gaps.append(float(((p[4] - p[8]) ** 2).sum() ** .5 / max(1.0, ((p[9] - p[0]) ** 2).sum() ** .5)))
+        if now >= end:
+            self._calibrate = None
+            if len(gaps) < 8:
+                self.message = "I couldn't see your hand: try again"
+                return
+            usual = sorted(gaps)[len(gaps) // 2]
+            if usual > .8:
+                self.message = "that didn't look like a pinch: try again"
+                return
+            self.set_sensitivity(max(.6, min(1.8, (usual + .15) / .35)))
+            self.message = "calibrated to your pinch"
+
+    def set_sensitivity(self, value: float) -> None:
+        self.reader.sensitivity = max(.5, min(2.0, value))
+        save_settings({"sensitivity": self.reader.sensitivity, "gestures": self.gestures.map})
+
+    def map_gesture(self, gesture: str, action: str) -> bool:
+        if gesture not in GESTURES or action not in ACTIONS:
+            return False
+        self.gestures.map[gesture] = action
+        save_settings({"sensitivity": self.reader.sensitivity, "gestures": self.gestures.map})
+        return True
+
+    # ── mouse stands in for a hand: left = pinch, right = point (draw), middle = two fingers ──
     def _at(self, e, down):
         p = e.position()
-        self._mouse = (p.x() / max(1, self.width()), p.y() / max(1, self.height()), down)
+        b = e.buttons()
+        tool = "point" if b & Qt.MouseButton.RightButton else "two" if b & Qt.MouseButton.MiddleButton else \
+            (self._mouse[3] if self._mouse and not down else "pinch")
+        self._mouse = (p.x() / max(1, self.width()), p.y() / max(1, self.height()), down, tool)
 
     def mousePressEvent(self, e):
         self._at(e, True)
         self.tick()
 
     def mouseMoveEvent(self, e):
-        self._at(e, bool(e.buttons() & Qt.MouseButton.LeftButton))
+        self._at(e, bool(e.buttons()))
 
     def mouseReleaseEvent(self, e):
         self._at(e, False)
@@ -168,31 +328,23 @@ class HoloLab(QWidget):
         k = e.key()
         if k == Qt.Key.Key_Escape:
             self.close()
-        elif k == Qt.Key.Key_1:
-            self.set_mode("build")
-        elif k == Qt.Key.Key_2:
-            self.set_mode("strings")
-        elif k == Qt.Key.Key_I:
-            self.strings.instrument = (self.strings.instrument + 1) % len(holo.INSTRUMENTS)
-        elif k == Qt.Key.Key_S:
-            self.builder.message = self.builder.save()
+        elif Qt.Key.Key_1 <= k <= Qt.Key.Key_9 and k - Qt.Key.Key_1 < len(self.experiences):
+            self.pick(self.experiences[k - Qt.Key.Key_1])
+        elif k == Qt.Key.Key_Z:
+            self.current.gesture("undo")
+        elif k == Qt.Key.Key_S and hasattr(self.current, "table"):
+            self.message = self.current.table.save()
         elif k == Qt.Key.Key_C:
-            self.builder.clear()
+            self.calibrate()
+        elif k in (Qt.Key.Key_Plus, Qt.Key.Key_Equal, Qt.Key.Key_Minus):
+            self.set_sensitivity(self.reader.sensitivity + (-.1 if k == Qt.Key.Key_Minus else .1))
+            self.message = f"pinch sensitivity {self.reader.sensitivity:.1f}"
         elif k == Qt.Key.Key_F:
             self.showNormal() if self.isFullScreen() else self.showFullScreen()
         else:
             super().keyPressEvent(e)
 
     # ── painting ──
-    def _glow(self, p, lines, colour, width=1.6):
-        for extra, alpha in ((6.0, 40), (3.0, 80), (0.0, 255)):
-            c = QColor(colour)
-            c.setAlpha(alpha)
-            pen = QPen(c, width + extra)
-            pen.setCapStyle(Qt.PenCapStyle.RoundCap)
-            p.setPen(pen)
-            p.drawLines(lines)
-
     def paintEvent(self, _e):
         p = QPainter(self)
         p.setRenderHint(QPainter.RenderHint.Antialiasing)
@@ -207,71 +359,26 @@ class HoloLab(QWidget):
             p.drawImage(QRectF(0, 0, W, H), img)         # stretched, so hands line up with the picture
             p.fillRect(self.rect(), QColor(2, 6, 12, 150))
         grid = QColor(main)
-        grid.setAlpha(28)
+        grid.setAlpha(26)
         p.setPen(QPen(grid, 1))
         for i in range(1, 16):
             p.drawLine(QLineF(W * i / 16, 0, W * i / 16, H))
         for j in range(1, 9):
             p.drawLine(QLineF(0, H * j / 9, W, H * j / 9))
-        if self.mode == "build":
-            self._paint_build(p, W, H, main, hot)
-        else:
-            self._paint_strings(p, W, H, main, hot)
+        t = time.monotonic()
+        ring = QColor(main)
+        ring.setAlpha(45)
+        p.setPen(QPen(ring, 2))
+        for r, speed, span in ((.46, 14, 70), (.5, -9, 40)):              # slow scanner arcs
+            box = QRectF(W / 2 - r * H, H * .54 - r * H, 2 * r * H, 2 * r * H)
+            for k in range(3):
+                p.drawArc(box, int((t * speed + k * 120) * 16), span * 16)
+        self.current.paint(p, W, H, main)
+        for b in self.tabs:
+            b.paint(p, W, H, main)
         self._paint_hands(p, W, H, main, hot)
-        p.setPen(main)
-        p.setFont(QFont("Segoe UI", 10, QFont.Weight.DemiBold))
-        title = "HOLO LAB · BUILD" if self.mode == "build" else \
-            f"HOLO LAB · STRINGS · {holo.INSTRUMENTS[self.strings.instrument].upper()}"
-        p.drawText(QPointF(14, H - 14), title + "     1 build  2 strings  I instrument  S save  C clear  F full  Esc")
-        problem = feed.problem if feed is not None else ""
-        note = problem or (self.builder.message if self.mode == "build" else "")
-        if note:
-            p.setPen(hot)
-            p.drawText(QRectF(10, H - 58, W - 20, 24), Qt.AlignmentFlag.AlignCenter, note)
-
-    def _paint_build(self, p, W, H, main, hot):
-        for kind, (x, y) in holo.TRAY.items():
-            icon = holo.Shape(kind, x, y, 0.042)
-            self._paint_shape(p, icon, W, H, main, 1.0)
-        p.setPen(main)
-        p.setFont(QFont("Segoe UI", 9, QFont.Weight.DemiBold))
-        for label, (x, y), col in (("SAVE", holo.SAVE, main), ("BIN", holo.BIN, QColor("#ff5d6c"))):
-            p.setPen(QPen(col, 1.8))
-            r = 0.06 * H
-            p.drawEllipse(QPointF(x * W, y * H), r, r)
-            p.drawText(QRectF(x * W - r, y * H - r, 2 * r, 2 * r), Qt.AlignmentFlag.AlignCenter, label)
-        for s in self.builder.shapes:
-            self._paint_shape(p, s, W, H, hot if s is self.builder.selected else main, 1.7)
-
-    def _paint_shape(self, p, shape, W, H, colour, width):
-        v = shape.vertices(W, H)
-        _verts, faces, edges = holo._MESHES[shape.kind]
-        fill = QColor(colour)
-        fill.setAlpha(14)
-        p.setPen(Qt.PenStyle.NoPen)
-        p.setBrush(fill)
-        for face in faces:
-            p.drawPolygon(QPolygonF([QPointF(float(v[i][0]), float(v[i][1])) for i in face]))
-        p.setBrush(Qt.BrushStyle.NoBrush)
-        lines = [QLineF(float(v[a][0]), float(v[a][1]), float(v[b][0]), float(v[b][1])) for a, b in edges]
-        self._glow(p, lines, colour, width * 0.8)
-
-    def _paint_strings(self, p, W, H, main, hot):
-        now = time.monotonic()
-        for i in range(len(holo.NOTES)):
-            x = holo.string_x(i) * W
-            amp = self.strings.shake[i] * 16
-            colour = hot if now - self.strings.ringing[i] < 0.35 else main
-            pts = []
-            for k in range(25):
-                u = k / 24
-                y = (holo.STRING_TOP + (holo.STRING_BOTTOM - holo.STRING_TOP) * u) * H
-                pts.append(QPointF(x + amp * math.sin(math.pi * u) * math.sin(now * 70 + i), y))
-            self._glow(p, [QLineF(a, b) for a, b in zip(pts, pts[1:])], colour, 1.8)
-            p.setPen(Qt.PenStyle.NoPen)
-            p.setBrush(colour)
-            for y in (holo.STRING_TOP, holo.STRING_BOTTOM):
-                p.drawEllipse(QPointF(x, y * H), 5, 5)
+        note = (feed.problem if feed is not None else "") or self.message or self.current.help
+        lab_modules.base.text(p, W / 2, H - 14, note, hot if self.message else main, 9, W - 20)
 
     def _paint_hands(self, p, W, H, main, hot):
         feed = self.feed
@@ -284,12 +391,14 @@ class HoloLab(QWidget):
                 soft.setAlpha(120)
                 p.setPen(QPen(soft, 1.4))
                 p.drawLines(lines)
-        for h in self.hands:
+        for h in self.hands:                     # what I think your hand is doing
+            p.setBrush(Qt.BrushStyle.NoBrush)
             p.setPen(QPen(hot if h.pinch else main, 2))
             r = 9 if h.pinch else 17
             p.drawEllipse(QPointF(h.x * W, h.y * H), r, r)
+            lab_modules.base.text(p, h.x * W, h.y * H + 30, h.gesture.upper(), hot if h.pinch else main, 8, 90)
+            p.setPen(Qt.PenStyle.NoPen)
+            p.setBrush(main)
             for x, y in h.tips:
-                p.setPen(Qt.PenStyle.NoPen)
-                p.setBrush(main)
                 p.drawEllipse(QPointF(x * W, y * H), 4, 4)
-                p.setBrush(Qt.BrushStyle.NoBrush)
+            p.setBrush(Qt.BrushStyle.NoBrush)

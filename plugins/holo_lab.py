@@ -1,19 +1,23 @@
-"""holo_lab — hand-tracked holograms and light strings (gui/holo_lab.py)."""
+"""holo_lab — the Holo Lab (gui/holo_lab.py, experiences in holo/)."""
 from __future__ import annotations
 
 PLUGIN = {
     "name": "holo_lab",
     "description": (
-        "Open the HOLO LAB: a camera window where the owner builds 3-D hologram models with their bare hands "
-        "(mode 'build': pinch to create, move, stretch, spin, delete, save as .obj) or plays music on strings of "
-        "light with their fingers (mode 'strings'). Use for 'open the holo lab', 'I want to make a hologram', "
-        "'let me play the air strings / harp'. action 'close' shuts it and releases the camera."
+        "The HOLO LAB: a camera window where the owner works with holograms using bare hands. Areas: Create "
+        "(draw, solids), Music (laser harp, guitar, piano, drums), Science (globe, molecules, models), Energy "
+        "(particle lab), Control (air media buttons), Playground (physics). Actions: open (mode = any of those "
+        "names), create (what: design a 3-D hologram of anything, e.g. 'a human heart'; for instruments open "
+        "that instrument instead), gesture (gesture: fist|swipe_left|swipe_right|two_fists|open_hold, does: "
+        "activate|next_tool|previous_tool|next_experience|undo|none), calibrate, close. To add a brand new kind "
+        "of experience, use evolution improve (new module in holo/)."
     ),
     "parameters": {"type": "OBJECT", "properties": {
-        "mode": {"type": "STRING", "description": "build (default) | strings"},
-        "action": {"type": "STRING", "description": "open (default) | close"}}, "required": []},
+        "action": {"type": "STRING", "description": "open (default) | create | gesture | calibrate | close"},
+        "mode": {"type": "STRING"}, "what": {"type": "STRING"},
+        "gesture": {"type": "STRING"}, "does": {"type": "STRING"}}, "required": []},
     "tier": "core",
-    "brief": "Holo Lab: build holograms with your hands, play light strings, using the camera.",
+    "brief": "Holo Lab: hand-controlled holograms, instruments, science and play through the camera.",
 }
 
 
@@ -22,11 +26,29 @@ def run(parameters: dict, player=None, session_memory=None) -> str:
     fn = getattr(player, "open_holo", None)
     if not callable(fn):
         return "The Holo Lab needs the main window."
-    if str(p.get("action") or "").lower() == "close":
+    action = str(p.get("action") or "open").lower()
+    if action == "close":
         fn("close")
         return "Holo Lab closed; the camera is released."
-    mode = "strings" if str(p.get("mode") or "").lower().startswith(("s", "m", "h")) else "build"
+    if action == "calibrate":
+        fn("calibrate:")
+        return "Tell the owner to hold a comfortable pinch in front of the camera for three seconds, now."
+    if action == "gesture":
+        g, does = str(p.get("gesture") or "").lower(), str(p.get("does") or "").lower()
+        fn(f"gesture:{g}={does}")
+        return f"Set: {g} now does {does}. (Gestures: fist, swipe_left, swipe_right, two_fists, open_hold.)"
+    if action == "create":
+        what = str(p.get("what") or "").strip()
+        if not what:
+            return "What should I create?"
+        low = what.lower()
+        for word in ("guitar", "piano", "drums", "harp", "globe", "molecule"):
+            if word in low:
+                fn(word if word != "molecule" else "molecules")
+                return f"The {word} is up in the Holo Lab. Say one short line about using it."
+        fn(f"create:{what}")
+        return (f"Designing a hologram of {what} in the Holo Lab (a simplified model made of basic parts). "
+                "Tell the owner in one short line.")
+    mode = str(p.get("mode") or "").strip()
     fn(mode)
-    return ("Holo Lab is open on the " + mode + " table. Tell the owner in one short line: "
-            + ("sweep your fingers across the strings." if mode == "strings" else
-               "pinch a shape at the top to pull it out, both hands to stretch it."))
+    return f"Holo Lab open{' on ' + mode if mode else ''}. Say one short line."

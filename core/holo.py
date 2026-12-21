@@ -86,12 +86,30 @@ class Shape:
         return v + (self.x * width, self.y * height, 0)
 
 
+def shape_of_hand(p: np.ndarray) -> str:
+    """point · two · open · fist · other (pinch is judged separately)."""
+    out = [np.linalg.norm(p[tip] - p[0]) > np.linalg.norm(p[pip] - p[0]) * 1.15
+           for tip, pip in ((8, 6), (12, 10), (16, 14), (20, 18))]
+    if all(out):
+        return "open"
+    if not any(out):
+        return "fist"
+    if out == [True, False, False, False]:
+        return "point"
+    if out == [True, True, False, False]:
+        return "two"
+    return "other"
+
+
 # ── hands ───────────────────────────────────────────────────────────────────
 class Hand:
     """One hand in one frame."""
 
-    def __init__(self, key, pinch: bool, x: float, y: float, roll: float = 0.0, tips=()):
+    def __init__(self, key, pinch: bool, x: float, y: float, roll: float = 0.0, tips=(),
+                 gesture: str = "", size: float = 0.2):
         self.key, self.pinch, self.x, self.y, self.roll, self.tips = key, pinch, x, y, roll, list(tips)
+        self.gesture = gesture or ("pinch" if pinch else "open")
+        self.size = size          # palm length / picture height: bigger = nearer the camera
 
 
 class HandReader:
@@ -99,6 +117,7 @@ class HandReader:
 
     def __init__(self):
         self.prev: list[Hand] = []
+        self.sensitivity = 1.0          # >1: pinches register with fingers further apart
 
     def read(self, found: list[dict], width: int, height: int) -> list[Hand]:
         out, free = [], list(self.prev)
@@ -113,13 +132,21 @@ class HandReader:
                 free.remove(before)
                 key = before.key
                 x, y = before.x * 0.35 + x * 0.65, before.y * 0.35 + y * 0.65
-                pinch = gap < (0.55 if before.pinch else 0.35)        # hysteresis: no flicker
+                pinch = gap < (0.55 if before.pinch else 0.35) * self.sensitivity   # hysteresis
             else:
-                key, pinch = f"h{time.monotonic_ns()}{i}", gap < 0.35
+                key, pinch = f"h{time.monotonic_ns()}{i}", gap < 0.35 * self.sensitivity
             d = p[9] - p[0]
             roll = math.atan2(-d[0], -d[1])                          # mirrored wrist tilt
             tips = [(1.0 - p[t][0] / width, p[t][1] / height) for t in TIPS]
-            out.append(Hand(key, pinch, float(x), float(y), float(roll), tips))
+            shape = shape_of_hand(p)
+            if shape == "fist":
+                pinch = False                  # a closed fist is not a pinch
+            elif shape == "point" and gap > 0.45:
+                pinch = False
+            gesture = "pinch" if pinch else shape
+            if gesture == "point":             # drawing follows the index fingertip
+                x, y = tips[1]
+            out.append(Hand(key, pinch, float(x), float(y), float(roll), tips, gesture, palm / height))
         self.prev = out
         return out
 
@@ -302,6 +329,28 @@ class Synth:
                     e = min(period, n - s)
                     wave[s:s + e] = buf[:e]
                     buf = 0.498 * (buf + np.roll(buf, -1))
+            elif kind == "piano":
+                wave = sum(a * np.sin(2 * np.pi * f * k * t) * np.exp(-t * (1.6 + k)) for k, a in ((1, 1), (2, .5), (3, .25), (4, .12)))
+            elif kind == "organ":
+                wave = sum(np.sin(2 * np.pi * f * k * t) * a for k, a in ((1, 1), (2, .6), (4, .3))) * np.exp(-t * .9)
+            elif kind == "guitar":                 # a warmer, longer pluck
+                period = max(2, int(self.RATE / f))
+                buf = np.convolve(np.random.default_rng(midi).uniform(-1, 1, period), np.ones(4) / 4, "same")
+                wave = np.zeros(n)
+                for s in range(0, n, period):
+                    e = min(period, n - s)
+                    wave[s:s + e] = buf[:e]
+                    buf = 0.499 * (buf + np.roll(buf, -1))
+            elif kind == "drum":                   # midi picks the drum: 36 kick, 38 snare, 42 hat, 45 tom
+                noise = np.random.default_rng(midi).uniform(-1, 1, n)
+                if midi == 36:
+                    wave = np.sin(2 * np.pi * (45 * t + 25 * (1 - np.exp(-t * 30)) / 10)) * np.exp(-t * 9)
+                elif midi == 38:
+                    wave = (noise * .8 + np.sin(2 * np.pi * 190 * t)) * np.exp(-t * 18)
+                elif midi == 42:
+                    wave = (noise - np.roll(noise, 1)) * np.exp(-t * 45)
+                else:
+                    wave = np.sin(2 * np.pi * f * t) * np.exp(-t * 7)
             elif kind == "synth":
                 wave = sum(np.sin(2 * np.pi * f * k * t) / k for k in (1, 2, 3, 5)) * np.exp(-t * 2.2)
             else:                                  # bells

@@ -5,12 +5,17 @@
 # never be.
 
 # ── Secrets. Committing any of these publishes them. ──────────────────────────
-config/api_keys.json          # your Gemini API key, plus per-plugin credentials
-config/certs/                 # the dashboard's TLS private key and certificate
-config/whatsapp_web/          # a LINKED WhatsApp session — committing it hands
+# your Gemini API key, plus per-plugin credentials
+config/api_keys.json
+# the dashboard's TLS private key and certificate
+config/certs/
+# a LINKED WhatsApp session — committing it hands
+config/whatsapp_web/
                               # somebody your WhatsApp account, not just a key
-**/token*.json                # Google OAuth tokens (Gmail / Calendar plugins)
-**/client_secret*.json        # Google OAuth client secrets
+# Google OAuth tokens (Gmail / Calendar plugins)
+**/token*.json
+# Google OAuth client secrets
+**/client_secret*.json
 *credentials*.json
 .env
 .env.*
@@ -50,9 +55,12 @@ downloads/
 screenshots/
 
 # ── Ultron edition: local data that stays on your PC ─────────────────────────
-config/voiceprint.npy         # Voice ID: your voiceprint (personal biometric data)
-models/voiceid/*.part         # a speaker-model download still in progress
-providers/voices/             # Piper voices downloaded on demand
+# Voice ID: your voiceprint (personal biometric data)
+config/voiceprint.npy
+# a speaker-model download still in progress
+models/voiceid/*.part
+# Piper voices downloaded on demand
+providers/voices/
 memory/navigator/
 memory/sentinel/
 memory/focus/
@@ -70,3 +78,4 @@ memory/echo/
 memory/games/
 memory/integrations/
 memory/hive_chat.json
+memory/holo/

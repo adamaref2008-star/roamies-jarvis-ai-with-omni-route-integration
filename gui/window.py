@@ -2681,7 +2681,7 @@ class MainWindow(QMainWindow):
                      "screen) and it draws arrows and labels on it  [Ctrl+Shift+A]")
         b.clicked.connect(self._pick_region)
         b = dock.add_button(DockButton("holo", "HOLO"))
-        b.setToolTip("Holo Lab — build holograms with your hands and play strings of light (camera)")
+        b.setToolTip("Holo Lab — draw, build, play instruments and explore holograms with your hands (camera)")
         b.clicked.connect(lambda: self._open_holo(""))
         b = dock.add_button(DockButton("game", "GAME"))
         b.setToolTip("Game Pilot — Ultron plays, watches or studies your game")
@@ -3448,7 +3448,17 @@ class MainWindow(QMainWindow):
             if self._holo is None:
                 from gui.holo_lab import HoloLab
                 self._holo = HoloLab(self)
-            if mode:
+            verb, _, arg = mode.partition(":")
+            if verb == "create":
+                self._holo.set_mode("models")
+                self._holo.experience("Models").design(arg)
+            elif verb == "calibrate":
+                self._holo.calibrate()
+            elif verb == "gesture":
+                g, _, does = arg.partition("=")
+                if not self._holo.map_gesture(g, does):
+                    self._log.append_log(f"ERR: Holo Lab — unknown gesture or action: {arg}")
+            elif mode:
                 self._holo.set_mode(mode)
             self._holo.show()
             self._holo.raise_()

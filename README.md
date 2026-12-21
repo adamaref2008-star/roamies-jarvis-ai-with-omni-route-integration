@@ -14,12 +14,35 @@ JARVIS with Roamies, OpenUltron's Pilot, OmniRoute combos and a full Ultron mode
 | **3D** | Hold something up to the webcam: it scans 3 angles, works out the parts and writes a Three.js model, live in the Studio, with an **Export .GLB** button | "make a 3D model of what I'm holding" |
 | **F8 / buddy** | The **Roamie buddy** (the Roamies idea, built in): a small orb follows your cursor in every app and shows replies in a bubble. **Ctrl+Shift+Space** opens a box beside the cursor to type a question | "show my buddy" |
 
-### Holo Lab: holograms and light strings, with your hands
-Press **HOLO** on the dock, or say *"open the holo lab"* or *"let me play the strings"*. It uses your camera; nothing from it is saved or sent anywhere. Nothing new to install.
-- **Build (key 1):** pinch (thumb to index finger) a shape in the top row to pull out a cube, sphere, pyramid, cylinder or ring. Pinch a shape to move it and tilt your wrist to turn it. Pinch with **both hands** to stretch and spin it. Pinch empty space and drag to tumble it. Drop it on **BIN** to delete. Pinch **SAVE** to write a `.obj` file to `Documents\Ultron Holograms` (for 3-D printing or Blender).
-- **Strings (key 2):** sweep your fingertips across ten strings of light. **I** switches between harp, synth and bells.
-- **Keys:** S save, C clear, F full screen, Esc close (which releases the camera).
-- **Works best** with good light, your hands about an arm's length from the camera, and a plain background. If another app is using the camera, the mouse works as a hand.
+### Holo Lab: holograms, instruments and experiments, with your hands
+
+Press **HOLO** on the dock, or say "open the holo lab". Pinch the tabs at the top to move around.
+
+| Area | What's in it |
+|---|---|
+| Create | **Draw** (freehand in the air, rough shapes tidied, line/circle/square/triangle/star/hexagon, 3 layers, undo/redo, copy, connect, tilt in 3-D) and **Solids** (cube, sphere, pyramid, cylinder, ring; save as `.obj`) |
+| Music | **Laser harp**, **guitar** (chords, electric), **piano** (octaves, 4 sounds), **drums** |
+| Science | **Globe**, **molecules**, **models** (your own `.obj`/`.glb`, or "create a hologram of a heart") |
+| Energy | **Particle lab** |
+| Control | **Air controls**: media, volume and window keys |
+| Playground | **Physics sandbox** |
+
+| Hand | Does |
+|---|---|
+| Index finger out | draw / point |
+| Pinch | grab, press a button |
+| Pinch with both hands | stretch, turn, zoom |
+| Two fingers | tilt the drawing in 3-D |
+| Open palm swipe | next / previous tool |
+| Fist, held | activate (burst, gravity, next molecule) |
+| Two fists | undo |
+
+Fist, swipes, two fists and a held palm can be changed by asking ("in the holo lab make a fist undo").
+Press **C** to calibrate your pinch, **+ / -** for sensitivity. The mouse works as a hand (right button draws).
+
+Limits: designed models are simplified shapes, not medical-grade anatomy; the globe's coastlines are rough;
+there is no violin, DJ deck, sculpting or air keyboard yet. Each experience is one file in `holo/`, so a new
+one can be added without touching the others. Hand models are in `models/hands/` (Apache 2.0).
 
 ### Latest: playing games, the GAME button, the phone chat
 - **GAME button** on the dock: type what he should do, press **Play**, click into your game. **F12 stops him.** The same window has *Watch and coach*, *Study this game* and *Stop*.
