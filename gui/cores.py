@@ -4,8 +4,8 @@ from __future__ import annotations
 
 import math
 
-from PyQt6.QtCore import QPointF, QRectF, Qt
-from PyQt6.QtGui import QColor, QPainter, QPainterPath, QPen, QPolygonF, QRadialGradient
+from PyQt6.QtCore import QPointF, Qt
+from PyQt6.QtGui import QBrush, QColor, QLinearGradient, QPainter, QPainterPath, QPen, QPolygonF, QRadialGradient
 
 TAU = math.pi * 2
 
@@ -114,70 +114,126 @@ def jarvis_core(p: QPainter, cx: float, cy: float, r: float, t: float, alpha: fl
     p.restore()
 
 
+def _poly(p, r, points, fill, edge="#8d95a6", width=0.012, mirror=True):
+    """A plate given in units of r; drawn on both sides of the face unless told not to."""
+    for side in ((1, -1) if mirror else (1,)):
+        p.setBrush(fill if not isinstance(fill, str) else _c(fill))
+        p.setPen(QPen(_c(edge, 0.85), max(1.0, r * width), Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap,
+                      Qt.PenJoinStyle.MiterJoin))
+        p.drawPolygon(QPolygonF([QPointF(x * r * side, y * r) for x, y in points]))
+
+
+def _metal(r, top, bottom, high="#5b6272", low="#0d0f15"):
+    g = QLinearGradient(0, top * r, 0, bottom * r)
+    g.setColorAt(0, _c(high))
+    g.setColorAt(1, _c(low))
+    return QBrush(g)
+
+
 def ultron_core(p: QPainter, cx: float, cy: float, r: float, t: float, alpha: float = 1.0,
                 opening: float = 1.0) -> None:
-    """A great machine eye: barbed armour round an iris of blades and a slit that looks about."""
+    """A war machine's face: a crown of blades, six eyes and a jaw with a furnace behind it."""
     if alpha <= 0 or r <= 1:
         return
-    red, hot, steel, dark = "#ff1f35", "#ffd2c4", "#8d95a6", "#14060a"
+    red, hot, ember = "#ff1f35", "#ffe3d6", "#ff6a1f"
     opening = _clamp(opening)
+    roar = opening * (0.55 + 0.45 * abs(math.sin(t * 5.3) * math.sin(t * 2.1)))
     p.save()
     p.setOpacity(p.opacity() * _clamp(alpha))
-    p.translate(cx, cy)
-    _glow(p, 0, 0, r * 1.9, red, 0.55)
-    for ring, (count, inner, outer, speed, fill) in enumerate(((9, 0.98, 1.62, 0.18, "#2b2f3a"),
-                                                               (13, 0.86, 1.3, -0.3, "#4a505e"))):
-        for i in range(count):                                       # barbs, hooked and breathing
-            a = i * TAU / count + t * speed
-            reach = outer + 0.12 * math.sin(t * 3 + i * 2.1 + ring) - (1 - opening) * 0.3
-            half = TAU / count * 0.42
-            pts = [(a - half, inner), (a - half * 0.35, reach * 0.86), (a + half * 0.55, reach),
-                   (a + half * 0.2, reach * 0.82), (a + half, inner)]
-            p.setBrush(_c(fill))
-            p.setPen(QPen(_c(steel, 0.9), max(1.0, r * 0.012)))
-            p.drawPolygon(QPolygonF([QPointF(math.cos(b) * r * d, math.sin(b) * r * d) for b, d in pts]))
-            p.setPen(QPen(_c(red, 0.75), max(1.0, r * 0.018)))
-            p.drawLine(QPointF(math.cos(a) * r * inner, math.sin(a) * r * inner),
-                       QPointF(math.cos(a) * r * reach * 0.74, math.sin(a) * r * reach * 0.74))
-    p.setBrush(_c(dark))
-    p.setPen(QPen(_c(steel), r * 0.07))
-    p.drawEllipse(QPointF(0, 0), r * 0.92, r * 0.92)
-    for i in range(30):                                              # teeth on the rim
-        a = i * TAU / 30 - t * 0.9
-        p.setPen(QPen(_c(red if i % 5 == 0 else "#39404e"), r * 0.05))
-        p.drawLine(QPointF(math.cos(a) * r * 0.79, math.sin(a) * r * 0.79),
-                   QPointF(math.cos(a) * r * 0.87, math.sin(a) * r * 0.87))
-    iris = QRadialGradient(0, 0, r * 0.74)
-    iris.setColorAt(0, _c(hot))
-    iris.setColorAt(0.35, _c(red))
-    iris.setColorAt(1, _c("#3a0008"))
-    p.setBrush(iris)
-    p.setPen(Qt.PenStyle.NoPen)
-    p.drawEllipse(QPointF(0, 0), r * 0.74, r * 0.74)
-    for i in range(10):                                              # shutter blades
-        a = i * TAU / 10 + t * 0.55
-        gap = 0.3 + 0.26 * opening
-        p.setBrush(_c(dark, 0.55))
-        p.setPen(QPen(_c(hot, 0.5), max(1.0, r * 0.008)))
-        p.drawPolygon(QPolygonF([QPointF(math.cos(a) * r * 0.74, math.sin(a) * r * 0.74),
-                                 QPointF(math.cos(a + 0.75) * r * 0.74, math.sin(a + 0.75) * r * 0.74),
-                                 QPointF(math.cos(a + 1.35) * r * gap, math.sin(a + 1.35) * r * gap)]))
-    look = QPointF(math.sin(t * 1.9) * r * 0.09 * opening, math.sin(t * 2.7) * r * 0.05 * opening)
-    wide, tall = r * (0.03 + 0.07 * opening), r * 0.5
-    slit = QPainterPath(look + QPointF(0, -tall))
-    slit.quadTo(look + QPointF(wide * 2, 0), look + QPointF(0, tall))
-    slit.quadTo(look + QPointF(-wide * 2, 0), look + QPointF(0, -tall))
-    _glow(p, look.x(), look.y(), r * 0.42, hot, 0.6)
-    p.setPen(QPen(_c(hot), r * 0.018))
-    p.setBrush(_c("#050002"))
-    p.drawPath(slit)
-    lid = (1 - opening) * r * 0.9                                    # the lids part as he wakes
-    if lid > 1:
-        eye = QPainterPath()
-        eye.addEllipse(QPointF(0, 0), r * 0.9, r * 0.9)
-        p.setClipPath(eye)
-        for top in (-1, 1):
-            p.fillRect(QRectF(-r, -r * 0.9 if top < 0 else r * 0.9 - lid, r * 2, lid), _c("#232833"))
-            p.fillRect(QRectF(-r, -r * 0.9 + lid - r * 0.025 if top < 0 else r * 0.9 - lid, r * 2, r * 0.025),
-                       _c(red))
+    p.translate(cx, cy + math.sin(t * 1.7) * r * 0.025)
+    _glow(p, 0, 0, r * 2.1, red, 0.5)
+    for i, (bx, by, tx, ty, wide) in enumerate(((0.16, -0.86, 0.22, -1.78, 0.13), (0.42, -0.78, 0.82, -1.62, 0.15),
+                                                (0.66, -0.56, 1.36, -1.22, 0.16), (0.8, -0.26, 1.62, -0.6, 0.15),
+                                                (0.82, 0.06, 1.46, 0.06, 0.12))):
+        lift = 1 + 0.05 * math.sin(t * 2.6 + i) - 0.35 * (1 - opening)       # the crown rises
+        tip = (tx * lift, ty * lift)
+        _poly(p, r, [(bx - wide, by + 0.04), (bx * 0.5 + tip[0] * 0.5 - wide * 0.55, by * 0.5 + tip[1] * 0.5),
+                     tip, (bx + wide, by + wide)], _metal(r, -1.7, 0.2, "#737b8e", "#171a23"))
+        p.setPen(QPen(_c(red, 0.9), max(1.0, r * 0.022)))
+        for side in (1, -1):
+            p.drawLine(QPointF(side * bx * r, by * r), QPointF(side * tip[0] * r * 0.93, tip[1] * r * 0.93))
+    # skull, brow, cheeks
+    _poly(p, r, [(0, -1.02), (0.5, -0.9), (0.86, -0.42), (0.9, 0.12), (0.66, 0.5), (0.36, 0.34), (0, 0.34)],
+          _metal(r, -1.0, 0.5))
+    _poly(p, r, [(0, -1.02), (0.13, -0.92), (0.09, -0.34), (0, -0.2)], _metal(r, -1.0, -0.2, "#9aa2b4", "#2a2f3b"))
+    _poly(p, r, [(0.04, -0.2), (0.3, -0.44), (0.9, -0.62), (0.82, -0.36), (0.26, -0.12)],
+          _metal(r, -0.62, -0.1, "#868ea0", "#20242f"))
+    _poly(p, r, [(0.13, -0.1), (0.8, -0.34), (0.74, 0.16), (0.4, 0.26), (0.17, 0.14)], "#07080c", "#39404e")
+    blink = 0.2 if (t % 4.3) < 0.09 else 1.0
+    for side in (1, -1):
+        for n, (ex, ey, size) in enumerate(((0.3, 0.01, 0.105), (0.52, -0.09, 0.082), (0.68, -0.19, 0.058))):
+            lit = _clamp(opening * 3 - n * 0.6) * (0.85 + 0.15 * math.sin(t * 9 + n * 2))
+            _glow(p, side * ex * r, ey * r, size * r * 3, red, lit)
+            p.save()
+            p.translate(side * ex * r, ey * r)
+            p.rotate(-22 * side)
+            p.setPen(Qt.PenStyle.NoPen)
+            p.setBrush(_c(red, lit))
+            p.drawPolygon(QPolygonF([QPointF(-size * r * 1.3, 0), QPointF(0, -size * r * 0.55 * blink),
+                                     QPointF(size * r * 1.3, 0), QPointF(0, size * r * 0.55 * blink)]))
+            p.setBrush(_c(hot, lit))
+            p.drawEllipse(QPointF(0, 0), size * r * 0.55, size * r * 0.22 * blink)
+            p.restore()
+    _poly(p, r, [(0.07, -0.06), (0.17, 0.2), (0.1, 0.38), (0, 0.3), (0, -0.04)], _metal(r, -0.1, 0.4, "#7b8395", "#1b1f29"))
+    # the furnace behind the jaw
+    drop = 0.3 * roar
+    throat = QRadialGradient(0, (0.55 + drop * 0.4) * r, r * 0.6)
+    throat.setColorAt(0, _c("#fff3c4"))
+    throat.setColorAt(0.35, _c(ember))
+    throat.setColorAt(1, _c("#4a0006"))
+    _poly(p, r, [(0, 0.3), (0.36, 0.34), (0.6, 0.48), (0.4, 0.72 + drop), (0, 0.82 + drop)], QBrush(throat),
+          "#4a0006")
+    for k in range(5):                                                   # fangs, upper and lower
+        x = 0.06 + k * 0.095
+        _poly(p, r, [(x - 0.035, 0.33 + k * 0.012), (x + 0.035, 0.34 + k * 0.012), (x, 0.52 - k * 0.012)],
+              _metal(r, 0.3, 0.55, "#e6eaf2", "#6b7384"), "#20242f", 0.006)
+        low = 0.76 + drop - k * 0.045
+        _poly(p, r, [(x - 0.035, low), (x + 0.035, low - 0.02), (x + 0.005, low - 0.19)],
+              _metal(r, 0.6, 1.1, "#e6eaf2", "#6b7384"), "#20242f", 0.006)
+    _poly(p, r, [(0.64, 0.42), (0.84, 0.18), (0.8, 0.66), (0.44, 1.0 + drop), (0, 1.16 + drop),
+                 (0, 0.8 + drop), (0.4, 0.7 + drop)], _metal(r, 0.2, 1.4))
+    _poly(p, r, [(0, 0.92 + drop), (0.11, 0.98 + drop), (0, 1.3 + drop)], _metal(r, 0.9, 1.6, "#8d95a6", "#20242f"))
+    p.setPen(QPen(_c(red, 0.85), max(1.0, r * 0.018)))                   # seams that glow
+    for side in (1, -1):
+        for (x0, y0), (x1, y1) in (((0.78, -0.34), (0.66, 0.44)), ((0.13, -0.9), (0.5, -0.74)),
+                                   ((0.72, 0.5), (0.46, 0.86 + drop)), ((0.46, -0.66), (0.14, -0.4))):
+            p.drawLine(QPointF(side * x0 * r, y0 * r), QPointF(side * x1 * r, y1 * r))
+    pulse = 0.7 + 0.3 * math.sin(t * 6)
+    _glow(p, 0, -0.56 * r, r * 0.3, red, pulse * opening)
+    _poly(p, r, [(0, -0.72), (0.085, -0.56), (0, -0.4)], _c(hot, opening), red, 0.02)
+    p.restore()
+
+
+def claws(p: QPainter, w: float, h: float, reach: float, t: float) -> None:
+    """Two great hands come in from the sides and take hold of the screen."""
+    reach = _clamp(reach)
+    if reach <= 0:
+        return
+    size = min(w * 0.3, h * 0.42)
+    p.save()
+    for side in (-1, 1):
+        p.save()
+        p.translate(0 if side < 0 else w, h * 0.56)
+        p.scale(-side, 1)                                    # both hands drawn as the left one
+        p.translate(-(1 - reach) * size * 1.3, 0)
+        for n, (y, long, lean) in enumerate(((-0.62, 0.78, -0.16), (-0.24, 0.96, -0.05), (0.15, 0.94, 0.05),
+                                             (0.52, 0.72, 0.16))):
+            curl = 0.14 * reach + 0.02 * math.sin(t * 7 + n)
+            joints = [(-0.2, y * 0.7), (long * 0.42, y + lean * 0.4), (long * 0.76, y + lean * 0.9),
+                      (long * 0.9, y + lean * 0.9 + curl)]
+            for (x0, y0), (x1, y1), thick in zip(joints, joints[1:], (0.17, 0.13, 0.09)):
+                p.setPen(QPen(_c("#05060a"), thick * size * 1.25, Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap))
+                p.drawLine(QPointF(x0 * size, y0 * size), QPointF(x1 * size, y1 * size))
+                p.setPen(QPen(_c("#4b5262"), thick * size * 0.8, Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap))
+                p.drawLine(QPointF(x0 * size, y0 * size), QPointF(x1 * size, y1 * size))
+                p.setPen(QPen(_c("#a3abbc", 0.8), thick * size * 0.16))
+                p.drawLine(QPointF(x0 * size, (y0 - thick * 0.25) * size), QPointF(x1 * size, (y1 - thick * 0.25) * size))
+                _glow(p, x1 * size, y1 * size, thick * size * 0.55, "#ff1f35", 0.95)
+            tx, ty = joints[-1]
+            p.setPen(Qt.PenStyle.NoPen)
+            p.setBrush(_c("#d9dee8"))
+            p.drawPolygon(QPolygonF([QPointF((tx - 0.02) * size, (ty - 0.045) * size),
+                                     QPointF((tx + 0.19) * size, (ty + 0.13) * size),
+                                     QPointF((tx - 0.035) * size, (ty + 0.05) * size)]))
+        p.restore()
     p.restore()

@@ -136,27 +136,7 @@ def ultron(p, t, since, u, w, h, cx, cy, r, main, second):
                  main if i % 3 else "#ffb14a", 1 - rise)
 
 
-# ── EV: slow searchlights over the city and a few drifting lab hexes ──
-def nova(p, t, since, u, w, h, cx, cy, r, main, second):
-    colours = (main, second, "#ffe45c", "#5cffb0", "#ff6f91")
-    on = _out(u)
-    for i, (x, col) in enumerate(((0.08, main), (0.5, second), (0.93, "#ffe45c"))):      # searchlights
-        a = math.sin(t * (0.4 + i * 0.12) + i * 2) * 0.3
-        base = QPointF(w * x, h + 20)
-        far = h * 1.25
-        _fill(p, col, 0.06 * on)
-        p.drawPolygon(QPolygonF([base, QPointF(base.x() + math.sin(a - 0.07) * far, h - math.cos(a - 0.07) * far),
-                                 QPointF(base.x() + math.sin(a + 0.07) * far, h - math.cos(a + 0.07) * far)]))
-    for i, (a, b, c, d) in enumerate(BITS[140:160]):                                     # lab hexes
-        x = (a * w + t * (14 + c * 30)) % w
-        y = h * (0.08 + b * 0.55)
-        size = 8 + d * 20
-        _pen(p, colours[i % 5], 1.6, 0.45 * on)
-        p.drawPolygon(QPolygonF([QPointF(x + math.cos(j * TAU / 6 + t) * size, y + math.sin(j * TAU / 6 + t) * size)
-                                 for j in range(6)]))
-
-
-PIECES = {"jarvis": jarvis, "ultron": ultron, "nova": nova}
+PIECES = {"jarvis": jarvis, "ultron": ultron, }
 
 
 def around(p: QPainter, kind: str, t, since, u, w, h, cx, cy, r, main, second) -> None:

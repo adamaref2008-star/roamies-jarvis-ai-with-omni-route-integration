@@ -12,7 +12,7 @@ import time
 from PyQt6.QtCore import QPointF, QRectF, Qt, QTimer, pyqtSignal
 from PyQt6.QtGui import (QColor, QFont, QFontMetricsF, QLinearGradient, QPainter, QPainterPath, QPen, QPixmap,
                          QPolygonF, QRadialGradient)
-from gui import cores, friday_scene, invasion
+from gui import cores, ev_scene, friday_scene, invasion
 from PyQt6.QtWidgets import QWidget
 
 from gui import cinema_fx
@@ -308,6 +308,7 @@ def _ultron(p, t, since, u, w, h, cx, cy, r, snap, face, main, second):
         invasion.consume(p, w, h, (u - 0.15) / 0.8 * 1.15, t)
         invasion.cables(p, w, h, _out(u / 0.85))
         invasion.pulses(p, w, h, t, _out(u / 0.85))
+        cores.claws(p, w, h, _out((u - 0.45) / 0.4), t)
         _seizure(p, w, h, u, main)
         eyes = _out((u - 0.72) / 0.28)
         if eyes > 0:                                      # the eye surfaces, still half shut
@@ -320,7 +321,9 @@ def _ultron(p, t, since, u, w, h, cx, cy, r, snap, face, main, second):
             _glow(p, a * w + math.sin(t * 3 + i) * 14, y, 3 + d * 7, main if i % 3 else second, 0.8)
         slam = _clamp(since / 0.4)
         _glow(p, cx, cy, r * 2.8, main, 0.6)
-        cores.ultron_core(p, cx, cy, r * 1.2 * (1 + (1 - _out(slam)) * 1.8), t, slam * 2, 0.35 + 0.65 * _out(since / 0.5))
+        cores.claws(p, w, h, 1.0, t)
+        cores.ultron_core(p, cx, cy - r * 0.1, r * 1.12 * (1 + (1 - _out(slam)) * 1.8), t, slam * 2,
+                          0.35 + 0.65 * _out(since / 0.5))
         flash = max(0.0, 1 - since / 0.5)
         p.fillRect(QRectF(0, cy - 3 - flash * 14, w, 6 + flash * 28), _c(main, flash))
         p.fillRect(QRectF(-30, -30, w + 60, h + 60), _c(main, max(0.0, 0.8 - since * 4)))
@@ -358,114 +361,14 @@ def _seizure(p, w, h, u, main):
         p.fillRect(QRectF(x, row + size * 0.3, wide * k, size * 0.35), _c(main, 0.95))
 
 
-# ── EV: a night on the rooftops. The city lights up, she swings in on a line and lands ──
-def swing(since: float, cx: float, cy: float, h: float):
-    """(x, y, lean) of EV: a pendulum from high on the right, ending at (cx, cy)."""
-    k = _clamp((since + 0.55) / 1.0)                  # she is already on her way at the impact
-    angle = math.radians(68) * (1 - k * k * (3 - 2 * k))
-    rope = cy + h * 0.35
-    return cx + math.sin(angle) * rope, -h * 0.35 + math.cos(angle) * rope, -math.degrees(angle) * 0.6
-
-
-def paws(p, x, y, size, turn, colour, alpha):
-    p.save()
-    p.translate(x, y)
-    p.rotate(turn)
-    p.setPen(Qt.PenStyle.NoPen)
-    p.setBrush(_c(colour, alpha))
-    p.drawEllipse(QPointF(0, size * 0.35), size * 0.62, size * 0.5)
-    for dx, dy in ((-0.72, -0.25), (-0.27, -0.66), (0.27, -0.66), (0.72, -0.25)):
-        p.drawEllipse(QPointF(dx * size, dy * size), size * 0.22, size * 0.27)
-    p.restore()
-
-
-def _nova(p, t, since, u, w, h, cx, cy, r, snap, face, main, second):
-    night = _out(u / 0.6)
-    if since < 0:
-        _snap(p, snap, w, h, 1 - night, 1 + 0.2 * night)
-    sky = QLinearGradient(0, 0, 0, h)
-    sky.setColorAt(0, _c("#0b0426", night))
-    sky.setColorAt(0.6, _c("#3a0d5c", night))
-    sky.setColorAt(1, _c("#8a2a8f", night))
-    p.fillRect(QRectF(-30, -30, w + 60, h + 60), sky)
-    for i, (a, b, c, d) in enumerate(BITS[:90]):                       # stars
-        _glow(p, a * w, b * h * 0.55, 1.5 + d * 3, "#ffffff", night * abs(math.sin(t * (1 + c * 2) + i)))
-    for layer, (col, tall, lit) in enumerate((("#2a0a46", 0.34, 0.35), ("#14042a", 0.25, 0.8))):   # two rows of city
-        x, i = -20.0, layer * 40
-        rise = (1 - _out((u - layer * 0.18) / 0.6)) * h * 0.4
-        while x < w + 20:
-            a, b, c, d = BITS[i % len(BITS)]
-            bw, bh = w * (0.04 + a * 0.06), h * tall * (0.45 + b * 0.75)
-            top = h - bh + rise
-            p.fillRect(QRectF(x, top, bw - 4, bh + 40), _c(col))
-            for row in range(int(bh / 26)):
-                for column in range(int((bw - 12) / 16)):
-                    n = (i * 31 + row * 7 + column * 13) % 11
-                    if n < 4 and u > (n + layer) * 0.14:
-                        p.fillRect(QRectF(x + 7 + column * 16, top + 10 + row * 26, 7, 11),
-                                   _c(("#ffe45c", second, main, "#ffffff")[n], lit))
-            x += bw
-            i += 1
-    if since < -0.55:                                                   # her eyes, before she jumps
-        blink = 0.15 if 0.62 < u < 0.68 else 1.0
-        for side in (-1, 1):
-            _glow(p, w * 0.86 + side * 16, h * 0.2, 20 * night, second, night)
-            p.fillRect(QRectF(w * 0.86 + side * 16 - 8, h * 0.2 - 3 * blink, 16, 6 * blink), _c("#ffffff", night))
-    x, y, lean = swing(since, cx, cy, h)
-    if since > -0.55:
-        anchor = QPointF(cx, -h * 0.35)
-        for width, col, al in ((9, main, 0.25), (2.5, "#ffffff", 0.95)):    # the line she swings on
-            _pen(p, col, width, al * (1 - _clamp((since - 0.9) / 0.5)))
-            p.drawLine(anchor, QPointF(x, y - r))
-        for ghost in (3, 2, 1):
-            gx, gy, gl = swing(since - ghost * 0.07, cx, cy, h)
-            p.save()
-            p.translate(gx, gy)
-            p.rotate(gl)
-            _face(p, face, 0, 0, r * 2.2, 0.22 / ghost * (1 - _clamp((since - 0.45) * 3)), tint=main)
-            p.restore()
-    if since >= 0.45:                                                   # touchdown: paw prints ring out
-        land = since - 0.45
-        for i in (0, 1, 2, 3, 4, 8, 9, 10, 11):        # not under the name
-            k = _clamp((land - i * 0.035) / 0.4)
-            if k > 0:
-                ang = i * TAU / 12 - math.pi / 2
-                paws(p, cx + math.cos(ang) * r * (1.4 + 0.55 * _out(k)), cy + math.sin(ang) * r * (1.4 + 0.55 * _out(k)),
-                     r * 0.12 * (1 + (1 - k)), math.degrees(ang) + 90,
-                     (main, second, "#ffe45c")[i % 3], k * (1 - _clamp((land - 1.6) / 0.6)))
-        for i in range(6):                                              # and walk across the bottom
-            k = _clamp((land - 0.3 - i * 0.16) / 0.15)
-            paws(p, w * (0.08 + i * 0.075), h * (0.9 - 0.025 * (i % 2)), r * 0.13, 70, "#ffffff", k * 0.7)
-    if since > -0.55:
-        _glow(p, x, y, r * 1.9, main, 0.55)
-        p.save()
-        p.translate(x, y)
-        p.rotate(lean)
-        _face(p, face, 0, 0, r * 2.3, 1.0, tint=main)
-        p.restore()
-
-
-def _heart(cx, cy, size) -> QPainterPath:
-    path = QPainterPath(QPointF(cx, cy + size * 0.9))
-    path.cubicTo(cx - size * 1.5, cy - size * 0.05, cx - size * 0.75, cy - size * 1.15, cx, cy - size * 0.35)
-    path.cubicTo(cx + size * 0.75, cy - size * 1.15, cx + size * 1.5, cy - size * 0.05, cx, cy + size * 0.9)
-    return path
-
-
-def heart_point(a: float, cx: float, cy: float, size: float) -> QPointF:
-    x = 16 * math.sin(a) ** 3
-    y = 13 * math.cos(a) - 5 * math.cos(2 * a) - 2 * math.cos(3 * a) - math.cos(4 * a)
-    return QPointF(cx + x * size / 16, cy - y * size / 16)
-
-
-ACTS = {"jarvis": (_jarvis, "type", 0.0), "ultron": (_ultron, "slam", 1.0), "nova": (_nova, "bloom", 0.0)}      # act, how the name lands, shake
+ACTS = {"jarvis": (_jarvis, "type", 0.0), "ultron": (_ultron, "slam", 1.0),}      # act, how the name lands, shake
 
 
 def paint(p: QPainter, kind: str, t: float, w: float, h: float, switch_at: float, total: float,
           snap: QPixmap | None = None, face: QPixmap | None = None, line: str = "") -> None:
     k = kind_of(kind)
-    if k == "friday":                                # her scene is a whole picture of its own
-        friday_scene.paint(p, t, w, h, total)
+    if k in ("friday", "nova"):                      # their scenes are whole pictures of their own
+        (friday_scene if k == "friday" else ev_scene).paint(p, t, w, h, total)
         return
     _, main, second, void, _ = SHOWS[k]
     act, lettering, rough = ACTS[k]
