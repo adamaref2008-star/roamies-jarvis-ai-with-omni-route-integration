@@ -15,7 +15,7 @@ PLUGIN = {
         "Switch assistant, or change the Roamie companion. action='nova' (that is EV) for 'switch to EV' / "
         "'bring out EV'; action='friday' for 'switch to Friday'; action='jarvis' "
         "for 'come back JARVIS' / 'switch back' while EV or Friday is active; action='duo' for "
-        "'switch to Axiom and Ember' / 'bring out Axiom' / 'bring out Ember'. "
+        "'switch to Vision and Wanda' / 'bring out Vision' / 'bring out Wanda'. "
         "action='follow' for 'follow my mouse' / 'follow me'; action='stay' for 'stop following' / "
         "'stay there' / 'go to the corner'. action='style' with style=classic|jarvis|nova|friday|"
         "comet|crystal|lotus|atom|jelly|ember|frost|bolt|nebula|cube|moth|gear|planet|prism|pulse|vortex|lantern|shuriken|koi|halo|pixel|owl|cat|robot|ghost|axolotl|octopus|sunflower|mushroom|ufo|rocket|dragonfly|hourglass|cloud|cactus|penguin|glayos|anime|sarah|adrian|rita for 'change your roamie to …'. After "
@@ -63,7 +63,7 @@ PERSONAS = {
 }
 from core.duo import PERSONA as _DUO          # noqa: E402
 
-PERSONAS["duo"] = {"name": "Axiom & Ember", "color": "#8fd8ff", "voice": "Iapetus", "hud": "duo",
+PERSONAS["duo"] = {"name": "Vision & Wanda", "color": "#8fd8ff", "voice": "Iapetus", "hud": "duo",
                    "persona": _DUO, "arrive": ""}
 QUIET = "Say nothing at all: the exchange is played for you."
 BACK = "Say ONE short line: JARVIS is back. Do not call any tools."
@@ -156,6 +156,8 @@ def migrate() -> None:
     """Great Sage was removed. Anyone who closed the app as her comes back as JARVIS."""
     from memory import config_manager as cm
     mine = state()
+    if mine.get("active") == "duo" and cm.get_assistant_name() == "Axiom & Ember":
+        cm.update_config(assistant_name=PERSONAS["duo"]["name"], persona_prompt=PERSONAS["duo"]["persona"])
     if mine.get("active") == "nova" and cm.get_assistant_name() == "Nova":
         cm.update_config(assistant_name="EV", persona_prompt=PERSONAS["nova"]["persona"])
     if mine.get("active") != "sage":
@@ -176,7 +178,7 @@ def run(parameters: dict, player=None, session_memory=None) -> str:
             return "That needs the main window."
         if action in ("nova", "ev", "e.v", "e.v."):
             return _switch(player, "nova")
-        if action in ("duo", "axiom", "ember", "axiom_and_ember", "axiom_&_ember"):
+        if action in ("duo", "vision", "wanda", "vision_and_wanda", "vision_&_wanda"):
             return _switch(player, "duo")
         if action == "friday":
             return _switch(player, "friday")

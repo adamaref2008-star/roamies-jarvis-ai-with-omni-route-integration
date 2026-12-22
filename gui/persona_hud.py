@@ -74,7 +74,7 @@ def paint(p: QPainter, style: str, W: int, H: int, cx: float, cy: float, r: floa
             path = QPainterPath(QPointF(sx + dx * 36, sy))
             path.quadTo(sx, sy, sx, sy + dy * 36)
         p.drawPath(path)
-    _text(p, QRectF(0, 12, W, 24), {"friday": "F R I D A Y", "duo": "A X I O M   &   E M B E R"}.get(style, "E V"), _c(light), 17,
+    _text(p, QRectF(0, 12, W, 24), {"friday": "F R I D A Y", "duo": "V I S I O N   &   W A N D A"}.get(style, "E V"), _c(light), 17,
           Qt.AlignmentFlag.AlignHCenter, QFont.Weight.Bold)
     _text(p, QRectF(0, 36, W, 18), {"friday": "tactical assistant", "duo": "two minds, one seat"}.get(style, "lab partner"),
           _c(main, 0.9), 11, Qt.AlignmentFlag.AlignHCenter)

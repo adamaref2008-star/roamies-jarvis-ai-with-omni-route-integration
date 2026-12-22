@@ -30,7 +30,7 @@
       c.beginPath(); c.arc(0, 0, r * (0.34 + v * 0.1), 0, TAU); c.fillStyle = '#ffc266'; c.fill();
       c.beginPath(); c.arc(0, 0, r * 0.17, 0, TAU); c.fillStyle = '#fff6e6'; c.fill();
     },
-    duo(c, r, t, v) {                 // Axiom (silver mind) and Ember (green spark), side by side
+    duo(c, r, t, v) {                 // Vision (silver mind) and Wanda (green spark), side by side
       const turn = Math.floor(t * 0.8) % 3 === 2;
       c.save(); c.translate(-r * 0.56, -r * 0.08 + Math.sin(t * 1.3) * r * 0.05);
       const a = r * 0.64, mouth = turn ? 0.05 : v;

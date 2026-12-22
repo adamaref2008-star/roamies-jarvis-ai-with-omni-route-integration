@@ -427,7 +427,7 @@ def mini_identity() -> dict:
     from plugins.persona import current_look, who
     me, look = who(), current_look()
     name = {"ultron": "Ultron", "nova": "EV", "friday": "Friday",
-            "duo": "Axiom & Ember"}.get(me) or get_assistant_name() or "JARVIS"
+            "duo": "Vision & Wanda"}.get(me) or get_assistant_name() or "JARVIS"
     colour = {"ultron": "#ff3b3b", "nova": "#e45cff", "friday": "#ff9d2e", "duo": "#8fd8ff"}.get(me, "#3fd0ff")
     picture = (custom_picture.path_for(me) if look == "custom" else
                Path(__file__).resolve().parent.parent / "assets" / "roamie_designs" / f"{look}.png")

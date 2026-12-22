@@ -4061,7 +4061,7 @@ class MainWindow(QMainWindow):
                   ("ultron", "Ultron", "#ff2a2a", "cold genius"),
                   ("friday", "Friday", "#ff9d2e", "tactical and cheeky"),
                   ("nova", "EV", "#e45cff", "curious lab partner"),
-                  ("duo", "Axiom & Ember", "#8fd8ff", "two voices, one seat"))
+                  ("duo", "Vision & Wanda", "#8fd8ff", "two voices, one seat"))
 
     def _current_ai(self) -> str:
         from plugins.persona import who

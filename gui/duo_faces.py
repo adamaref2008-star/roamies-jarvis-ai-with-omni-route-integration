@@ -1,4 +1,4 @@
-"""The faces of Axiom and Ember. Original designs, drawn here; r is the head's radius."""
+"""The faces of Vision and Wanda. Original designs, drawn here; r is the head's radius."""
 from __future__ import annotations
 
 import math

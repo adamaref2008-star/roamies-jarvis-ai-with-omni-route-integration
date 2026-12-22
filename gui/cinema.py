@@ -21,7 +21,7 @@ SHOWS = {
     "ultron": ("ULTRON", "#ff2436", "#ffb08a", "#0c0102", "NO STRINGS. NO LIMITS."),
     "friday": ("FRIDAY", "#ff9d2e", "#fff0c4", "#170a01", "ON IT, BOSS"),
     "nova": ("EV", "#e45cff", "#7ad7ff", "#10031a", "LAB'S OPEN, PARTNER"),
-    "duo": ("AXIOM & EMBER", "#8fd8ff", "#3fe39a", "#03100f", "TWO MINDS. ONE SEAT."),
+    "duo": ("VISION & WANDA", "#8fd8ff", "#3fe39a", "#03100f", "TWO MINDS. ONE SEAT."),
 }
 _R = random.Random(11)
 BITS = [(_R.random(), _R.random(), _R.random(), _R.random()) for _ in range(220)]

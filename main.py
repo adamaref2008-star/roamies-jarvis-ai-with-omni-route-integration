@@ -2599,9 +2599,9 @@ class JarvisLive:
                                 self._last_out_logged = full_out
                                 self.ui.write_log(f"{self._asst_name}: {full_out}")
                                 self._session_log.append(f"{self._asst_name}: {full_out}")
-                                if full_in and self._asst_name == "Axiom & Ember":
+                                if full_in and self._asst_name == "Vision & Wanda":
                                     from core import duo
-                                    duo.chime_in(self.ui, full_in, full_out)      # Ember cuts in
+                                    duo.chime_in(self.ui, full_in, full_out)      # Wanda cuts in
                                 if self._dashboard:
                                     asyncio.create_task(self._dashboard.broadcast({
                                         "type": "log", "speaker": "jarvis",

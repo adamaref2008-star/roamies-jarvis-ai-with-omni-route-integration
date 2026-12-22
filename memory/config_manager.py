@@ -149,7 +149,7 @@ AVAILABLE_VOICES = ["Charon", "Puck", "Kore", "Fenrir", "Aoede",
                     "Algenib", "Orus", "Gacrux",
                     # EV and Friday (plugins/persona.py)
                     "Leda",
-                    # Axiom and Ember (core/duo.py)
+                    # Vision and Wanda (core/duo.py)
                     "Iapetus", "Despina"]
 DEFAULT_VOICE    = "Charon"
 

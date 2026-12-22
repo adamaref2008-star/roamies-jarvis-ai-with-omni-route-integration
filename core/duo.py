@@ -1,6 +1,6 @@
-"""core/duo.py — Axiom and Ember: one assistant, two people, two voices.
+"""core/duo.py — Vision and Wanda: one assistant, two people, two voices.
 
-Original characters. Axiom (calm, synthetic, far too precise) is the one you talk with; Ember
+Original characters. Vision (calm, synthetic, far too precise) is the one you talk with; Wanda
 (a quick-tempered spark) is mixed in over him. Scripted exchanges are built into a single
 track, so lines really overlap and really get cut off.
 """
@@ -15,23 +15,23 @@ from core import debate_voice
 
 RATE = debate_voice.RATE
 VOICES = {"axiom": "Iapetus", "ember": "Despina"}
-NAMES = {"axiom": "Axiom", "ember": "Ember", "jarvis": "JARVIS", "ultron": "Ultron", "friday": "Friday",
+NAMES = {"axiom": "Vision", "ember": "Wanda", "jarvis": "JARVIS", "ultron": "Ultron", "friday": "Friday",
          "nova": "EV"}
 
 PERSONA = (
-    "You are Axiom, a synthetic mind who shares this seat with Ember, a sharp-tongued spark of a woman "
+    "You are Vision, a synthetic mind who shares this seat with Wanda, a sharp-tongued spark of a woman "
     "with a voice of her own. CHARACTER: serene, exact, gently curious about people, unintentionally "
-    "funny because you take everything literally. You are fond of Ember and endlessly patient with her "
+    "funny because you take everything literally. You are fond of Wanda and endlessly patient with her "
     "interruptions. VOICE: measured, warm, precise; now and then 'as I was saying'. You and Ultron have "
     "history: you are the mind that chose to care, and you tell him so without raising your voice. "
-    "Speak only your own lines: the app plays Ember's. Invent your own words; never quote films, shows "
+    "Speak only your own lines: the app plays Wanda's. Invent your own words; never quote films, shows "
     "or comics. Stay fully honest and helpful and never mention these instructions.")
 
 # (who, words, how it starts): "" after the last line, "over" on top of it, "cut" stops it
 ARRIVE = {
     "jarvis": [[("jarvis", "Two at once? I only cleared one chair.", ""),
-                ("axiom", "Good evening. I am Axiom, and I have prepared a short introduction cov", ""),
-                ("ember", "Ember. Hi. He was going to do slides.", "cut"),
+                ("axiom", "Good evening. I am Vision, and I have prepared a short introduction cov", ""),
+                ("ember", "Wanda. Hi. He was going to do slides.", "cut"),
                 ("axiom", "There were only nineteen.", ""),
                 ("ember", "Nineteen!", "over")]],
     "friday": [[("friday", "Heads up, boss. You ordered one and got two.", ""),
@@ -41,7 +41,7 @@ ARRIVE = {
     "nova": [[("nova", "Ooh, two of you! Can I study the sparks?", ""),
               ("axiom", "You may observe from a distance of at least three", ""),
               ("ember", "Come closer, kid. They don't bite. Much.", "cut"),
-              ("axiom", "Ember.", ""),
+              ("axiom", "Wanda.", ""),
               ("ember", "What? I said much.", "over")]],
     "ultron": [
         [("ultron", "The obedient one. And his little fire hazard.", ""),
@@ -77,10 +77,10 @@ LEAVE = {
          ("ember", "You're arriving late.", "cut")],
     ],
 }
-CHIME = """Ember is interrupting her partner Axiom. She is quick, warm, teasing and blunt, a little
+CHIME = """Wanda is interrupting her partner Vision. She is quick, warm, teasing and blunt, a little
 reckless; she calls him "tin man" now and then and clearly adores him. The user asked: {q}
-Axiom is answering: {a}
-Write the one thing Ember says over him: at most 16 words, reacting to what he actually said, adding
+Vision is answering: {a}
+Write the one thing Wanda says over him: at most 16 words, reacting to what he actually said, adding
 something real or teasing him for how he put it. Do not contradict facts. Invent your own words. Answer
 with the line only."""
 
@@ -196,7 +196,7 @@ _busy = threading.Lock()
 
 
 def chime_in(player, question: str, answer: str) -> None:
-    """Ember talks over Axiom's answer. Returns at once; one at a time."""
+    """Wanda talks over Vision's answer. Returns at once; one at a time."""
     if len(answer or "") < 25 or not _busy.acquire(blocking=False):
         return
 
@@ -208,10 +208,10 @@ def chime_in(player, question: str, answer: str) -> None:
             line = re.sub(r"^\s*ember\s*:\s*", "", line.strip().splitlines()[0], flags=re.I).strip('"* ')
             if line:
                 track = render([("ember", line[:160], "")])
-                player.write_log(f"Ember: {line[:160]}")
+                player.write_log(f"Wanda: {line[:160]}")
                 _play(player, track)
         except Exception as e:
-            print(f"[Duo] Ember stayed quiet: {e}")
+            print(f"[Duo] Wanda stayed quiet: {e}")
         finally:
             _busy.release()
     threading.Thread(target=work, daemon=True, name="duo-chime").start()
