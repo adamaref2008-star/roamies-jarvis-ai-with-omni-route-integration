@@ -130,6 +130,7 @@ class MainWindow(QMainWindow):
     _log_sig        = pyqtSignal(str)
     _mini_sig       = pyqtSignal(str)          # "full" | "small" | "bubble"
     _avoid_sig      = pyqtSignal(list)         # rectangles about to be drawn on
+    _mini_opt_sig   = pyqtSignal(str, bool)    # tiny window: "speak" | "watch"
     _state_sig      = pyqtSignal(str)
     _content_sig    = pyqtSignal(str, str)   # (title, text) — thread-safe content display
     _codejob_sig    = pyqtSignal(object)     # dev_agent job state — live coding panel
@@ -529,6 +530,7 @@ class MainWindow(QMainWindow):
         self._log_sig.connect(self._shell_from_log)
         self._mini_sig.connect(self._set_size_mode)
         self._avoid_sig.connect(self._mini_avoid)
+        self._mini_opt_sig.connect(self._set_mini_option)
         self._setup_mini()
         self.centralWidget().installEventFilter(self)
         self._annot_sig.connect(self._on_annot)
@@ -3109,6 +3111,8 @@ class MainWindow(QMainWindow):
     # ── mini mode ──
     def _setup_mini(self) -> None:
         self._mini, self._mini_quiet, self._auto_mini = None, False, False
+        self._in_mini, self._mini_watching = False, False
+        self.on_mini_watch = None                  # main: start/stop the silent screen view
         self._hotkey_down = self._was_full = False
         if sys.platform != "win32":
             sc = QShortcut(QKeySequence("Ctrl+Shift+M"), self)
@@ -3128,14 +3132,16 @@ class MainWindow(QMainWindow):
         except Exception:
             down = False
         if down and not self._hotkey_down:
-            self._set_size_mode("full" if self._mini_quiet else "small")
+            self._set_size_mode("full" if self._in_mini else "small")
         self._hotkey_down = down
         self._mini_ticks += 1
         if self._mini_ticks % 12:
             return
+        if self._in_mini and self._mini is not None:
+            self._refresh_mini_identity()
         from gui.mini_chat import fullscreen_app
         full = fullscreen_app()
-        if full and not self._was_full and not self._mini_quiet and self.isVisible():
+        if full and not self._was_full and not self._in_mini and self.isVisible():
             self._set_size_mode("bubble")
             self._auto_mini = True
         elif not full and self._was_full and self._auto_mini:
@@ -3147,7 +3153,8 @@ class MainWindow(QMainWindow):
         if mode == "full":
             if self._mini is not None:
                 self._mini.hide()
-            self._mini_quiet = False
+            self._mini_quiet = self._in_mini = False
+            self._apply_mini_watch(False)
             self.showNormal()
             self.raise_()
             self.activateWindow()
@@ -3157,14 +3164,54 @@ class MainWindow(QMainWindow):
             self._mini = MiniChat()
             self._mini.asked.connect(self._mini_ask)
             self._mini.mode_wanted.connect(self._set_size_mode)
+            self._mini.speak_wanted.connect(lambda on: self._set_mini_option("speak", on))
+            self._mini.watch_wanted.connect(lambda on: self._set_mini_option("watch", on))
             self._log_sig.connect(self._mini.feed)
-        from plugins.persona import who
-        name = "Ultron" if who() == "ultron" else (self._assistant_name or "JARVIS")
-        colour = {"ultron": "#ff3b3b", "ev": "#e45cff", "friday": "#ff9d2e"}.get(name.strip().lower(), "#3fd0ff")
-        self._mini.set_assistant(name, colour)
-        self._mini_quiet = True
+        self._mini_identity = None
+        self._refresh_mini_identity()
+        self._in_mini = True
+        self._apply_mini_prefs()
         self._mini.show_mode(mode)
         self.hide()
+
+    def _refresh_mini_identity(self) -> None:
+        """Name, colour and Roamie of whoever is on now: the assistant can change while tiny."""
+        from plugins.persona import current_look, who
+        name = "Ultron" if who() == "ultron" else (self._assistant_name or "JARVIS")
+        identity = (name, current_look())
+        if identity == self._mini_identity:
+            return
+        self._mini_identity = identity
+        colour = {"ultron": "#ff3b3b", "ev": "#e45cff", "friday": "#ff9d2e"}.get(name.strip().lower(), "#3fd0ff")
+        self._mini.set_assistant(name, colour)
+        self._mini.set_face(Path(__file__).resolve().parent.parent / "assets" / "roamie_designs" / f"{identity[1]}.png")
+
+    def _mini_prefs(self) -> dict:
+        from memory.config_manager import get_plugin_config
+        saved = get_plugin_config("mini")
+        return {"speak": bool(saved.get("speak", False)), "watch": bool(saved.get("watch", True))}
+
+    def _set_mini_option(self, key: str, on: bool) -> None:
+        from memory.config_manager import save_plugin_config
+        save_plugin_config("mini", {key: bool(on)})
+        if self._in_mini:
+            self._apply_mini_prefs()
+
+    def _apply_mini_prefs(self) -> None:
+        prefs = self._mini_prefs()
+        self._mini_quiet = not prefs["speak"]
+        self._apply_mini_watch(prefs["watch"])
+        if self._mini is not None:
+            self._mini.set_toggles(prefs["speak"], self._mini_watching)
+
+    def _apply_mini_watch(self, on: bool) -> None:
+        if on == self._mini_watching:
+            return
+        if not callable(self.on_mini_watch):
+            self._mini_watching = False            # no assistant engine to see with
+            return
+        self.on_mini_watch(on)
+        self._mini_watching = on
 
     def _mini_ask(self, text: str) -> None:
         if callable(self.on_text_command):

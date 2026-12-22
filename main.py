@@ -790,6 +790,7 @@ class JarvisLive:
         self.ui.tool_catalog = self._tool_catalog
         self.ui.run_tool     = self._run_tool_for_plugin
         self.ui.live_vision  = self._set_live_vision   # screen_share: stream the screen live
+        self.ui.mini_watcher = self._set_mini_watch    # tiny mode: see the screen, stay quiet
         # Voice ID: the gate in front of the mic, and the tap enrolment records through.
         self._mic_tap = None
         self.ui.set_mic_tap = lambda fn: setattr(self, "_mic_tap", fn)
@@ -2064,6 +2065,17 @@ class JarvisLive:
                 )
             )
 
+    def _set_mini_watch(self, on: bool) -> None:
+        """Tiny mode's eye: stream the screen silently. Frames never prompt a reply by
+        themselves. A screen share the user started on their own is left running."""
+        if on:
+            self._mini_owns_vision = not getattr(self, "_vision_on", False)
+            if self._mini_owns_vision:
+                self._set_live_vision(True, 1)
+        elif getattr(self, "_mini_owns_vision", False):
+            self._mini_owns_vision = False
+            self._set_live_vision(False)
+
     # ── Live screen share: the screen as a video stream into the session ──────
     def _set_live_vision(self, on: bool, monitor: int = 1) -> bool:
         """Start or stop streaming the screen into the Live session.
@@ -2100,7 +2112,7 @@ class JarvisLive:
                 t0 = time.time()
                 try:
                     if (self.session is None or self.out_queue is None or self._loop is None
-                            or self.ui.muted or inputlock.held()):
+                            or (self.ui.muted and not self.ui.mini_watching) or inputlock.held()):
                         time.sleep(0.5)
                         continue
                     mons = sct.monitors
@@ -3011,7 +3023,7 @@ class JarvisLive:
             if speaking:
                 continue
 
-            if not self._proactive.should_trigger(self._last_user_speech):
+            if self.ui.mini_watching or not self._proactive.should_trigger(self._last_user_speech):
                 continue
 
             self._proactive.mark_triggered()

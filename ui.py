@@ -422,6 +422,22 @@ class JarvisUI:
         """True in mini mode: answer in text, not out loud."""
         return bool(getattr(self._win, "_mini_quiet", False))
 
+    @property
+    def mini_watching(self) -> bool:
+        return bool(getattr(self._win, "_mini_watching", False))
+
+    @property
+    def mini_watcher(self):
+        return self._win.on_mini_watch
+
+    @mini_watcher.setter
+    def mini_watcher(self, cb) -> None:
+        self._win.on_mini_watch = cb
+
+    def mini_option(self, key: str, on: bool) -> None:
+        """Thread-safe: the tiny window's speak / watch switches."""
+        self._win._mini_opt_sig.emit(str(key), bool(on))
+
     def mini(self, mode: str) -> None:
         """Thread-safe: full window, small chat box or bubble."""
         self._win._mini_sig.emit(str(mode))

@@ -1,23 +1,119 @@
 """Mini Roamie: the assistant shrunk to a little chat box or a bubble.
 
-Typing here is the same conversation as the main window. While it is open the assistant
-answers in text only; it can still draw on the screen.
+Typing here is the same conversation as the main window. Two switches: whether it speaks,
+and whether it can see the screen. Seeing is silent: it only talks about it when asked.
 """
 from __future__ import annotations
 
-import html
+import math
 import sys
+import time
 
-from PyQt6.QtCore import QPoint, QRect, Qt, QTimer, pyqtSignal
-from PyQt6.QtGui import QColor, QGuiApplication, QKeySequence, QPainter, QRadialGradient, QShortcut
-from PyQt6.QtWidgets import QHBoxLayout, QLabel, QLineEdit, QPushButton, QTextBrowser, QVBoxLayout, QWidget
+from PyQt6.QtCore import QEasingCurve, QPoint, QPointF, QRect, QRectF, Qt, QTimer, QVariantAnimation, pyqtSignal
+from PyQt6.QtGui import QColor, QGuiApplication, QKeySequence, QPainter, QPen, QPixmap, QRadialGradient, QShortcut
+from PyQt6.QtWidgets import (QHBoxLayout, QLabel, QLineEdit, QPushButton, QScrollArea, QVBoxLayout, QWidget)
 
-BOX, BUBBLE = (320, 380), (64, 64)
+BOX, BUBBLE = (350, 470), (96, 96)
+SEEING = "#4ade80"
+
+
+class Orb(QWidget):
+    """The little one: your Roamie, bobbing, hopping when pointed at. A light if there is no picture."""
+
+    def __init__(self, size: int):
+        super().__init__()
+        self.color, self.busy, self.seeing = QColor("#3fd0ff"), False, False
+        self.face: QPixmap | None = None
+        self.hover = False
+        self.setFixedSize(size, size)
+        self.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents)
+
+    def set_face(self, path) -> None:
+        pic = QPixmap(str(path)) if path else QPixmap()
+        self.face = None if pic.isNull() else pic
+        self.update()
+
+    def _paint_face(self, p: QPainter) -> None:
+        t, w, h = time.monotonic(), self.width(), self.height()
+        hop = abs(math.sin(t * 7)) if self.hover or self.busy else 0.0
+        bob = math.sin(t * 2.2) * h * 0.035 - hop * h * 0.09
+        squish = 1.0 + 0.035 * math.sin(t * 4.4) - (0.08 if hop and hop < 0.25 else 0.0)
+        side = w * (1.04 if self.hover else 0.96)
+        glow = QRadialGradient(QPointF(w / 2, h / 2), w / 2)
+        tint = QColor(self.color)
+        tint.setAlpha(95)
+        glow.setColorAt(0.3, tint)
+        tint.setAlpha(1)                      # not zero: the whole circle stays clickable
+        glow.setColorAt(1.0, tint)
+        p.setPen(Qt.PenStyle.NoPen)
+        p.setBrush(glow)
+        p.drawEllipse(QRectF(0, 0, w, h))
+        shade = QColor(0, 0, 0, int(70 + 30 * hop))
+        p.setBrush(shade)                     # a little shadow under its feet
+        p.drawEllipse(QPointF(w / 2, h * 0.9), w * (0.24 - hop * 0.06), h * 0.045)
+        p.save()
+        p.translate(w / 2, h / 2 + bob)
+        p.rotate(math.sin(t * 1.3) * (7 if self.hover else 3))
+        p.scale(2 - squish, squish)
+        p.drawPixmap(QRectF(-side / 2, -side / 2, side, side), self.face, QRectF(self.face.rect()))
+        p.restore()
+        if self.hover:                        # it is pleased to be noticed
+            u = (t * 0.9) % 1
+            p.setPen(QColor(255, 120, 165, int(255 * (1 - u))))
+            f = p.font()
+            f.setPixelSize(max(9, int(w * 0.17)))
+            p.setFont(f)
+            p.drawText(QPointF(w * 0.74, h * (0.36 - u * 0.28)), "♥")
+
+    def _paint_seeing(self, p: QPainter) -> None:
+        if self.seeing:                       # always visible while it can see
+            d = max(4.0, self.width() * 0.08)
+            p.setPen(QPen(QColor("#08130c"), 2))
+            p.setBrush(QColor(SEEING))
+            p.drawEllipse(QPointF(self.width() - d - 3, self.height() - d - 3), d, d)
+
+    def paintEvent(self, _):
+        p = QPainter(self)
+        p.setRenderHint(QPainter.RenderHint.Antialiasing)
+        p.setRenderHint(QPainter.RenderHint.SmoothPixmapTransform)
+        if self.face is not None:
+            self._paint_face(p)
+            self._paint_seeing(p)
+            return
+        t, c = time.monotonic(), QPointF(self.width() / 2, self.height() / 2)
+        r = self.width() / 2 - 4
+        breathe = 0.5 + 0.5 * math.sin(t * (6 if self.busy else 1.8))
+        halo = QRadialGradient(c, r + 4)
+        tint = QColor(self.color)
+        tint.setAlpha(int(70 + 80 * breathe))
+        halo.setColorAt(0.55, tint)
+        tint.setAlpha(0)
+        halo.setColorAt(1.0, tint)
+        p.setPen(Qt.PenStyle.NoPen)
+        p.setBrush(halo)
+        p.drawEllipse(c, r + 4, r + 4)
+        core = QRadialGradient(QPointF(c.x() - r * 0.2, c.y() - r * 0.25), r * 0.95)
+        core.setColorAt(0, QColor("#ffffff"))
+        core.setColorAt(0.45, self.color)
+        core.setColorAt(1, self.color.darker(330))
+        p.setBrush(core)
+        p.drawEllipse(c, r * 0.68, r * 0.68)
+        p.setBrush(Qt.BrushStyle.NoBrush)
+        ring = QRectF(c.x() - r * 0.9, c.y() - r * 0.9, r * 1.8, r * 1.8)
+        spin = int((t * (260 if self.busy else 50)) % 360) * 16
+        pen = QPen(self.color, max(1.5, r * 0.08))
+        pen.setCapStyle(Qt.PenCapStyle.RoundCap)
+        p.setPen(pen)
+        for start in (0, 180):
+            p.drawArc(ring, spin + start * 16, 100 * 16)
+        self._paint_seeing(p)
 
 
 class MiniChat(QWidget):
     asked = pyqtSignal(str)
     mode_wanted = pyqtSignal(str)                 # "full" | "small" | "bubble"
+    speak_wanted = pyqtSignal(bool)
+    watch_wanted = pyqtSignal(bool)
 
     def __init__(self):
         super().__init__(None, Qt.WindowType.Tool | Qt.WindowType.FramelessWindowHint
@@ -28,91 +124,283 @@ class MiniChat(QWidget):
         self._lines: list[str] = []
         self._drag: QPoint | None = None
         self._pressed_at = QPoint()
-        self.setStyleSheet(
-            "QWidget#card{background:#0c111b;border:1px solid #2a3855;border-radius:14px;} "
-            "QLabel{color:#e8eefc;font-weight:700;} QTextBrowser{background:transparent;color:#dbe4f7;border:none;} "
-            "QLineEdit{background:#161f31;color:#ffffff;border:1px solid #2a3855;border-radius:9px;padding:8px;} "
-            "QPushButton{background:#161f31;color:#cfd9f2;border:none;border-radius:8px;padding:4px 9px;} "
-            "QPushButton:hover{background:#263553;}")
+        self._busy_until = 0.0
+        self._ghost: QPixmap | None = None        # picture of the card while it grows or shrinks
+        self._grow = 0.0
+        self._anim = QVariantAnimation(self)
+        self._anim.setDuration(240)
+        self._anim.valueChanged.connect(self._on_grow)
+        self._anim.finished.connect(self._grown)
+        self._after = None
+
         root = QVBoxLayout(self)
         root.setContentsMargins(0, 0, 0, 0)
         self.card = QWidget()
         self.card.setObjectName("card")
         root.addWidget(self.card)
         box = QVBoxLayout(self.card)
+        box.setContentsMargins(14, 14, 14, 14)
+        box.setSpacing(10)
+
         head = QHBoxLayout()
+        self.orb = Orb(54)
+        head.addWidget(self.orb)
+        names = QVBoxLayout()
+        names.setSpacing(0)
         self.title = QLabel(self.name)
-        head.addWidget(self.title)
+        self.status = QLabel("")
+        self.status.setObjectName("status")
+        names.addWidget(self.title)
+        names.addWidget(self.status)
+        head.addLayout(names)
         head.addStretch()
-        for text, mode, tip in (("–", "bubble", "Shrink to a bubble"), ("⤢", "full", "Full window  [Ctrl+Shift+M]")):
+        for text, mode, tip in (("—", "bubble", "Shrink to a bubble  [Esc]"), ("⛶", "full", "Full window  [Ctrl+Shift+M]")):
             b = QPushButton(text)
+            b.setObjectName("round")
+            b.setFixedSize(30, 30)
             b.setToolTip(tip)
             b.clicked.connect(lambda _=False, m=mode: self.mode_wanted.emit(m))
             head.addWidget(b)
         box.addLayout(head)
-        self.view = QTextBrowser()
-        box.addWidget(self.view)
-        self.input = QLineEdit()
-        self.input.setPlaceholderText("Type here. Try: where do I click?")
-        self.input.returnPressed.connect(self._send)
-        box.addWidget(self.input)
-        QShortcut(QKeySequence("Escape"), self, activated=lambda: self.mode_wanted.emit("bubble"))
-        self._idle = QTimer(self)
-        self._idle.timeout.connect(self._fade)
-        self._idle.start(400)
 
-    # ── conversation ──
+        switches = QHBoxLayout()
+        self.speak_btn, self.watch_btn = QPushButton(), QPushButton()
+        for b, signal, tip in ((self.speak_btn, self.speak_wanted, "Answer out loud, or in text only"),
+                               (self.watch_btn, self.watch_wanted, "Let it see your screen. It only talks about it when you ask.")):
+            b.setObjectName("chip")
+            b.setCheckable(True)
+            b.setToolTip(tip)
+            b.clicked.connect(lambda on, s=signal: s.emit(bool(on)))
+            switches.addWidget(b)
+        box.addLayout(switches)
+
+        self.scroll = QScrollArea()
+        self.scroll.setWidgetResizable(True)
+        self.scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        inner = QWidget()
+        inner.setObjectName("inner")
+        self.messages = QVBoxLayout(inner)
+        self.messages.setContentsMargins(0, 0, 2, 0)
+        self.messages.setSpacing(8)
+        self.messages.addStretch()
+        self.scroll.setWidget(inner)
+        self.scroll.verticalScrollBar().rangeChanged.connect(
+            lambda _lo, hi: self.scroll.verticalScrollBar().setValue(hi))
+        box.addWidget(self.scroll, 1)
+
+        row = QHBoxLayout()
+        self.input = QLineEdit()
+        self.input.setPlaceholderText("Ask anything…")
+        self.input.setFixedHeight(38)
+        self.input.returnPressed.connect(self._send)
+        send = QPushButton("➤")
+        send.setObjectName("send")
+        send.setFixedSize(38, 38)
+        send.clicked.connect(self._send)
+        row.addWidget(self.input)
+        row.addWidget(send)
+        box.addLayout(row)
+
+        self.bubble_orb = Orb(BUBBLE[0])
+        self.bubble_orb.setParent(self)
+        self.bubble_orb.hide()
+        self.set_toggles(False, False)
+        self._style()
+        QShortcut(QKeySequence("Escape"), self, activated=lambda: self.mode_wanted.emit("bubble"))
+        self._tick = QTimer(self)
+        self._tick.timeout.connect(self._animate)
+        self._tick.start(50)
+
+    def _style(self) -> None:
+        c = QColor(self.color)
+        soft = f"rgba({c.red()},{c.green()},{c.blue()},"
+        self.setStyleSheet(
+            f"QWidget#card{{background:#0a0e17;border:1px solid {soft}120);border-radius:22px;}} "
+            "QWidget#inner,QScrollArea{background:transparent;border:none;} "
+            "QScrollBar:vertical{background:transparent;width:6px;} "
+            "QScrollBar::handle:vertical{background:#2b3650;border-radius:3px;min-height:24px;} "
+            "QScrollBar::add-line:vertical,QScrollBar::sub-line:vertical{height:0;} "
+            "QLabel{color:#e9eefb;} QLabel#status{color:#7f8cab;font-size:11px;} "
+            f"QLabel#mine{{background:{soft}55);border:1px solid {soft}110);border-radius:14px;padding:8px 12px;}} "
+            "QLabel#theirs{background:#151d2e;border:1px solid #222d45;border-radius:14px;padding:8px 12px;} "
+            "QLabel#note{color:#ff9b9b;font-size:11px;padding:2px 6px;} "
+            "QPushButton#round{background:#141b2a;color:#c3cee8;border:1px solid #232e47;border-radius:15px;} "
+            f"QPushButton#round:hover{{border-color:{self.color};}} "
+            "QPushButton#chip{background:#121927;color:#8593b3;border:1px solid #232e47;border-radius:13px;padding:5px 10px;} "
+            f"QPushButton#chip:checked{{background:{soft}45);color:#ffffff;border-color:{self.color};}} "
+            f"QLineEdit{{background:#121a2a;color:#ffffff;border:1px solid #27324c;border-radius:18px;padding:0 14px;}} "
+            f"QLineEdit:focus{{border-color:{self.color};}} "
+            f"QPushButton#send{{background:{self.color};color:#07101c;border:none;border-radius:19px;font-size:15px;}}")
+
+    # ── state ──
     def set_assistant(self, name: str, color: str) -> None:
         self.name, self.color = name or "JARVIS", color or "#3fd0ff"
         self.title.setText(self.name)
-        self.title.setStyleSheet(f"color:{self.color};font-size:14px;")
+        self.title.setStyleSheet(f"color:{self.color};font-size:16px;font-weight:700;")
+        self.orb.color = self.bubble_orb.color = QColor(self.color)
+        self._style()
+
+    def set_face(self, path) -> None:
+        self.orb.set_face(path)
+        self.bubble_orb.set_face(path)
+
+    def set_toggles(self, speak: bool, watch: bool) -> None:
+        self.speak_btn.setChecked(speak)
+        self.speak_btn.setText("🔊  Voice on" if speak else "🔇  Text only")
+        self.watch_btn.setChecked(watch)
+        self.watch_btn.setText("👁  Seeing screen" if watch else "🚫  Screen off")
+        self.orb.seeing = self.bubble_orb.seeing = watch
         self.update()
 
+    def _status_text(self) -> str:
+        if time.monotonic() < self._busy_until:
+            return "thinking…"
+        return "watching your screen quietly" if self.orb.seeing else "ready"
+
+    def _animate(self) -> None:
+        if not self.isVisible():
+            return
+        busy = time.monotonic() < self._busy_until
+        self.orb.busy = self.bubble_orb.busy = busy
+        self.status.setText(self._status_text())
+        self.orb.hover = self.orb.underMouse()
+        self.bubble_orb.hover = self.mode == "bubble" and self.underMouse()
+        (self.bubble_orb if self.mode == "bubble" else self.orb).update()
+        near = self.underMouse() or (self.mode != "bubble" and self.isActiveWindow())
+        self.setWindowOpacity(1.0 if near or busy else 0.9 if self.mode == "bubble" else 0.94)
+
+    # ── conversation ──
     def feed(self, line: str) -> None:
         """One line of the app's log: keep what was said and anything that went wrong."""
         t = str(line or "")
         who, _, text = t.partition(":")
         if who == "You":
-            colour = "#9fb0d0"
+            kind = "mine"
         elif who.lower() == self.name.lower():
-            colour = self.color
+            kind = "theirs"
         elif who == "ERR" or "not connected" in t or "I'm asleep" in t:
-            who, text, colour = "Note", text, "#ff8a8a"
+            kind = "note"
         else:
             return
-        self._lines.append(f'<p style="margin:6px 0;"><b style="color:{colour}">{html.escape(who)}</b><br>'
-                           f'{html.escape(text.strip())}</p>')
+        text = text.strip()
+        if kind == "mine" and self._lines and self._lines[-1] == "mine:" + text:
+            return                                        # the echo of what was just typed here
+        self._lines.append(f"{kind}:{text}")
         del self._lines[:-40]
-        self.view.setHtml("".join(self._lines))
-        bar = self.view.verticalScrollBar()
-        bar.setValue(bar.maximum())
+        if kind != "mine":
+            self._busy_until = 0.0
+        label = QLabel(text)
+        label.setObjectName(kind)
+        label.setTextFormat(Qt.TextFormat.PlainText)
+        label.setWordWrap(True)
+        label.setMaximumWidth(262)
+        label.ensurePolished()
+        label.setMinimumWidth(min(262, label.fontMetrics().horizontalAdvance(text) + 46))   # no narrow columns
+        label.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
+        row = QWidget()
+        row.setObjectName("inner")
+        line_box = QHBoxLayout(row)
+        line_box.setContentsMargins(0, 0, 0, 0)
+        if kind == "mine":
+            line_box.addStretch()
+        line_box.addWidget(label)
+        if kind != "mine":
+            line_box.addStretch()
+        self.messages.addWidget(row)
+        while self.messages.count() > 41:                 # the stretch plus forty messages
+            old = self.messages.takeAt(1).widget()
+            if old:
+                old.deleteLater()
 
     def _send(self) -> None:
         text = self.input.text().strip()
         if text:
             self.input.clear()
             self.feed("You: " + text)
+            self._busy_until = time.monotonic() + 25
             self.asked.emit(text)
 
     # ── size and place ──
     def show_mode(self, mode: str) -> None:
+        if self._ghost is not None:
+            self._anim.stop()
+            self._grown()
+        old, first = self.mode, not self.isVisible()
+        if mode == "bubble" and old == "small" and not first:
+            self._ghost = self._snapshot()        # shrink it down into the little one, then switch
+            self.card.hide()
+            self._after = lambda: self._place("bubble")
+            self._animate_card(1.0, 0.0)
+            return
+        self._place(mode)
+        if mode == "small" and (old == "bubble" or first):
+            self.card.ensurePolished()
+            self.card.resize(*BOX)
+            self.card.layout().activate()
+            self._ghost = self._snapshot()        # the chat grows out of the little one
+            self.card.hide()
+            self._animate_card(0.0, 1.0)
+
+    def _snapshot(self) -> QPixmap:
+        """The card as a picture with its rounded corners left see-through."""
+        ratio = self.devicePixelRatioF()
+        pic = QPixmap(round(self.card.width() * ratio), round(self.card.height() * ratio))
+        pic.setDevicePixelRatio(ratio)
+        pic.fill(Qt.GlobalColor.transparent)
+        self.card.render(pic, QPoint(), flags=QWidget.RenderFlag.DrawChildren)
+        return pic
+
+    def _animate_card(self, start: float, end: float) -> None:
+        self._grow = start
+        self._anim.setEasingCurve(QEasingCurve.Type.OutCubic if end else QEasingCurve.Type.InCubic)
+        self._anim.setStartValue(start)
+        self._anim.setEndValue(end)
+        self._anim.start()
+
+    def _on_grow(self, value) -> None:
+        self._grow = float(value)
+        self.update()
+
+    def _grown(self) -> None:
+        if self._ghost is None:
+            return
+        self._ghost = None
+        after, self._after = self._after, None
+        if after:
+            after()
+        else:
+            self.card.show()
+            self.input.setFocus()
+        self.update()
+
+    def paintEvent(self, _):
+        if self._ghost is None:
+            return
+        p = QPainter(self)
+        p.setRenderHint(QPainter.RenderHint.SmoothPixmapTransform)
+        k = 0.2 + 0.8 * self._grow
+        p.setOpacity(min(1.0, 0.15 + self._grow * 1.2))
+        w, h = self.width() * k, self.height() * k
+        p.drawPixmap(QRectF(self.width() - w, self.height() - h, w, h), self._ghost, QRectF(self._ghost.rect()))
+
+    def _place(self, mode: str) -> None:
         first = not self.isVisible()
-        centre = self.geometry().bottomRight()
+        corner = self.geometry().bottomRight()
         self.mode = mode
         w, h = BUBBLE if mode == "bubble" else BOX
         self.card.setVisible(mode != "bubble")
+        self.bubble_orb.setVisible(mode == "bubble")
         self.setFixedSize(w, h)
         area = self._area()
         if first:
             self.move(area.right() - w - 24, area.bottom() - h - 24)
         else:
-            self.move(self._inside(QPoint(centre.x() - w + 1, centre.y() - h + 1), w, h))
+            self.move(self._inside(QPoint(corner.x() - w + 1, corner.y() - h + 1), w, h))
         self.show()
         self.raise_()
         if mode != "bubble":
             self.activateWindow()
             self.input.setFocus()
-        self.update()
 
     def _area(self) -> QRect:
         screen = QGuiApplication.screenAt(self.geometry().center()) or QGuiApplication.primaryScreen()
@@ -132,25 +420,6 @@ class MiniChat(QWidget):
         a, w, h = self._area(), self.width(), self.height()
         corners = [QPoint(x, y) for x in (a.right() - w - 24, a.left() + 24) for y in (a.bottom() - h - 24, a.top() + 24)]
         self.move(min(corners, key=lambda c: sum(QRect(c.x(), c.y(), w, h).intersects(m) for m in marks)))
-
-    def _fade(self) -> None:
-        if not self.isVisible():
-            return
-        busy = self.underMouse() or (self.mode != "bubble" and self.isActiveWindow())
-        self.setWindowOpacity(1.0 if busy else 0.62)
-
-    def paintEvent(self, _):
-        if self.mode != "bubble":
-            return
-        p = QPainter(self)
-        p.setRenderHint(QPainter.RenderHint.Antialiasing)
-        g = QRadialGradient(32, 28, 34)
-        g.setColorAt(0, QColor("#ffffff"))
-        g.setColorAt(0.35, QColor(self.color))
-        g.setColorAt(1, QColor("#0c111b"))
-        p.setBrush(g)
-        p.setPen(QColor(self.color))
-        p.drawEllipse(3, 3, 58, 58)
 
     # drag anywhere that is not a control; a plain click on the bubble opens it
     def mousePressEvent(self, e):
