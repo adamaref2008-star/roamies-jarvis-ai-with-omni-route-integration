@@ -4060,7 +4060,7 @@ class MainWindow(QMainWindow):
     ASSISTANTS = (("jarvis", "JARVIS", "#00d4ff", "calm butler"),
                   ("ultron", "Ultron", "#ff2a2a", "cold genius"),
                   ("friday", "Friday", "#ff9d2e", "tactical and cheeky"),
-                  ("nova", "EV", "#e45cff", "curious lab partner"),
+                  ("nova", "EV", "#e45cff", "calm lab partner"),
                   ("duo", "Vision & Wanda", "#ffc21a", "two voices, one seat"))
 
     def _current_ai(self) -> str:

@@ -22,7 +22,7 @@ SHOWS = {
     "jarvis": ("JARVIS", "#35c8ff", "#d8f6ff", "#020a18", "ALL SYSTEMS YOURS AGAIN"),
     "ultron": ("ULTRON", "#ff2436", "#ffb08a", "#0c0102", "NO STRINGS. NO LIMITS."),
     "friday": ("FRIDAY", "#ff9d2e", "#fff0c4", "#170a01", "ON IT, BOSS"),
-    "nova": ("EV", "#e45cff", "#7ad7ff", "#10031a", "LAB'S OPEN, PARTNER"),
+    "nova": ("EV", "#e45cff", "#7ad7ff", "#10031a", "SYSTEMS CHECKED. READY."),
     "duo": ("VISION & WANDA", "#e8263b", "#ffc21a", "#140204", "TWO MINDS. ONE SEAT."),
 }
 _R = random.Random(11)
@@ -395,13 +395,11 @@ def _nova(p, t, since, u, w, h, cx, cy, r, snap, face, main, second):
             k = _clamp((land - 0.3 - i * 0.16) / 0.15)
             paws(p, w * (0.08 + i * 0.075), h * (0.9 - 0.025 * (i % 2)), r * 0.13, 70, "#ffffff", k * 0.7)
     if since > -0.55:
-        squash = math.sin(_clamp((since - 0.45) / 0.45) * math.pi * 3) * max(0.0, 1 - (since - 0.45) * 2) * 0.16
-        squash = squash if since > 0.45 else 0.0
         _glow(p, x, y, r * 1.9, main, 0.55)
         p.save()
         p.translate(x, y)
         p.rotate(lean)
-        _face(p, face, 0, 0, r * 2.3, 1.0, 1 + squash, 1 - squash, tint=main)
+        _face(p, face, 0, 0, r * 2.3, 1.0, tint=main)
         p.restore()
 
 
@@ -485,7 +483,7 @@ def _duo(p, t, since, u, w, h, cx, cy, r, snap, face, main, second):
 
 
 ACTS = {"jarvis": (_jarvis, "type", 0.0), "ultron": (_ultron, "slam", 1.0), "friday": (_friday, "slide", 0.45),
-        "nova": (_nova, "bounce", 0.3), "duo": (_duo, "bloom", 0.0)}      # act, how the name lands, shake
+        "nova": (_nova, "bloom", 0.0), "duo": (_duo, "bloom", 0.0)}      # act, how the name lands, shake
 
 
 def paint(p: QPainter, kind: str, t: float, w: float, h: float, switch_at: float, total: float,

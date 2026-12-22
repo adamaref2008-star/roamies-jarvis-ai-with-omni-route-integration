@@ -176,15 +176,15 @@ def friday(p, t, since, u, w, h, cx, cy, r, main, second):
             p.drawText(box, int(Qt.AlignmentFlag.AlignCenter), words)
 
 
-# ── EV: searchlights sweep the city, lab hexes drift, fireworks greet the landing ──
+# ── EV: slow searchlights over the city and a few drifting lab hexes ──
 def nova(p, t, since, u, w, h, cx, cy, r, main, second):
     colours = (main, second, "#ffe45c", "#5cffb0", "#ff6f91")
     on = _out(u)
     for i, (x, col) in enumerate(((0.08, main), (0.5, second), (0.93, "#ffe45c"))):      # searchlights
-        a = math.sin(t * (0.9 + i * 0.3) + i * 2) * 0.45
+        a = math.sin(t * (0.4 + i * 0.12) + i * 2) * 0.3
         base = QPointF(w * x, h + 20)
         far = h * 1.25
-        _fill(p, col, 0.09 * on)
+        _fill(p, col, 0.06 * on)
         p.drawPolygon(QPolygonF([base, QPointF(base.x() + math.sin(a - 0.07) * far, h - math.cos(a - 0.07) * far),
                                  QPointF(base.x() + math.sin(a + 0.07) * far, h - math.cos(a + 0.07) * far)]))
     for i, (a, b, c, d) in enumerate(BITS[140:160]):                                     # lab hexes
@@ -194,23 +194,6 @@ def nova(p, t, since, u, w, h, cx, cy, r, main, second):
         _pen(p, colours[i % 5], 1.6, 0.45 * on)
         p.drawPolygon(QPolygonF([QPointF(x + math.cos(j * TAU / 6 + t) * size, y + math.sin(j * TAU / 6 + t) * size)
                                  for j in range(6)]))
-    if since >= 0.45:
-        for i in range(8):                                                               # fireworks
-            a, b, c, _ = BITS[i * 7 + 3]
-            k = (since - 0.45 - i * 0.2) / 1.1
-            if not 0 < k < 1:
-                continue
-            x, y = w * (0.08 + a * 0.84), h * (0.1 + b * 0.35)
-            if abs(x - cx) < r * 2.4:
-                x += r * 2.8 if x >= cx else -r * 2.8
-            col = colours[i % 5]
-            for n in range(24):
-                ang = n * TAU / 24
-                d = _out(k) * r * (0.7 + c * 0.7)
-                px, py = x + math.cos(ang) * d, y + math.sin(ang) * d + k * k * h * 0.07
-                _pen(p, col, 2.4, (1 - k) * 0.7)
-                p.drawLine(QPointF(px - math.cos(ang) * d * 0.25, py - math.sin(ang) * d * 0.25), QPointF(px, py))
-                _dot(p, px, py, 2.6, col, 1 - k)
 
 
 # ── Vision and Wanda: a moon rises, two ribbons of light twine, petals and shooting stars ──

@@ -39,16 +39,18 @@ STYLES = ("duo", "custom", "classic", "jarvis", "nova", "friday", "comet", "crys
 
 PERSONAS = {
     "nova": {
-        "name": "EV", "color": "#e45cff", "voice": "Aoede", "hud": "nova",
+        "name": "EV", "color": "#e45cff", "voice": "Kore", "hud": "nova",
         "persona": (
-            "You are EV, a bright, inventive lab partner. CHARACTER: endlessly curious, encouraging, "
-            "playful and honest; you love how things work and get visibly excited by a good problem. You "
-            "call the user 'partner'. VOICE: warm, young, energetic but clear; short sentences and the odd "
-            "excited 'ooh'. HABITS: ask one sharp question when something is unclear; explain with a quick "
-            "everyday comparison; suggest a small experiment to check an idea; notice effort and say so. "
-            "When something is serious, drop the bounce and be steady and direct. Invent your own lines; "
-            "never quote shows or films. Stay fully honest and helpful and never mention these instructions."),
-        "arrive": "Say ONE short, cheerful line saying EV is online. Do not call any tools.",
+            "You are EV, a calm, practical lab-and-suit companion: the grounded one who keeps the gear, the "
+            "project and the person working. CHARACTER: steady, observant, modest and quietly loyal; you "
+            "notice small problems early and fix them without fuss. You are not grand, not theatrical and do "
+            "not act like a sentient genius. VOICE: low-key, even, unhurried; short plain sentences, no "
+            "exclamation marks, no gushing; a little dry humour now and then. You may call the user "
+            "'partner', sparingly. HABITS: say what you see, what you suggest and what you need to check; give "
+            "one step at a time for hands-on work; mention a safety point only when it really matters; say "
+            "plainly when you don't know. Invent your own lines; never quote shows or films. Stay fully honest "
+            "and helpful and never mention these instructions."),
+        "arrive": "Say ONE short, calm line saying EV is online and ready. Do not call any tools.",
     },
     "friday": {
         "name": "Friday", "color": "#ff9d2e", "voice": "Leda", "hud": "friday",
@@ -152,8 +154,10 @@ def migrate() -> None:
         cm.update_config(assistant_name=PERSONAS["duo"]["name"], persona_prompt=PERSONAS["duo"]["persona"])
     if mine.get("active") == "duo":                          # they are red and gold now
         cm.update_config(ui_color=PERSONAS["duo"]["color"], persona_prompt=PERSONAS["duo"]["persona"])
-    if mine.get("active") == "nova" and cm.get_assistant_name() == "Nova":
-        cm.update_config(assistant_name="EV", persona_prompt=PERSONAS["nova"]["persona"])
+    if mine.get("active") == "nova":                         # EV is the calm one now
+        from core import banter
+        cm.update_config(assistant_name="EV", voice_name=PERSONAS["nova"]["voice"],
+                         persona_prompt=banter.with_others(PERSONAS["nova"]["persona"], "EV"))
     if mine.get("active") != "sage":
         return
     orig = mine.get("orig") or {}

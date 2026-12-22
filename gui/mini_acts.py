@@ -137,7 +137,7 @@ def _nova(p, t, w, h, cx, cy, face, line, main, second, switch_at):
         p.setBrush(_c("#f3f0ff"))
         p.drawPie(QRectF(-rad, -rad, rad * 2, rad * 2), 180 * 16, 180 * 16)
         p.restore()
-        _text(p, QRectF(0, cy + rad * 1.4, w, 30), "something's in there…", w * 0.045, _c("#ffffff", 0.8), False)
+        _text(p, QRectF(0, cy + rad * 1.4, w, 30), "running a check…", w * 0.045, _c("#ffffff", 0.8), False)
     else:
         s = _out(since / 0.6)
         for half, dy, col in ((0, -1, main), (180, 1, "#f3f0ff")):     # it splits
