@@ -1144,6 +1144,24 @@ def paint_icon(p: QPainter, kind: str, r: QRectF, col: QColor) -> None:
     elif kind == "close":
         p.drawLine(QLineF(cx - s * 0.5, cy - s * 0.5, cx + s * 0.5, cy + s * 0.5))
         p.drawLine(QLineF(cx + s * 0.5, cy - s * 0.5, cx - s * 0.5, cy + s * 0.5))
+    elif kind == "study":                       # an open book
+        for sx in (-1, 1):
+            p.drawPolyline(QPolygonF([QPointF(cx, cy - s * 0.45), QPointF(cx + sx * s * 0.9, cy - s * 0.7),
+                                      QPointF(cx + sx * s * 0.9, cy + s * 0.5), QPointF(cx, cy + s * 0.75)]))
+        p.drawLine(QLineF(cx, cy - s * 0.45, cx, cy + s * 0.75))
+    elif kind == "fun":                         # a star
+        p.drawPolygon(QPolygonF([QPointF(cx + math.sin(math.pi * i / 5) * s * (0.92 if i % 2 == 0 else 0.42),
+                                         cy - math.cos(math.pi * i / 5) * s * (0.92 if i % 2 == 0 else 0.42))
+                                 for i in range(10)]))
+    elif kind == "tools":                       # a tool box
+        p.drawRoundedRect(QRectF(cx - s * 0.85, cy - s * 0.3, s * 1.7, s * 1.05), 2, 2)
+        p.drawRect(QRectF(cx - s * 0.35, cy - s * 0.7, s * 0.7, s * 0.4))
+        p.drawLine(QLineF(cx - s * 0.85, cy + s * 0.15, cx + s * 0.85, cy + s * 0.15))
+    elif kind == "mini":                        # a small window in the corner
+        p.drawRoundedRect(QRectF(cx - s * 0.85, cy - s * 0.7, s * 1.7, s * 1.4), 2, 2)
+        p.setBrush(QBrush(col))
+        p.drawRect(QRectF(cx, cy, s * 0.6, s * 0.45))
+        p.setBrush(Qt.BrushStyle.NoBrush)
     elif kind == "look":
         p.drawEllipse(QPointF(cx, cy), s * 0.75, s * 0.75)
         half = QPainterPath()

@@ -15,12 +15,12 @@ from __future__ import annotations
 import math
 import random
 
-from PyQt6.QtCore import QLineF, QPointF, QRectF, Qt, pyqtSignal
+from PyQt6.QtCore import QPoint, QLineF, QPointF, QRectF, Qt, pyqtSignal
 from PyQt6.QtGui import (
     QBrush, QColor, QFont, QLinearGradient, QPainter, QPainterPath, QPen, QPixmap,
     QPolygonF, QRadialGradient,
 )
-from PyQt6.QtWidgets import (
+from PyQt6.QtWidgets import (QMenu, 
     QFrame, QGridLayout, QHBoxLayout, QLabel, QPushButton, QSizePolicy, QSlider,
     QVBoxLayout, QWidget,
 )
@@ -290,7 +290,7 @@ class DockButton(QPushButton):
     def __init__(self, kind: str, label: str, parent=None):
         super().__init__(parent)
         self._kind, self._label = kind, label
-        self.setFixedSize(56, 52)
+        self.setFixedSize(64, 52)
         self.setCursor(Qt.CursorShape.PointingHandCursor)
         self.setFocusPolicy(Qt.FocusPolicy.NoFocus)
         self.setStyleSheet("QPushButton { background: transparent; border: none; }")
@@ -335,7 +335,7 @@ class DockButton(QPushButton):
             p.drawArc(rr, st * 16, 40 * 16)
         paint_icon(p, self._kind, QRectF(cx - 8, cy - 8, 16, 16),
                    qcol(C.WHITE) if (on or hot) else col)
-        p.setFont(px_font(8, QFont.Weight.DemiBold, spacing=1.4))
+        p.setFont(px_font(9, QFont.Weight.DemiBold, spacing=1.0))
         p.setPen(QPen(qcol(C.WHITE) if (on or hot) else with_alpha(C.PRI, 0.75)))
         p.drawText(QRectF(0, 37, W, 14), Qt.AlignmentFlag.AlignCenter, self._label)
         p.end()
@@ -357,6 +357,44 @@ class Dock(QWidget):
         self._row.setSpacing(2)
         self._row.addStretch(1)
         self._buttons: list[DockButton] = []
+        self._gaps: list[QWidget] = []
+
+    def add_gap(self) -> None:
+        """A thin divider between families of buttons."""
+        gap = QWidget()
+        gap.setFixedSize(17, 40)
+        gap.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents)
+        self._row.addWidget(gap)
+        self._gaps.append(gap)
+
+    def add_group(self, b: DockButton, items: list) -> DockButton:
+        """One button that opens a list. items: (words, the button it stands for), and that
+        button stays off the bar but keeps doing its job."""
+        self.add_button(b)
+        for _words, hidden in items:
+            hidden.setParent(self)
+            hidden.hide()
+
+        def menu() -> QMenu:
+            m = QMenu(self)
+            m.setStyleSheet(
+                f"QMenu {{ background: {C.BG}; border: 1px solid {C.PRI}; border-radius: 10px; padding: 6px; }}"
+                f"QMenu::item {{ color: #e9eefb; padding: 9px 22px 9px 14px; border-radius: 6px; font-size: 13px; }}"
+                f"QMenu::item:selected {{ background: {C.PRI}; color: #05070c; }}")
+            for words, hidden in items:
+                act = m.addAction(words + ("   ✓" if hidden.isChecked() else ""))
+                act.setToolTip(hidden.toolTip())
+                act.triggered.connect(lambda _=False, h=hidden: h.click())
+            m.setToolTipsVisible(True)
+            return m
+
+        def pop() -> None:
+            m = menu()
+            size = m.sizeHint()
+            m.popup(b.mapToGlobal(QPoint((b.width() - size.width()) // 2, -size.height() - 6)))
+        b.menu_for = menu
+        b.clicked.connect(lambda _=False: pop())
+        return b
 
     def add_button(self, b: DockButton) -> DockButton:
         self._row.insertWidget(self._row.count(), b)
@@ -382,9 +420,10 @@ class Dock(QWidget):
             return
         p.setRenderHint(QPainter.RenderHint.Antialiasing)
         W, H = self.width(), self.height()
-        if self._buttons:
-            x0 = min(b.x() for b in self._buttons) - 18
-            x1 = max(b.x() + b.width() for b in self._buttons) + 18
+        shown = [b for b in self._buttons if not b.isHidden()]
+        if shown:
+            x0 = min(b.x() for b in shown) - 18
+            x1 = max(b.x() + b.width() for b in shown) + 18
         else:
             x0 = x1 = W / 2
         base = 16.0
@@ -397,6 +436,10 @@ class Dock(QWidget):
         p.setPen(Qt.PenStyle.NoPen)
         p.setBrush(QBrush(pg))
         p.drawPolygon(plate)
+        p.setPen(QPen(with_alpha(C.PRI, 0.30), 1))
+        for gap in self._gaps:
+            cx = gap.x() + gap.width() / 2
+            p.drawLine(QLineF(cx, 19, cx, 45))
         # the rule along the top, rising over the plate
         lg = QLinearGradient(0, 0, W, 0)
         lg.setColorAt(0.0, with_alpha(C.PRI, 0.05))

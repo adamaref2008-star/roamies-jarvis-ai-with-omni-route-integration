@@ -2704,16 +2704,13 @@ class MainWindow(QMainWindow):
         self._ctrl_btn.setCheckable(True)
         self._ctrl_btn.setToolTip("Controls — the everyday switches")
         self._ctrl_btn.clicked.connect(self._toggle_controls)
-        b = dock.add_button(DockButton("look", "LOOK"))
-        b.setToolTip("Appearance — colour, centre, panels, motion")
-        b.clicked.connect(self._open_appearance)
-        b = dock.add_button(DockButton("plug", "PLUGINS"))
-        b.setToolTip("Plugins")
-        b.clicked.connect(self._open_plugin_manager)
-        b = dock.add_button(DockButton("chip", "MEMORY"))
-        b.setToolTip("What the assistant remembers")
-        b.clicked.connect(self._open_memory_panel)
-        # ── Ultron edition: share, pilot, Ultron, blob/face, OmniRoute, 3-D ──
+        # everything else lives behind three buttons: STUDY, PLAY and TOOLS
+        def off_bar(kind: str, label: str, tip: str, run) -> DockButton:
+            b = DockButton(kind, label)
+            b.setToolTip(tip)
+            b.clicked.connect(run)
+            return b
+        dock.add_gap()
         self._dock_share_btn = dock.add_button(DockButton("share", "SHARE"))
         self._dock_share_btn.setCheckable(True)
         self._dock_share_btn.setToolTip("Share your screen — the assistant watches and comments  [F7]")
@@ -2727,46 +2724,39 @@ class MainWindow(QMainWindow):
         self._view_btn = dock.add_button(DockButton("blob", "BLOB"))
         self._view_btn.setToolTip("Ultron's look: the neural blob or the burning face")
         self._view_btn.clicked.connect(self._toggle_ultron_view)
-        self._debate_btn = dock.add_button(DockButton("look", "ARGUE"))
-        self._debate_btn.clicked.connect(self._toggle_debate)
+        dock.add_gap()
+        self._debate_btn = off_bar("look", "ARGUE", "", self._toggle_debate)
+        dock.add_group(DockButton("study", "STUDY"), [
+            ("📝  Live notes", off_bar("study", "NOTES", "Explain something out loud and watch it become a diagram.",
+                                      lambda _=False: self._on_notes("start", ""))),
+            ("🎬  Video notes", off_bar("study", "VIDEO", "A YouTube video as key points, a mind map and flashcards.",
+                                       lambda _=False: self._on_video("start", ""))),
+            ("🗣  Learn a language", off_bar("study", "LEARN", "Lessons, words read aloud and practice.", self._show_tutor)),
+            ("🔎  Explain my screen", off_bar("mark", "EXPLAIN", "Drag round something and it draws on it  [Ctrl+Shift+A]",
+                                             self._pick_region)),
+            ("📅  Today", off_bar("study", "TODAY", "Where your time went today", self._show_day)),
+        ])
+        dock.add_group(DockButton("fun", "PLAY"), [
+            ("✋  Holo Lab", off_bar("holo", "HOLO", "Draw, build and play with holograms using your hands",
+                                    lambda _=False: self._open_holo(""))),
+            ("🎮  Game Pilot", off_bar("game", "GAME", "Plays, watches or studies your game", self._open_game_pilot)),
+            ("🫧  Roamie Studio", off_bar("fun", "ROAMIE", "Designs, outfits, auras and tricks", self._open_roamie_picker)),
+            ("⚔  Arguing", self._debate_btn),
+            ("🧊  3D from camera", off_bar("cube", "3D", "Make a 3-D model from your camera", self._ask_camera_model)),
+        ])
+        dock.add_group(DockButton("tools", "TOOLS"), [
+            ("🎨  Appearance", off_bar("look", "LOOK", "Colour, centre, panels, motion", self._open_appearance)),
+            ("🧠  Memory", off_bar("chip", "MEMORY", "What the assistant remembers", self._open_memory_panel)),
+            ("🔌  Plugins", off_bar("plug", "PLUGINS", "Plugins", self._open_plugin_manager)),
+            ("🛰  Command Center", off_bar("center", "COMMAND", "Everything in one place  [F9]",
+                                          lambda _=False: self._open_command_center(""))),
+            ("🔀  OmniRoute", off_bar("omni", "OMNI", "Connect the gateway and choose combos", self._open_omniroute)),
+        ])
         self._sync_debate_btn()
-        b = dock.add_button(DockButton("look", "LEARN"))
-        b.setToolTip("Learn a language: lessons, the words read aloud, practice and conversation.")
-        b.clicked.connect(self._show_tutor)
-        b = dock.add_button(DockButton("look", "NOTES"))
-        b.setToolTip("Explain something out loud and watch it turn into a mind map or flowchart.")
-        b.clicked.connect(lambda _=False: self._on_notes("start", ""))
-        b = dock.add_button(DockButton("look", "VIDEO"))
-        b.setToolTip("Turn a YouTube video into key points, a mind map and flashcards.")
-        b.clicked.connect(lambda _=False: self._on_video("start", ""))
-        b = dock.add_button(DockButton("look", "TODAY"))
-        b.setToolTip("Where your time went today")
-        b.clicked.connect(self._show_day)
-        b = dock.add_button(DockButton("look", "MINI"))
+        dock.add_gap()
+        b = dock.add_button(DockButton("mini", "MINI"))
         b.setToolTip("Shrink to a small text chat  [Ctrl+Shift+M]")
         b.clicked.connect(lambda: self._set_size_mode("small"))
-        b = dock.add_button(DockButton("look", "ROAMIE"))
-        b.setToolTip("Roamie Studio: designs, outfits, auras, tricks and a focus timer")
-        b.clicked.connect(self._open_roamie_picker)
-        b = dock.add_button(DockButton("mark", "EXPLAIN"))
-        b.setToolTip("Explain something on your screen: drag round it (or click for the whole "
-                     "screen) and it draws arrows and labels on it  [Ctrl+Shift+A]")
-        b.clicked.connect(self._pick_region)
-        b = dock.add_button(DockButton("holo", "HOLO"))
-        b.setToolTip("Holo Lab — draw, build, play instruments and explore holograms with your hands (camera)")
-        b.clicked.connect(lambda: self._open_holo(""))
-        b = dock.add_button(DockButton("game", "GAME"))
-        b.setToolTip("Game Pilot — Ultron plays, watches or studies your game")
-        b.clicked.connect(self._open_game_pilot)
-        b = dock.add_button(DockButton("center", "COMMAND"))
-        b.setToolTip("Command Center — everything Ultron is doing, in one place  [F9]")
-        b.clicked.connect(lambda: self._open_command_center(""))
-        b = dock.add_button(DockButton("omni", "OMNI"))
-        b.setToolTip("OmniRoute — connect the gateway and choose combos")
-        b.clicked.connect(self._open_omniroute)
-        b = dock.add_button(DockButton("cube", "3D"))
-        b.setToolTip("Make a 3-D model from your camera (with a live preview)")
-        b.clicked.connect(self._ask_camera_model)
         self._fs_btn = dock.add_button(DockButton("expand", "SCREEN"))
         self._fs_btn.setToolTip("Fullscreen  [F11]")
         self._fs_btn.clicked.connect(self._toggle_fullscreen)
