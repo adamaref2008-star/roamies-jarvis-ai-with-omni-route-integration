@@ -145,6 +145,9 @@ def active() -> bool:
     """True while Ultron is in charge and the effect is not switched off.
     Re-read from the config at most every 1.5 s."""
     global _checked, _on
+    from core import handover
+    if handover.leaving:                       # a goodbye is still being spoken
+        return handover.leaving == "ultron"
     now = time.monotonic()
     if now - _checked > 1.5:
         _checked = now

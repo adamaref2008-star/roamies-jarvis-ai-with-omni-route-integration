@@ -101,7 +101,7 @@ def _switch(player, key: str) -> str:
     from memory import config_manager as cm
     from plugins import ultron_takeover as ut
 
-    from core import banter
+    from core import banter, handover
     mine, ultron = state(), cm.get_plugin_config(ut.NAMESPACE)
     before = who()                                   # read before anything is changed
     if key == "jarvis":
@@ -113,10 +113,9 @@ def _switch(player, key: str) -> str:
         cm.save_plugin_config("persona", {"active": ""})
         parting = banter.pick(banter.GOODBYE, before, "jarvis")
         hello = banter.say_this(banter.pick(banter.HELLO, "jarvis", before), BACK)
-        _scene(player, "jarvis_back")
-        threading.Timer(SWITCH_AT, ut._apply, args=(
+        handover.switch(player, lambda: _scene(player, "jarvis_back"), SWITCH_AT, ut._apply, (
             player, orig.get("name") or "JARVIS", orig.get("user") or "", orig.get("color") or "#00d4ff",
-            orig.get("voice") or "", orig.get("persona") or "", orig.get("hud") or "deck", hello)).start()
+            orig.get("voice") or "", orig.get("persona") or "", orig.get("hud") or "deck", hello), before=before)
         return banter.say_this(parting, "Say one short goodbye, handing back to JARVIS.")
 
     if mine.get("active") == key:
@@ -131,10 +130,9 @@ def _switch(player, key: str) -> str:
     them = PERSONAS[key]
     parting = banter.pick(banter.GOODBYE, before, key)
     hello = banter.say_this(banter.pick(banter.HELLO, key, before), them["arrive"])
-    _scene(player, key)
-    threading.Timer(SWITCH_AT, ut._apply, args=(
+    handover.switch(player, lambda: _scene(player, key), SWITCH_AT, ut._apply, (
         player, them["name"], cm.get_user_name(), them["color"], them["voice"], them["persona"],
-        them["hud"], hello)).start()
+        them["hud"], hello), before=before)
     return banter.say_this(parting, f"Say one short sentence handing over to {them['name']}, then stop.")
 
 

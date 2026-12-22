@@ -3412,7 +3412,8 @@ class MainWindow(QMainWindow):
     def _refresh_mini_identity(self) -> None:
         """Name, colour and Roamie of whoever is on now: the assistant can change while tiny."""
         from plugins.persona import current_look, who
-        if time.monotonic() < getattr(self, "_mini_hold", 0.0):
+        from core import handover
+        if handover.leaving or time.monotonic() < getattr(self, "_mini_hold", 0.0):
             return                                   # a switch is still being saved
         name = "Ultron" if who() == "ultron" else (self._assistant_name or "JARVIS")
         identity = (name, current_look())

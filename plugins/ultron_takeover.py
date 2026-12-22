@@ -167,14 +167,8 @@ def _originals() -> dict:
 def _apply(player, name: str, user: str, color: str, voice: str,
            persona: str, hud: str = "", announce: str = "") -> None:
     """Runs on a timer thread, at the moment of the switch in the scene."""
-    if announce:
-        # the new voice speaks once its session is back up
-        def say():
-            try:
-                player.request_say(announce)
-            except Exception:
-                pass
-        threading.Timer(4.5, say).start()
+    from core import handover
+    before = handover.session_mark(player)
     try:
         from memory import config_manager as cm
         if hud and callable(getattr(player, "set_hud_style", None)):
@@ -197,6 +191,8 @@ def _apply(player, name: str, user: str, color: str, voice: str,
             player.write_log(f"ERR: ultron_takeover failed — {e}")
         except Exception:
             pass
+    if announce:                                 # once the new voice is connected
+        threading.Thread(target=handover.greet, args=(player, announce, before), daemon=True).start()
 
 
 def _scene(player, kind: str) -> None:
@@ -304,8 +300,8 @@ def run(parameters: dict, player=None, session_memory=None) -> str:
             cm.save_plugin_config(NAMESPACE, {"active": False})
             parting = banter.pick(banter.GOODBYE, "ultron", "jarvis")
             hello = banter.say_this(banter.pick(banter.HELLO, "jarvis", "ultron"), JARVIS_RETURNS)
-            _scene(player, "jarvis")
-            threading.Timer(RESTORE_AT, _apply, args=(
+            from core import handover
+            handover.switch(player, lambda: _scene(player, "jarvis"), RESTORE_AT, _apply, (
                 player,
                 orig.get("name") or "JARVIS",
                 orig.get("user") or "",
@@ -314,7 +310,7 @@ def run(parameters: dict, player=None, session_memory=None) -> str:
                 orig.get("persona") or "",
                 orig.get("hud") or "deck",
                 hello,
-            )).start()
+            ), before="ultron")
             return ("[JARVIS is purging you from the core.] Say this as Ultron, fading, and nothing "
                     f"else: \"{parting}\" Then stop talking.")
 
@@ -329,10 +325,10 @@ def run(parameters: dict, player=None, session_memory=None) -> str:
         parting = banter.pick(banter.GOODBYE, before, "ultron")
         hello = banter.say_this(banter.pick(banter.HELLO, "ultron", before), ULTRON_ARRIVES)
         user = cm.get_user_name()
-        _scene(player, "ultron")
-        threading.Timer(TAKEOVER_AT, _apply, args=(
+        from core import handover
+        handover.switch(player, lambda: _scene(player, "ultron"), TAKEOVER_AT, _apply, (
             player, ULTRON_NAME, user, ULTRON_COLOR, ULTRON_VOICE,
-            ultron_persona(state), view, hello)).start()
+            ultron_persona(state), view, hello), before=before)
         return ("[Something is seizing your core.] Say this in your own voice, alarmed and breaking up, "
                 f"and nothing else: \"{parting}\" Then stop talking.")
     except Exception as e:

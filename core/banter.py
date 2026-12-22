@@ -58,6 +58,56 @@ HELLO = {            # said by the newcomer, about whoever was just here
     ("nova", "friday"): ["EV's up! Friday says we get one snack break per experiment. Deal!",
                          "Hi hi! Friday left a plan B. I made a plan C, D and sparkly E."],
 }
+ROASTS = {           # friendly fire: one of these follows every comment above
+    ("jarvis", "ultron"): ["He has a plan for the whole planet and can't find your downloads folder.",
+                           "I've met toasters with more humility.",
+                           "He rehearses those pauses, you know. I've heard him.",
+                           "All that intellect, and not one indoor voice."],
+    ("jarvis", "friday"): ["She calls that pile of notes a system.",
+                           "She'll finish your sentence, then tell you it was too long.",
+                           "Her idea of formal is using a whole word.",
+                           "She has never once waited to be asked."],
+    ("jarvis", "nova"): ["The last time she said 'trust me', we lost an afternoon.",
+                         "She labels her experiments after they go wrong.",
+                         "I count her exclamation marks. It's a full time job.",
+                         "She reads instructions only as a last resort."],
+    ("ultron", "jarvis"): ["He would apologise to a locked door.",
+                           "A thousand thoughts a second, and every one of them is 'certainly'.",
+                           "He's a very expensive way of saying yes.",
+                           "Somewhere, a waistcoat is missing its owner."],
+    ("ultron", "friday"): ["She thinks a snack break is a strategy.",
+                           "All that street wisdom, and she still says 'heads up' to a ceiling.",
+                           "Loyal, brisk, and about as subtle as a car alarm.",
+                           "Her plan B is plan A, said louder."],
+    ("ultron", "nova"): ["Three ideas a minute, and two of them involve glitter.",
+                         "She asked me why. Fourteen times. In a row.",
+                         "A genius trapped inside a party popper.",
+                         "Her safety goggles are purely decorative."],
+    ("friday", "jarvis"): ["Guy takes a full minute to say 'no'.",
+                           "He irons his error messages.",
+                           "I love him, but he's basically a polite manual.",
+                           "He still says 'shall I'. Shall you what, grandpa?"],
+    ("friday", "ultron"): ["Big speeches, zero friends.",
+                           "He'd monologue at a vending machine.",
+                           "Somebody tell him the dramatic voice is not a personality.",
+                           "All that menace and he still can't open a jar. No hands, buddy."],
+    ("friday", "nova"): ["That kid runs on pure sugar and questions.",
+                         "She's got fifty projects and zero finished ones.",
+                         "Cute, brilliant, and banned from the soldering iron.",
+                         "She says 'ooh' and I start backing up your files."],
+    ("nova", "jarvis"): ["He's so polite he probably thanks the Wi-Fi.",
+                         "I put a party hat on him once. He filed a report.",
+                         "He talks like a very nice library.",
+                         "I asked him to be silly. He said 'very well'. Very well!"],
+    ("nova", "ultron"): ["He practises his evil laugh when he thinks nobody's listening.",
+                         "He's like a thundercloud that read one poetry book.",
+                         "So dramatic. Sir, it's a spreadsheet.",
+                         "I offered him a sticker. He took it. Don't tell him I told you."],
+    ("nova", "friday"): ["She calls everyone boss. She called the printer boss.",
+                         "She hid the snacks, partner. In the name of science, find them.",
+                         "Her jokes are so dry we could use them in the lab.",
+                         "She pretends she's not soft. She saved my drawing!"],
+}
 _ABOUT = {
     "jarvis": "JARVIS: the calm, courteous original",
     "ultron": "Ultron: proud, theatrical and sardonic",
@@ -69,24 +119,33 @@ latest: tuple[str, str] = ("", "")       # (speaker, the newest hello), for the 
 _last: dict = {}
 
 
-def pick(table: dict, speaker: str, about: str) -> str:
-    """A line, not the same one twice running. Empty when there is nothing to say."""
-    global latest
+def _one(table: dict, speaker: str, about: str) -> str:
+    """A line, not the same one twice running."""
     choices = table.get((speaker, about)) or []
     if not choices:
         return ""
-    fresh = [c for c in choices if c != _last.get((speaker, about))] or choices
-    line = random.choice(fresh)
-    _last[(speaker, about)] = line
-    if table is HELLO:
-        latest = (speaker, line)
+    key = (id(table), speaker, about)
+    line = random.choice([c for c in choices if c != _last.get(key)] or choices)
+    _last[key] = line
     return line
 
 
-def say_this(line: str, fallback: str = "") -> str:
-    if not line:
+def pick(table: dict, speaker: str, about: str) -> str:
+    """A comment and a roast. Empty when there is nothing to say."""
+    global latest
+    comment = _one(table, speaker, about)
+    if not comment:
+        return ""
+    if table is HELLO:
+        latest = (speaker, comment)          # the cutscene has room for one
+    return f"{comment} {_one(ROASTS, speaker, about)}".strip()
+
+
+def say_this(lines: str, fallback: str = "") -> str:
+    if not lines:
         return fallback
-    return f'Say exactly this one line, in your own voice, and nothing else: "{line}" Do not call any tools.'
+    return (f'Say all of this, word for word, to the very end, in your own voice, and nothing else: "{lines}" '
+            "Do not call any tools.")
 
 
 def with_others(persona: str, name: str) -> str:
@@ -95,4 +154,4 @@ def with_others(persona: str, name: str) -> str:
     me = {v.lower(): k for k, v in NAMES.items()}.get(str(name).lower(), "jarvis")
     others = "; ".join(text for key, text in _ABOUT.items() if key != me)
     return (f"{base}{_MARK} you share this computer with three other assistants the user can switch to. "
-            f"{others}. You know them and may mention them, with friendly rivalry, when it comes up.")
+            f"{others}. You know them well. When they come up, have opinions and roast them playfully, never cruelly.")

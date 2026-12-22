@@ -659,6 +659,7 @@ class JarvisLive:
         self.out_queue            = None
         self._loop                     = None
         self._is_speaking         = False
+        self._spoke_at            = 0.0      # when it last started talking
         self._speaking_lock       = threading.Lock()
         self._phone_active        = False   # True while phone mic is streaming; pauses PC mic
         self._mic_tap             = None    # Voice ID enrolment recorder (see _listen_audio)
@@ -773,6 +774,10 @@ class JarvisLive:
         self.ui.get_plugins = self._plugin_registry.list_for_ui
         self.ui.get_plugin_settings = self._plugin_registry.settings_schemas  # ⚙ settings tab
         self.ui.request_say = self.plugin_say   # plugins: mid-task speech channel
+        # for switching assistants without cutting anyone off (core/handover)
+        self.ui.speech_state = lambda: (
+            self._is_speaking or bool(self.audio_in_queue and not self.audio_in_queue.empty()), self._spoke_at)
+        self.ui.session_mark = lambda: id(self.session) if self.session else 0
 
         # Tool access for plugins that ORCHESTRATE other tools rather than doing
         # a job themselves — screen_agent is the first, and the reason this
@@ -1476,6 +1481,8 @@ class JarvisLive:
 
     def set_speaking(self, value: bool):
         with self._speaking_lock:
+            if value and not self._is_speaking:
+                self._spoke_at = time.monotonic()
             self._is_speaking = value
         if value:
             self._tail_until = 0.0
