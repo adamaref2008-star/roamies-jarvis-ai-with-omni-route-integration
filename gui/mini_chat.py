@@ -10,10 +10,12 @@ import sys
 import time
 
 from PyQt6.QtCore import QEasingCurve, QPoint, QPointF, QRect, QRectF, Qt, QTimer, QVariantAnimation, pyqtSignal
-from PyQt6.QtGui import (QBrush, QColor, QConicalGradient, QGuiApplication, QKeySequence, QLinearGradient, QPainter,
+from PyQt6.QtGui import (QBrush, QColor, QConicalGradient, QGuiApplication, QIcon, QKeySequence, QLinearGradient, QPainter,
                          QPainterPath, QPen, QPixmap, QRadialGradient, QShortcut)
-from PyQt6.QtWidgets import (QGraphicsOpacityEffect, QGridLayout, QHBoxLayout, QLabel, QLineEdit, QPushButton,
+from PyQt6.QtWidgets import (QColorDialog, QGraphicsOpacityEffect, QGridLayout, QHBoxLayout, QLabel, QLineEdit, QMenu, QPushButton,
                              QScrollArea, QVBoxLayout, QWidget)
+
+from memory.config_manager import get_plugin_config, save_plugin_config
 
 BOX, BUBBLE = (370, 560), (96, 96)
 QUICK = (("👁 My screen", "What's on my screen right now?"), ("🧠 Quiz me", "Quiz me with flashcards."),
@@ -119,6 +121,7 @@ class Card(QWidget):
     def __init__(self):
         super().__init__()
         self.color, self.busy = QColor("#3fd0ff"), False
+        self.back: str = ""                           # a background the user picked, "" = the usual navy
         self.ripples: list[tuple[float, QPointF]] = []
         self.party_until = 0.0
 
@@ -133,8 +136,8 @@ class Card(QWidget):
         shape = QPainterPath()
         shape.addRoundedRect(box, 26, 26)
         back = QLinearGradient(0, 0, w, h)
-        back.setColorAt(0, QColor("#111a31"))
-        back.setColorAt(1, QColor("#070910"))
+        back.setColorAt(0, QColor(self.back).lighter(125) if self.back else QColor("#111a31"))
+        back.setColorAt(1, QColor(self.back).darker(160) if self.back else QColor("#070910"))
         p.fillPath(shape, back)
         p.setClipPath(shape)
         other = QColor.fromHsv((max(0, self.color.hue()) + 70) % 360, 190, 255)
@@ -236,6 +239,7 @@ class MiniChat(QWidget):
                          | Qt.WindowType.WindowStaysOnTopHint)
         self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground)
         self.name, self.color = "JARVIS", "#3fd0ff"
+        self.usual, self.custom = self.color, {}     # the assistant's color, and what the user picked
         self.mode = "small"
         self._lines: list[str] = []
         self._sent: list[str] = []
@@ -281,6 +285,12 @@ class MiniChat(QWidget):
             b.setToolTip(tip)
             b.clicked.connect(lambda _=False, m=mode: self.mode_wanted.emit(m))
             head.addWidget(b)
+        paint = QPushButton("🎨")
+        paint.setObjectName("round")
+        paint.setFixedSize(30, 30)
+        paint.setToolTip("Change this window's colors")
+        paint.clicked.connect(lambda: self._color_menu(paint))
+        head.insertWidget(head.count() - 2, paint)
         box.addLayout(head)
 
         switches = QHBoxLayout()
@@ -349,37 +359,112 @@ class MiniChat(QWidget):
         self._tick.timeout.connect(self._animate)
         self._tick.start(50)
 
+    # ── the user's own colors ──
+    SWATCHES = (("Ice blue", "#3fd0ff"), ("Red", "#ff3b4e"), ("Orange", "#ffa22e"), ("Gold", "#ffd23f"),
+                ("Green", "#37e28b"), ("Purple", "#b46bff"), ("Pink", "#ff6ec7"), ("White", "#f4f7ff"))
+    BACKS = (("Midnight", "#0d1326"), ("Black", "#08080a"), ("Wine", "#2a0b14"), ("Forest", "#0b2318"),
+             ("Grape", "#1f0f33"), ("Ocean", "#07263a"), ("Slate", "#2a2f3a"), ("Snow", "#eef1f8"))
+    TEXTS = (("White", "#ffffff"), ("Black", "#10141f"), ("Sky", "#bfe6ff"), ("Cream", "#fff0cf"),
+             ("Mint", "#c9ffe0"), ("Rose", "#ffd3e8"))
+
+    def _color_menu(self, button: QWidget) -> None:
+        menu = QMenu()
+        menu.setStyleSheet("QMenu{background:#10172a;color:#e9eefb;border:1px solid #2b3858;padding:5px;} "
+                           "QMenu::item{padding:6px 22px;border-radius:6px;} QMenu::item:selected{background:#27324c;}")
+        for part, title, choices in (("accent", "Main color", self.SWATCHES), ("back", "Background", self.BACKS),
+                                     ("text", "Text", self.TEXTS)):
+            sub = menu.addMenu(title)
+            sub.setStyleSheet(menu.styleSheet())
+            for label, value in choices:
+                dot = QPixmap(14, 14)
+                dot.fill(QColor(value))
+                sub.addAction(QIcon(dot), label, lambda p=part, v=value: self.paint_with(p, v))
+            sub.addSeparator()
+            sub.addAction("Any color…", lambda p=part, t=title: self._any_color(p, t))
+            sub.addAction("Back to normal", lambda p=part: self.paint_with(p, ""))
+        menu.addSeparator()
+        menu.addAction(f"Reset all of {self.name}'s colors", lambda: self.paint_with("", ""))
+        menu.exec(button.mapToGlobal(QPoint(0, button.height() + 4)))
+
+    def _any_color(self, part: str, title: str) -> None:
+        now = self.custom.get(part) or (self.color if part == "accent" else "#10172a")
+        box = QColorDialog(QColor(now))            # no parent: our stylesheet would repaint it
+        box.setWindowTitle(f"{title} for {self.name}")
+        box.setWindowFlag(Qt.WindowType.WindowStaysOnTopHint)
+        if box.exec():
+            self.paint_with(part, box.selectedColor().name())
+
+    def paint_with(self, part: str, value: str) -> None:
+        """Remember one color for whoever is on ("" = the usual one; no part = all of them)."""
+        mine = dict(self.custom)
+        if not part:
+            mine = {}
+        elif value:
+            mine[part] = value
+        else:
+            mine.pop(part, None)
+        try:
+            save_plugin_config("mini_colors", {self.name.lower(): mine})
+        except Exception as e:
+            print(f"[Mini] could not save the color: {e}")
+        self.custom = mine
+        self._apply_colors()
+
+    def _apply_colors(self) -> None:
+        self.color = self.custom.get("accent") or self.usual
+        self.card.back = self.custom.get("back", "")
+        self.title.setStyleSheet(f"color:{self.color};font-size:16px;font-weight:700;")
+        self.orb.color = self.bubble_orb.color = QColor(self.color)
+        self.card.color = self.dots.color = QColor(self.color)
+        self._style()
+        self.card.update()
+
     def _style(self) -> None:
         c = QColor(self.color)
         soft = f"rgba({c.red()},{c.green()},{c.blue()},"
+        back, chosen = self.custom.get("back", ""), self.custom.get("text", "")
+        light = bool(back) and QColor(back).lightness() > 140     # pale background: write in dark ink
+        text = chosen or ("#10141f" if light else "#e9eefb")
+        faint = chosen or ("#4a5368" if light else "#7f8cab")
+
+        def tone(usual: str, step: int) -> str:
+            """A panel color: the usual navy, or a shade of the picked background."""
+            if not back:
+                return usual
+            base = QColor(back)
+            if light:
+                return base.darker(100 + step // 3).name()
+            return QColor.fromHsv(max(0, base.hsvHue()), base.hsvSaturation(),
+                                  min(255, base.value() + step)).name()
         self.setStyleSheet(
             "QWidget#inner,QScrollArea{background:transparent;border:none;} "
             "QScrollBar:vertical{background:transparent;width:6px;} "
-            "QScrollBar::handle:vertical{background:#2b3650;border-radius:3px;min-height:24px;} "
+            "QScrollBar::handle:vertical{background:" + tone("#2b3650", 60) + ";border-radius:3px;min-height:24px;} "
             "QScrollBar::add-line:vertical,QScrollBar::sub-line:vertical{height:0;} "
-            "QLabel{color:#e9eefb;} QLabel#status{color:#7f8cab;font-size:11px;} "
+            f"QLabel{{color:{text};}} QLabel#status{{color:{faint};font-size:11px;}} "
             f"QLabel#mine{{background:{soft}55);border:1px solid {soft}110);border-radius:14px;padding:8px 12px;}} "
-            f"QLabel#theirs{{background:rgba(24,33,54,235);border:1px solid #2b3858;border-left:3px solid {self.color};border-radius:14px;padding:8px 12px;}} "
-            "QPushButton#quick{background:rgba(18,26,44,210);color:#cdd8f5;border:1px solid #273454;border-radius:12px;padding:6px 4px;font-size:12px;} "
+            f"QLabel#theirs{{background:{tone('rgba(24,33,54,235)', 26)};border:1px solid {tone('#2b3858', 55)};border-left:3px solid {self.color};border-radius:14px;padding:8px 12px;}} "
+            f"QPushButton#quick{{background:{tone('rgba(18,26,44,210)', 18)};color:{chosen or (text if back else '#cdd8f5')};border:1px solid {tone('#273454', 50)};border-radius:12px;padding:6px 4px;font-size:12px;}} "
             f"QPushButton#quick:hover{{background:{soft}60);color:#ffffff;border-color:{self.color};}} "
             "QLabel#note{color:#ff9b9b;font-size:11px;padding:2px 6px;} "
-            "QPushButton#round{background:#141b2a;color:#c3cee8;border:1px solid #232e47;border-radius:15px;} "
+            f"QPushButton#round{{background:{tone('#141b2a', 20)};color:{chosen or (text if back else '#c3cee8')};border:1px solid {tone('#232e47', 45)};border-radius:15px;}} "
             f"QPushButton#round:hover{{border-color:{self.color};}} "
-            "QPushButton#chip{background:#121927;color:#8593b3;border:1px solid #232e47;border-radius:13px;padding:5px 10px;} "
-            f"QPushButton#chip:checked{{background:{soft}45);color:#ffffff;border-color:{self.color};}} "
-            f"QLineEdit{{background:#121a2a;color:#ffffff;border:1px solid #27324c;border-radius:18px;padding:0 14px;}} "
+            f"QPushButton#chip{{background:{tone('#121927', 16)};color:{faint if (back or chosen) else '#8593b3'};border:1px solid {tone('#232e47', 45)};border-radius:13px;padding:5px 10px;}} "
+            f"QPushButton#chip:checked{{background:{soft}45);color:{text};border-color:{self.color};}} "
+            f"QLineEdit{{background:{tone('#121a2a', 20)};color:{chosen or (text if back else '#ffffff')};border:1px solid {tone('#27324c', 50)};border-radius:18px;padding:0 14px;}} "
             f"QLineEdit:focus{{border-color:{self.color};}} "
             "QPushButton#send{background:qlineargradient(x1:0,y1:0,x2:1,y2:1,stop:0 #ffffff,"
             f"stop:0.45 {self.color},stop:1 {c.darker(170).name()});color:#07101c;border:none;border-radius:19px;font-size:15px;}}")
 
     # ── state ──
     def set_assistant(self, name: str, color: str) -> None:
-        self.name, self.color = name or "JARVIS", color or "#3fd0ff"
+        self.name, self.usual = name or "JARVIS", color or "#3fd0ff"
         self.title.setText(self.name)
-        self.title.setStyleSheet(f"color:{self.color};font-size:16px;font-weight:700;")
-        self.orb.color = self.bubble_orb.color = QColor(self.color)
-        self.card.color = self.dots.color = QColor(self.color)
-        self._style()
+        try:
+            self.custom = dict(get_plugin_config("mini_colors").get(self.name.lower()) or {})
+        except Exception:
+            self.custom = {}
+        self._apply_colors()
 
     def set_face(self, path) -> None:
         self.orb.set_face(path)
