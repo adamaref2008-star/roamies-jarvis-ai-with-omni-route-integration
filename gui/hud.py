@@ -1025,6 +1025,8 @@ class HudCanvas(QWidget):
             level = 0.45 + 0.4 * abs(math.sin(time.time() * 9)) if self.speaking else 0.08
             persona_scene.paint(p, self.hud_style, gx, gy, r, level,
                                 self.state in ("THINKING", "PROCESSING"))
+            from gui import persona_hud
+            persona_hud.paint(p, self.hud_style, W, H, gx, gy, r, str(self.state))
         elif self.hud_style == "deck":
             gx, gy, r = self.core_geometry()
             self._paint_deck(p, gx, gy, r)

@@ -37,7 +37,8 @@ from PyQt6.QtWidgets import QApplication
 _OS = platform.system()
 ROOT = Path(__file__).resolve().parent.parent / "roamies"
 LOOKS = ("classic", "jarvis", "glayos", "ultren", "anime", "sarah", "adrian", "rita",
-         "sage", "friday", "comet", "crystal")
+         "sage", "friday", "comet", "crystal",
+         "lotus", "atom", "jelly", "ember", "frost", "bolt", "nebula", "cube", "moth", "gear", "planet", "prism", "pulse", "vortex", "lantern", "shuriken", "koi", "halo", "pixel")
 
 
 def available() -> bool:

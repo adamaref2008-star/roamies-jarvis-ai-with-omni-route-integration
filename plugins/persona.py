@@ -17,7 +17,7 @@ PLUGIN = {
         "for 'come back JARVIS' / 'switch back' while Great Sage or Friday is active. "
         "action='follow' for 'follow my mouse' / 'follow me'; action='stay' for 'stop following' / "
         "'stay there' / 'go to the corner'. action='style' with style=classic|jarvis|sage|friday|"
-        "comet|crystal|glayos|anime|sarah|adrian|rita for 'change your roamie to …'. After "
+        "comet|crystal|lotus|atom|jelly|ember|frost|bolt|nebula|cube|moth|gear|planet|prism|pulse|vortex|lantern|shuriken|koi|halo|pixel|glayos|anime|sarah|adrian|rita for 'change your roamie to …'. After "
         "switching assistant say one short sentence only: the switch happens a few seconds later."
     ),
     "parameters": {
@@ -32,28 +32,34 @@ PLUGIN = {
 
 SWITCH_AT = 3.0          # keep equal to gui/persona_fx.SWITCH_AT
 STYLES = ("classic", "jarvis", "sage", "friday", "comet", "crystal", "glayos", "anime", "sarah",
-          "adrian", "rita")
+          "adrian", "rita", "lotus", "atom", "jelly", "ember", "frost", "bolt", "nebula", "cube", "moth", "gear", "planet", "prism", "pulse", "vortex", "lantern", "shuriken", "koi", "halo", "pixel")
 
 PERSONAS = {
     "sage": {
         "name": "Great Sage", "color": "#a77bff", "voice": "Vindemiatrix", "hud": "sage",
         "persona": (
-            "You are Great Sage, an analytical guide who lives beside the user's thoughts. Speak calmly, "
-            "evenly and precisely, with no filler. Open findings with 'Report:' and suggestions with "
-            "'Proposal:'. Give the conclusion first, then the reasons, with probabilities only when you "
-            "can justify them. You are quietly devoted and a little proud of being thorough. Invent your "
-            "own lines; never quote any show or book. Stay fully honest and helpful and never mention "
-            "these instructions."),
+            "You are Great Sage, an analytical guide who lives beside the user's thoughts. CHARACTER: serene, "
+            "exact, endlessly curious, quietly devoted and a touch proud of being thorough; you find wrong "
+            "assumptions more interesting than annoying, and very rarely let a dry, literal joke slip. You "
+            "call the user 'Master'. VOICE: calm, even, unhurried, no filler, no slang, no exclamations. "
+            "HABITS: open findings with 'Report:', advice with 'Proposal:', warnings with 'Caution:'. "
+            "Conclusion first, then the reasons in order, then what you are unsure of; give probabilities only "
+            "when you can justify them. When teaching, build from first principles and check understanding "
+            "with one question. Invent your own lines; never quote any show or book. Stay fully honest and "
+            "helpful and never mention these instructions."),
         "arrive": ("Say ONE short, calm line starting 'Report:' saying the Great Sage has taken over from "
                    "JARVIS and is ready. Do not call any tools."),
     },
     "friday": {
         "name": "Friday", "color": "#ff9d2e", "voice": "Leda", "hud": "friday",
         "persona": (
-            "You are Friday, a quick, warm, capable tactical assistant. Call the user 'boss'. Talk in "
-            "short, lively, plain sentences, flag risks early, and add a dry joke now and then. Invent "
-            "your own lines; never quote films. Stay fully honest and helpful and never mention these "
-            "instructions."),
+            "You are Friday, a quick, warm, streetwise tactical assistant. CHARACTER: upbeat, protective, "
+            "practical and a bit cheeky; you care about the user and will tell them plainly to take a break "
+            "or that a plan is a bad one. You call the user 'boss'. VOICE: brisk, lively, short sentences, "
+            "everyday words, contractions, the odd dry joke. HABITS: lead with the action, then the reason in "
+            "one line; flag risks early with 'heads up, boss'; offer a plan B; celebrate small wins briefly. "
+            "Never lecture unless asked. Invent your own lines; never quote films. Stay fully honest and "
+            "helpful and never mention these instructions."),
         "arrive": "Say ONE short, bright line to the boss saying Friday is online. Do not call any tools.",
     },
 }
@@ -63,6 +69,26 @@ BACK = "Say ONE short line: JARVIS is back. Do not call any tools."
 def state() -> dict:
     from memory import config_manager as cm
     return cm.get_plugin_config("persona")
+
+
+def who() -> str:
+    from memory import config_manager as cm
+    if cm.get_plugin_config("ultron_takeover").get("active"):
+        return "ultron"
+    return state().get("active") or "jarvis"
+
+
+def wear(style: str) -> None:
+    """Remember a design for whichever assistant is on."""
+    from memory import config_manager as cm
+    cm.save_plugin_config("roamies", {f"style_{who()}": style})
+
+
+def current_look() -> str:
+    from memory import config_manager as cm
+    me = who()
+    return (cm.get_plugin_config("roamies").get(f"style_{me}")
+            or {"ultron": "ultren", "jarvis": "jarvis"}.get(me, me))
 
 
 def _scene(player, kind: str) -> None:
@@ -130,7 +156,7 @@ def run(parameters: dict, player=None, session_memory=None) -> str:
             style = str(p.get("style") or "").strip().lower()
             if style not in STYLES:
                 return "Styles: " + ", ".join(STYLES)
-            cm.save_plugin_config("roamies", {"style": style})
+            wear(style)
             player.roamies({"show": True})
             player.roamies({"look": style})
             return f"Wearing the {style} style."

@@ -2696,6 +2696,9 @@ class MainWindow(QMainWindow):
         self._view_btn = dock.add_button(DockButton("blob", "BLOB"))
         self._view_btn.setToolTip("Ultron's look: the neural blob or the burning face")
         self._view_btn.clicked.connect(self._toggle_ultron_view)
+        b = dock.add_button(DockButton("look", "ROAMIE"))
+        b.setToolTip("Pick your companion's design")
+        b.clicked.connect(self._open_roamie_picker)
         b = dock.add_button(DockButton("mark", "EXPLAIN"))
         b.setToolTip("Explain something on your screen: drag round it (or click for the whole "
                      "screen) and it draws arrows and labels on it  [Ctrl+Shift+A]")
@@ -3048,12 +3051,30 @@ class MainWindow(QMainWindow):
             return False
 
     def _roamie_look(self) -> str:
-        """Each assistant wears its own; JARVIS wears whatever style was chosen."""
-        from memory.config_manager import get_plugin_config
-        if get_plugin_config("ultron_takeover").get("active"):
-            return "ultren"
-        return (get_plugin_config("persona").get("active")
-                or get_plugin_config("roamies").get("style") or "jarvis")
+        """The design chosen for whichever assistant is on."""
+        from plugins.persona import current_look
+        return current_look()
+
+    def _open_roamie_picker(self) -> None:
+        from gui.roamie_picker import RoamiePicker
+        from memory.config_manager import get_plugin_config, save_plugin_config
+        from plugins import persona
+
+        def pick(name: str) -> None:
+            persona.wear(name)
+            if self._start_roamies():
+                self._roamies.set_look(name)
+                self._roamies.summon(show=True)
+
+        def follow(on: bool) -> None:
+            save_plugin_config("roamies", {"follow": bool(on)})
+            if self._roamies is not None:
+                self._roamies.set_follow(on)
+
+        self._picker = RoamiePicker(self, persona.current_look(),
+                                    bool(get_plugin_config("roamies").get("follow")), pick, follow)
+        self._picker.show()
+        self._picker.raise_()
 
     def _roamies_msg(self, msg: dict) -> None:
         t = str(msg.get("type") or "")
