@@ -324,6 +324,7 @@ class MiniChat(QWidget):
         row.addWidget(send)
         box.addLayout(row)
 
+        self._scene = None
         self.bubble_orb = Orb(BUBBLE[0])
         self.bubble_orb.setParent(self)
         self.bubble_orb.hide()
@@ -369,6 +370,29 @@ class MiniChat(QWidget):
     def set_face(self, path) -> None:
         self.orb.set_face(path)
         self.bubble_orb.set_face(path)
+
+    def play_scene(self, kind: str, face, on_switch) -> None:
+        """The arrival scene. From the bubble it opens up, plays, and shrinks back."""
+        from gui.mini_scene import MiniScene
+        was_bubble = self.mode == "bubble"
+        if self._ghost is not None:
+            self._anim.stop()
+            self._grown()
+        if was_bubble:
+            self._place("small")
+        if self._scene is not None:
+            self._scene.hide()
+            self._scene.deleteLater()
+        scene = self._scene = MiniScene(self, kind, QPixmap(str(face)) if face else None)
+        scene.switched.connect(on_switch)
+
+        def done():
+            if self._scene is scene:
+                self._scene = None
+                if was_bubble and self.mode == "small":
+                    self.show_mode("bubble")
+        scene.finished.connect(done)
+        scene.start()
 
     def set_toggles(self, speak: bool, watch: bool) -> None:
         self.speak_btn.setChecked(speak)

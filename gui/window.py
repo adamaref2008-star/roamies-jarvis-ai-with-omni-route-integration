@@ -3392,9 +3392,36 @@ class MainWindow(QMainWindow):
         self._mini.show_mode(mode)
         self.hide()
 
+    def _mini_scene(self, kind: str) -> None:
+        """Switching assistants while tiny: the scene plays on the little window."""
+        from gui.mini_scene import SCENES, scene_for
+        from memory.config_manager import get_plugin_config
+        try:
+            key = scene_for(kind)
+            name, colour, _line = SCENES.get(key, SCENES["jarvis"])
+            me = "nova" if key == "nova" else key
+            look = (get_plugin_config("roamies").get(f"style_{me}")
+                    or {"ultron": "ultren", "nova": "zigzag"}.get(me, me))
+            if look == "custom":
+                from core import custom_picture
+                face = custom_picture.path_for(me)
+            else:
+                face = self._look_picture(look)
+
+            def change():                            # hidden behind the scene
+                self._mini.set_assistant("EV" if key == "nova" else name.title(), colour)
+                self._mini.set_face(face)
+                self._mini_identity = None           # the next check confirms it
+            self._mini_hold = time.monotonic() + 8
+            self._mini.play_scene(kind, face, change)
+        except Exception as e:
+            print(f"[Takeover] mini scene: {e}")
+
     def _refresh_mini_identity(self) -> None:
         """Name, colour and Roamie of whoever is on now: the assistant can change while tiny."""
         from plugins.persona import current_look, who
+        if time.monotonic() < getattr(self, "_mini_hold", 0.0):
+            return                                   # a switch is still being saved
         name = "Ultron" if who() == "ultron" else (self._assistant_name or "JARVIS")
         identity = (name, current_look())
         if identity == self._mini_identity:
@@ -3614,6 +3641,9 @@ class MainWindow(QMainWindow):
 
     def _play_takeover_fx(self, kind: str) -> None:
         """Ultron seizing JARVIS (kind='ultron'), or JARVIS taking back (kind='jarvis')."""
+        if self._in_mini and self._mini is not None and self._mini.isVisible():
+            self._mini_scene(kind)
+            return
         try:
             if kind in ("nova", "friday", "jarvis_back"):
                 from gui.persona_fx import PersonaFX as TakeoverFX
