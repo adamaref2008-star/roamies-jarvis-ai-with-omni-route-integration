@@ -1,7 +1,10 @@
 # Mark LVIII Ultron — Phase 1 audit
 
 Scope: the repository as it stands, checked in a Linux container. **Nothing here has been verified
-on the owner's Windows PC, webcam, microphone or iPhone.** "Exists" means the code is present, not
+on the owner's Windows PC, webcam, microphone or iPhone.**
+
+Update after the audit: installers for Windows, macOS and Linux now install and pass the smoke tests on
+GitHub's machines, and a native SwiftUI iPhone app builds there. Neither has been run on real hardware. "Exists" means the code is present, not
 that it was tried on real hardware.
 
 ## Checks run
@@ -17,10 +20,10 @@ Windows-only and were skipped. A key-pattern scan of the whole git history found
 | Desktop assistant | Voice and text chat, computer control, file and web tools, memory, confirmations, emergency stop | Navigation is not the eight-section layout; no single Home |
 | Intelligence | Cloud providers and router, Ollama manager with GPU detection, missions (Delegate), Navigator, Council | Mission dependencies and priorities need checking; one memory across every surface is unverified |
 | Game Pilot | Detect, research, profiles, watch/assist/autopilot | Untested in real games |
-| iPhone | Hive web app: pairing, remote screen and input, chat, missions, approvals, stop, push via ntfy | **No native SwiftUI app**, no HoloLab controls, no relay (away-from-home uses Tailscale) |
+| iPhone | Hive web app: pairing, remote screen and input, chat, missions, approvals, stop, push via ntfy | Native SwiftUI app now in `ios/` (with HoloLab controls), untested on a phone; no relay (away-from-home uses Tailscale) |
 | HoloLab | 36 experiences, shared 2D physics world, powers, elements, music, space, games | No depth/3D rigid bodies, soft bodies, sculpting, engineering assembly, motors/pistons, 3D sequencer; no settings panels or quality presets |
 | Live Integration | ZIP inspection, path checks, protected files, backup and rollback | No isolated execution of new code beyond load checks |
-| Release | GitHub updater with staged install and rollback, launcher, crash guard | No Windows installer, no version number, no stable-release switch |
+| Release | GitHub updater with staged install and rollback, launcher, crash guard | Installers now exist (unsigned); no stable-release switch |
 
 ## Security findings
 
@@ -52,7 +55,7 @@ Open (need a decision or a later phase):
 ## Plan
 1. **Stabilise (now):** tests in the repository, security fixes, then fix what fails on the real PC.
 2. **One desktop shell:** Home plus clear sections over the existing features.
-3. **Phone:** decide native or web (above); add HoloLab controls to the server either way.
+3. **Phone:** keep the web app and test the native app on a real iPhone.
 4. **HoloLab:** graphics quality setting, then engineering assembly. Designs stay original.
-5. **Release:** version number, installer, stable-release switch (no self-changes without approval),
+5. **Release:** code signing, stable-release switch (no self-changes without approval),
    guides, then freeze.
