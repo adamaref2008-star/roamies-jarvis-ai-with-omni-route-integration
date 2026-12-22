@@ -1418,8 +1418,23 @@ class JarvisLive:
         return (url, key, f"{url}/hive?pin={key}", manual,
                 getattr(self._dashboard, "_bind_error", "") or "")
 
+    def _connection_problem(self, error: BaseException) -> str:
+        """Say in the activity log why there is no conversation. Without this the
+        app looks like it is listening while nothing can ever answer."""
+        while isinstance(error, BaseExceptionGroup) and error.exceptions:
+            error = error.exceptions[0]
+        detail = re.sub(r"(key=|AIza)[\w\-]+", r"\1…", str(error)).strip()
+        why = f"{type(error).__name__}: {detail}"[:260] if detail else type(error).__name__
+        if why != getattr(self, "_problem", ""):
+            self._problem = why
+            self.ui.write_log(f"ERR: Not connected, so I can't hear or answer. {why}")
+        return why
+
     def _on_text_command(self, text: str):
         if not self._loop or not self.session:
+            why = getattr(self, "_problem", "")
+            self.ui.write_log("SYS: I'm not connected yet, so that wasn't sent. "
+                              + (f"Last error: {why}" if why else "Give me a few seconds and try again."))
             return
         # Respect wake-word sleep: a typed command must not be answered while
         # asleep either (the sleep gate is not just for the mic). Wake first with
@@ -3169,9 +3184,11 @@ class JarvisLive:
                 http_options={"api_version":
                               "v1alpha" if self._enhanced_live else "v1beta"},
             )
-            async with client.aio.live.connect(model=live_model,
-                                               config=config) as session:
-                yield session
+            async with asyncio.timeout(45) as limit:        # never wait for ever in silence
+                async with client.aio.live.connect(model=live_model,
+                                                   config=config) as session:
+                    limit.reschedule(None)                  # connected: no limit on talking
+                    yield session
             return
 
         from memory.config_manager import get_pipeline, get_provider_config
@@ -3303,6 +3320,7 @@ class JarvisLive:
                     session.send_client_content = _send_and_arm
 
                     self.session          = session
+                    self._problem         = ""
                     self.audio_in_queue   = asyncio.Queue()
                     self.out_queue        = asyncio.Queue(maxsize=200)
                     self._turn_done_event = asyncio.Event()
@@ -3450,8 +3468,11 @@ class JarvisLive:
                     self._conn_backoff = 0
                     continue
 
-                err_str = str(e)
-                print(f"[JARVIS] Error ({type(e).__name__}): {e}")
+                real = e                  # a TaskGroup hides the actual error one level down
+                while isinstance(real, BaseExceptionGroup) and real.exceptions:
+                    real = real.exceptions[0]
+                err_str = f"{type(real).__name__}: {real}"
+                print(f"[JARVIS] Error ({type(e).__name__}): {err_str}")
                 traceback.print_exc()
 
                 # Out of quota, or this model is not available to this key —
@@ -3501,8 +3522,10 @@ class JarvisLive:
                     )
                     continue
 
+                self._connection_problem(real)
+
                 # Invalid API key — stop hammering the API, prompt re-configuration
-                if "API key not valid" in err_str or "1007" in err_str:
+                if "API key not valid" in err_str or "API_KEY_INVALID" in err_str:
                     self.ui.write_log("ERR: API key invalid — please re-enter your key.")
                     self.ui.set_state("SLEEPING")
                     self.ui.prompt_reconfig()
