@@ -14,7 +14,8 @@ DESIGNS = ("classic", "jarvis", "nova", "friday", "comet", "crystal", "lotus", "
            "shuriken", "koi", "halo", "pixel", "owl", "cat", "zigzag", "robot", "ghost", "axolotl", "octopus", "sunflower",
            "mushroom", "ufo", "rocket", "dragonfly", "hourglass", "cloud", "cactus", "penguin", "glayos",
            "anime", "sarah", "adrian", "rita")
-HATS = ("none", "crown", "wizard", "party", "headphones", "shades", "bow", "halo", "sprout")
+HATS = ("none", "crown", "wizard", "party", "headphones", "shades", "bow", "halo", "sprout",
+        "catears", "bunny", "frog", "flowers", "strawberry", "nightcap", "chef")
 AURAS = ("none", "sparkles", "hearts", "bubbles", "snow", "flames", "music", "moons", "rainbow", "hologram")
 TRICKS = ("fireworks", "confetti", "meteors", "hearts", "portal", "lightning", "shockwave", "galaxy")
 SIZES = (("default", "Normal"), ("small", "Small"), ("cursor", "Tiny pointer"))
