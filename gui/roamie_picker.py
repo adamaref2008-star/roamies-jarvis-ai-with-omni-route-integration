@@ -8,9 +8,9 @@ from PyQt6.QtGui import QIcon
 from PyQt6.QtWidgets import QCheckBox, QDialog, QGridLayout, QLabel, QScrollArea, QToolButton, QVBoxLayout, QWidget
 
 PICTURES = Path(__file__).resolve().parent.parent / "assets" / "roamie_designs"
-DESIGNS = ("classic", "jarvis", "sage", "friday", "comet", "crystal", "lotus", "atom", "jelly", "ember", "frost",
+DESIGNS = ("classic", "jarvis", "nova", "friday", "comet", "crystal", "lotus", "atom", "jelly", "ember", "frost",
            "bolt", "nebula", "cube", "moth", "gear", "planet", "prism", "pulse", "vortex", "lantern",
-           "shuriken", "koi", "halo", "pixel", "glayos", "anime", "sarah", "adrian", "rita")
+           "shuriken", "koi", "halo", "pixel", "owl", "cat", "robot", "ghost", "axolotl", "octopus", "sunflower", "mushroom", "ufo", "rocket", "dragonfly", "hourglass", "cloud", "cactus", "penguin", "glayos", "anime", "sarah", "adrian", "rita")
 PER_ROW = 5
 
 

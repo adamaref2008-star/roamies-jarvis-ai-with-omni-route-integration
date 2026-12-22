@@ -25,7 +25,17 @@
     create(env) {
       const { clamp, rand } = Roamie;
       const S = (n) => Roamie.sfx?.play(n);
-      const PAL = o.pal, L = PAL.length - 1;
+      const PAL = o.pal.map((c) => c.slice()), L = PAL.length - 1;
+      // The bubble, hands and icons are all painted from PAL, so recolouring it recolours them ('' = as drawn).
+      Roamie.setTint = (hex) => {
+        Roamie.glass?.retint?.(hex);
+        const n = parseInt(String(hex).slice(1), 16), rgb = hex ? [n >> 16, (n >> 8) & 255, n & 255] : null;
+        const mix = [[0, 0.12], [0, 0.45], [0, 0.95], [1, 0.45], [1, 0.9]];   // [toward white, share]
+        PAL.forEach((c, i) => {
+          const [white, k] = mix[Math.min(i, 4)];
+          for (let j = 0; j < 3; j++) c[j] = !rgb ? o.pal[i][j] : Math.round(white ? rgb[j] + (255 - rgb[j]) * k : rgb[j] * k);
+        });
+      };
       const { n: PN, t: PT } = PATTERNS[o.pattern ?? 'bayer4'], PM = PN - 1;
       // The dither pattern is pinned to the screen, or to the body while it follows the cursor (tox, toy: its cell),
       // so the shading doesn't crawl across it as it moves.

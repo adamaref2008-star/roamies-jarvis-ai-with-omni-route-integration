@@ -37,8 +37,8 @@ from PyQt6.QtWidgets import QApplication
 _OS = platform.system()
 ROOT = Path(__file__).resolve().parent.parent / "roamies"
 LOOKS = ("classic", "jarvis", "glayos", "ultren", "anime", "sarah", "adrian", "rita",
-         "sage", "friday", "comet", "crystal",
-         "lotus", "atom", "jelly", "ember", "frost", "bolt", "nebula", "cube", "moth", "gear", "planet", "prism", "pulse", "vortex", "lantern", "shuriken", "koi", "halo", "pixel")
+         "nova", "friday", "comet", "crystal",
+         "lotus", "atom", "jelly", "ember", "frost", "bolt", "nebula", "cube", "moth", "gear", "planet", "prism", "pulse", "vortex", "lantern", "shuriken", "koi", "halo", "pixel", "owl", "cat", "robot", "ghost", "axolotl", "octopus", "sunflower", "mushroom", "ufo", "rocket", "dragonfly", "hourglass", "cloud", "cactus", "penguin")
 
 
 def available() -> bool:
@@ -172,6 +172,7 @@ class RoamiesHost(QObject):
         self.esc_on = False
         self.click_watch = False
         self.look = "jarvis"
+        self.tint = ""                   # the speech bubble's colour, per assistant
         self.follow = False              # it sits in the corner unless asked to follow the mouse
         self._screen = None
         self._last_ptr = None
@@ -228,6 +229,10 @@ class RoamiesHost(QObject):
     def set_look(self, look: str):
         self.look = look if look in LOOKS else "jarvis"
         self.js(f"window.__roamieHost && window.__roamieHost({json.dumps({'kind': 'look', 'look': self.look})})")
+
+    def set_tint(self, colour: str):
+        self.tint = colour or ""
+        self._when_ready(f"window.Roamie && Roamie.setTint && Roamie.setTint({json.dumps(self.tint)})")
 
     def set_follow(self, on: bool):
         self.follow = bool(on)
@@ -298,6 +303,7 @@ class RoamiesHost(QObject):
         if msg.get("type") == "ui_ready":
             self.ready = True
             self.set_look(self.look)
+            self.js(f"window.Roamie && Roamie.setTint && Roamie.setTint({json.dumps(self.tint)})")
             self.host({"kind": "sound", "on": True})
             # Replies keep their text in the bubble beside the cursor (JARVIS also speaks them).
             self.host({"kind": "keep_replies", "on": False})

@@ -3,9 +3,9 @@
   const R = window.Roamie;
   if (!R || typeof document === 'undefined') return;
   const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
-  const ACC = '#78ffe2', HOT = '#e6fffa', MID = '#28c4b8', DEEP = '#0e5c60', EDGE = 'rgba(3,39,34,0.6)';
-  const GLASS = 'rgba(6,22,24,0.94)', TEXT = '#dcfff6', DIM = '#8ab8b0', CORAL = '#ff8a7a', NOTE = '#e9a196';
-  const BORDER = '#478e84', PANEL = '#061618', INKDARK = '#032722', RADIUS = 12;
+  let ACC = '#78ffe2', HOT = '#e6fffa', MID = '#28c4b8', DEEP = '#0e5c60', EDGE = 'rgba(3,39,34,0.6)';
+  let GLASS = 'rgba(6,22,24,0.94)', TEXT = '#dcfff6', DIM = '#8ab8b0', CORAL = '#ff8a7a', NOTE = '#e9a196';
+  let BORDER = '#478e84', PANEL = '#061618', INKDARK = '#032722', RADIUS = 12;
   const DATA = [ACC, '#7cc8ff', '#ffcf5c', '#b9a4ff', CORAL, '#b6f36b'];
   const motion = (seconds) => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ? 0 : seconds;
   const MONO = '"Martian Mono", "Roamies Arabic", ui-monospace, monospace';
@@ -116,4 +116,17 @@
   }
 
   R.glass = { ACC, HOT, MID, DEEP, EDGE, GLASS, TEXT, DIM, CORAL, NOTE, MONO, rgba, BORDER, PANEL, INKDARK, RADIUS, DATA, motion, surface, chipFace, chrome, textW, typed, wrapRows, ringPts, pen, chip, chipW, CHIP_H: 23 };
+  // Each assistant has its own bubble colour; '' puts the original teal back.
+  const PLAIN = { ...R.glass };
+  R.glass.retint = (colour) => {
+    const n = colour ? hex(colour) : null;
+    const toward = (to, k) => `#${n.map((v) => Math.round(v + (to - v) * k).toString(16).padStart(2, '0')).join('')}`;
+    const set = n ? { ACC: toward(255, 0.15), HOT: toward(255, 0.82), MID: toward(0, 0.12), DEEP: toward(0, 0.55),
+      BORDER: toward(0, 0.15), INKDARK: toward(0, 0.82), GLASS: `rgba(${n.map((v) => Math.round(v * 0.13)).join(',')},0.95)` }
+      : PLAIN;
+    for (const key of ['ACC', 'HOT', 'MID', 'DEEP', 'BORDER', 'INKDARK', 'GLASS']) R.glass[key] = set[key];
+    ({ ACC, HOT, BORDER, GLASS } = R.glass);
+    for (const [role, value] of Object.entries({ mint: R.glass.ACC, edge: R.glass.BORDER, panel: R.glass.GLASS, dark: R.glass.INKDARK }))
+      document.documentElement.style.setProperty(`--roam-${role}`, value);
+  };
 })();

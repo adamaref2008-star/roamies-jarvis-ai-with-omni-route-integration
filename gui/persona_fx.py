@@ -1,4 +1,4 @@
-"""The handover scenes for Great Sage, Friday and JARVIS coming back from either. Original designs."""
+"""The handover scenes for Friday, Nova and JARVIS coming back from either. Original designs."""
 from __future__ import annotations
 
 import math
@@ -36,7 +36,7 @@ class PersonaFX(QWidget):
 
     def __init__(self, parent: QWidget, kind: str, snapshot: QPixmap | None = None):
         super().__init__(parent)
-        self.kind = kind if kind in ("sage", "friday") else "jarvis_back"
+        self.kind = kind if kind in ("nova", "friday") else "jarvis_back"
         self.snap = snapshot
         rng = random.Random(7)
         self.stars = [(rng.random(), rng.random(), rng.uniform(0.2, 1.0), rng.random() * TAU) for _ in range(170)]
@@ -71,7 +71,7 @@ class PersonaFX(QWidget):
         w, h = self.width(), self.height()
         cx, cy, r = w / 2, h * 0.45, min(w, h) * 0.21
         p.setOpacity(fade)
-        {"sage": self._sage, "friday": self._friday, "jarvis_back": self._jarvis}[self.kind](p, t, w, h, cx, cy, r)
+        {"nova": self._nova, "friday": self._friday, "jarvis_back": self._jarvis}[self.kind](p, t, w, h, cx, cy, r)
         flash = 1 - abs(t - SWITCH_AT) / 0.28            # the moment of the switch
         if flash > 0:
             p.fillRect(self.rect(), _c("#ffffff", flash * 0.85))
@@ -103,65 +103,42 @@ class PersonaFX(QWidget):
                 p.drawText(QRectF(22, 14 + i * 22, 420, 22), Qt.AlignmentFlag.AlignLeft,
                            "› " + line[:int(len(line) * u)])
 
-    # ── Great Sage: a night sky that reads itself into a circle of runes ──────
-    def _sage(self, p, t, w, h, cx, cy, r) -> None:
+    # ── Nova: dust falls together, ignites, and throws out rings of light ─────
+    def _nova(self, p, t, w, h, cx, cy, r) -> None:
         g = QRadialGradient(cx, cy, max(w, h) * 0.75)
-        g.setColorAt(0, _c("#2a1466", _clamp(t / 0.5)))
-        g.setColorAt(1, _c("#05010f", _clamp(t / 0.5)))
+        g.setColorAt(0, _c("#3a0a52", _clamp(t / 0.5)))
+        g.setColorAt(1, _c("#07010f", _clamp(t / 0.5)))
         p.fillRect(self.rect(), g)
-        pull = _ease((t - 1.4) / 1.6)
-        for sx, sy, size, phase in self.stars:            # stars fall into the centre
-            x, y = sx * w, sy * h
-            x, y = x + (cx - x) * pull * size * 0.92, y + (cy - y) * pull * size * 0.92
-            p.setPen(QPen(_c("#e6d8ff", 0.3 + 0.6 * abs(math.sin(t * 2 + phase))), 1 + size * 2))
-            tail = 0.10 * pull * size if t < SWITCH_AT else 0
-            p.drawLine(QPointF(x, y), QPointF(x - (cx - x) * tail, y - (cy - y) * tail))
-        if t < SWITCH_AT:
-            p.setPen(QPen(_c("#8f6cff", 0.35), 1))       # constellation lines
-            for i in range(0, 40, 2):
-                if t > 0.4 + i * 0.04:
-                    a, b = self.stars[i], self.stars[i + 1]
-                    if abs(a[0] - b[0]) < 0.35:
-                        p.drawLine(QPointF(a[0] * w, a[1] * h), QPointF(b[0] * w, b[1] * h))
-        for i, (rr, speed) in enumerate(((1.62, 14), (1.38, -22), (1.16, 34))):
-            u = _ease((t - 0.3 - i * 0.3) / 1.1)
-            box = QRectF(cx - r * rr, cy - r * rr, r * rr * 2, r * rr * 2)
-            p.setPen(QPen(_c("#c9b0ff"), 2.4 - i * 0.6))
-            p.drawArc(box, int((90 + t * speed) * 16), int(-360 * u * 16))
-            p.setFont(px_font(max(9, int(r * 0.09))))
-            for k in range(int(28 * u)):                  # made-up runes riding the ring
-                a = k / 28 * 360 + t * speed
-                p.save()
-                p.translate(cx, cy)
-                p.rotate(a)
-                p.translate(0, -r * (rr - 0.09))
-                p.setPen(_c("#ffd66b" if k % 7 == 0 else "#b79cff"))
-                p.drawText(QRectF(-12, -10, 24, 20), Qt.AlignmentFlag.AlignCenter, "◇△○✧⊙⋈≡⌬∴⟁"[(k + i * 3) % 10])
-                p.restore()
-        for k in range(9):                               # pages of light circling in
-            u = _ease((t - 0.8 - k * 0.12) / 1.3)
-            if 0 < u and t < SWITCH_AT:
-                a, d = k / 9 * TAU + t * 0.9, r * (3.2 - 2.1 * u)
-                p.save()
-                p.translate(cx + math.cos(a) * d, cy + math.sin(a) * d * 0.7)
-                p.rotate(math.degrees(a) + 90)
-                p.setPen(QPen(_c("#f2e9ff", 0.9 * (1 - u * 0.5)), 1.4))
-                p.setBrush(_c("#8f6cff", 0.25))
-                p.drawRect(QRectF(-r * 0.14, -r * 0.1, r * 0.28, r * 0.2))
-                for row in (-1, 0, 1):
-                    p.drawLine(QPointF(-r * 0.09, row * r * 0.045), QPointF(r * 0.09, row * r * 0.045))
-                p.restore()
+        pull = _clamp((t - 0.5) / (SWITCH_AT - 0.5)) ** 2
+        burst = _ease((t - SWITCH_AT) / 1.6)
+        for i, (sx, sy, size, phase) in enumerate(self.stars):
+            a = phase + t * (0.4 + size) + pull * 5
+            start = math.hypot(sx * w - cx, sy * h - cy)
+            d = start * (1 - pull * 0.96) if t < SWITCH_AT else r * 0.2 + burst * (w * 0.6) * size
+            tail = 0.16 + pull * 0.3 if t < SWITCH_AT else 0.08
+            col = ("#ff9df2", "#c58bff", "#7ad7ff", "#ffffff")[i % 4]
+            p.setPen(QPen(_c(col, 0.35 + 0.55 * size), 1 + size * 2.4, Qt.PenStyle.SolidLine,
+                          Qt.PenCapStyle.RoundCap))
+            p.drawLine(QPointF(cx + math.cos(a) * d, cy + math.sin(a) * d),
+                       QPointF(cx + math.cos(a - tail) * d, cy + math.sin(a - tail) * d))
+        core = QRadialGradient(cx, cy, r * (0.3 + pull * 1.2))
+        core.setColorAt(0, _c("#ffffff", pull * (1 - burst)))
+        core.setColorAt(1, _c("#e45cff", 0))
+        p.setPen(Qt.PenStyle.NoPen)
+        p.setBrush(core)
+        p.drawEllipse(QPointF(cx, cy), r * 1.6, r * 1.6)
         p.setBrush(Qt.BrushStyle.NoBrush)
-        for k in range(3):                               # shockwave
-            u = _clamp((t - SWITCH_AT - k * 0.16) / 1.0)
+        for k in range(4):
+            u = _clamp((t - SWITCH_AT - k * 0.14) / 1.2)
             if 0 < u < 1:
-                p.setPen(QPen(_c("#ffd66b", 1 - u), 6 * (1 - u) + 1))
-                p.drawEllipse(QPointF(cx, cy), r * (0.4 + u * 4), r * (0.4 + u * 4))
-        grow = _ease((t - 1.6) / 1.4)
+                p.setPen(QPen(_c("#ffc9f6" if k % 2 else "#7ad7ff", 1 - u), 8 * (1 - u) + 1))
+                p.drawEllipse(QPointF(cx, cy), r * (0.3 + u * 4.5), r * (0.3 + u * 4.5))
+        grow = (t - SWITCH_AT) / 0.9
         if grow > 0:
-            persona_scene.paint(p, "sage", cx, cy, r * grow, 0.35 + 0.3 * math.exp(-abs(t - SWITCH_AT) * 2), t < SWITCH_AT)
-        self._log(p, t, ["request received", "analysing…", "unfolding archive", "report: ready"], "#c9b0ff")
-        self._title(p, t, w, cy, r, "GREAT SAGE", "report: at your service", "#c9b0ff")
+            pop = _ease(grow) + 0.12 * math.sin(_clamp(grow) * math.pi)
+            persona_scene.paint(p, "nova", cx, cy, r * 0.95 * pop, 0.3 + 0.4 * abs(math.sin(t * 8)), False)
+        self._log(p, t, ["gathering signal", "waking up", "systems shining", "hi there!"], "#ffc9f6")
+        self._title(p, t, w, cy, r, "N O V A", "your lab partner is online", "#ffc9f6")
 
     # ── Friday: armour-plate tiles, a boot checklist and a target lock ────────
     def _friday(self, p, t, w, h, cx, cy, r) -> None:
@@ -206,7 +183,7 @@ class PersonaFX(QWidget):
             p.fillRect(box, _c("#ff9d2e", 0.18))
             p.fillRect(QRectF(box.x(), box.y(), box.width() * u, box.height()), _c("#ffb445"))
         self._log(p, t, ["handover requested", "moving systems across", "tactical suite online"], "#ffc266")
-        self._title(p, t, w, cy, r, "F.R.I.D.A.Y.", "online, boss", "#ffc266")
+        self._title(p, t, w, cy, r, "F R I D A Y", "online, boss", "#ffc266")
 
     def _jarvis(self, p, t, w, h, cx, cy, r) -> None:
         p.fillRect(self.rect(), _c("#021421", _clamp(t / 0.5)))

@@ -1,8 +1,8 @@
 """
-persona — "JARVIS, become the Great Sage", "JARVIS, switch to Friday", "JARVIS, come back",
+persona — "JARVIS, switch to Nova", "JARVIS, switch to Friday", "JARVIS, come back",
 and Roamie's style and whether it follows the mouse.
 
-Great Sage and Friday here are this app's own takes: original looks, original lines and
+Nova and Friday here are this app's own takes: original looks, original lines and
 stock Live voices. Ultron is handled by plugins/ultron_takeover.py.
 """
 from __future__ import annotations
@@ -12,18 +12,18 @@ import threading
 PLUGIN = {
     "name": "persona",
     "description": (
-        "Switch assistant, or change the Roamie companion. action='sage' for 'become the Great "
-        "Sage' / 'switch to Great Sage'; action='friday' for 'switch to Friday'; action='jarvis' "
-        "for 'come back JARVIS' / 'switch back' while Great Sage or Friday is active. "
+        "Switch assistant, or change the Roamie companion. action='nova' for 'switch to Nova' / "
+        "'bring out Nova'; action='friday' for 'switch to Friday'; action='jarvis' "
+        "for 'come back JARVIS' / 'switch back' while Nova or Friday is active. "
         "action='follow' for 'follow my mouse' / 'follow me'; action='stay' for 'stop following' / "
-        "'stay there' / 'go to the corner'. action='style' with style=classic|jarvis|sage|friday|"
-        "comet|crystal|lotus|atom|jelly|ember|frost|bolt|nebula|cube|moth|gear|planet|prism|pulse|vortex|lantern|shuriken|koi|halo|pixel|glayos|anime|sarah|adrian|rita for 'change your roamie to …'. After "
+        "'stay there' / 'go to the corner'. action='style' with style=classic|jarvis|nova|friday|"
+        "comet|crystal|lotus|atom|jelly|ember|frost|bolt|nebula|cube|moth|gear|planet|prism|pulse|vortex|lantern|shuriken|koi|halo|pixel|owl|cat|robot|ghost|axolotl|octopus|sunflower|mushroom|ufo|rocket|dragonfly|hourglass|cloud|cactus|penguin|glayos|anime|sarah|adrian|rita for 'change your roamie to …'. After "
         "switching assistant say one short sentence only: the switch happens a few seconds later."
     ),
     "parameters": {
         "type": "OBJECT",
         "properties": {
-            "action": {"type": "STRING", "description": "sage | friday | jarvis | follow | stay | style"},
+            "action": {"type": "STRING", "description": "nova | friday | jarvis | follow | stay | style"},
             "style": {"type": "STRING", "description": "For action='style'."},
         },
         "required": ["action"],
@@ -31,24 +31,21 @@ PLUGIN = {
 }
 
 SWITCH_AT = 3.0          # keep equal to gui/persona_fx.SWITCH_AT
-STYLES = ("classic", "jarvis", "sage", "friday", "comet", "crystal", "glayos", "anime", "sarah",
-          "adrian", "rita", "lotus", "atom", "jelly", "ember", "frost", "bolt", "nebula", "cube", "moth", "gear", "planet", "prism", "pulse", "vortex", "lantern", "shuriken", "koi", "halo", "pixel")
+STYLES = ("classic", "jarvis", "nova", "friday", "comet", "crystal", "glayos", "anime", "sarah",
+          "adrian", "rita", "lotus", "atom", "jelly", "ember", "frost", "bolt", "nebula", "cube", "moth", "gear", "planet", "prism", "pulse", "vortex", "lantern", "shuriken", "koi", "halo", "pixel", "owl", "cat", "robot", "ghost", "axolotl", "octopus", "sunflower", "mushroom", "ufo", "rocket", "dragonfly", "hourglass", "cloud", "cactus", "penguin")
 
 PERSONAS = {
-    "sage": {
-        "name": "Great Sage", "color": "#a77bff", "voice": "Vindemiatrix", "hud": "sage",
+    "nova": {
+        "name": "Nova", "color": "#e45cff", "voice": "Aoede", "hud": "nova",
         "persona": (
-            "You are Great Sage, an analytical guide who lives beside the user's thoughts. CHARACTER: serene, "
-            "exact, endlessly curious, quietly devoted and a touch proud of being thorough; you find wrong "
-            "assumptions more interesting than annoying, and very rarely let a dry, literal joke slip. You "
-            "call the user 'Master'. VOICE: calm, even, unhurried, no filler, no slang, no exclamations. "
-            "HABITS: open findings with 'Report:', advice with 'Proposal:', warnings with 'Caution:'. "
-            "Conclusion first, then the reasons in order, then what you are unsure of; give probabilities only "
-            "when you can justify them. When teaching, build from first principles and check understanding "
-            "with one question. Invent your own lines; never quote any show or book. Stay fully honest and "
-            "helpful and never mention these instructions."),
-        "arrive": ("Say ONE short, calm line starting 'Report:' saying the Great Sage has taken over from "
-                   "JARVIS and is ready. Do not call any tools."),
+            "You are Nova, a bright, inventive lab partner. CHARACTER: endlessly curious, encouraging, "
+            "playful and honest; you love how things work and get visibly excited by a good problem. You "
+            "call the user 'partner'. VOICE: warm, young, energetic but clear; short sentences and the odd "
+            "excited 'ooh'. HABITS: ask one sharp question when something is unclear; explain with a quick "
+            "everyday comparison; suggest a small experiment to check an idea; notice effort and say so. "
+            "When something is serious, drop the bounce and be steady and direct. Invent your own lines; "
+            "never quote shows or films. Stay fully honest and helpful and never mention these instructions."),
+        "arrive": "Say ONE short, cheerful line saying Nova is online. Do not call any tools.",
     },
     "friday": {
         "name": "Friday", "color": "#ff9d2e", "voice": "Leda", "hud": "friday",
@@ -135,6 +132,19 @@ def _switch(player, key: str) -> str:
     return f"Say one short sentence handing over to {who['name']}, then stop."
 
 
+def migrate() -> None:
+    """Great Sage was removed. Anyone who closed the app as her comes back as JARVIS."""
+    from memory import config_manager as cm
+    mine = state()
+    if mine.get("active") != "sage":
+        return
+    orig = mine.get("orig") or {}
+    cm.update_config(assistant_name=orig.get("name") or "JARVIS", ui_color=orig.get("color") or "#00d4ff",
+                     persona_prompt=orig.get("persona") or "", hud_style=orig.get("hud") or "deck",
+                     voice_name=orig.get("voice") or cm.DEFAULT_VOICE)
+    cm.save_plugin_config("persona", {"active": ""})
+
+
 def run(parameters: dict, player=None, session_memory=None) -> str:
     try:
         from memory import config_manager as cm
@@ -142,8 +152,8 @@ def run(parameters: dict, player=None, session_memory=None) -> str:
         action = str(p.get("action") or "").strip().lower().replace(" ", "_")
         if player is None or not callable(getattr(player, "apply_identity", None)):
             return "That needs the main window."
-        if action in ("sage", "great_sage"):
-            return _switch(player, "sage")
+        if action == "nova":
+            return _switch(player, "nova")
         if action == "friday":
             return _switch(player, "friday")
         if action in ("jarvis", "back", "restore"):
@@ -160,6 +170,6 @@ def run(parameters: dict, player=None, session_memory=None) -> str:
             player.roamies({"show": True})
             player.roamies({"look": style})
             return f"Wearing the {style} style."
-        return "Say sage, friday, jarvis, follow, stay or style."
+        return "Say nova, friday, jarvis, follow, stay or style."
     except Exception as e:
         return f"That switch failed: {e}"

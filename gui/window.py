@@ -176,6 +176,12 @@ class MainWindow(QMainWindow):
         super().__init__()
         self._face_path = face_path
 
+        try:                                        # Great Sage was removed
+            from plugins.persona import migrate
+            migrate()
+        except Exception as e:
+            print(f"[Persona] {e}")
+
         # Load customization from config
         _cfg = _read_full_config()
         self._assistant_name: str = (_cfg.get("assistant_name") or "JARVIS").strip()
@@ -2689,10 +2695,9 @@ class MainWindow(QMainWindow):
         b = dock.add_button(DockButton("pilot", "PILOT"))
         b.setToolTip("Pilot mode — the AI takes the mouse. Esc twice or move the mouse to stop.")
         b.clicked.connect(self._ask_pilot)
-        self._ultron_btn = dock.add_button(DockButton("ultron", "ULTRON"))
-        self._ultron_btn.setCheckable(True)
-        self._ultron_btn.setToolTip("Switch between JARVIS and Ultron (personality, voice and HUD)")
-        self._ultron_btn.clicked.connect(self._toggle_ultron)
+        self._ultron_btn = dock.add_button(DockButton("ultron", "JARVIS"))
+        self._ultron_btn.setToolTip("Choose your assistant: JARVIS, Ultron, Friday or Nova")
+        self._ultron_btn.clicked.connect(self._open_ai_menu)
         self._view_btn = dock.add_button(DockButton("blob", "BLOB"))
         self._view_btn.setToolTip("Ultron's look: the neural blob or the burning face")
         self._view_btn.clicked.connect(self._toggle_ultron_view)
@@ -2981,10 +2986,12 @@ class MainWindow(QMainWindow):
             threading.Thread(target=self.on_text_command, args=(text,), daemon=True).start()
 
     def _shell_stand_down(self) -> None:
-        self._ultron_btn.setChecked(False)
-        self._toggle_ultron()
+        self._choose_ai("jarvis")
 
     def _shell_menu(self, key: str) -> None:
+        if key.startswith("ai:"):
+            self._choose_ai(key[3:])
+            return
         if key == "holo":
             self._open_holo("")
         elif key == "command":
@@ -3039,6 +3046,7 @@ class MainWindow(QMainWindow):
             h.ask_requested.connect(self._open_ask_beside_cursor)
             from memory.config_manager import get_plugin_config
             h.look = self._roamie_look()
+            h.tint = self._roamie_tint()
             h.follow = bool(get_plugin_config("roamies").get("follow"))
             self._roamies = h
             h.start()
@@ -3049,6 +3057,11 @@ class MainWindow(QMainWindow):
             self._log.append_log(f"ERR: Roamies — {e}")
             self._roamies = None
             return False
+
+    def _roamie_tint(self) -> str:
+        """The speech bubble's colour: each assistant's own ('' keeps JARVIS's teal)."""
+        me = self._current_ai()
+        return "" if me == "jarvis" else {k: c for k, _, c, _ in self.ASSISTANTS}[me]
 
     def _roamie_look(self) -> str:
         """The design chosen for whichever assistant is on."""
@@ -3186,7 +3199,7 @@ class MainWindow(QMainWindow):
     def _play_takeover_fx(self, kind: str) -> None:
         """Ultron seizing JARVIS (kind='ultron'), or JARVIS taking back (kind='jarvis')."""
         try:
-            if kind in ("sage", "friday", "jarvis_back"):
+            if kind in ("nova", "friday", "jarvis_back"):
                 from gui.persona_fx import PersonaFX as TakeoverFX
             else:
                 from gui.takeover_fx import TakeoverFX
@@ -3463,11 +3476,16 @@ class MainWindow(QMainWindow):
             self._buddy.ultron = ultron
         if getattr(self, "_roamies", None) is not None:
             want = self._roamie_look()
+            self._roamies.set_tint(self._roamie_tint())
             if self._roamies.look != want:
                 self._roamies.set_look(want)
         self._set_ultron_shell(ultron, style)
         if hasattr(self, "_ultron_btn"):
-            self._ultron_btn.setChecked(ultron)
+            me = self._current_ai()
+            self._ultron_btn._label = {k: n.upper() for k, n, _, _ in self.ASSISTANTS}[me]
+            self._ultron_btn._kind = "ultron" if me == "ultron" else "mark" if me == "jarvis" else "chip"
+            self._ultron_btn.update()
+            self._view_btn.setVisible(ultron)          # blob/face is only Ultron's
             self._dock_share_btn.setChecked(sharing)
             face = style == "uface"
             self._view_btn._kind = "ultron" if face else "blob"
@@ -3586,11 +3604,51 @@ class MainWindow(QMainWindow):
         if ok:
             self._run_tool_async("camera_model", {"request": what.strip()}, speak=True)
 
-    def _toggle_ultron(self) -> None:
-        want = self._ultron_btn.isChecked()
-        self._run_tool_async("ultron_takeover",
-                             {"action": "takeover" if want else "restore", "now": True},
-                             speak=False)
+    ASSISTANTS = (("jarvis", "JARVIS", "#00d4ff", "calm butler"),
+                  ("ultron", "Ultron", "#ff2a2a", "cold genius"),
+                  ("friday", "Friday", "#ff9d2e", "tactical and cheeky"),
+                  ("nova", "Nova", "#e45cff", "curious lab partner"))
+
+    def _current_ai(self) -> str:
+        from plugins.persona import who
+        return who()
+
+    def _ai_menu(self):
+        from PyQt6.QtGui import QIcon, QPixmap
+        from PyQt6.QtWidgets import QMenu
+        menu = QMenu(self)
+        menu.setStyleSheet("QMenu{background:#0d121c;color:#eef3ff;border:1px solid #26324a;border-radius:12px;"
+                           "padding:6px;} QMenu::item{padding:9px 22px 9px 14px;border-radius:8px;} "
+                           "QMenu::item:selected{background:#1c2740;}")
+        me = self._current_ai()
+        for key, name, colour, about in self.ASSISTANTS:
+            dot = QPixmap(14, 14)
+            dot.fill(QColor(0, 0, 0, 0))
+            p = QPainter(dot)
+            p.setRenderHint(QPainter.RenderHint.Antialiasing)
+            p.setPen(Qt.PenStyle.NoPen)
+            p.setBrush(QColor(colour))
+            p.drawEllipse(1, 1, 12, 12)
+            p.end()
+            act = menu.addAction(QIcon(dot), f"{name}  ·  {about}" + ("   ✓" if key == me else ""))
+            act.setData(key)
+            act.triggered.connect(lambda _=False, k=key: self._choose_ai(k))
+        return menu
+
+    def _open_ai_menu(self) -> None:
+        from PyQt6.QtCore import QPoint
+        menu = self._ai_menu()
+        size = menu.sizeHint()
+        menu.exec(self._ultron_btn.mapToGlobal(QPoint((self._ultron_btn.width() - size.width()) // 2,
+                                                      -size.height() - 6)))
+
+    def _choose_ai(self, key: str) -> None:
+        if key == self._current_ai():
+            return
+        if key == "ultron":
+            self._run_tool_async("ultron_takeover", {"action": "takeover", "now": True}, speak=False)
+        else:
+            self._run_tool_async("persona", {"action": key}, speak=False)
 
     def _toggle_ultron_view(self) -> None:
         from memory.config_manager import get_hud_style, save_plugin_config

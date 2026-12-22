@@ -151,7 +151,7 @@ def ultron_persona(state: dict | None = None) -> str:
 def _originals() -> dict:
     from memory import config_manager as cm
     mine = cm.get_plugin_config("persona")
-    if mine.get("active"):              # Ultron seizing Great Sage or Friday: JARVIS is still the original
+    if mine.get("active"):              # Ultron seizing Friday or Nova: JARVIS is still the original
         cm.save_plugin_config("persona", {"active": ""})
         return mine.get("orig") or {}
     return {

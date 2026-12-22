@@ -878,7 +878,8 @@ class UltronShell(QWidget):
                           ("voiceid", "Voice ID — learn my voice again"),
                           ("voiceid_off", "Voice ID off (answer anyone)"),
                           ("studio", "Studio  (F6)"), ("setup", "Settings…"), (None, None),
-                          ("jarvis", "Stand down — back to JARVIS")):
+                          ("jarvis", "Stand down — back to JARVIS"),
+                          ("ai:friday", "Switch to Friday"), ("ai:nova", "Switch to Nova")):
             if key is None:
                 m.addSeparator()
                 continue

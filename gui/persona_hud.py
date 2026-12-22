@@ -1,12 +1,13 @@
-"""What makes Great Sage's and Friday's screens their own: a frame and side panels round the centrepiece."""
+"""Friday's and Nova's own screens: a title, two glass panels and a voice bar round the face."""
 from __future__ import annotations
 
 import math
 import time
 
 from PyQt6.QtCore import QPointF, QRectF, Qt
-from PyQt6.QtGui import QColor, QPainter, QPainterPath, QPen
+from PyQt6.QtGui import QColor, QFont, QLinearGradient, QPainter, QPainterPath, QPen
 
+from gui.persona_scene import LOOKS
 from gui.style import px_font
 
 _cpu = [0.0, 0.0, 0.0]          # last read time, cpu %, memory %
@@ -28,71 +29,73 @@ def _meters() -> tuple[float, float]:
     return _cpu[1], _cpu[2]
 
 
-def _text(p, rect, text, colour, size=11, align=Qt.AlignmentFlag.AlignLeft) -> None:
-    p.setFont(px_font(size))
+def _text(p, rect, text, colour, size=11, align=Qt.AlignmentFlag.AlignLeft, weight=QFont.Weight.Normal) -> None:
+    p.setFont(px_font(size, weight))
     p.setPen(colour)
     p.drawText(rect, align, text)
 
 
-def _card(p, x, y, w, title, rows, colour, ink) -> None:
-    box = QRectF(x, y, w, 30 + 19 * len(rows))
-    p.setPen(QPen(_c(colour, 0.55), 1))
-    p.setBrush(_c(colour, 0.07))
-    p.drawRoundedRect(box, 12, 12)
-    _text(p, QRectF(x + 12, y + 7, w - 24, 18), title, _c(ink), 11)
-    for i, (name, value) in enumerate(rows):
-        _text(p, QRectF(x + 12, y + 27 + i * 19, w - 24, 18), name, _c(ink, 0.6))
-        _text(p, QRectF(x + 12, y + 27 + i * 19, w - 24, 18), value, _c("#ffffff", 0.9), 11,
-              Qt.AlignmentFlag.AlignRight)
+def _panel(p, x, y, w, h, title, main, light) -> None:
+    box = QRectF(x, y, w, h)
+    g = QLinearGradient(x, y, x, y + h)
+    g.setColorAt(0, _c(main, 0.16))
+    g.setColorAt(1, _c(main, 0.03))
+    p.setBrush(g)
+    p.setPen(QPen(_c(main, 0.35), 1))
+    p.drawRoundedRect(box, 14, 14)
+    p.fillRect(QRectF(x + 14, y, 34, 2), _c(light))
+    _text(p, QRectF(x + 14, y + 10, w - 28, 18), title, _c(light), 11, weight=QFont.Weight.Bold)
+
+
+def _meter(p, x, y, w, name, value, main, light) -> None:
+    _text(p, QRectF(x, y, w, 16), name, _c(light, 0.65))
+    _text(p, QRectF(x, y, w, 16), f"{value:.0f}%", _c("#ffffff", 0.95), 11, Qt.AlignmentFlag.AlignRight)
+    p.setPen(Qt.PenStyle.NoPen)
+    p.setBrush(_c(main, 0.18))
+    p.drawRoundedRect(QRectF(x, y + 19, w, 5), 2.5, 2.5)
+    p.setBrush(_c(main))
+    p.drawRoundedRect(QRectF(x, y + 19, max(5.0, w * value / 100), 5), 2.5, 2.5)
 
 
 def paint(p: QPainter, style: str, W: int, H: int, cx: float, cy: float, r: float, state: str) -> None:
+    main, light, _ = LOOKS["friday" if style == "friday" else "nova"]
     t = time.time()
     cpu, mem = _meters()
     p.save()
-    wide = W >= 560
-    cw = min(190.0, max(150.0, (W - r * 2.7) / 2 - 16))
-    if style == "sage":
-        p.setBrush(Qt.BrushStyle.NoBrush)
-        for sx, sy in ((0, 0), (W, 0), (0, H), (W, H)):        # quarter circles of runes in each corner
-            for k, rad in enumerate((46, 62)):
-                p.setPen(QPen(_c("#b79cff", 0.4 - k * 0.15), 1))
-                p.drawEllipse(QPointF(sx, sy), rad, rad)
-        _text(p, QRectF(0, 8, W, 20), "✧  G R E A T   S A G E  ✧", _c("#d8c6ff"), 13, Qt.AlignmentFlag.AlignHCenter)
-        if wide:
-            thought = {"THINKING": "analysing", "PROCESSING": "analysing", "SPEAKING": "reporting",
-                       "LISTENING": "attending"}.get(state, "observing")
-            _card(p, 14, cy - 50, cw, "INSIGHT", [("mode", thought), ("hour", time.strftime("%H:%M")),
-                                                   ("date", time.strftime("%d %b"))], "#a77bff", "#d8c6ff")
-            _card(p, W - cw - 14, cy - 50, cw, "VESSEL", [("mind load", f"{cpu:.0f}%"), ("memory", f"{mem:.0f}%"),
-                                                          ("archive", "open")], "#a77bff", "#d8c6ff")
-    else:
-        p.setPen(QPen(_c("#ff9d2e", 0.8), 3))
-        for sx, sy, dx, dy in ((10, 10, 1, 1), (W - 10, 10, -1, 1), (10, H - 10, 1, -1), (W - 10, H - 10, -1, -1)):
-            corner = QPainterPath(QPointF(sx + dx * 34, sy))
-            corner.lineTo(sx + dx * 8, sy)
-            corner.lineTo(sx, sy + dy * 8)
-            corner.lineTo(sx, sy + dy * 34)
-            p.setBrush(Qt.BrushStyle.NoBrush)
-            p.drawPath(corner)
-        _text(p, QRectF(0, 8, W, 20), "F.R.I.D.A.Y.  //  TACTICAL", _c("#ffc266"), 13, Qt.AlignmentFlag.AlignHCenter)
-        if wide:
-            _card(p, 14, cy - 66, cw, "SYSTEMS", [("cpu", f"{cpu:.0f}%"), ("memory", f"{mem:.0f}%"),
-                                                   ("status", state.lower() or "ready")], "#ff9d2e", "#ffc266")
-            for i, value in enumerate((cpu, mem)):
-                bar = QRectF(20, cy + 34 + i * 11, cw - 12, 5)
-                p.fillRect(bar, _c("#ff9d2e", 0.18))
-                p.fillRect(QRectF(bar.x(), bar.y(), bar.width() * value / 100, 5), _c("#ffb445"))
-            rx, ry, rr = W - cw / 2 - 14, cy - 6, min(62.0, cw / 2 - 8)
-            p.setBrush(Qt.BrushStyle.NoBrush)
-            p.setPen(QPen(_c("#ff9d2e", 0.5), 1))
-            for k in (1.0, 0.66, 0.33):
-                p.drawEllipse(QPointF(rx, ry), rr * k, rr * k)
-            sweep = t * 1.8
-            for k in range(14):                                  # radar sweep with a fading tail
-                a = sweep - k * 0.06
-                p.setPen(QPen(_c("#ffd08a", 0.8 - k * 0.055), 2))
-                p.drawLine(QPointF(rx, ry), QPointF(rx + math.cos(a) * rr, ry + math.sin(a) * rr))
-            _text(p, QRectF(rx - rr, ry + rr + 6, rr * 2, 18), time.strftime("%H:%M:%S"), _c("#ffc266"), 11,
-                  Qt.AlignmentFlag.AlignHCenter)
+    p.setBrush(Qt.BrushStyle.NoBrush)
+    p.setPen(QPen(_c(main, 0.8), 2))
+    for sx, sy, dx, dy in ((10, 10, 1, 1), (W - 10, 10, -1, 1), (10, H - 10, 1, -1), (W - 10, H - 10, -1, -1)):
+        if style == "friday":
+            path = QPainterPath(QPointF(sx + dx * 36, sy))
+            path.lineTo(sx + dx * 9, sy)
+            path.lineTo(sx, sy + dy * 9)
+            path.lineTo(sx, sy + dy * 36)
+        else:
+            path = QPainterPath(QPointF(sx + dx * 36, sy))
+            path.quadTo(sx, sy, sx, sy + dy * 36)
+        p.drawPath(path)
+    _text(p, QRectF(0, 12, W, 24), "F R I D A Y" if style == "friday" else "N O V A", _c(light), 17,
+          Qt.AlignmentFlag.AlignHCenter, QFont.Weight.Bold)
+    _text(p, QRectF(0, 36, W, 18), "tactical assistant" if style == "friday" else "lab partner",
+          _c(main, 0.9), 11, Qt.AlignmentFlag.AlignHCenter)
+    cw = min(188.0, (W - r * 3.1) / 2 - 8)
+    if cw >= 128:
+        doing = {"THINKING": "working on it", "PROCESSING": "working on it", "SPEAKING": "talking",
+                 "LISTENING": "listening"}.get(state, "standing by")
+        _panel(p, 14, cy - 62, cw, 124, "RIGHT NOW", main, light)
+        _text(p, QRectF(28, cy - 32, cw - 28, 24), doing, _c("#ffffff"), 15)
+        _text(p, QRectF(28, cy + 2, cw - 28, 26), time.strftime("%H:%M"), _c(light), 21)
+        _text(p, QRectF(28, cy + 34, cw - 28, 18), time.strftime("%A %d %B"), _c(light, 0.65))
+        _panel(p, W - cw - 14, cy - 62, cw, 124, "YOUR PC", main, light)
+        _meter(p, W - cw, cy - 30, cw - 28, "processor", cpu, main, light)
+        _meter(p, W - cw, cy + 14, cw - 28, "memory", mem, main, light)
+    bars, width = 40, min(W * 0.5, 320.0)
+    loud = 1.0 if state == "SPEAKING" else 0.18
+    p.setPen(Qt.PenStyle.NoPen)
+    base = cy + r * 1.34
+    if base < H - 62:
+        for i in range(bars):
+            tall = 3 + loud * 15 * abs(math.sin(t * 6 + i * 0.55)) * math.sin((i + 1) / (bars + 1) * math.pi)
+            p.setBrush(_c(main if i % 2 else light, 0.85))
+            p.drawRoundedRect(QRectF(cx - width / 2 + i * width / bars, base - tall / 2, 3, tall), 1.5, 1.5)
     p.restore()
