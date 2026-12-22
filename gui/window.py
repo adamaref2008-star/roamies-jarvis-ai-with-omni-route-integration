@@ -2728,6 +2728,11 @@ class MainWindow(QMainWindow):
         self._view_btn.clicked.connect(self._toggle_ultron_view)
         dock.add_gap()
         self._debate_btn = off_bar("look", "ARGUE", "", self._toggle_debate)
+        from core import duo
+        self._talk_btn = off_bar("look", "CHATS", "The assistants talk to each other when you switch: on or off",
+                                 lambda _=False: self._toggle_switch_talk())
+        self._talk_btn.setCheckable(True)
+        self._talk_btn.setChecked(duo.switch_talk_on())
         dock.add_group(DockButton("study", "STUDY"), [
             ("📝  Live notes", off_bar("study", "NOTES", "Explain something out loud and watch it become a diagram.",
                                       lambda _=False: self._on_notes("start", ""))),
@@ -2744,6 +2749,7 @@ class MainWindow(QMainWindow):
             ("🎮  Game Pilot", off_bar("game", "GAME", "Plays, watches or studies your game", self._open_game_pilot)),
             ("🫧  Roamie Studio", off_bar("fun", "ROAMIE", "Designs, outfits, auras and tricks", self._open_roamie_picker)),
             ("⚔  Arguing", self._debate_btn),
+            ("💬  Chats when switching", self._talk_btn),
             ("🧊  3D from camera", off_bar("cube", "3D", "Make a 3-D model from your camera", self._ask_camera_model)),
         ])
         dock.add_group(DockButton("tools", "TOOLS"), [
@@ -3140,6 +3146,13 @@ class MainWindow(QMainWindow):
                 "My Roamie focus timer just finished. Tell me in one short cheerful sentence.",)).start()
 
     # ── the assistants arguing ──
+    def _toggle_switch_talk(self) -> None:
+        from core import duo
+        on = not duo.switch_talk_on()
+        duo.set_switch_talk(on)
+        self._talk_btn.setChecked(on)
+        self._log.append_log(f"SYS: Chats when switching are {'on' if on else 'off'}.")
+
     def _sync_debate_btn(self) -> None:
         from core import debate
         on = debate.enabled()

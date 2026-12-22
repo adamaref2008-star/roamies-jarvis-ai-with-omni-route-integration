@@ -209,15 +209,52 @@ def _wait_quiet(player, longest: float = 30.0) -> None:
         time.sleep(0.1)
 
 
+def _voice(player, held: bool) -> None:
+    hold = getattr(player, "hold_voice", None)
+    if callable(hold):
+        try:
+            hold(held)
+        except Exception:
+            pass
+
+
+def _padded(track):
+    """Silence round it: speakers can swallow the first and last moments of a clip."""
+    import numpy as np
+    return np.concatenate([np.zeros(RATE // 5, dtype=np.int16), track, np.zeros(RATE // 2, dtype=np.int16)])
+
+
+def switch_talk_on() -> bool:
+    from memory.config_manager import get_plugin_config
+    return get_plugin_config("persona").get("switch_talk", True) is not False
+
+
+def set_switch_talk(on: bool) -> None:
+    from memory.config_manager import save_plugin_config
+    save_plugin_config("persona", {"switch_talk": bool(on)})
+
+
+def _arrival(comer: str) -> str:
+    """One voice only: the newcomer says it is here."""
+    from plugins import persona, ultron_takeover
+    if comer == "jarvis":
+        return persona.BACK
+    if comer == "ultron":
+        return ultron_takeover.ULTRON_ARRIVES
+    return persona.PERSONAS[comer]["arrive"] or "Say ONE short line saying you are both here. Do not call any tools."
+
+
 def _play(player, track) -> None:
     import sounddevice as sd
     with _speaker:                                   # one scripted voice track at a time
         _wait_quiet(player)
         _mic(player, True)                           # so nobody answers their own speakers
+        _voice(player, True)                         # and the live voice waits its turn
         try:
-            sd.play(track, RATE)
+            sd.play(_padded(track), RATE)
             sd.wait()
         finally:
+            _voice(player, False)
             _mic(player, False)
 
 
@@ -236,7 +273,10 @@ def script(leaver: str, comer: str) -> list:
 
 
 def stage(player, leaver: str, comer: str):
-    """Get the voices ready now; the returned call plays them when the new look is on."""
+    """Get the voices ready now; the returned call plays them when the new look is on.
+    With the chats switched off, returns just the newcomer's own line instead."""
+    if not switch_talk_on():
+        return _arrival(comer)
     lines = script(leaver, comer)
     made: dict = {}
     ready = threading.Event()

@@ -660,6 +660,7 @@ class JarvisLive:
         self._loop                     = None
         self._is_speaking         = False
         self._spoke_at            = 0.0      # when it last started talking
+        self._voice_held          = False    # scripted voices are playing
         self._speaking_lock       = threading.Lock()
         self._phone_active        = False   # True while phone mic is streaming; pauses PC mic
         self._mic_tap             = None    # Voice ID enrolment recorder (see _listen_audio)
@@ -778,6 +779,7 @@ class JarvisLive:
         self.ui.speech_state = lambda: (
             self._is_speaking or bool(self.audio_in_queue and not self.audio_in_queue.empty()), self._spoke_at)
         self.ui.session_mark = lambda: id(self.session) if self.session else 0
+        self.ui.hold_voice = lambda held: setattr(self, "_voice_held", bool(held))
 
         # Tool access for plugins that ORCHESTRATE other tools rather than doing
         # a job themselves — screen_agent is the first, and the reason this
@@ -2700,6 +2702,9 @@ class JarvisLive:
                         except Exception:
                             pass
                     continue
+
+                while self._voice_held:          # let the scripted voices finish
+                    await asyncio.sleep(0.1)
 
                 self.set_speaking(True)
 

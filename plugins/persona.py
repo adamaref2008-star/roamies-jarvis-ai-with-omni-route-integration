@@ -17,6 +17,8 @@ PLUGIN = {
         "for 'come back JARVIS' / 'switch back' while EV or Friday is active; action='duo' for "
         "'switch to Vision and Wanda' / 'bring out Vision' / 'bring out Wanda'; action='spidey' for "
         "'switch to Spider-Man' / 'bring out Spidey'. "
+        "action='switch_talk_off' for 'stop talking to each other when I switch', 'switch_talk_on' to bring "
+        "that back. "
         "action='chatter_off' for 'Wanda and Vision, stop talking over each other', 'chatter_on' to "
         "bring it back. "
         "action='follow' for 'follow my mouse' / 'follow me'; action='stay' for 'stop following' / "
@@ -27,7 +29,7 @@ PLUGIN = {
     "parameters": {
         "type": "OBJECT",
         "properties": {
-            "action": {"type": "STRING", "description": "nova | friday | duo | spidey | jarvis | follow | stay | style | chatter_on | chatter_off"},
+            "action": {"type": "STRING", "description": "nova | friday | duo | spidey | jarvis | follow | stay | style | chatter_on | chatter_off | switch_talk_on | switch_talk_off"},
             "style": {"type": "STRING", "description": "For action='style'."},
         },
         "required": ["action"],
@@ -196,6 +198,11 @@ def run(parameters: dict, player=None, session_memory=None) -> str:
             return _switch(player, "friday")
         if action in ("jarvis", "back", "restore"):
             return _switch(player, "jarvis")
+        if action in ("switch_talk_on", "switch_talk_off"):
+            from core import duo
+            duo.set_switch_talk(action == "switch_talk_on")
+            return ("We'll have our little chat when you switch." if action == "switch_talk_on"
+                    else "No more chats when you switch. Just a hello.")
         if action in ("chatter_on", "chatter_off"):
             cm.save_plugin_config("persona", {"duo_chatter": action == "chatter_on"})
             return ("Vision and Wanda will chat between answers." if action == "chatter_on"
