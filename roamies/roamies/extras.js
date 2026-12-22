@@ -123,6 +123,18 @@
     if (make) shows.push({ t: 0, ...make(p) });
   };
 
+  // the user's own picture as a design: it breathes, and talks with a little bounce
+  R.ownPicture = (url) => {
+    const img = new Image(); img.src = url;
+    const draw = (b, x, y, r, st) => {
+      if (!img.complete || !img.naturalWidth) return;
+      const c = b.ctx, v = st.voice ?? (st.mode === 'talk' ? 0.6 : 0), squish = 1 + Math.sin(st.t * 2.6) * 0.025 + v * 0.06 * Math.sin(st.t * 14);
+      c.save(); c.translate(x, y); c.rotate(Math.sin(st.t * 1.3) * 0.04); c.scale(2 - squish, squish);
+      c.drawImage(img, -r * 1.3, -r * 1.3, r * 2.6, r * 2.6); c.restore();
+    };
+    R.people = R.people || {};
+    R.people.custom = { ...(R.people.owl || {}), body: draw };
+  };
   R.extras = {
     hats: Object.keys(HATS), auras: [...Object.keys(AURAS), ...Object.keys(RINGS)], tricks: Object.keys(TRICKS),
     set(o) { if (o.hat !== undefined) state.hat = o.hat || 'none'; if (o.aura !== undefined) state.aura = o.aura || 'none'; },

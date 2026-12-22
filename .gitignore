@@ -86,3 +86,6 @@ memory/crash*.log
 ios/*.xcodeproj
 ios/build/
 ios/Ultron/Info.plist
+
+# the user's own Roamie pictures stay on their PC
+config/roamie_custom/

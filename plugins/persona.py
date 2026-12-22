@@ -31,7 +31,7 @@ PLUGIN = {
 }
 
 SWITCH_AT = 3.0          # keep equal to gui/persona_fx.SWITCH_AT
-STYLES = ("classic", "jarvis", "nova", "friday", "comet", "crystal", "glayos", "anime", "sarah",
+STYLES = ("custom", "classic", "jarvis", "nova", "friday", "comet", "crystal", "glayos", "anime", "sarah",
           "adrian", "rita", "lotus", "atom", "jelly", "ember", "frost", "bolt", "nebula", "cube", "moth", "gear", "planet", "prism", "pulse", "vortex", "lantern", "shuriken", "koi", "halo", "pixel", "owl", "cat", "zigzag", "robot", "ghost", "axolotl", "octopus", "sunflower", "mushroom", "ufo", "rocket", "dragonfly", "hourglass", "cloud", "cactus", "penguin")
 
 PERSONAS = {

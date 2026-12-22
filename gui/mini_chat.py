@@ -396,6 +396,8 @@ class MiniChat(QWidget):
             self.move(area.right() - w - 24, area.bottom() - h - 24)
         else:
             self.move(self._inside(QPoint(corner.x() - w + 1, corner.y() - h + 1), w, h))
+        # the little one never takes the keyboard away from a video or game
+        self.setAttribute(Qt.WidgetAttribute.WA_ShowWithoutActivating, mode == "bubble")
         self.show()
         self.raise_()
         if mode != "bubble":
@@ -438,8 +440,30 @@ class MiniChat(QWidget):
             self.mode_wanted.emit("small")
 
 
-def fullscreen_app() -> bool:
-    """Windows: is another program covering its whole monitor (a game, a video)?"""
+class Toast(QLabel):
+    """A short speech bubble above the little one. It never takes focus or clicks."""
+
+    def __init__(self):
+        super().__init__(None, Qt.WindowType.Tool | Qt.WindowType.FramelessWindowHint
+                         | Qt.WindowType.WindowStaysOnTopHint | Qt.WindowType.WindowDoesNotAcceptFocus
+                         | Qt.WindowType.WindowTransparentForInput)
+        self.setAttribute(Qt.WidgetAttribute.WA_ShowWithoutActivating)
+        self.setWordWrap(True)
+        self.setFixedWidth(260)
+
+    def say(self, text: str, beside: QRect, color: str) -> None:
+        self.setStyleSheet(f"background:#0c111b;color:#eef3ff;border:1px solid {color};border-radius:12px;"
+                           "padding:10px 14px;font-size:13px;")
+        self.setText(text)
+        self.adjustSize()
+        self.move(max(0, beside.right() - self.width()), max(0, beside.top() - self.height() - 8))
+        self.show()
+        self.raise_()
+
+
+def fullscreen_app() -> bool | None:
+    """Windows: is another program covering its whole monitor (a game, a video)?
+    None when one of our own windows is in front, so there is nothing to tell."""
     if sys.platform != "win32":
         return False
     try:
@@ -456,7 +480,9 @@ def fullscreen_app() -> bool:
         u.GetWindowThreadProcessId(hwnd, ctypes.byref(pid))
         cls = ctypes.create_unicode_buffer(64)
         u.GetClassNameW(hwnd, cls, 64)
-        if pid.value == os.getpid() or cls.value in ("Progman", "WorkerW", "Shell_TrayWnd"):
+        if pid.value == os.getpid():
+            return None
+        if cls.value in ("Progman", "WorkerW", "Shell_TrayWnd"):
             return False
 
         class Info(ctypes.Structure):

@@ -3058,6 +3058,11 @@ class MainWindow(QMainWindow):
             h.look = self._roamie_look()
             h.tint = self._roamie_tint()
             h.follow = bool(get_plugin_config("roamies").get("follow"))
+            from core import custom_picture
+            from plugins.persona import who
+            url = custom_picture.data_url(who())
+            if url:
+                h.set_picture(url)
             h.extras = {k: v for k, v in get_plugin_config("roamies").items() if k in ("hat", "aura", "size")}
             self._roamies = h
             h.start()
@@ -3113,6 +3118,8 @@ class MainWindow(QMainWindow):
         self._mini, self._mini_quiet, self._auto_mini = None, False, False
         self._in_mini, self._mini_watching = False, False
         self.on_mini_watch = None                  # main: start/stop the silent screen view
+        from core.videowatch import Manners
+        self._video, self._video_before, self._toast = Manners(), "full", None
         self._hotkey_down = self._was_full = False
         if sys.platform != "win32":
             sc = QShortcut(QKeySequence("Ctrl+Shift+M"), self)
@@ -3139,17 +3146,65 @@ class MainWindow(QMainWindow):
             return
         if self._in_mini and self._mini is not None:
             self._refresh_mini_identity()
+        from core import videowatch
         from gui.mini_chat import fullscreen_app
+        playback = videowatch.status()
         full = fullscreen_app()
-        if full and not self._was_full and not self._in_mini and self.isVisible():
+        if full is None:                        # our own window is in front: nothing has changed
+            return
+        step = self._video.update(full, playback)
+        if step:
+            self._video_step(step)
+        if self._video.state != "idle":
+            self._was_full = full
+            return
+        if step != "end" and full and not self._was_full and not self._in_mini and self.isVisible():
             self._set_size_mode("bubble")
             self._auto_mini = True
-        elif not full and self._was_full and self._auto_mini:
+        elif step != "end" and not full and self._was_full and self._auto_mini:
             self._set_size_mode("full")
         self._was_full = full
 
-    def _set_size_mode(self, mode: str) -> None:
+    def _video_step(self, step: str) -> None:
+        """Out of the way while a fullscreen video plays; back the moment it pauses."""
+        if step == "start":
+            self._video_before = "full" if (self._auto_mini or not self._in_mini) else self._mini.mode
+            self._set_size_mode("bubble", keep_video=True)
+            self._video_say("Enjoy watching! 🍿 The moment you pause, I'll be right here.", hide_after=4000)
+        elif step == "pause":
+            self._set_size_mode("bubble", keep_video=True)
+            self._video_say("Paused. Need anything?")
+        elif step == "resume":
+            self._video_hide()
+        else:
+            if self._toast is not None:
+                self._toast.hide()
+            self._set_size_mode(self._video_before, keep_video=True)
+
+    def _video_say(self, text: str, hide_after: int = 0) -> None:
+        from gui.mini_chat import Toast
+        if self._toast is None:
+            self._toast = Toast()
+        self._toast.say(text, self._mini.geometry(), self._mini.color)
+        if not self._mini_quiet and callable(self.on_text_command):
+            threading.Thread(target=self.on_text_command, daemon=True,
+                             args=(f"Say only this, then stop: {text}",)).start()
+        if hide_after:
+            QTimer.singleShot(hide_after, lambda: self._video.state == "watching" and self._video_hide())
+
+    def _video_hide(self) -> None:
+        self._apply_mini_watch(False)            # no need to see a film frame by frame
+        if self._toast is not None:
+            self._toast.hide()
+        if self._mini is not None:
+            self._mini.hide()
+
+    def _set_size_mode(self, mode: str, keep_video: bool = False) -> None:
         self._auto_mini = False
+        if not keep_video:                       # the user chose a size: stop managing the video
+            self._video.state = "idle"
+            if self._toast is not None:
+                self._toast.hide()
         if mode == "full":
             if self._mini is not None:
                 self._mini.hide()
@@ -3184,7 +3239,14 @@ class MainWindow(QMainWindow):
         self._mini_identity = identity
         colour = {"ultron": "#ff3b3b", "ev": "#e45cff", "friday": "#ff9d2e"}.get(name.strip().lower(), "#3fd0ff")
         self._mini.set_assistant(name, colour)
-        self._mini.set_face(Path(__file__).resolve().parent.parent / "assets" / "roamie_designs" / f"{identity[1]}.png")
+        self._mini.set_face(self._look_picture(identity[1]))
+
+    def _look_picture(self, look: str):
+        if look == "custom":
+            from core import custom_picture
+            from plugins.persona import who
+            return custom_picture.path_for(who())
+        return Path(__file__).resolve().parent.parent / "assets" / "roamie_designs" / f"{look}.png"
 
     def _mini_prefs(self) -> dict:
         from memory.config_manager import get_plugin_config
@@ -3243,10 +3305,28 @@ class MainWindow(QMainWindow):
                 self._roamies.trick(name)
 
         saved = get_plugin_config("roamies")
+        def picture() -> None:
+            from PyQt6.QtWidgets import QFileDialog
+            source, _ = QFileDialog.getOpenFileName(self, "Choose a picture for your Roamie", "",
+                                                    "Pictures (*.png *.jpg *.jpeg *.webp)")
+            if not source:
+                return
+            from core import custom_picture
+            try:
+                custom_picture.save(source, persona.who())
+            except Exception as e:
+                self._log.append_log(f"ERR: that picture could not be used: {e}")
+                return
+            persona.wear("custom")
+            if self._start_roamies():
+                self._roamies.set_picture(custom_picture.data_url(persona.who()))
+                self._roamies.set_look("custom")
+                self._roamies.summon(show=True)
+
         self._picker = RoamiePicker(
             self, persona.current_look(), bool(saved.get("follow")), pick, follow, extras=saved,
             on_hat=lambda v: self._roamie_extra("hat", v), on_aura=lambda v: self._roamie_extra("aura", v),
-            on_trick=trick, on_timer=self._roamie_timer, on_size=lambda v: self._roamie_extra("size", v))
+            on_picture=picture, on_trick=trick, on_timer=self._roamie_timer, on_size=lambda v: self._roamie_extra("size", v))
         self._picker.show()
         self._picker.raise_()
 

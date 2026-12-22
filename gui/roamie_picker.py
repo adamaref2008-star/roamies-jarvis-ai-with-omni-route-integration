@@ -28,7 +28,7 @@ def title(key: str) -> str:
 
 class RoamiePicker(QDialog):
     def __init__(self, parent, current: str, follow: bool, on_pick, on_follow, extras: dict | None = None,
-                 on_hat=None, on_aura=None, on_trick=None, on_timer=None, on_size=None):
+                 on_hat=None, on_aura=None, on_trick=None, on_timer=None, on_size=None, on_picture=None):
         super().__init__(parent)
         extras = extras or {}
         self.setWindowTitle("Roamie Studio")
@@ -48,6 +48,9 @@ class RoamiePicker(QDialog):
         tabs = QTabWidget()
         box.addWidget(tabs)
         self.groups: dict[str, dict] = {}
+        own = QPushButton("Use my own picture…  (PNG or JPG, stays on this PC)")
+        own.clicked.connect(lambda _=False: on_picture and on_picture())
+        box.addWidget(own)
 
         tabs.addTab(self._grid("design", DESIGNS, current, on_pick, pictures=True), "Designs")
         tabs.addTab(self._grid("hat", HATS, extras.get("hat") or "none", on_hat), "Outfits")

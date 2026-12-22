@@ -36,7 +36,7 @@ from PyQt6.QtWidgets import QApplication
 
 _OS = platform.system()
 ROOT = Path(__file__).resolve().parent.parent / "roamies"
-LOOKS = ("classic", "jarvis", "glayos", "ultren", "anime", "sarah", "adrian", "rita",
+LOOKS = ("custom", "classic", "jarvis", "glayos", "ultren", "anime", "sarah", "adrian", "rita",
          "nova", "friday", "comet", "crystal",
          "lotus", "atom", "jelly", "ember", "frost", "bolt", "nebula", "cube", "moth", "gear", "planet", "prism", "pulse", "vortex", "lantern", "shuriken", "koi", "halo", "pixel", "owl", "cat", "zigzag", "robot", "ghost", "axolotl", "octopus", "sunflower", "mushroom", "ufo", "rocket", "dragonfly", "hourglass", "cloud", "cactus", "penguin")
 
@@ -246,6 +246,10 @@ class RoamiesHost(QObject):
 
     def timer(self, minutes: float):
         self._when_ready(f"window.Roamie && Roamie.extras && Roamie.extras.timer({float(minutes)})")
+
+    def set_picture(self, data_url: str):
+        """The user's own picture, ready for the "custom" design."""
+        self._when_ready(f"window.Roamie && Roamie.ownPicture && Roamie.ownPicture({json.dumps(data_url)})")
 
     def set_follow(self, on: bool):
         self.follow = bool(on)
