@@ -4,10 +4,12 @@ from __future__ import annotations
 import datetime as _dt
 import re
 import threading
+import time
 from pathlib import Path
 
 NOTES = Path(__file__).resolve().parent.parent / "memory" / "notes"
-MIN_NEW_WORDS = 18                       # redraw once this much more has been said
+MIN_NEW_WORDS = 7                        # redraw once this much more has been said
+MIN_GAP = 2.5                            # seconds between requests, for the free quota
 _STOP = re.compile(r"\b(stop|end|finish|close)\b.{0,15}\b(notes|explaining)\b|\bcheck me\b")
 
 _MAP = """Turn what someone is explaining out loud into a study diagram.
@@ -58,30 +60,51 @@ class Session:
         self.said: list[str] = []
         self.map: dict = {}
         self.review: dict = {}
+        self.partial = ""                 # the sentence still being spoken
         self._built = 0                   # words already in the diagram
+        self._asked = 0.0
+        self._flush = False               # a finished sentence is waiting to be drawn
         self._lock = threading.Lock()
 
     def add(self, text: str) -> bool:
         """True when it was part of the explanation (not an order to stop)."""
         text = " ".join(str(text or "").split())
+        with self._lock:
+            self.partial = ""             # the finished sentence replaces its live pieces
         if not text or is_command(text):
             return False
         with self._lock:
             self.said.append(text)
+            self._flush = True
         return True
 
+    def hear(self, piece: str) -> None:
+        """A few words, the moment they are recognised."""
+        with self._lock:
+            self.partial = " ".join(f"{self.partial} {piece}".split())
+
+    def text(self) -> str:
+        with self._lock:
+            return " ".join(self.said + ([self.partial] if self.partial else []))
+
     def words(self) -> int:
-        return sum(len(s.split()) for s in self.said)
+        return len(self.text().split())
 
     def due(self) -> bool:
-        return self.words() - self._built >= (8 if not self.map else MIN_NEW_WORDS)
+        if time.monotonic() - self._asked < MIN_GAP:
+            return False
+        new = self.words() - self._built
+        return new > 0 and self._flush or new >= (4 if not self.map else MIN_NEW_WORDS)
 
-    def build(self, ask) -> dict | None:
+    def build(self, ask, stream=None, show=None) -> dict | None:
         from core import gemini
-        count, said = self.words(), " ".join(self.said)[-6000:]
+        count, said = self.words(), self.text()[-6000:]
         if not said:
             return None
-        data = gemini.parse_json(ask(_MAP.format(topic=self.topic or "(they haven't named it)", said=said)), default=None)
+        self._asked, self._flush = time.monotonic(), False
+        prompt = _MAP.format(topic=self.topic or "(they haven't named it)", said=said)
+        reply = self._streamed(prompt, stream, show) if stream else ""
+        data = gemini.parse_json(reply or ask(prompt), default=None)
         nodes = tree(data.get("nodes")) if isinstance(data, dict) else []
         if not nodes:
             return None
@@ -90,13 +113,35 @@ class Session:
                     "kind": "flow" if data.get("kind") == "flow" else "mindmap", "nodes": nodes}
         return self.map
 
+    def _streamed(self, prompt: str, stream, show) -> str:
+        """The reply, showing each box as it is written. Empty when streaming isn't possible."""
+        from core import beatstream
+        split, nodes, reply = beatstream.Splitter("nodes"), [], ""
+        had = len(self.map.get("nodes", []))
+        try:
+            pieces = stream(prompt)
+            if pieces is None:
+                return ""
+            for piece in pieces:
+                reply += piece
+                new = split.feed(piece)
+                nodes += new
+                # never shrink the diagram on screen while it is being rewritten
+                if new and show and len(tree(nodes)) > had:
+                    kind = "flow" if re.search(r'"kind"\s*:\s*"flow"', reply) else "mindmap"
+                    show({"title": self.map.get("title") or self.topic or "Notes", "kind": kind, "nodes": tree(nodes)})
+        except Exception as e:
+            print(f"[Notes] live reply stopped: {e}")
+            return ""
+        return reply
+
     def check(self, ask, lecture: str = "") -> dict | None:
         from core import gemini
-        if not self.said:
+        if not self.text():
             return None
         extra = f"Their lecture says (check against this first):\n{lecture[:4000]}\n" if lecture else ""
         data = gemini.parse_json(ask(_REVIEW.format(topic=self.topic or self.map.get("title", ""),
-                                                    said=" ".join(self.said)[-6000:], lecture=extra)), default=None)
+                                                    said=self.text()[-6000:], lecture=extra)), default=None)
         if not isinstance(data, dict):
             return None
         self.review = {k: [str(x)[:220] for x in (data.get(k) or [])][:5] for k in ("right", "wrong", "missing")}
@@ -126,6 +171,16 @@ class Session:
 def ask_model(prompt: str) -> str:
     from core import gemini
     return getattr(gemini.call(prompt, tier=gemini.FAST, timeout_ms=30_000), "text", "") or ""
+
+
+def stream_model(prompt: str):
+    """The quickest models, answering word by word; None when only the ordinary call can be used."""
+    from core import beatstream, gemini
+    key = gemini.api_key()
+    if not key or gemini._provider_first():
+        return None
+    models = [m for m in gemini.usable_rungs(gemini._LADDERS[gemini.FAST]) if str(m).startswith("gemini-")][:2]
+    return beatstream.stream(prompt, None, models, key, timeout_ms=20_000) if models else None
 
 
 def lecture_for(topic: str) -> str:

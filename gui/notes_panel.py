@@ -101,7 +101,7 @@ class NotesPanel(QWidget):
     done = pyqtSignal(object)
     stopped = pyqtSignal()
 
-    def __init__(self, ask=livenotes.ask_model):
+    def __init__(self, ask=livenotes.ask_model, stream=None):
         super().__init__(None, Qt.WindowType.Window | Qt.WindowType.WindowStaysOnTopHint)
         self.setAttribute(Qt.WidgetAttribute.WA_ShowWithoutActivating)
         self.setWindowTitle("Live notes")
@@ -111,6 +111,7 @@ class NotesPanel(QWidget):
             "QPushButton{background:#17213a;border:1px solid #2d3c60;border-radius:10px;padding:8px 14px;} "
             "QLineEdit{background:#121a2b;border:1px solid #2d3c60;border-radius:10px;padding:8px;}")
         self.ask = ask
+        self.stream = stream or (livenotes.stream_model if ask is livenotes.ask_model else None)
         self.session: livenotes.Session | None = None
         self._busy = False
         self.done.connect(lambda finish: finish())
@@ -152,13 +153,21 @@ class NotesPanel(QWidget):
         self.diagram.update()
         self.review.hide()
         self.status.setText(f"Listening. Explain {self.session.topic or 'your topic'} out loud.")
-        self._tick.start(3000)
+        self._tick.start(500)
         self.show()
         self.raise_()
 
     def heard(self, text: str) -> None:
         if self.listening and self.session.add(text):
             self.status.setText(f"Listening… {self.session.words()} words so far.")
+            self.refresh()
+
+    def hearing(self, piece: str) -> None:
+        """Words as they are recognised, mid-sentence."""
+        if self.listening:
+            self.session.hear(piece)
+            self.status.setText("Hearing: " + self.session.partial[-90:])
+            self.refresh()
 
     def _typed(self) -> None:
         text = self.typed.text()
@@ -183,16 +192,19 @@ class NotesPanel(QWidget):
             return
         self._busy = True
 
+        def show(part):                          # boxes appear while the reply is still coming
+            self.done.emit(lambda: session is self.session and self.diagram.show_map(part))
+
         def finish(made):
             self._busy = False
             if made and session is self.session:
                 self.diagram.show_map(made)
                 self.setWindowTitle("Live notes: " + made["title"])
-        self._run(lambda: session.build(self.ask), finish)
+        self._run(lambda: session.build(self.ask, self.stream, show), finish)
 
     def check(self) -> None:
         session = self.session
-        if session is None or not session.said:
+        if session is None or not session.text():
             self.status.setText("Explain something first, then press Check me.")
             return
         self.status.setText("Checking what you said…")
@@ -215,7 +227,7 @@ class NotesPanel(QWidget):
         self._run(lambda: session.check(self.ask, livenotes.lecture_for(topic)), finish)
 
     def save(self) -> None:
-        if self.session is None or not self.session.said:
+        if self.session is None or not self.session.text():
             self.status.setText("Nothing to save yet.")
             return
         self.status.setText(f"Saved to {self.session.save()}")

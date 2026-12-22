@@ -3220,9 +3220,9 @@ class MainWindow(QMainWindow):
         self._tutor.raise_()
 
     def _on_notes(self, action: str, text: str) -> None:
-        if action == "heard":
+        if action in ("heard", "hearing"):
             if self._notes is not None:
-                self._notes.heard(text)
+                (self._notes.heard if action == "heard" else self._notes.hearing)(text)
             return
         if self._notes is None:
             from gui.notes_panel import NotesPanel

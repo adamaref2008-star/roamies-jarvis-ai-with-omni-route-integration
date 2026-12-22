@@ -12,7 +12,8 @@ import re
 class Splitter:
     """feed(text) -> the beats completed by that piece. .say holds the spoken overview once known."""
 
-    def __init__(self):
+    def __init__(self, key: str = "beats"):
+        self.key = key
         self.buf, self.say = "", ""
         self._at = -1                      # where to scan next, inside the beats list
         self._depth, self._start, self._quoted, self._escaped = 0, 0, False, False
@@ -25,7 +26,7 @@ class Splitter:
             if m:
                 self.say = json.loads(m.group(1))
         if self._at < 0:
-            m = re.search(r'"beats"\s*:\s*\[', self.buf)
+            m = re.search(rf'"{self.key}"\s*:\s*\[', self.buf)
             if not m:
                 return []
             self._at = m.end()
