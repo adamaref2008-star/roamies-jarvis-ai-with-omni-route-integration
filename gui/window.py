@@ -3135,7 +3135,10 @@ class MainWindow(QMainWindow):
     # ── dancing to music ──
     def _start_dj(self) -> None:
         from gui.dance_floor import Dj
-        self._dj = Dj()
+        self._dj = Dj(lambda: self._roamies if self._roamies_on() else None, self._log_sig.emit)
+        self._beat_tmr = QTimer(self)
+        self._beat_tmr.timeout.connect(lambda: self._dj.listen())
+        self._beat_tmr.start(33)
         self._dj_tmr = QTimer(self)
         self._dj_tmr.timeout.connect(self._dj_tick)
         self._dj_tmr.start(500)
@@ -3154,7 +3157,7 @@ class MainWindow(QMainWindow):
         on = settings()["on"]
         self._dance_btn.setCheckable(True)
         self._dance_btn.setChecked(on)
-        self._dance_btn.setToolTip(f"Dancing is {'ON' if on else 'OFF'}: your Roamies jam when music plays.")
+        self._dance_btn.setToolTip(f"Dancing is {'ON' if on else 'OFF'}: the Roamie by your mouse dances when music plays.")
 
     def _toggle_dance(self) -> None:
         from gui.dance_floor import save, settings
