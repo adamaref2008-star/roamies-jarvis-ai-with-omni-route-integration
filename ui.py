@@ -450,6 +450,10 @@ class JarvisUI:
         """Thread-safe: open (or refresh) the language learning window."""
         self._win._tutor_sig.emit()
 
+    def live_notes(self, action: str, text: str = "") -> None:
+        """Thread-safe: start, check, stop or save the live notes, or pass on what was heard."""
+        self._win._notes_sig.emit(str(action), str(text))
+
     def debate_changed(self) -> None:
         self._win._debate_state_sig.emit()
 

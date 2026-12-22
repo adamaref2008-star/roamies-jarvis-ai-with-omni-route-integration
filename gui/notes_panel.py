@@ -1,0 +1,232 @@
+"""The window that fills with a diagram while you explain."""
+from __future__ import annotations
+
+import threading
+
+from PyQt6.QtCore import QPointF, QRectF, Qt, QTimer, pyqtSignal
+from PyQt6.QtGui import QColor, QFont, QPainter, QPainterPath, QPen
+from PyQt6.QtWidgets import (QHBoxLayout, QLabel, QLineEdit, QPushButton, QScrollArea, QVBoxLayout,
+                             QWidget)
+
+from core import livenotes
+
+TONES = ("#8fe3ff", "#ffe27a", "#8dffc0", "#ff8fc7", "#b9a2ff", "#ffb37a")
+BOX_W, BOX_H, GAP_X, GAP_Y = 176, 52, 46, 14
+
+
+def layout(nodes: list, flow: bool) -> dict:
+    """id -> (x, y, tone). Flow: straight down. Mind map: a tree growing to the right, never overlapping."""
+    if flow:
+        return {n["id"]: (40, 20 + i * (BOX_H + 34), i % len(TONES)) for i, n in enumerate(nodes)}
+    kids: dict[str, list] = {}
+    for n in nodes:
+        kids.setdefault(n["parent"], []).append(n["id"])
+    spots, row = {}, [0]
+
+    def place(nid, depth, tone):
+        below = kids.get(nid, [])
+        if not below:
+            y = 20 + row[0] * (BOX_H + GAP_Y)
+            row[0] += 1
+        else:
+            ys = [place(child, depth + 1, tone if depth else i % len(TONES)) for i, child in enumerate(below)]
+            y = (ys[0] + ys[-1]) / 2
+        spots[nid] = (20 + depth * (BOX_W + GAP_X), y, tone)
+        return y
+    for i, top in enumerate(kids.get("", [])):
+        place(top, 0, i % len(TONES))
+    return spots
+
+
+class Diagram(QWidget):
+    def __init__(self):
+        super().__init__()
+        self.map: dict = {}
+        self.spots: dict = {}
+        self.born: dict = {}
+        self.setMinimumSize(520, 360)
+
+    def show_map(self, data: dict) -> None:
+        self.map = data
+        self.spots = layout(data["nodes"], data["kind"] == "flow")
+        wide = max(x for x, _y, _t in self.spots.values()) + BOX_W + 20
+        tall = max(y for _x, y, _t in self.spots.values()) + BOX_H + 20
+        self.setMinimumSize(int(max(520, wide)), int(max(360, tall)))
+        self.update()
+
+    def paintEvent(self, _):
+        p = QPainter(self)
+        p.setRenderHint(QPainter.RenderHint.Antialiasing)
+        p.fillRect(self.rect(), QColor("#0b101c"))
+        if not self.map:
+            p.setPen(QColor("#7d8aab"))
+            p.drawText(self.rect(), int(Qt.AlignmentFlag.AlignCenter),
+                       "Start explaining. Your diagram appears here.")
+            return
+        flow, nodes = self.map["kind"] == "flow", self.map["nodes"]
+        links = ([(a["id"], b["id"]) for a, b in zip(nodes, nodes[1:])] if flow
+                 else [(n["parent"], n["id"]) for n in nodes if n["parent"]])
+        for start, end in links:
+            x1, y1, _ = self.spots[start]
+            x2, y2, tone = self.spots[end]
+            p.setPen(QPen(QColor(TONES[tone]), 2.5))
+            p.setBrush(Qt.BrushStyle.NoBrush)
+            if flow:
+                tip = QPointF(x2 + BOX_W / 2, y2)
+                p.drawLine(QPointF(x1 + BOX_W / 2, y1 + BOX_H), tip)
+                p.drawLine(tip, tip + QPointF(-6, -8))
+                p.drawLine(tip, tip + QPointF(6, -8))
+            else:
+                a, b = QPointF(x1 + BOX_W, y1 + BOX_H / 2), QPointF(x2, y2 + BOX_H / 2)
+                path = QPainterPath(a)
+                path.cubicTo(a + QPointF(GAP_X / 2, 0), b - QPointF(GAP_X / 2, 0), b)
+                p.drawPath(path)
+        font = QFont(p.font())
+        font.setPixelSize(13)
+        p.setFont(font)
+        for n in nodes:
+            x, y, tone = self.spots[n["id"]]
+            box = QRectF(x, y, BOX_W, BOX_H)
+            fill = QColor(TONES[tone])
+            fill.setAlpha(45)
+            p.setBrush(fill)
+            p.setPen(QPen(QColor(TONES[tone]), 2))
+            p.drawRoundedRect(box, 12, 12)
+            p.setPen(QColor("#f1f5ff"))
+            p.drawText(box.adjusted(8, 3, -8, -3),
+                       int(Qt.AlignmentFlag.AlignCenter) | int(Qt.TextFlag.TextWordWrap), n["text"])
+
+
+class NotesPanel(QWidget):
+    done = pyqtSignal(object)
+    stopped = pyqtSignal()
+
+    def __init__(self, ask=livenotes.ask_model):
+        super().__init__(None, Qt.WindowType.Window | Qt.WindowType.WindowStaysOnTopHint)
+        self.setAttribute(Qt.WidgetAttribute.WA_ShowWithoutActivating)
+        self.setWindowTitle("Live notes")
+        self.resize(760, 640)
+        self.setStyleSheet(
+            "QWidget{background:#0b101c;color:#e9eefb;font-size:14px;} "
+            "QPushButton{background:#17213a;border:1px solid #2d3c60;border-radius:10px;padding:8px 14px;} "
+            "QLineEdit{background:#121a2b;border:1px solid #2d3c60;border-radius:10px;padding:8px;}")
+        self.ask = ask
+        self.session: livenotes.Session | None = None
+        self._busy = False
+        self.done.connect(lambda finish: finish())
+        box = QVBoxLayout(self)
+        self.status = QLabel()
+        self.status.setTextFormat(Qt.TextFormat.PlainText)
+        self.status.setWordWrap(True)
+        box.addWidget(self.status)
+        area = QScrollArea()
+        area.setWidgetResizable(True)
+        self.diagram = Diagram()
+        area.setWidget(self.diagram)
+        box.addWidget(area, 1)
+        self.review = QLabel()
+        self.review.setTextFormat(Qt.TextFormat.PlainText)
+        self.review.setWordWrap(True)
+        self.review.hide()
+        box.addWidget(self.review)
+        self.typed = QLineEdit()
+        self.typed.setPlaceholderText("Or type part of your explanation and press Enter")
+        self.typed.returnPressed.connect(self._typed)
+        box.addWidget(self.typed)
+        row = QHBoxLayout()
+        for label, slot in (("Check me", self.check), ("Save notes", self.save), ("Stop", self.stop)):
+            button = QPushButton(label)
+            button.clicked.connect(lambda _=False, s=slot: s())
+            row.addWidget(button)
+        box.addLayout(row)
+        self._tick = QTimer(self)                  # redraw at most every few seconds
+        self._tick.timeout.connect(self.refresh)
+
+    @property
+    def listening(self) -> bool:
+        return self.session is not None and self._tick.isActive()
+
+    def start(self, topic: str = "") -> None:
+        self.session = livenotes.Session(topic)
+        self.diagram.map = {}
+        self.diagram.update()
+        self.review.hide()
+        self.status.setText(f"Listening. Explain {self.session.topic or 'your topic'} out loud.")
+        self._tick.start(3000)
+        self.show()
+        self.raise_()
+
+    def heard(self, text: str) -> None:
+        if self.listening and self.session.add(text):
+            self.status.setText(f"Listening… {self.session.words()} words so far.")
+
+    def _typed(self) -> None:
+        text = self.typed.text()
+        self.typed.clear()
+        if self.session is None:
+            self.start()
+        self.heard(text)
+
+    def _run(self, work, finish) -> None:
+        def go():
+            try:
+                result = work()
+            except Exception as e:
+                print(f"[Notes] {e}")
+                result = None
+            self.done.emit(lambda: finish(result))
+        threading.Thread(target=go, daemon=True, name="live-notes").start()
+
+    def refresh(self, force: bool = False) -> None:
+        session = self.session
+        if session is None or self._busy or not (session.due() or force):
+            return
+        self._busy = True
+
+        def finish(made):
+            self._busy = False
+            if made and session is self.session:
+                self.diagram.show_map(made)
+                self.setWindowTitle("Live notes: " + made["title"])
+        self._run(lambda: session.build(self.ask), finish)
+
+    def check(self) -> None:
+        session = self.session
+        if session is None or not session.said:
+            self.status.setText("Explain something first, then press Check me.")
+            return
+        self.status.setText("Checking what you said…")
+        self.refresh(force=True)
+
+        def finish(result):
+            if session is not self.session:
+                return
+            if not result:
+                self.status.setText("I couldn't check it just now. Try again.")
+                return
+            lines = [f"{mark} {x}" for key, mark in (("right", "✅"), ("wrong", "❌"), ("missing", "➕"))
+                     for x in result[key]]
+            if result["question"]:
+                lines.append("❓ " + result["question"])
+            self.review.setText("\n".join(lines) or "Nothing to correct that I'm sure of.")
+            self.review.show()
+            self.status.setText("Here's how that went.")
+        topic = session.topic or session.map.get("title", "")
+        self._run(lambda: session.check(self.ask, livenotes.lecture_for(topic)), finish)
+
+    def save(self) -> None:
+        if self.session is None or not self.session.said:
+            self.status.setText("Nothing to save yet.")
+            return
+        self.status.setText(f"Saved to {self.session.save()}")
+
+    def stop(self) -> None:
+        if self.listening:
+            self._tick.stop()
+            self.refresh(force=True)
+            self.status.setText("Stopped listening. You can still press Check me or Save.")
+            self.stopped.emit()
+
+    def closeEvent(self, event):
+        self.stop()
+        super().closeEvent(event)

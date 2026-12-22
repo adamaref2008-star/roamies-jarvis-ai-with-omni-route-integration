@@ -134,6 +134,7 @@ class MainWindow(QMainWindow):
     _debate_done_sig = pyqtSignal(object, bool)
     _debate_state_sig = pyqtSignal()
     _tutor_sig = pyqtSignal()
+    _notes_sig = pyqtSignal(str, str)
     _caption_sig    = pyqtSignal(str, str)     # spoken words for the companion
     _mini_opt_sig   = pyqtSignal(str, bool)    # tiny window: "speak" | "watch"
     _state_sig      = pyqtSignal(str)
@@ -544,6 +545,8 @@ class MainWindow(QMainWindow):
         self._debate_state_sig.connect(self._sync_debate_btn)
         self._tutor = None
         self._tutor_sig.connect(self._show_tutor)
+        self._notes = None
+        self._notes_sig.connect(self._on_notes)
         self._setup_mini()
         self.centralWidget().installEventFilter(self)
         self._annot_sig.connect(self._on_annot)
@@ -2727,6 +2730,9 @@ class MainWindow(QMainWindow):
         b = dock.add_button(DockButton("look", "LEARN"))
         b.setToolTip("Learn a language: lessons, the words read aloud, practice and conversation.")
         b.clicked.connect(self._show_tutor)
+        b = dock.add_button(DockButton("look", "NOTES"))
+        b.setToolTip("Explain something out loud and watch it turn into a mind map or flowchart.")
+        b.clicked.connect(lambda _=False: self._on_notes("start", ""))
         b = dock.add_button(DockButton("look", "TODAY"))
         b.setToolTip("Where your time went today")
         b.clicked.connect(self._show_day)
@@ -3157,6 +3163,8 @@ class MainWindow(QMainWindow):
 
     def _start_debate(self, question: str, forced: bool) -> None:
         from core import debate
+        if not forced and getattr(self, "_notes", None) is not None and self._notes.listening:
+            return                                  # no arguing while the user is explaining
         if not forced and not (debate.enabled() and debate.worth_it(question)):
             return
         if not debate.may_start(forced):
@@ -3204,6 +3212,24 @@ class MainWindow(QMainWindow):
             self._tutor.show_lesson()
         self._tutor.show()
         self._tutor.raise_()
+
+    def _on_notes(self, action: str, text: str) -> None:
+        if action == "heard":
+            if self._notes is not None:
+                self._notes.heard(text)
+            return
+        if self._notes is None:
+            from gui.notes_panel import NotesPanel
+            self._notes = NotesPanel()
+        if action == "start":
+            self._notes.start(text)
+        elif action == "check":
+            self._notes.show()
+            self._notes.check()
+        elif action == "save":
+            self._notes.save()
+        elif action == "stop":
+            self._notes.stop()
 
     def _show_day(self) -> None:
         from core import insights
