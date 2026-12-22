@@ -169,6 +169,7 @@ class MainWindow(QMainWindow):
     _fx_sig         = pyqtSignal(str)        # the takeover scene: "ultron" seizes / "jarvis" takes back
     _cc_sig         = pyqtSignal(str)        # open the Command Center at a section
     _update_sig     = pyqtSignal()           # the update screen
+    _access_sig     = pyqtSignal()           # the full-access warning
     _holo_sig       = pyqtSignal(str)        # Holo Lab: "build" / "strings" / "close"
 
     def __init__(self, face_path: str):
@@ -497,6 +498,7 @@ class MainWindow(QMainWindow):
         self._cc_sig.connect(self._open_command_center)
         self._holo_sig.connect(self._open_holo)
         self._update_sig.connect(self._open_update)
+        self._access_sig.connect(self._open_full_access)
         self._holo = None
         self._cc = None
         sc_cc = QShortcut(QKeySequence("F9"), self)
@@ -3442,6 +3444,14 @@ class MainWindow(QMainWindow):
             self._cc.refresh()
         except Exception as e:
             self._log.append_log(f"ERR: Command Center — {e}")
+
+    def _open_full_access(self) -> None:
+        from gui.full_access_dialog import FullAccessDialog
+        old = getattr(self, "_access_dialog", None)
+        if old is None or not old.isVisible():
+            self._access_dialog = FullAccessDialog(self)
+        self._access_dialog.show()
+        self._access_dialog.raise_()
 
     def _open_update(self) -> None:
         from gui.update_dialog import UpdateDialog

@@ -11,6 +11,7 @@ import numpy as np
 from PyQt6.QtCore import QLineF, QPointF, QRectF, Qt
 from PyQt6.QtGui import QColor, QFont, QPainterPath, QPen, QPolygonF
 
+from holo import elements_arena as element_kit
 from holo.arcane import Powered
 from holo.base import Button, glow, text
 from holo.fx import light, lightning, seal
@@ -26,7 +27,8 @@ MAX_IMPS = 7
 
 class AnimeArena(Powered):
     name, category, order = "Anime arena", "Energy", -4
-    help = "hold hand signs for techniques · palms together then push = lance · hold two fists = spirit form"
+    help = ("pinch an element, then swipe an open palm to throw it · point both hands = great technique · "
+            "hand signs · hold two fists = spirit form")
 
     def __init__(self, lab=None):
         super().__init__(lab)
@@ -48,6 +50,13 @@ class AnimeArena(Powered):
         self.form = 0                      # frames of spirit form left
         self.auras: list = []
         self.t = 0.0
+        self.element = "Flame"
+        self.shots: list = []
+        self.cool: dict = {}               # hand → when it may throw again
+        self.gather = 0.0                  # both hands pointing
+        for i, (name, (colour, _a, _b)) in enumerate(element_kit.ELEMENTS.items()):
+            self.buttons.append(Button(name, .93, .28 + i * .085, lambda n=name: self.choose(n), w=.1,
+                                       colour=colour, on=lambda n=name: n == self.element))
         for i, (label, fn) in enumerate((("Call imps", self.call), ("Calm", self.imps.clear), ("Reset", self.reset))):
             self.buttons.append(Button(label, .38 + i * .12, .915, fn, w=.11))
         self.call()
@@ -57,7 +66,13 @@ class AnimeArena(Powered):
         self.koi, self.cranes, self.seq = [], [], []
         self.whale = self.beam = self.cutin = None
         self.score, self.charge, self.form, self.lance = 0, 0.0, 0, 0.0
+        self.shots, self.cool, self.gather = [], {}, 0.0
         self.call()
+
+    def choose(self, element):
+        self.element = element
+        self.say(f"element: {element}")
+        self.play(67, .7, "bells")
 
     def call(self):
         for _ in range(4):
@@ -157,8 +172,24 @@ class AnimeArena(Powered):
         elif not self.form:
             self.charge = max(0.0, self.charge - .008)
 
+        points = [h for h in hands if h.gesture == "point"]
+        if len(points) == 2:                                           # the element's great technique
+            self.gather = min(1.0, self.gather + .03)
+            for h in points:
+                self.sparks(h.x, h.y, 4, element_kit.ELEMENTS[self.element][0], speed=.006, size=.01, spread=.03)
+            if self.gather >= 1 and now > self.cool.get("great", 0):
+                self.cool["great"], self.gather = now + 6, 0.0
+                x, y = (points[0].x + points[1].x) / 2, (points[0].y + points[1].y) / 2
+                element_kit.cast(self, self.element, x, y, .5 - x if abs(.5 - x) > .1 else 1.0, 0.0, big=True)
+        else:
+            self.gather = max(0.0, self.gather - .05)
+
         for h in hands:
             fast, before = self.speed(h.key, h.x * aspect, h.y, now)
+            if h.gesture == "open" and fast > 1.4 and len(opens) == 1 and now > self.cool.get(h.key, 0):
+                self.cool[h.key] = now + .7
+                element_kit.cast(self, self.element, h.x, h.y, (h.x * aspect - before[0]) / aspect,
+                                 h.y - before[1])
             if h.gesture == "point":                                   # a small dart from the fingertip
                 for imp in self.near(h.x, h.y, .03):
                     self.hit(imp, .12, "#c59bff")
@@ -194,7 +225,11 @@ class AnimeArena(Powered):
             self.cutin[2] -= 1
             if self.cutin[2] <= 0:
                 self.cutin = None
+        element_kit.advance(self)
         for o in self.imps:
+            if o.get("frozen", 0) > 0:
+                o["frozen"] -= 1
+                continue
             o["x"] += (o["hx"] - o["x"]) * .02 + math.sin(self.t * 2 + o["seed"]) * .0015
             o["y"] += (o["hy"] - o["y"]) * .02 + math.cos(self.t * 3 + o["seed"]) * .002
             o["hurt"] = max(0, o["hurt"] - 1)
@@ -298,6 +333,11 @@ class AnimeArena(Powered):
                 p.setBrush(QColor(138, 255, 216, 120))
                 p.drawPolygon(QPolygonF([tip, wing, QPointF(x * W, y * H)]))
             light(p, x * W, y * H, r * 1.2, "#19e3b1", .7)
+        element_kit.paint(self, p, W, H, noise)
+        for o in self.imps:
+            if o.get("frozen", 0) > 0:
+                seal(p, o["x"] * W, o["y"] * H, o["r"] * H * 1.6, "#c6f4ff", 0.0, .9)
+                light(p, o["x"] * W, o["y"] * H, o["r"] * H * 1.8, "#aee8ff", .6)
         for b in self.buttons:
             b.paint(p, W, H, main)
         self._hud(p, W, H)
@@ -377,6 +417,9 @@ class AnimeArena(Powered):
         text(p, W * .5, H * .15, f"imps sealed: {self.score}", "#ffffff", 12, 320)
         if self.seq:
             text(p, W * .5, H * .2, "  ›  ".join(NAMES[s[0]] for s in self.seq), "#ffd166", 16, W * .6)
+        if self.gather > .02:
+            p.fillRect(QRectF(W * .36, H * .255, W * .28 * self.gather, 8),
+                       QColor(element_kit.ELEMENTS[self.element][0]))
         if self.charge > .02 or self.form:
             level = self.form / 300 if self.form else self.charge
             p.fillRect(QRectF(W * .36, H * .235, W * .28 * level, 8), QColor(FORM))

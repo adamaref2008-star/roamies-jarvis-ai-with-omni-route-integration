@@ -97,6 +97,12 @@ _SAFE_ROOTS: list[Path] = [
 def _is_safe_path(target: Path) -> bool:
     """Is the given path inside _SAFE_ROOTS? If not, reject the operation."""
     try:
+        from core import fullaccess
+        if fullaccess.enabled():
+            return True
+    except Exception:
+        pass
+    try:
         resolved = target.resolve()
         return any(
             resolved == root.resolve() or resolved.is_relative_to(root.resolve())

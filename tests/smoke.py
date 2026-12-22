@@ -104,6 +104,31 @@ def _():
         assert "mic" in Path(d, "memory", "phoenix", "app.log").read_text(encoding="utf-8")
 
 
+@check("full access is off until the owner types the words")
+def _():
+    from PyQt6.QtCore import QSettings
+    QSettings.setPath(QSettings.Format.NativeFormat, QSettings.Scope.UserScope, tempfile.mkdtemp())
+    from core import confirm, fullaccess
+    from plugins import full_access
+    assert not fullaccess.enabled()
+    ran = []
+    assert "off" in full_access.run({"action": "run", "command": "echo hi"}).lower()
+    assert not fullaccess.set_enabled(True, "yes") and not fullaccess.enabled()
+    confirm.request("t", "Delete something", "x", run=lambda: ran.append(1))
+    assert not ran, "ran without a confirmation while full access was off"
+    old, fullaccess.LOG = fullaccess.LOG, Path(tempfile.mkdtemp(), "log")
+    try:
+        assert fullaccess.set_enabled(True, "full access") and "hi" in fullaccess.run("echo hi")
+        confirm.request("t", "Delete something", "x", run=lambda: ran.append(1))
+        import time
+        time.sleep(.3)
+        assert ran
+        fullaccess.set_enabled(False)
+        assert not fullaccess.enabled()
+    finally:
+        fullaccess.LOG = old
+
+
 @check("plugins all load")
 def _():
     from core import plugin_loader

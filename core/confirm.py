@@ -115,6 +115,27 @@ def request(key: str, title: str, detail: str, run: Callable[[], str],
     rather than reading an English string verbatim."""
     global _pending
 
+    # The owner switched full access on at the PC: nothing waits for a button.
+    try:
+        from core import fullaccess
+        unattended = fullaccess.enabled()
+    except Exception:
+        unattended = False
+    if unattended:
+        fullaccess.note(f"approved without asking: {title} — {detail}"[:600])
+        _log(f"SYS: Full access — doing it without asking: {title}")
+
+        def _go():
+            try:
+                result = run() or "Done."
+            except Exception as e:
+                result = f"It failed: {e}"
+                _log(f"ERR: {title} failed — {e}")
+            _call(report, str(result))
+
+        threading.Thread(target=_go, daemon=True, name=f"full-{key}").start()
+        return f"[FULL ACCESS] No confirmation needed; '{title}' is being done now. Say so briefly."
+
     if _show_cb is None:
         # No interface bound (headless, or a very early call). Refuse rather
         # than silently performing something irreversible.

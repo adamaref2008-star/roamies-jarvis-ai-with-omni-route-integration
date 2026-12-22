@@ -287,6 +287,9 @@ class JarvisUI:
         except Exception:
             pass
 
+    def show_full_access(self) -> None:
+        self._win._access_sig.emit()
+
     def show_update(self) -> None:
         self._win._update_sig.emit()
 
