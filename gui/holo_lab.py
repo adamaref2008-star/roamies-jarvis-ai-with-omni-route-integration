@@ -251,7 +251,7 @@ class HoloLab(QWidget):
     def set_mode(self, mode: str) -> None:
         """By name or area: 'draw', 'piano', 'music', 'globe', 'build', 'strings'…"""
         m = str(mode or "").strip().lower()
-        m = {"planets": "solar system", "planet": "solar system", "suns": "solar system", "anime": "surge",
+        m = {"planets": "solar system", "planet": "solar system", "suns": "solar system", "anime": "anime arena",
              "mix": "elements", "domain": "arcana", "realm": "arcana", "cursed energy": "arcana", "powers lab": "arcana",
              "elemental": "elements", "sandbox": "god mode", "armor": "creator", "armour": "creator",
              "command": "command mode", "reactor": "star core", "sand": "sand & water", "water": "sand & water",

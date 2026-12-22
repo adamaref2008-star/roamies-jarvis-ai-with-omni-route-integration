@@ -12,7 +12,7 @@ PLUGIN = {
         "space, light paths = puzzle, rune duel = magic), Playground (physics, sand & water). Also: command mode "
         "(say 'initialize command mode': PC readings and Ultron status), theremin, beat maker, gears, symmetry, "
         "star core. Space has the solar system (add suns, planets, black holes; explode worlds; supernova). "
-        "Energy has surge (big anime-style powers) and elements can be mixed in pairs. Energy also has arcana (hand powers that move objects, and realms) and elements; "
+        "Energy has anime arena (hand-sign techniques, beam, spirit form, summon, imps to fight), surge (big anime-style powers) and elements can be mixed in pairs. Energy also has arcana (hand powers that move objects, and realms) and elements; "
         "Playground has god mode (everything in one shared physics world). action=realm (what: describe a new "
         "environment or a change to this one). action=world (what: ball|block|core|explode|float|gravity|"
         "freeze|slow|normal|clear) acts on the shared objects. Actions: open (mode = any of those names), create (what: "

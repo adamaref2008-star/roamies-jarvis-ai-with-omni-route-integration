@@ -29,6 +29,17 @@ Press **HOLO** on the dock, or say "open the holo lab". Pinch the tabs at the to
 | Games | **Chess** (vs computer or two players), **Core Keepers** (tower defence), **Sky Range** (archery), **Comet Guard**, **Light Paths** (mirror puzzles), **Rune Duel** (draw spells) |
 | Playground | **God mode** (one shared physics world: grab, spawn, attract, repel, float, freeze, explode, slow time), **physics sandbox**, **sand & water** |
 
+**Anime arena** (Energy tab, or ask for "anime"): fight ink imps with original anime-style moves.
+
+| Do this | Result |
+|---|---|
+| Fist, then two fingers, then open hand (hold each) | Ember Koi: homing fire fish |
+| Two fingers, fist, open | Glass Crane: a ring of glass birds |
+| Open, fist, point | Lantern Whale summon |
+| Two open palms together, then push toward the camera | Twin Lance beam |
+| Hold two fists | Spirit Form: flame aura, double damage |
+| Fast palm swipe, or point at an imp | Strike or dart |
+
 **Surge**, big anime-style powers of the lab's own:
 
 | Do this | Result |
