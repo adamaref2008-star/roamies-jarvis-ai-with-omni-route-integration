@@ -207,6 +207,14 @@ class SolarSystem(Experience):
         sun = self.selected if has(suns, self.selected) else suns[-1]
         where = sun["p"].copy()
         self.explode(sun, 3.0)
+        x, y = self.screen(where)
+        fx = getattr(self.lab, "fx", None)
+        if fx:
+            for k, colour in enumerate(("#ffffff", "#8fc4ff", "#ff6a3d")):
+                fx.waves.append([x, y, .02, colour, .045 - k * .011])
+            for k in range(5):
+                a = k * math.tau / 5 + .3
+                self.bolt((x, y), (x + math.cos(a) * .45, y + math.sin(a) * .7), "#ffd27a", 2.4)
         for body in self.bodies:
             d = body["p"] - where
             r = float(np.linalg.norm(d)) + 1e-6

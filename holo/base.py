@@ -98,6 +98,12 @@ class Experience:
         if fx:
             fx.sparks(x, y, n, colour, aspect=getattr(self, "aspect", 16 / 9), **how)
 
+    def bolt(self, a, b, colour="#9fd8ff", width=2.0) -> None:
+        """Forked lightning between two points given as fractions of the view."""
+        fx = getattr(self.lab, "fx", None)
+        if fx:
+            fx.bolt(a, b, colour, width=width)
+
     def say(self, message: str) -> None:
         if self.lab is not None:
             self.lab.message = message

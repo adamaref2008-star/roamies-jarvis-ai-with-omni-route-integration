@@ -10,7 +10,7 @@ from PyQt6.QtGui import QColor, QLinearGradient, QPen
 
 from holo.arcane import Powered
 from holo.base import Button, glow, text
-from holo.fx import light
+from holo.fx import light, lightning, seal
 
 AURA = ("#19e3b1", "#6a7bff", "#ff5ac8")          # colour by how charged you are
 
@@ -60,7 +60,10 @@ class Surge(Powered):
     def thunderclap(self, x, y):
         w = self.world
         w.blast(x * w.aspect, y, .05 + .03 * self.level, .9, "#ffffff")
-        self.boom(x, y, "#dff4ff", 1.2 + self.level)
+        self.boom(x, y, "#9fd0ff", 1.2 + self.level)
+        for i in range(8):
+            a = i * math.tau / 8 + self.rng.random()
+            self.bolt((x, y), (x + math.cos(a) * .4, y + math.sin(a) * .5), "#8fc4ff", 2.6)
         self.say("THUNDERCLAP")
 
     def quake(self, strength):
@@ -77,6 +80,8 @@ class Surge(Powered):
             body["v"][1] -= self.rng.uniform(.018, .034) * strength
         for i in range(8):
             self.sparks(i / 7, .9, 14, "#d9a066", speed=.01, up=.012, size=.02)
+            if getattr(self.lab, "fx", None):
+                self.lab.fx.puff(i / 7, .9, .09)
         fx = getattr(self.lab, "fx", None)
         if fx:
             fx.shake = 1.0
@@ -180,7 +185,9 @@ class Surge(Powered):
         x, y = target["p"][0] / w.aspect, target["p"][1]
         self.serpent += [(x, y)]
         w.shatter(target)
-        self.boom(x, y, "#c59bff", 1.1)
+        self.boom(x, y, "#c59bff", 1.4)
+        for dx in (-.08, .0, .11):
+            self.bolt((x + dx, 0.0), (x, y), "#b08cff", 3.0)
 
     def advance(self):
         w = self.world
@@ -235,15 +242,32 @@ class Surge(Powered):
                 c.setAlpha(alpha)
                 g.setColorAt(at, c)
             p.fillRect(QRectF(x * W - width, 0, 2 * width, H * .9), g)
+            seal(p, x * W, H * .88, width * 2.4, "#6fdcff", w.t * 1.8, min(1.0, left / 20))
+            for side in (0.0, math.pi):              # two ribbons winding up the column
+                pts = [QPointF(x * W + math.sin(i * .45 - w.t * 9 + side) * width * 1.5, H * .9 - i * H * .03)
+                       for i in range(31)]
+                glow(p, [QLineF(a, b) for a, b in zip(pts, pts[1:])], "#bff4ff", 2)
+            for _ in range(2):
+                lightning(p, np.random.default_rng(self.rng.randrange(1 << 30)), (x * W, H * .9),
+                          (x * W + self.rng.uniform(-3, 3) * width, self.rng.uniform(.1, .6) * H), "#7fd8ff", 1.2)
             light(p, x * W, H * .9, H * .25, "#8fe8ff", .9)
         for x, y, colour in self.auras:
             r = H * (.08 + .14 * self.level)
-            light(p, x * W, y * H, r * 2, colour, .75)
+            seal(p, x * W, y * H, r * 1.5, colour, w.t * (1.5 + 3 * self.level), .35 + .65 * self.level)
+            light(p, x * W, y * H, r * 2, colour, .6)
+            if self.level > .45:                     # arcs crackle off a full charge
+                for _ in range(2):
+                    a = self.rng.uniform(0, math.tau)
+                    lightning(p, np.random.default_rng(self.rng.randrange(1 << 30)), (x * W, y * H),
+                              (x * W + math.cos(a) * r * 2, y * H + math.sin(a) * r * 2), colour, 1.0)
             for k in range(14):
                 a = -math.pi / 2 + (k - 7) * .2
                 flick = 1.2 + .7 * abs(math.sin(w.t * 9 + k * 1.7))
                 glow(p, [QLineF(x * W + math.cos(a) * r * .5, y * H + math.sin(a) * r * .5,
                                 x * W + math.cos(a) * r * flick, y * H + math.sin(a) * r * flick)], colour, 1.5)
+        if len(self.auras) == 2 and self.level > .7:
+            (ax, ay, ac), (bx, by, _c) = self.auras
+            lightning(p, np.random.default_rng(self.rng.randrange(1 << 30)), (ax * W, ay * H), (bx * W, by * H), ac, 2.2)
         if len(self.serpent) > 1:
             n = len(self.serpent)
             for i, (x, y) in enumerate(self.serpent):

@@ -484,6 +484,11 @@ class HoloLab(QWidget):
         try:
             q.save()
             q.translate(dx, dy)
+            if self.fx.punch > .004:                 # a quick zoom toward a big hit
+                fx, fy = self.fx.focus[0] * W, self.fx.focus[1] * H
+                q.translate(fx, fy)
+                q.scale(1 + self.fx.punch, 1 + self.fx.punch)
+                q.translate(-fx, -fy)
             self.current.paint(q, W, H, main)
             self.fx.paint(q, W, H)
             q.restore()

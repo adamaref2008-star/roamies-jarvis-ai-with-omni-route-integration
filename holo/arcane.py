@@ -9,6 +9,7 @@ from PyQt6.QtCore import QLineF, QPointF, Qt
 from PyQt6.QtGui import QColor, QPen, QRadialGradient
 
 from holo.base import Button, Experience, glow, text
+from holo.fx import light, lightning, seal
 from holo.physics import REALMS, clean_realm
 
 WELL, BURST, COMET, DOME = "#2fd6c3", "#ffb020", "#9dff6b", "#e8f4ff"
@@ -164,6 +165,9 @@ class Arcana(Powered):
             # Sunburst: the palm moves away (smaller), then comes forward (bigger)
             if len(trail) > 5 and smallest[1] < before * .86 and h.size > smallest[1] * 1.25 and self.spend(22):
                 world.blast(x, y, .045 * self.power, .7, BURST)
+                for i in range(6):
+                    a = i * math.tau / 6 + world.t
+                    self.bolt((x / aspect, y), ((x + math.cos(a) * .45) / aspect, y + math.sin(a) * .45), BURST, 2.2)
                 self.play(36, 1.0, "drum")
                 self.sizes[h.key], self.still[h.key] = [], None
                 continue
@@ -243,17 +247,22 @@ class Arcana(Powered):
         s["p"] += s["v"]
         s["v"][1] += .00012
         world.field("pull", *s["p"], s["r"] * 5, .004, 1, COMET)
+        self.sparks(s["p"][0] / world.aspect, s["p"][1], 6, COMET, speed=.006, size=.01, spread=s["r"] * .5)
         x, y = s["p"]
         if not (0 < x < world.aspect and 0 < y < .9):
             self.shot = None
-            world.blast(min(world.aspect, max(0, x)), min(.9, max(0, y)), .04, .7, COMET)
+            x, y = min(world.aspect, max(0, x)), min(.9, max(0, y))
+            world.blast(x, y, .04, .7, COMET)
+            self.boom(x / world.aspect, y, COMET, 1.6)
 
     def paint(self, p, W, H_, main):
         world = self.world
         world.paint_back(p, W, H_)
         world.paint(p, W, H_)
         to = lambda v: QPointF(float(v[0]) * H_, float(v[1]) * H_)
+        rng = np.random.default_rng(int(world.t * 997) % (1 << 30))   # bolts flicker
         for at, strength, colour in self.auras:
+            seal(p, at[0] * H_, at[1] * H_, H_ * (.06 + .11 * strength), colour, world.t * 2.2, .3 + .7 * strength)
             orb(p, at[0] * H_, at[1] * H_, H_ * (.03 + .08 * strength), colour)
             for i in range(10):
                 a = world.t * (3 + i % 3) + i * .63
@@ -264,6 +273,9 @@ class Arcana(Powered):
             a, b = self.comet["ends"]
             glow(p, [QLineF(to(a), to(b))], COMET, 2 + 4 * self.comet["charge"])
             m = self.comet["mid"]
+            seal(p, m[0] * H_, m[1] * H_, H_ * (.08 + .14 * self.comet["charge"]), COMET, -world.t * 2.5)
+            for end in (a, b):
+                lightning(p, rng, (end[0] * H_, end[1] * H_), (m[0] * H_, m[1] * H_), COMET, 1.2)
             orb(p, m[0] * H_, m[1] * H_, H_ * (.04 + .07 * self.comet["charge"]), COMET)
         if self.shot:
             x, y = self.shot["p"]
@@ -272,13 +284,18 @@ class Arcana(Powered):
                     self.shot["r"] * H_ * (1.6 - k * .22), COMET)
         if self.shield:                                   # a faceted mirror dome
             (x, y), r = self.shield
+            seal(p, x * H_, y * H_, r * H_, DOME, world.t * .7, .8)
             for k, sides in ((1.0, 8), (.7, 5)):
                 pts = [QPointF((x + math.cos(world.t * (.6 if k == 1 else -.9) + i / sides * 6.2832) * r * k) * H_,
                                (y + math.sin(world.t * (.6 if k == 1 else -.9) + i / sides * 6.2832) * r * k) * H_)
                        for i in range(sides + 1)]
                 glow(p, [QLineF(u, v) for u, v in zip(pts, pts[1:])], DOME, 1.2)
         for a, b in self.beams:
-            glow(p, [QLineF(to(a), to(b))], "#7de8ff", 5)
+            start, end = to(a), to(b)
+            glow(p, [QLineF(start, end)], "#7de8ff", 5 + 3 * abs(math.sin(world.t * 23)))
+            lightning(p, rng, (start.x(), start.y()), (end.x(), end.y()), "#7de8ff", .9)
+            seal(p, start.x(), start.y(), H_ * .045, "#7de8ff", world.t * 5)
+            light(p, start.x(), start.y(), H_ * .09, "#7de8ff", .8)
         for a, b, life in self.slashes:
             glow(p, [QLineF(to(a), to(b))], "#ffffff", life * .8)
         for b in self.buttons:
@@ -320,6 +337,8 @@ def mix_name(a: str, b: str) -> str:
 class Elements(Powered):
     name, category, order = "Elements", "Energy", -1
     help = "pick an element · pinch or point where it should happen · open palm = stronger sweep"
+
+    casting: list = []
 
     def __init__(self, lab=None):
         super().__init__(lab)
@@ -451,9 +470,18 @@ class Elements(Powered):
         self.frame(hands, aspect, now)
         self.cool -= 1
         self.arcs = []
+        self.casting = []
         active = False
         for h in hands:
             if h.pinch or h.gesture in ("point", "open"):
+                name = self.second or self.element
+                self.casting.append((h.x * aspect, h.y, ELEMENTS[self.element][0]))
+                if name == "Fire" and self.cool % 7 == 0:
+                    self.boom(h.x, h.y, ELEMENTS["Fire"][0], .25, sound=False)
+                elif name in ("Storm", "Plasma") and self.rng.random() < .12:
+                    self.bolt((h.x + self.rng.random() * .2 - .1, 0.0), (h.x, h.y), ELEMENTS[name][0], 2.0)
+                else:
+                    self.sparks(h.x, h.y, 2, ELEMENTS[name][0], speed=.007, size=.009, spread=.02)
                 if self.second:
                     self.blend(h.x * aspect, h.y, h.gesture == "open")
                 else:
@@ -480,9 +508,9 @@ class Elements(Powered):
             p.setPen(QPen(c, 3 + 7 * life, Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap))
             p.drawPoint(QPointF(x * H_, y * H_))
         for a, b, colour in self.arcs:
-            a, b = np.array(a) * H_, np.array(b) * H_
-            pts = [a + (b - a) * i / 10 + (self.rng.normal(0, 8, 2) if 0 < i < 10 else 0) for i in range(11)]
-            glow(p, [QLineF(u[0], u[1], v[0], v[1]) for u, v in zip(pts, pts[1:])], colour, 1.8)
+            lightning(p, self.rng, (a[0] * H_, a[1] * H_), (b[0] * H_, b[1] * H_), colour, 1.8)
+        for x, y, colour in self.casting:
+            seal(p, x * H_, y * H_, H_ * .075, colour, world.t * 3, .8)
         for b in self.buttons:
             b.paint(p, W, H_, main)
         title = f"{mix_name(self.element, self.second)}  ({self.element} + {self.second})" if self.second else self.element
