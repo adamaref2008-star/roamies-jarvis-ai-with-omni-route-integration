@@ -136,46 +136,6 @@ def ultron(p, t, since, u, w, h, cx, cy, r, main, second):
                  main if i % 3 else "#ffb14a", 1 - rise)
 
 
-# ── Friday: a flight through a tunnel of hexes, jets of light, callouts that snap on ──
-def friday(p, t, since, u, w, h, cx, cy, r, main, second):
-    far = math.hypot(w, h) * 0.62
-    for i in range(9):                                        # the tunnel
-        z = ((i / 9 + t * (0.25 + u * 0.35)) % 1.0)
-        rad = r * 0.5 + z * z * far
-        _pen(p, main if i % 2 else second, 1 + z * 6, _clamp(z * 1.6) * 0.6 * _out(u * 2))
-        p.drawPolygon(QPolygonF([QPointF(cx + math.cos(j * TAU / 6 + t * 0.4) * rad,
-                                         cy + math.sin(j * TAU / 6 + t * 0.4) * rad) for j in range(6)]))
-    if since >= 0:
-        for lane, (y, way) in enumerate(((h * 0.17, 1), (h * 0.73, -1), (h * 0.26, -1))):   # jets
-            k = (since - lane * 0.2) / 0.9
-            if 0 < k < 1:
-                head = -w * 0.2 + k * w * 1.4 if way > 0 else w * 1.2 - k * w * 1.4
-                for width, al in ((16, 0.14), (6, 0.45), (2, 1.0)):
-                    g = QLinearGradient(head - way * w * 0.4, y, head, y)
-                    g.setColorAt(0, _c(main, 0))
-                    g.setColorAt(1, _c(second, al))
-                    p.fillRect(QRectF(min(head, head - way * w * 0.4), y - width / 2, w * 0.4, width), g)
-                _dot(p, head, y, 6, second, 1)
-        small = QFont("Arial")
-        small.setPixelSize(max(10, int(h * 0.02)))
-        small.setBold(True)
-        for i, (side, row, words) in enumerate(((-1, -1, "SCHEDULE SYNCED"), (1, -1, "BOSS PROTOCOL"),
-                                                (-1, 1, "THREATS: NONE"), (1, 1, "COFFEE: OVERDUE"))):
-            k = _out((since - 0.5 - i * 0.18) / 0.3)
-            if k <= 0:
-                continue
-            start = QPointF(cx + side * r * 1.25, cy + row * r * 0.75)
-            knee = QPointF(start.x() + side * r * 0.7 * k, start.y() + row * r * 0.45 * k)
-            end = QPointF(knee.x() + side * r * 1.5 * k, knee.y())
-            _pen(p, second, 2, k)
-            p.drawPolyline(QPolygonF([start, knee, end]))
-            _dot(p, start.x(), start.y(), 4, second, k)
-            p.setFont(small)
-            p.setPen(_c(second, k))
-            box = QRectF(min(knee.x(), end.x()), knee.y() - h * 0.035, abs(end.x() - knee.x()), h * 0.03)
-            p.drawText(box, int(Qt.AlignmentFlag.AlignCenter), words)
-
-
 # ── EV: slow searchlights over the city and a few drifting lab hexes ──
 def nova(p, t, since, u, w, h, cx, cy, r, main, second):
     colours = (main, second, "#ffe45c", "#5cffb0", "#ff6f91")
@@ -196,7 +156,7 @@ def nova(p, t, since, u, w, h, cx, cy, r, main, second):
                                  for j in range(6)]))
 
 
-PIECES = {"jarvis": jarvis, "ultron": ultron, "friday": friday, "nova": nova}
+PIECES = {"jarvis": jarvis, "ultron": ultron, "nova": nova}
 
 
 def around(p: QPainter, kind: str, t, since, u, w, h, cx, cy, r, main, second) -> None:

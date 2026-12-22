@@ -12,7 +12,7 @@ import time
 from PyQt6.QtCore import QPointF, QRectF, Qt, QTimer, pyqtSignal
 from PyQt6.QtGui import (QColor, QFont, QFontMetricsF, QLinearGradient, QPainter, QPainterPath, QPen, QPixmap,
                          QPolygonF, QRadialGradient)
-from gui import cores, invasion
+from gui import cores, friday_scene, invasion
 from PyQt6.QtWidgets import QWidget
 
 from gui import cinema_fx
@@ -358,54 +358,6 @@ def _seizure(p, w, h, u, main):
         p.fillRect(QRectF(x, row + size * 0.3, wide * k, size * 0.35), _c(main, 0.95))
 
 
-# ── Friday: mission control. A radar sweep, brackets that lock on, a skid to a stop ──
-def _friday(p, t, since, u, w, h, cx, cy, r, snap, face, main, second):
-    if since < 0:
-        _snap(p, snap, w, h, 1 - _out(u / 0.7))
-    reach = math.hypot(w, h)
-    for i in range(1, 6):
-        _pen(p, main, 1.3, 0.3 * u)
-        p.drawEllipse(QPointF(cx, cy), i * r * 0.75, i * r * 0.75)
-    sweep = t * 300
-    for i in range(30):
-        p.setPen(Qt.PenStyle.NoPen)
-        p.setBrush(_c(main, (1 - i / 30) * 0.28 * u))
-        p.drawPie(QRectF(cx - r * 3.6, cy - r * 3.6, r * 7.2, r * 7.2), int((-sweep + i * 3) * 16), 3 * 16)
-    for i, (a, b, _, _) in enumerate(BITS[:14]):
-        x, y = cx + (a - 0.5) * r * 6, cy + (b - 0.5) * r * 5
-        _glow(p, x, y, 9, second, u * abs(math.sin(t * 3 + i)))
-    if since < 0:                                          # four brackets close on the middle
-        gap = r * (1.3 + (1 - _out(u)) * 5)
-        _pen(p, second, 5, u)
-        for sx, sy in ((-1, -1), (1, -1), (1, 1), (-1, 1)):
-            p.drawPolyline(QPolygonF([QPointF(cx + sx * gap, cy + sy * (gap - r * 0.55)),
-                                      QPointF(cx + sx * gap, cy + sy * gap),
-                                      QPointF(cx + sx * (gap - r * 0.55), cy + sy * gap)]))
-        small = QFont("Arial")
-        small.setPixelSize(max(10, int(r * 0.2)))
-        small.setBold(True)
-        p.setFont(small)
-        p.setPen(_c(second, u))
-        p.drawText(QRectF(0, cy + r * 1.8, w, r * 0.4), int(Qt.AlignmentFlag.AlignHCenter),
-                   "LOCKED ON" if u > 0.85 else f"TRACKING {int(u * 100)}%")
-    else:
-        for i in range(9):                                 # diagonal speed stripes race past
-            k = (since * (0.8 + i * 0.07) + i * 0.13) % 1.4
-            x = -w * 0.4 + k * w * 1.6
-            p.setPen(Qt.PenStyle.NoPen)
-            p.setBrush(_c(main if i % 2 else second, 0.22 * max(0.0, 1 - since / 2.5)))
-            y, tall = i * h / 9, h / 16
-            p.drawPolygon(QPolygonF([QPointF(x, y), QPointF(x + w * 0.22, y), QPointF(x + w * 0.16, y + tall),
-                                     QPointF(x - w * 0.06, y + tall)]))
-        k = _clamp(since / 0.7)
-        skid = (1 - _out(k)) * -w * 0.7 + math.sin(k * math.pi * 2) * (1 - k) * r
-        for trail in (3, 2, 1):
-            _face(p, face, cx + skid - trail * (1 - k) * r * 0.7, cy, r * 2.2, 0.2 * (1 - k), tint=main)
-        _face(p, face, cx + skid, cy, r * 2.2, 1.0, 1 + (1 - k) * 0.25, 1 - (1 - k) * 0.12, tint=main)
-        _pen(p, second, 3, _out((since - 0.5) / 0.3))
-        p.drawEllipse(QPointF(cx, cy), r * 1.4, r * 1.4)
-
-
 # ── EV: a night on the rooftops. The city lights up, she swings in on a line and lands ──
 def swing(since: float, cx: float, cy: float, h: float):
     """(x, y, lean) of EV: a pendulum from high on the right, ending at (cx, cy)."""
@@ -506,13 +458,15 @@ def heart_point(a: float, cx: float, cy: float, size: float) -> QPointF:
     return QPointF(cx + x * size / 16, cy - y * size / 16)
 
 
-ACTS = {"jarvis": (_jarvis, "type", 0.0), "ultron": (_ultron, "slam", 1.0), "friday": (_friday, "slide", 0.45),
-        "nova": (_nova, "bloom", 0.0)}      # act, how the name lands, shake
+ACTS = {"jarvis": (_jarvis, "type", 0.0), "ultron": (_ultron, "slam", 1.0), "nova": (_nova, "bloom", 0.0)}      # act, how the name lands, shake
 
 
 def paint(p: QPainter, kind: str, t: float, w: float, h: float, switch_at: float, total: float,
           snap: QPixmap | None = None, face: QPixmap | None = None, line: str = "") -> None:
     k = kind_of(kind)
+    if k == "friday":                                # her scene is a whole picture of its own
+        friday_scene.paint(p, t, w, h, total)
+        return
     _, main, second, void, _ = SHOWS[k]
     act, lettering, rough = ACTS[k]
     p.setRenderHint(QPainter.RenderHint.Antialiasing)
