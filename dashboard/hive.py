@@ -434,6 +434,47 @@ def mini_identity() -> dict:
     return {"name": name, "color": colour, "face": face}
 
 
+_MARKS = """You are drawing on a picture to explain it. The user asks: "{question}"
+Reply with JSON only:
+{{"say": "1-3 short sentences answering",
+ "marks": [{{"box": [x, y, w, h], "kind": "box|circle|arrow|underline|highlight", "label": "max 6 words"}}]}}
+Boxes are in 0-1000 units of the picture. 1 to 6 marks, in the order to look at them."""
+
+
+def mini_annotate(data_url: str, question: str, ask=None) -> dict:
+    """Marks for the phone to draw. No picture given means: the PC's screen right now."""
+    import base64
+
+    from core import gemini
+    if data_url:
+        jpeg = base64.b64decode(data_url.split(",", 1)[-1], validate=True)
+        if len(jpeg) > 8_000_000:
+            raise ValueError("That photo is too large.")
+    else:
+        jpeg = screen_jpeg(1400, 75)
+    prompt = _MARKS.format(question=question.strip()[:300] or "Explain what is here.")
+    if ask is None:
+        from google.genai import types
+        resp = gemini.call([types.Part.from_bytes(data=jpeg, mime_type="image/jpeg"), prompt],
+                           tier=gemini.SMART, timeout_ms=45_000, vision=True)
+        raw = getattr(resp, "text", "") or ""
+    else:
+        raw = ask(prompt)
+    found = gemini.parse_json(raw, default=None)
+    if not isinstance(found, dict):
+        raise ValueError("I couldn't work out what to mark. Try asking again.")
+    marks = []
+    for m in (found.get("marks") or [])[:6]:
+        try:
+            box = [max(0.0, min(1000.0, float(v))) for v in m["box"]]
+            if len(box) == 4:
+                marks.append({"box": box, "kind": str(m.get("kind") or "box"), "label": str(m.get("label") or "")[:48]})
+        except Exception:
+            continue
+    return {"say": str(found.get("say") or "")[:500], "marks": marks,
+            "image": "data:image/jpeg;base64," + base64.b64encode(jpeg).decode()}
+
+
 # ── routes ───────────────────────────────────────────────────────────────────
 def install(app, server, auth, valid) -> None:
     from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, Response
@@ -456,6 +497,17 @@ def install(app, server, auth, valid) -> None:
     @app.get("/hive/mini", response_class=HTMLResponse)
     async def mini_page():
         return HTMLResponse((STATIC / "mini.html").read_text(encoding="utf-8"))
+
+    @app.post("/api/hive/annotate")
+    async def annotate(req: Request):
+        if not auth(req):
+            return deny()
+        d = await req.json()
+        try:
+            result = await threaded(mini_annotate, str(d.get("image") or ""), str(d.get("question") or ""))
+        except Exception as e:
+            return JSONResponse({"error": str(e)[:200]})
+        return JSONResponse(result)
 
     @app.get("/api/hive/mini")
     async def mini_who(req: Request):

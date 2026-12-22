@@ -45,6 +45,16 @@ def set_enabled(on: bool) -> None:
     save_plugin_config("debate", {"on": bool(on)})
 
 
+def speaking() -> bool:
+    from memory.config_manager import get_plugin_config
+    return bool(get_plugin_config("debate").get("speak", False))
+
+
+def set_speaking(on: bool) -> None:
+    from memory.config_manager import save_plugin_config
+    save_plugin_config("debate", {"speak": bool(on)})
+
+
 def worth_it(said: str) -> bool:
     """A real question, not an order and not small talk."""
     t = " ".join(str(said or "").lower().split())

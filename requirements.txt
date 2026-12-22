@@ -174,3 +174,7 @@ rapidocr-onnxruntime>=1.3; python_version < "3.13"
 winrt-runtime; sys_platform == "win32"
 winrt-Windows.Foundation; sys_platform == "win32"
 winrt-Windows.Media.Control; sys_platform == "win32"
+
+# Spoken arguments: a stock online voice for each assistant
+edge-tts
+miniaudio

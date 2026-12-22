@@ -29,12 +29,24 @@ button.go{background:var(--acc);color:#07101c;border:0;border-radius:22px;paddin
 #sheet.on,#pair.on{display:flex}
 .row{display:flex;gap:8px;align-items:center;justify-content:space-between;background:#121a2a;border-radius:14px;padding:10px 12px}
 .row button{background:none;border:0;color:#ff8a8a;font-size:18px}
+#tools{display:flex;gap:8px;padding:0 12px 4px}
+#tools button{flex:1;background:#141b2a;color:#c3cee8;border:1px solid #232e47;border-radius:14px;padding:9px;font-size:14px}
+#install{display:none;margin:10px 12px 0;padding:10px 12px;border:1px solid var(--acc);border-radius:14px;background:#121a2a;font-size:14px;gap:10px;align-items:center}
+#install button{margin-left:auto;background:none;border:0;color:#8b98b8;font-size:18px}
+#draw{position:fixed;inset:0;background:#05070dee;display:none;flex-direction:column;gap:10px;padding:calc(env(safe-area-inset-top) + 10px) 10px calc(env(safe-area-inset-bottom) + 10px)}
+#draw.on{display:flex}
+#stage{flex:1;overflow:auto;display:flex;align-items:center;justify-content:center;touch-action:pinch-zoom}
+canvas{max-width:100%;border-radius:12px}
+#drawSay{background:#121a2a;border:1px solid var(--acc);border-radius:14px;padding:10px 14px}
 #pair{position:fixed;inset:0;background:#070a12;display:none;flex-direction:column;gap:12px;justify-content:center;padding:28px}
 </style>
 </head>
 <body>
 <header><div id="face"></div><div><h1 id="name">Assistant</h1><small id="state">connecting…</small></div><button onclick="sheet(true)">🔔</button></header>
+<div id="install"><span>Keep me on your home screen: tap <b>Share</b> ⬆️, then <b>Add to Home Screen</b>.</span><button onclick="hideInstall()">✕</button></div>
 <main id="log"></main>
+<div id="tools"><button onclick="annotate('')">✏️ Draw on my PC screen</button><button onclick="$('photo').click()">📷 Draw on a photo</button></div>
+<input id="photo" type="file" accept="image/*" hidden onchange="fromPhoto()">
 <footer><input id="say" placeholder="Ask anything…" enterkeyhint="send"><button class="go" onclick="send()">➤</button></footer>
 <div id="sheet">
   <div class="row"><b>Notifications</b><button onclick="sheet(false)">✕</button></div>
@@ -46,6 +58,7 @@ button.go{background:var(--acc);color:#07101c;border:0;border-radius:22px;paddin
   <input id="text" placeholder="What should it say?">
   <button class="go" onclick="addAlert()">Add</button>
 </div>
+<div id="draw"><div id="stage"><canvas id="cv"></canvas></div><div id="drawSay"></div><button class="go" onclick="$('draw').classList.remove('on')">Done</button></div>
 <div id="pair"><h1>Pair this phone</h1><small>Type the key shown on your PC under Remote Control.</small><input id="pin" autocapitalize="characters"><button class="go" onclick="pair()">Pair</button><small id="pairMsg"></small></div>
 <script>
 const $ = id => document.getElementById(id);
@@ -71,7 +84,6 @@ async function pair(){
   const d = await r.json();
   if (!d.ok) { $("pairMsg").textContent = d.error || "Couldn't pair."; return; }
   token = d.token; dev = d.device_token; localStorage.setItem("hive_dev", dev);
-  history.replaceState(null, "", "/hive/mini?dev=" + encodeURIComponent(dev));
   $("pair").classList.remove("on"); start();
 }
 function bubble(who, text){ const d = document.createElement("div"); d.className = "m " + who; d.textContent = text; $("log").appendChild(d); $("log").scrollTop = 1e9; }
@@ -114,10 +126,67 @@ async function setup(){
   $("info").textContent = "1. Install the free ntfy app.\n2. Tap + and subscribe to this topic (keep it secret):\n" + d.topic + "\n3. A test notification should arrive.";
   $("info").style.whiteSpace = "pre-wrap"; $("info").style.userSelect = "all";
 }
+// The home-screen app has its own storage, so the pairing travels in the address it is added with.
+const STANDALONE = navigator.standalone || matchMedia("(display-mode: standalone)").matches;
+function installHint(){
+  if (STANDALONE || !dev) return;
+  history.replaceState(null, "", "/hive/mini?dev=" + encodeURIComponent(dev));
+  if (!localStorage.getItem("mini_no_install")) $("install").style.display = "flex";
+}
+function hideInstall(){ $("install").style.display = "none"; localStorage.setItem("mini_no_install", "1"); }
+
+// ── drawing ──
+const COLOURS = ["#38d8ff","#ffd23f","#7ee787","#ff7ab6","#b794ff","#ff8a5c"];
+function fromPhoto(){
+  const file = $("photo").files[0]; if (!file) return;
+  const img = new Image();
+  img.onload = () => { const s = Math.min(1, 1600 / Math.max(img.width, img.height)); const c = document.createElement("canvas");
+    c.width = img.width * s; c.height = img.height * s; c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
+    URL.revokeObjectURL(img.src); annotate(c.toDataURL("image/jpeg", .85)); };
+  img.src = URL.createObjectURL(file); $("photo").value = "";
+}
+async function annotate(image){
+  const question = $("say").value.trim(); $("say").value = "";
+  $("state").textContent = "looking…";
+  let d;
+  try { d = await call("/api/hive/annotate", {image, question}); } catch(e) { d = {error:"can't reach your PC"}; }
+  $("state").textContent = "connected to your PC";
+  if (d.error) { bubble("ai", "I couldn't draw that: " + d.error); return; }
+  const img = new Image(); img.onload = () => paint(img, d); img.src = d.image;
+}
+function shape(g, m, x, y, w, h, t, u){
+  g.beginPath();
+  if (m.kind === "circle") g.ellipse(x+w/2, y+h/2, w/2+t*2, h/2+t*2, 0, -Math.PI/2, -Math.PI/2 + Math.PI*2*u);
+  else if (m.kind === "underline") { g.moveTo(x, y+h+t); g.lineTo(x+w*u, y+h+t); }
+  else if (m.kind === "arrow") { const tx=x+w/2, ty=y+h/2, sx=tx<g.canvas.width/2?tx+g.canvas.width*.18:tx-g.canvas.width*.18, sy=ty<g.canvas.height/2?ty+g.canvas.height*.12:ty-g.canvas.height*.12;
+    const ex=sx+(tx-sx)*u, ey=sy+(ty-sy)*u, a=Math.atan2(ty-sy, tx-sx); g.moveTo(sx,sy); g.lineTo(ex,ey);
+    for (const s of [-.45,.45]) { g.moveTo(ex,ey); g.lineTo(ex-Math.cos(a+s)*t*6, ey-Math.sin(a+s)*t*6); } }
+  else if (m.kind === "highlight") { g.fillStyle = g.strokeStyle + "55"; g.fillRect(x, y, w*u, h); return; }
+  else g.roundRect(x, y, w*u, h, t*3);
+  g.stroke();
+}
+function paint(img, d){
+  const c = $("cv"), g = c.getContext("2d"); c.width = img.width; c.height = img.height;
+  $("draw").classList.add("on"); $("drawSay").textContent = d.say;
+  const t = Math.max(3, img.width / 260), start = performance.now();
+  (function frame(now){
+    g.drawImage(img, 0, 0);
+    d.marks.forEach((m, i) => {
+      const u = Math.min(1, Math.max(0, (now - start) / 500 - i * 1.1)); if (!u) return;
+      const [bx,by,bw,bh] = m.box, x=bx*img.width/1000, y=by*img.height/1000, w=bw*img.width/1000, h=bh*img.height/1000;
+      g.strokeStyle = COLOURS[i % COLOURS.length]; g.lineWidth = t; g.lineCap = "round";
+      shape(g, m, x, y, w, h, t, u);
+      if (u === 1 && m.label) { g.font = "bold " + Math.round(t*5) + "px system-ui"; const tw = g.measureText(m.label).width + t*4, lx = Math.min(x, img.width - tw), ly = y > t*9 ? y - t*9 : y + h + t*2;
+        g.fillStyle = COLOURS[i % COLOURS.length]; g.fillRect(lx, ly, tw, t*7); g.fillStyle = "#08101c"; g.fillText(m.label, lx + t*2, ly + t*5.2); }
+    });
+    if (now - start < d.marks.length * 600 + 900 && $("draw").classList.contains("on")) requestAnimationFrame(frame);
+  })(start);
+}
 async function start(){
   hint();
   if (!token && !(await resume())) { if (Q.get("pin")) { $("pin").value = Q.get("pin"); $("pair").classList.add("on"); return pair(); } $("pair").classList.add("on"); return; }
   if (started) return; started = true;
+  installHint();
   who().catch(()=>{}); poll(); setInterval(poll, 1500); setInterval(() => who().catch(()=>{}), 10000);
 }
 start();

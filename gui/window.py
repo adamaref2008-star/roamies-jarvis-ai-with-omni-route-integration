@@ -3177,7 +3177,17 @@ class MainWindow(QMainWindow):
             from gui.debate_view import DebateView
             self._debate_view = DebateView()
             self._debate_view.turned_off.connect(lambda: debate.enabled() and self._toggle_debate())
+            self._debate_view.mic.connect(self._debate_mic)
         self._debate_view.play(result)
+
+    def _debate_mic(self, closed: bool) -> None:
+        """Mute while the argument is spoken; only undo a mute we made ourselves."""
+        if closed and not self._muted:
+            self._debate_muted = True
+            self._set_muted(True, "Microphone off while they argue.")
+        elif not closed and getattr(self, "_debate_muted", False):
+            self._debate_muted = False
+            self._set_muted(False, "Microphone back on.")
 
     def _show_day(self) -> None:
         from core import insights

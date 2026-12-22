@@ -1,13 +1,14 @@
 """The four Roamies in a row, taking turns to talk."""
 from __future__ import annotations
 
+import threading
 from pathlib import Path
 
 from PyQt6.QtCore import Qt, QTimer, pyqtSignal
 from PyQt6.QtGui import QColor, QGuiApplication
 from PyQt6.QtWidgets import QHBoxLayout, QLabel, QPushButton, QVBoxLayout, QWidget
 
-from core import custom_picture, debate
+from core import custom_picture, debate, debate_voice
 from gui.mini_chat import Orb
 
 PICTURES = Path(__file__).resolve().parent.parent / "assets" / "roamie_designs"
@@ -22,6 +23,8 @@ def face_of(who: str):
 
 class DebateView(QWidget):
     turned_off = pyqtSignal()
+    speech_over = pyqtSignal(int)                 # a spoken line finished (its ticket)
+    mic = pyqtSignal(bool)                        # True: close the microphone while they talk
 
     def __init__(self):
         super().__init__(None, Qt.WindowType.Tool | Qt.WindowType.FramelessWindowHint
@@ -65,7 +68,12 @@ class DebateView(QWidget):
         self.line.setMinimumHeight(86)
         box.addWidget(self.line)
         buttons = QHBoxLayout()
+        self.voice_btn = QPushButton()
+        self.voice_btn.clicked.connect(lambda _=False: self._toggle_voice())
+        buttons.addWidget(self.voice_btn)
         buttons.addStretch()
+        self._ticket = 0
+        self.speech_over.connect(self._spoken)
         off = QPushButton("Turn arguing off")
         off.clicked.connect(lambda _=False: (self.turned_off.emit(), self.close_view()))
         close = QPushButton("Close")
@@ -85,6 +93,8 @@ class DebateView(QWidget):
             orb.set_face(face_of(key))
         self.question.setText(result["question"])
         turns = result["turns"] or [{"who": k, "say": v} for k, v in result["answers"].items()]
+        self._silence()
+        self._voice_label()
         self._steps = [(t["who"], t["say"]) for t in turns]
         if result["verdict"]:
             self._steps.append((None, "Verdict: " + result["verdict"]))
@@ -95,6 +105,45 @@ class DebateView(QWidget):
         self.raise_()
         self._spin.start(50)
         self._step()
+
+    def _voice_label(self) -> None:
+        self.voice_btn.setText("🔊 Voices on" if debate.speaking() else "🔇 Voices off")
+
+    def _toggle_voice(self) -> None:
+        debate.set_speaking(not debate.speaking())
+        self._voice_label()
+        if not debate.speaking():
+            self._silence()
+            if self._steps:
+                self._next.start(2500)
+
+    def _silence(self) -> None:
+        """Cut off whatever is being said and give the microphone back."""
+        self._ticket += 1
+        debate_voice.stop()
+        self.mic.emit(False)
+
+    def _say(self, who, text: str) -> None:
+        self._ticket += 1
+        ticket = self._ticket
+        self.mic.emit(True)                       # or the assistant would answer the argument
+
+        def work():
+            try:
+                debate_voice.speak(who, text, lambda: ticket == self._ticket)
+            except Exception as e:
+                print(f"[Debate] voice: {e}")
+                threading.Event().wait(1.6 + 0.06 * len(text))      # read it instead
+            self.speech_over.emit(ticket)
+        threading.Thread(target=work, daemon=True, name="debate-voice").start()
+
+    def _spoken(self, ticket: int) -> None:
+        if ticket != self._ticket:
+            return
+        if self._steps:
+            self._next.start(250)
+        else:
+            self.mic.emit(False)
 
     def _step(self) -> None:
         if not self._steps:
@@ -112,11 +161,14 @@ class DebateView(QWidget):
         self.line.setStyleSheet(f"background:#121a2a;border:1px solid {colour};border-radius:14px;padding:10px 14px;")
         self.line.setText(name + text)
         self.adjustSize()
-        if self._steps:
+        if debate.speaking():
+            self._say(who, text)                  # the next line starts when this one ends
+        elif self._steps:
             self._next.start(int(1600 + 60 * len(text)))
 
     def close_view(self) -> None:
         self._steps = []
+        self._silence()
         self._next.stop()
         self._spin.stop()
         self.hide()
