@@ -175,6 +175,6 @@ winrt-runtime; sys_platform == "win32"
 winrt-Windows.Foundation; sys_platform == "win32"
 winrt-Windows.Media.Control; sys_platform == "win32"
 
-# Spoken arguments: a stock online voice for each assistant
+# Online speech engine (core/tts.py)
 edge-tts
 miniaudio
