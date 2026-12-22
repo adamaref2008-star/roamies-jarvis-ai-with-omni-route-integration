@@ -526,7 +526,7 @@ class HudCanvas(QWidget):
         """(cx, cy, r) of the centrepiece, in this widget's space."""
         W, H, cx, sy, band_t, band_h = self._band()
         from gui.look import LOOK
-        if self.hud_style in ("nova", "friday"):
+        if self.hud_style in ("nova", "friday", "duo"):
             return cx, band_t + band_h / 2.0, min(W * 0.27, band_h * 0.38)
         if self.hud_style == "deck":
             k = 2.3 if LOOK.hud else 2.12
@@ -1019,7 +1019,7 @@ class HudCanvas(QWidget):
 
         if self.hud_style in ULTRON_STYLES and self._ultron is not None:
             self._paint_ultron(p, W, H)
-        elif self.hud_style in ("nova", "friday"):
+        elif self.hud_style in ("nova", "friday", "duo"):
             from gui import persona_scene
             gx, gy, r = self.core_geometry()
             level = 0.45 + 0.4 * abs(math.sin(time.time() * 9)) if self.speaking else 0.08

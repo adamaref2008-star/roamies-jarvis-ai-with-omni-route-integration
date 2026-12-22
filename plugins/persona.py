@@ -14,7 +14,8 @@ PLUGIN = {
     "description": (
         "Switch assistant, or change the Roamie companion. action='nova' (that is EV) for 'switch to EV' / "
         "'bring out EV'; action='friday' for 'switch to Friday'; action='jarvis' "
-        "for 'come back JARVIS' / 'switch back' while EV or Friday is active. "
+        "for 'come back JARVIS' / 'switch back' while EV or Friday is active; action='duo' for "
+        "'switch to Axiom and Ember' / 'bring out Axiom' / 'bring out Ember'. "
         "action='follow' for 'follow my mouse' / 'follow me'; action='stay' for 'stop following' / "
         "'stay there' / 'go to the corner'. action='style' with style=classic|jarvis|nova|friday|"
         "comet|crystal|lotus|atom|jelly|ember|frost|bolt|nebula|cube|moth|gear|planet|prism|pulse|vortex|lantern|shuriken|koi|halo|pixel|owl|cat|robot|ghost|axolotl|octopus|sunflower|mushroom|ufo|rocket|dragonfly|hourglass|cloud|cactus|penguin|glayos|anime|sarah|adrian|rita for 'change your roamie to …'. After "
@@ -23,15 +24,15 @@ PLUGIN = {
     "parameters": {
         "type": "OBJECT",
         "properties": {
-            "action": {"type": "STRING", "description": "nova | friday | jarvis | follow | stay | style"},
+            "action": {"type": "STRING", "description": "nova | friday | duo | jarvis | follow | stay | style"},
             "style": {"type": "STRING", "description": "For action='style'."},
         },
         "required": ["action"],
     },
 }
 
-SWITCH_AT = 3.0          # keep equal to gui/persona_fx.SWITCH_AT
-STYLES = ("custom", "classic", "jarvis", "nova", "friday", "comet", "crystal", "glayos", "anime", "sarah",
+SWITCH_AT = 3.0          # gui/cinema.py puts the impact here
+STYLES = ("duo", "custom", "classic", "jarvis", "nova", "friday", "comet", "crystal", "glayos", "anime", "sarah",
           "adrian", "rita", "lotus", "atom", "jelly", "ember", "frost", "bolt", "nebula", "cube", "moth", "gear", "planet", "prism", "pulse", "vortex", "lantern", "shuriken", "koi", "halo", "pixel", "owl", "cat", "zigzag", "robot", "ghost", "axolotl", "octopus", "sunflower", "mushroom", "ufo", "rocket", "dragonfly", "hourglass", "cloud", "cactus", "penguin")
 
 PERSONAS = {
@@ -60,6 +61,11 @@ PERSONAS = {
         "arrive": "Say ONE short, bright line to the boss saying Friday is online. Do not call any tools.",
     },
 }
+from core.duo import PERSONA as _DUO          # noqa: E402
+
+PERSONAS["duo"] = {"name": "Axiom & Ember", "color": "#8fd8ff", "voice": "Iapetus", "hud": "duo",
+                   "persona": _DUO, "arrive": ""}
+QUIET = "Say nothing at all: the exchange is played for you."
 BACK = "Say ONE short line: JARVIS is back. Do not call any tools."
 
 
@@ -111,12 +117,17 @@ def _switch(player, key: str) -> str:
             return "JARVIS is already here."
         orig = mine.get("orig") or {}
         cm.save_plugin_config("persona", {"active": ""})
-        parting = banter.pick(banter.GOODBYE, before, "jarvis")
-        hello = banter.say_this(banter.pick(banter.HELLO, "jarvis", before), BACK)
+        if before == "duo":
+            from core import duo
+            parting, first, hello = QUIET, (lambda: None), duo.stage(player, "duo", "jarvis")
+        else:
+            parting = banter.pick(banter.GOODBYE, before, "jarvis")
+            parting, first = banter.say_this(parting, "Say one short goodbye, handing back to JARVIS."), None
+            hello = banter.say_this(banter.pick(banter.HELLO, "jarvis", before), BACK)
         handover.switch(player, lambda: _scene(player, "jarvis_back"), SWITCH_AT, ut._apply, (
             player, orig.get("name") or "JARVIS", orig.get("user") or "", orig.get("color") or "#00d4ff",
-            orig.get("voice") or "", orig.get("persona") or "", orig.get("hud") or "deck", hello), before=before)
-        return banter.say_this(parting, "Say one short goodbye, handing back to JARVIS.")
+            orig.get("voice") or "", orig.get("persona") or "", orig.get("hud") or "deck", hello), before=before, first=first)
+        return parting
 
     if mine.get("active") == key:
         return f"{PERSONAS[key]['name']} is already here."
@@ -128,12 +139,17 @@ def _switch(player, key: str) -> str:
         orig = mine.get("orig") if mine.get("active") else ut._originals()
     cm.save_plugin_config("persona", {"active": key, "orig": orig})
     them = PERSONAS[key]
-    parting = banter.pick(banter.GOODBYE, before, key)
-    hello = banter.say_this(banter.pick(banter.HELLO, key, before), them["arrive"])
+    if "duo" in (key, before):                     # scripted, in all their voices
+        from core import duo
+        parting, first, hello = QUIET, (lambda: None), duo.stage(player, before, key)
+    else:
+        parting = banter.say_this(banter.pick(banter.GOODBYE, before, key),
+                                  f"Say one short sentence handing over to {them['name']}, then stop.")
+        first, hello = None, banter.say_this(banter.pick(banter.HELLO, key, before), them["arrive"])
     handover.switch(player, lambda: _scene(player, key), SWITCH_AT, ut._apply, (
         player, them["name"], cm.get_user_name(), them["color"], them["voice"], them["persona"],
-        them["hud"], hello), before=before)
-    return banter.say_this(parting, f"Say one short sentence handing over to {them['name']}, then stop.")
+        them["hud"], hello), before=before, first=first)
+    return parting
 
 
 def migrate() -> None:
@@ -160,6 +176,8 @@ def run(parameters: dict, player=None, session_memory=None) -> str:
             return "That needs the main window."
         if action in ("nova", "ev", "e.v", "e.v."):
             return _switch(player, "nova")
+        if action in ("duo", "axiom", "ember", "axiom_and_ember", "axiom_&_ember"):
+            return _switch(player, "duo")
         if action == "friday":
             return _switch(player, "friday")
         if action in ("jarvis", "back", "restore"):

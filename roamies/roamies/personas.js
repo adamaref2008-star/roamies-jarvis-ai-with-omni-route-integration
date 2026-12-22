@@ -30,6 +30,38 @@
       c.beginPath(); c.arc(0, 0, r * (0.34 + v * 0.1), 0, TAU); c.fillStyle = '#ffc266'; c.fill();
       c.beginPath(); c.arc(0, 0, r * 0.17, 0, TAU); c.fillStyle = '#fff6e6'; c.fill();
     },
+    duo(c, r, t, v) {                 // Axiom (silver mind) and Ember (green spark), side by side
+      const turn = Math.floor(t * 0.8) % 3 === 2;
+      c.save(); c.translate(-r * 0.56, -r * 0.08 + Math.sin(t * 1.3) * r * 0.05);
+      const a = r * 0.64, mouth = turn ? 0.05 : v;
+      glow(c, a * 1.5, '#8fd8ff');
+      poly(c, 8, a, Math.PI / 8);
+      const g = c.createLinearGradient(-a, -a, a, a); g.addColorStop(0, '#f4f8ff'); g.addColorStop(1, '#6a7ea4');
+      c.fillStyle = g; c.fill(); stroke(c, '#e8f4ff', a * 0.05);
+      for (const s of [-1, 1]) {
+        c.fillStyle = '#0b2238'; c.fillRect(s * a * 0.36 - a * 0.2, -a * 0.18, a * 0.4, a * 0.22);
+        c.beginPath(); c.arc(s * a * 0.36, -a * 0.07, a * 0.07, 0, TAU); c.fillStyle = '#bdf0ff'; c.fill();
+      }
+      c.fillStyle = '#23395c'; c.fillRect(-a * (0.16 + mouth * 0.09), a * 0.38, a * (0.32 + mouth * 0.18), a * (0.06 + mouth * 0.14));
+      c.restore();
+      c.save(); c.translate(r * 0.6, r * 0.18 + Math.sin(t * 2.3) * r * 0.07);
+      const e = r * 0.56, talk = turn ? v : 0.05;
+      glow(c, e * 1.55, '#3fe39a');
+      c.beginPath(); c.moveTo(-e, e * 0.1);
+      for (let i = 0; i < 7; i++) {
+        const q = Math.PI + ((i + 0.5) / 7) * Math.PI, end = Math.PI + ((i + 1) / 7) * Math.PI, l = 1.35 + 0.28 * Math.sin(t * 6 + i * 1.7);
+        c.quadraticCurveTo(Math.cos(q) * e * l, Math.sin(q) * e * l, Math.cos(end) * e, Math.sin(end) * e * 0.85 + e * 0.1);
+      }
+      c.fillStyle = '#2fd189'; c.fill();
+      c.beginPath(); c.arc(0, e * 0.18, e * 0.74, 0, TAU); c.fillStyle = '#fbdcc4'; c.fill();
+      for (const s of [-1, 1]) {
+        c.beginPath(); c.ellipse(s * e * 0.3, e * 0.12, e * 0.13, e * 0.16, 0, 0, TAU); c.fillStyle = '#10281f'; c.fill();
+        c.beginPath(); c.arc(s * e * 0.3, e * 0.16, e * 0.08, 0, TAU); c.fillStyle = '#3fe39a'; c.fill();
+        c.beginPath(); c.moveTo(s * e * 0.14, -e * 0.08); c.lineTo(s * e * 0.46, -e * 0.2); stroke(c, '#0d5c40', e * 0.07);
+      }
+      c.beginPath(); c.moveTo(-e * 0.2, e * 0.5); c.quadraticCurveTo(0, e * (0.62 + talk * 0.3), e * 0.24, e * 0.44); stroke(c, '#7a2b3a', e * 0.07);
+      c.restore();
+    },
     comet(c, r, t, v) {
       glow(c, r * 1.4, '#19c3ff');
       for (let i = 16; i > 0; i--) {
@@ -49,7 +81,7 @@
       glow(c, r * (0.3 + v * 0.35), '#eafff6');
     },
   };
-  const DOT = { nova: 4, friday: 3, comet: 2, crystal: 3 };
+  const DOT = { nova: 4, friday: 3, duo: 2, comet: 2, crystal: 3 };
   for (const [name, draw] of Object.entries(art)) {
     const paint = (k, cx, cy, rad, st) => {
       if (k.ctx) {

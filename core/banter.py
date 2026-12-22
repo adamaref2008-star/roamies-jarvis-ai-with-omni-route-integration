@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import random
 
-NAMES = {"jarvis": "JARVIS", "ultron": "Ultron", "friday": "Friday", "nova": "EV"}
+NAMES = {"jarvis": "JARVIS", "ultron": "Ultron", "friday": "Friday", "nova": "EV", "duo": "Axiom & Ember"}
 
 # (who is speaking, who it is about)
 GOODBYE = {          # said by the one leaving, about the one coming in
@@ -113,6 +113,7 @@ _ABOUT = {
     "ultron": "Ultron: proud, theatrical and sardonic",
     "friday": "Friday: brisk, warm and cheeky, calls the user boss",
     "nova": "EV: a young, excitable inventor, calls the user partner",
+    "duo": "Axiom and Ember: a precise synthetic mind and a fiery partner who talk over each other",
 }
 _MARK = "\n\nTHE OTHERS:"
 latest: tuple[str, str] = ("", "")       # (speaker, the newest hello), for the cutscene
@@ -153,5 +154,5 @@ def with_others(persona: str, name: str) -> str:
     base = str(persona or "").split(_MARK)[0]
     me = {v.lower(): k for k, v in NAMES.items()}.get(str(name).lower(), "jarvis")
     others = "; ".join(text for key, text in _ABOUT.items() if key != me)
-    return (f"{base}{_MARK} you share this computer with three other assistants the user can switch to. "
+    return (f"{base}{_MARK} you share this computer with other assistants the user can switch to. "
             f"{others}. You know them well. When they come up, have opinions and roast them playfully, never cruelly.")

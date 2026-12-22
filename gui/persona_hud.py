@@ -58,7 +58,7 @@ def _meter(p, x, y, w, name, value, main, light) -> None:
 
 
 def paint(p: QPainter, style: str, W: int, H: int, cx: float, cy: float, r: float, state: str) -> None:
-    main, light, _ = LOOKS["friday" if style == "friday" else "nova"]
+    main, light, _ = LOOKS.get(style, LOOKS["nova"])
     t = time.time()
     cpu, mem = _meters()
     p.save()
@@ -74,9 +74,9 @@ def paint(p: QPainter, style: str, W: int, H: int, cx: float, cy: float, r: floa
             path = QPainterPath(QPointF(sx + dx * 36, sy))
             path.quadTo(sx, sy, sx, sy + dy * 36)
         p.drawPath(path)
-    _text(p, QRectF(0, 12, W, 24), "F R I D A Y" if style == "friday" else "E V", _c(light), 17,
+    _text(p, QRectF(0, 12, W, 24), {"friday": "F R I D A Y", "duo": "A X I O M   &   E M B E R"}.get(style, "E V"), _c(light), 17,
           Qt.AlignmentFlag.AlignHCenter, QFont.Weight.Bold)
-    _text(p, QRectF(0, 36, W, 18), "tactical assistant" if style == "friday" else "lab partner",
+    _text(p, QRectF(0, 36, W, 18), {"friday": "tactical assistant", "duo": "two minds, one seat"}.get(style, "lab partner"),
           _c(main, 0.9), 11, Qt.AlignmentFlag.AlignHCenter)
     cw = min(188.0, (W - r * 3.1) / 2 - 8)
     if cw >= 128:

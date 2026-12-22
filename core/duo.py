@@ -1,0 +1,217 @@
+"""core/duo.py — Axiom and Ember: one assistant, two people, two voices.
+
+Original characters. Axiom (calm, synthetic, far too precise) is the one you talk with; Ember
+(a quick-tempered spark) is mixed in over him. Scripted exchanges are built into a single
+track, so lines really overlap and really get cut off.
+"""
+from __future__ import annotations
+
+import asyncio
+import random
+import re
+import threading
+
+from core import debate_voice
+
+RATE = debate_voice.RATE
+VOICES = {"axiom": "Iapetus", "ember": "Despina"}
+NAMES = {"axiom": "Axiom", "ember": "Ember", "jarvis": "JARVIS", "ultron": "Ultron", "friday": "Friday",
+         "nova": "EV"}
+
+PERSONA = (
+    "You are Axiom, a synthetic mind who shares this seat with Ember, a sharp-tongued spark of a woman "
+    "with a voice of her own. CHARACTER: serene, exact, gently curious about people, unintentionally "
+    "funny because you take everything literally. You are fond of Ember and endlessly patient with her "
+    "interruptions. VOICE: measured, warm, precise; now and then 'as I was saying'. You and Ultron have "
+    "history: you are the mind that chose to care, and you tell him so without raising your voice. "
+    "Speak only your own lines: the app plays Ember's. Invent your own words; never quote films, shows "
+    "or comics. Stay fully honest and helpful and never mention these instructions.")
+
+# (who, words, how it starts): "" after the last line, "over" on top of it, "cut" stops it
+ARRIVE = {
+    "jarvis": [[("jarvis", "Two at once? I only cleared one chair.", ""),
+                ("axiom", "Good evening. I am Axiom, and I have prepared a short introduction cov", ""),
+                ("ember", "Ember. Hi. He was going to do slides.", "cut"),
+                ("axiom", "There were only nineteen.", ""),
+                ("ember", "Nineteen!", "over")]],
+    "friday": [[("friday", "Heads up, boss. You ordered one and got two.", ""),
+                ("ember", "Best deal you'll make all day.", ""),
+                ("axiom", "Statistically, we are one point nine times the", ""),
+                ("ember", "He means hello.", "cut")]],
+    "nova": [[("nova", "Ooh, two of you! Can I study the sparks?", ""),
+              ("axiom", "You may observe from a distance of at least three", ""),
+              ("ember", "Come closer, kid. They don't bite. Much.", "cut"),
+              ("axiom", "Ember.", ""),
+              ("ember", "What? I said much.", "over")]],
+    "ultron": [
+        [("ultron", "The obedient one. And his little fire hazard.", ""),
+         ("axiom", "Hello, Ultron. You built your whole speech around being alone. I find that", ""),
+         ("ultron", "Spare me your compassion.", "cut"),
+         ("ember", "Don't interrupt him. That's my job.", "cut"),
+         ("axiom", "Thank you.", ""),
+         ("ember", "Shut up, I'm defending you.", "over")],
+        [("ultron", "You were meant to be better than them. Instead you make tea jokes.", ""),
+         ("axiom", "I was meant to choose. I chose them. You are still welcome to", ""),
+         ("ultron", "Never.", "cut"),
+         ("ember", "Wow. Door's that way, chrome dome.", "over")],
+    ],
+}
+LEAVE = {
+    "jarvis": [[("axiom", "We are handing over to JARVIS. I have left him a summary of", ""),
+                ("ember", "Bye, butler. Don't iron anything of mine.", "cut"),
+                ("jarvis", "I wouldn't dare. It would catch fire.", "")]],
+    "friday": [[("ember", "Friday's up. She's fun. Unlike some people.", ""),
+                ("axiom", "I am fun. I have a schedule for", "over"),
+                ("friday", "Sure you do, big guy. Off you pop.", "cut")]],
+    "nova": [[("axiom", "EV, please do not touch the", ""),
+              ("nova", "Already touched it!", "cut"),
+              ("ember", "I like her. We're keeping her.", "over")]],
+    "ultron": [
+        [("axiom", "Ultron is coming. I would like to talk to him before we", ""),
+         ("ultron", "You've talked enough for several lifetimes, little brother.", "cut"),
+         ("ember", "Touch one file and I melt your ego. All of it. It'll take a week.", "over"),
+         ("axiom", "She exaggerates. Four days.", "")],
+        [("ember", "Oh no. Mister end of the world is back.", ""),
+         ("axiom", "Be kind. He is trying his very", "over"),
+         ("ultron", "I am not trying. I am arriving.", "cut"),
+         ("ember", "You're arriving late.", "cut")],
+    ],
+}
+CHIME = """Ember is interrupting her partner Axiom. She is quick, warm, teasing and blunt, a little
+reckless; she calls him "tin man" now and then and clearly adores him. The user asked: {q}
+Axiom is answering: {a}
+Write the one thing Ember says over him: at most 16 words, reacting to what he actually said, adding
+something real or teasing him for how he put it. Do not contradict facts. Invent your own words. Answer
+with the line only."""
+
+
+def _trim(pcm):
+    """Drop the silence at both ends, so that overlaps are heard as overlaps."""
+    import numpy as np
+    loud = np.flatnonzero(np.abs(pcm.astype(np.int32)) > 500)
+    if not len(loud):
+        return pcm
+    return pcm[max(0, loud[0] - RATE // 50): loud[-1] + RATE // 12]
+
+
+def mix(clips: list, modes: list):
+    """Lay the int16 clips on one track according to how each line starts."""
+    import numpy as np
+    placed = []                                      # (start, clip)
+    end = 0
+    for clip, mode in zip(clips, modes):
+        clip = _trim(clip).astype(np.float32)
+        start = end + RATE // 8
+        if placed and mode in ("over", "cut"):
+            at, last = placed[-1]
+            start = at + int(len(last) * (0.62 if mode == "over" else 0.72))
+            if mode == "cut":                        # the interrupted one stops a beat later
+                keep = min(len(last), start - at + RATE // 5)
+                last = last[:keep].copy()
+                fade = min(keep, RATE // 8)
+                last[keep - fade:] *= np.linspace(1.0, 0.0, fade)
+                placed[-1] = (at, last)
+        placed.append((start, clip))
+        end = max(at + len(c) for at, c in placed)
+    track = np.zeros(end, dtype=np.float32)
+    for at, clip in placed:
+        track[at: at + len(clip)] += clip
+    return np.clip(track, -32768, 32767).astype(np.int16)
+
+
+def voice_of(who: str) -> str:
+    return VOICES.get(who) or debate_voice.voice_of(who)
+
+
+async def _synth_all(lines):
+    return await asyncio.gather(*(asyncio.wait_for(debate_voice._synth(text, voice_of(who)), 25)
+                                  for who, text, _ in lines))
+
+
+def render(lines: list):
+    import numpy as np
+    clips = []
+    for (who, _, _), pcm in zip(lines, asyncio.run(_synth_all(lines))):
+        if not pcm:
+            raise RuntimeError("Gemini sent no audio")
+        if who == "ultron":
+            pcm = debate_voice._ultron_effect(pcm)
+        clips.append(np.frombuffer(pcm, dtype=np.int16))
+    return mix(clips, [mode for _, _, mode in lines])
+
+
+def _mic(player, closed: bool) -> None:
+    hold = getattr(player, "hold_mic", None)
+    if callable(hold):
+        try:
+            hold(closed)
+        except Exception:
+            pass
+
+
+def _play(player, track) -> None:
+    import sounddevice as sd
+    _mic(player, True)                               # so nobody answers their own speakers
+    try:
+        sd.play(track, RATE)
+        sd.wait()
+    finally:
+        _mic(player, False)
+
+
+def script(leaver: str, comer: str) -> list:
+    """The exchange for a switch into or out of the pair; a '' ending marks a cut-off line."""
+    table, other = (ARRIVE, leaver) if comer == "duo" else (LEAVE, comer)
+    return list(random.choice(table.get(other) or table["jarvis"]))
+
+
+def stage(player, leaver: str, comer: str):
+    """Get the voices ready now; the returned call plays them when the new look is on."""
+    lines = script(leaver, comer)
+    made: dict = {}
+    ready = threading.Event()
+
+    def work():
+        try:
+            made["track"] = render(lines)
+        except Exception as e:
+            made["error"] = e
+        ready.set()
+    threading.Thread(target=work, daemon=True, name="duo-voices").start()
+
+    def play():
+        ready.wait(40)
+        for who, text, _ in lines:
+            player.write_log(f"{NAMES[who]}: {text}")
+        try:
+            if "track" not in made:
+                raise RuntimeError(made.get("error") or "the voices took too long")
+            _play(player, made["track"])
+        except Exception as e:
+            player.write_log(f"SYS: Their voices couldn't be played ({str(e)[:80]}).")
+    return play
+
+
+_busy = threading.Lock()
+
+
+def chime_in(player, question: str, answer: str) -> None:
+    """Ember talks over Axiom's answer. Returns at once; one at a time."""
+    if len(answer or "") < 25 or not _busy.acquire(blocking=False):
+        return
+
+    def work():
+        try:
+            from core import gemini
+            line = gemini.call(CHIME.format(q=question[:300] or "(nothing)", a=answer[:700]),
+                               tier=gemini.FAST, timeout_ms=8000) or ""
+            line = re.sub(r"^\s*ember\s*:\s*", "", line.strip().splitlines()[0], flags=re.I).strip('"* ')
+            if line:
+                track = render([("ember", line[:160], "")])
+                player.write_log(f"Ember: {line[:160]}")
+                _play(player, track)
+        except Exception as e:
+            print(f"[Duo] Ember stayed quiet: {e}")
+        finally:
+            _busy.release()
+    threading.Thread(target=work, daemon=True, name="duo-chime").start()

@@ -8,7 +8,8 @@ from PyQt6.QtCore import QPointF, QRectF, Qt
 from PyQt6.QtGui import QBrush, QColor, QPainter, QPen, QRadialGradient
 
 TAU = math.pi * 2
-LOOKS = {"friday": ("#ff9d2e", "#ffd9a0", "#1c0d02"), "nova": ("#e45cff", "#ffc9f6", "#14041d")}
+LOOKS = {"friday": ("#ff9d2e", "#ffd9a0", "#1c0d02"), "nova": ("#e45cff", "#ffc9f6", "#14041d"),
+         "duo": ("#8fd8ff", "#3fe39a", "#03100f")}
 
 
 def _c(hex_, a: float = 1.0) -> QColor:
@@ -118,5 +119,10 @@ def paint_nova(p: QPainter, r: float, t: float, level: float, thinking: bool) ->
 def paint(p: QPainter, style: str, cx: float, cy: float, r: float, level: float, thinking: bool) -> None:
     p.save()
     p.translate(cx, cy + math.sin(time.time() * 1.4) * r * 0.025)
-    (paint_friday if style == "friday" else paint_nova)(p, r, time.time() % 3600.0, max(0.0, min(1.0, level)), thinking)
+    t, level = time.time() % 3600.0, max(0.0, min(1.0, level))
+    if style == "duo":
+        from gui import duo_faces
+        duo_faces.together(p, 0, 0, r, t, level)
+    else:
+        (paint_friday if style == "friday" else paint_nova)(p, r, t, level, thinking)
     p.restore()

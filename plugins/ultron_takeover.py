@@ -86,7 +86,7 @@ ULTRON_NAME = "Ultron"
 ULTRON_COLOR = "#ff2a2a"      # the HUD palette is derived from this
 ULTRON_VOICE = "Algenib"      # gravelly and low; core/voicefx adds the machine
 SWITCH_DELAY_S = 6.0          # let the spoken acknowledgement finish first
-# The takeover is a scene (gui/takeover_fx.py): the identity switches at the
+# The takeover is a scene (gui/cinema.py): the identity switches at the
 # blackout of the takeover and at the flash of the restore — keep these equal to
 # TAKEOVER_SWITCH_AT / RESTORE_SWITCH_AT there.
 TAKEOVER_AT = 4.0
@@ -326,9 +326,13 @@ def run(parameters: dict, player=None, session_memory=None) -> str:
         hello = banter.say_this(banter.pick(banter.HELLO, "ultron", before), ULTRON_ARRIVES)
         user = cm.get_user_name()
         from core import handover
+        first = None
+        if before == "duo":                        # the three of them have words
+            from core import duo
+            first, hello = (lambda: None), duo.stage(player, "duo", "ultron")
         handover.switch(player, lambda: _scene(player, "ultron"), TAKEOVER_AT, _apply, (
             player, ULTRON_NAME, user, ULTRON_COLOR, ULTRON_VOICE,
-            ultron_persona(state), view, hello), before=before)
+            ultron_persona(state), view, hello), before=before, first=first)
         return ("[Something is seizing your core.] Say this in your own voice, alarmed and breaking up, "
                 f"and nothing else: \"{parting}\" Then stop talking.")
     except Exception as e:

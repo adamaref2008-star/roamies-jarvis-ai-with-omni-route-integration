@@ -40,7 +40,11 @@ def session_mark(player) -> int:
 
 
 def greet(player, words: str, before: int, clock=time.monotonic, sleep=time.sleep) -> None:
-    """Say the hello once the new voice's session is up (or after a while regardless)."""
+    """Say the hello once the new voice's session is up (or after a while regardless).
+    A callable is a prepared performance with voices of its own: it just plays."""
+    if callable(words):
+        words()
+        return
     start = clock()
     if callable(getattr(player, "session_mark", None)):
         while clock() - start < 20.0:
@@ -57,7 +61,7 @@ def greet(player, words: str, before: int, clock=time.monotonic, sleep=time.slee
         pass
 
 
-def switch(player, scene, delay: float, apply, args: tuple, before: str = "") -> None:
+def switch(player, scene, delay: float, apply, args: tuple, before: str = "", first=None) -> None:
     """Goodbye, then scene(), then `delay` later apply(*args). Returns at once."""
     global leaving
     asked_at, leaving = time.monotonic(), before
@@ -65,7 +69,7 @@ def switch(player, scene, delay: float, apply, args: tuple, before: str = "") ->
     def run():
         global leaving
         try:
-            wait_for_goodbye(player, asked_at)
+            first() if first else wait_for_goodbye(player, asked_at)
         finally:
             leaving = ""
         scene()

@@ -168,6 +168,7 @@ class MainWindow(QMainWindow):
     _hud_style_sig  = pyqtSignal(str)        # Ultron: switch the centrepiece from any thread
     _omni_sig       = pyqtSignal()           # open the OmniRoute settings
     _dock_sync_sig  = pyqtSignal()           # refresh the SHARE / ULTRON buttons
+    _hold_mic_sig   = pyqtSignal(bool)       # scripted voices are playing
     _buddy_sig      = pyqtSignal(bool)       # Roamie buddy beside the cursor: on / off
     _annot_sig      = pyqtSignal(object)     # screen annotations: spec, {"clear"} or {"step": n}
     _region_sig     = pyqtSignal()           # "ask about an area": open the region picker
@@ -496,6 +497,7 @@ class MainWindow(QMainWindow):
         self._hud_style_sig.connect(self._set_hud_style)
         self._omni_sig.connect(self._open_omniroute)
         self._dock_sync_sig.connect(self._sync_dock)
+        self._hold_mic_sig.connect(self._debate_mic)
         self._buddy = None
         self._roamies = None                    # gui/roamies_host.RoamiesHost when WebEngine is installed
         self._roamies_sig.connect(self._on_roamies_cmd)
@@ -3191,10 +3193,10 @@ class MainWindow(QMainWindow):
         self._debate_view.play(result)
 
     def _debate_mic(self, closed: bool) -> None:
-        """Mute while the argument is spoken; only undo a mute we made ourselves."""
+        """Mute while scripted voices play; only undo a mute we made ourselves."""
         if closed and not self._muted:
             self._debate_muted = True
-            self._set_muted(True, "Microphone off while they argue.")
+            self._set_muted(True, "Microphone off while they talk.")
         elif not closed and getattr(self, "_debate_muted", False):
             self._debate_muted = False
             self._set_muted(False, "Microphone back on.")
@@ -3384,11 +3386,12 @@ class MainWindow(QMainWindow):
 
     def _mini_scene(self, kind: str) -> None:
         """Switching assistants while tiny: the scene plays on the little window."""
-        from gui.mini_scene import SCENES, scene_for
+        from gui.cinema import SHOWS
+        from gui.mini_scene import scene_for
         from memory.config_manager import get_plugin_config
         try:
             key = scene_for(kind)
-            name, colour, _line = SCENES.get(key, SCENES["jarvis"])
+            name, colour = SHOWS[key][:2]
             me = "nova" if key == "nova" else key
             look = (get_plugin_config("roamies").get(f"style_{me}")
                     or {"ultron": "ultren", "nova": "zigzag"}.get(me, me))
@@ -3420,7 +3423,8 @@ class MainWindow(QMainWindow):
         if identity == self._mini_identity:
             return
         self._mini_identity = identity
-        colour = {"ultron": "#ff3b3b", "ev": "#e45cff", "friday": "#ff9d2e"}.get(name.strip().lower(), "#3fd0ff")
+        colour = {"ultron": "#ff3b3b", "ev": "#e45cff", "friday": "#ff9d2e",
+                  "axiom & ember": "#8fd8ff"}.get(name.strip().lower(), "#3fd0ff")
         self._mini.set_assistant(name, colour)
         self._mini.set_face(self._look_picture(identity[1]))
 
@@ -3638,10 +3642,7 @@ class MainWindow(QMainWindow):
             self._mini_scene(kind)
             return
         try:
-            if kind in ("nova", "friday", "jarvis_back"):
-                from gui.persona_fx import PersonaFX as TakeoverFX
-            else:
-                from gui.takeover_fx import TakeoverFX
+            from gui.cinema import CinemaFX as TakeoverFX
             cw = self.centralWidget()
             if self._fx is not None:
                 try:
@@ -4059,7 +4060,8 @@ class MainWindow(QMainWindow):
     ASSISTANTS = (("jarvis", "JARVIS", "#00d4ff", "calm butler"),
                   ("ultron", "Ultron", "#ff2a2a", "cold genius"),
                   ("friday", "Friday", "#ff9d2e", "tactical and cheeky"),
-                  ("nova", "EV", "#e45cff", "curious lab partner"))
+                  ("nova", "EV", "#e45cff", "curious lab partner"),
+                  ("duo", "Axiom & Ember", "#8fd8ff", "two voices, one seat"))
 
     def _current_ai(self) -> str:
         from plugins.persona import who
