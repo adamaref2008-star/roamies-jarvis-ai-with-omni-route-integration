@@ -417,6 +417,18 @@ class JarvisUI:
         except Exception:
             return False
 
+    @property
+    def quiet(self) -> bool:
+        """True in mini mode: answer in text, not out loud."""
+        return bool(getattr(self._win, "_mini_quiet", False))
+
+    def mini(self, mode: str) -> None:
+        """Thread-safe: full window, small chat box or bubble."""
+        self._win._mini_sig.emit(str(mode))
+
+    def avoid_rects(self, rects: list) -> None:
+        self._win._avoid_sig.emit(list(rects))
+
     def roamies(self, cmd: dict) -> None:
         """Thread-safe: drive the built-in Roamies companion (gui/roamies_host.py).
         {"draw": {"beats": [...]}} | {"clear": True} | {"look": "jarvis"} | {"show": bool}"""

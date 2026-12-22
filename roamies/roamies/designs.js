@@ -10,6 +10,21 @@
   const around = (n, fn) => { for (let i = 0; i < n; i++) fn((i / n) * TAU, i); };
 
   const art = {
+    zigzag(c, r, t, v) {                 // an original masked hero cat: teal hood, violet mask, a ribbon to swing on
+      glow(c, r * 1.35, '#35e0c0');
+      const sway = Math.sin(t * 2.2);
+      c.beginPath(); c.moveTo(r * 0.55, r * 0.55); c.quadraticCurveTo(r * (1.45 + sway * 0.1), r * 0.5, r * 1.15, -r * (0.15 + sway * 0.25)); line(c, '#17867a', r * 0.16); c.lineCap = 'round';
+      c.beginPath(); c.moveTo(-r * 0.55, -r * 0.75); c.bezierCurveTo(-r * 1.5, -r * 1.1, -r * (1.1 + sway * 0.25), -r * 0.1, -r * 1.45, r * (0.35 + sway * 0.2)); line(c, '#ffd23f', r * 0.07);
+      path(c, [[-r * 0.82, -r * 0.95], [-r * 0.26, -r * 0.56], [r * 0.26, -r * 0.56], [r * 0.82, -r * 0.95], [r * 0.8, r * 0.18], [r * 0.42, r * 0.74], [-r * 0.42, r * 0.74], [-r * 0.8, r * 0.18]]); c.fillStyle = '#15998a'; c.fill(); line(c, '#0b4f48', r * 0.06);
+      for (const s of [-1, 1]) { path(c, [[s * r * 0.66, -r * 0.74], [s * r * 0.36, -r * 0.54], [s * r * 0.64, -r * 0.4]]); c.fillStyle = '#8b5cf6'; c.fill(); }
+      path(c, [[-r * 0.8, -r * 0.3], [-r * 0.3, -r * 0.36], [0, -r * 0.14], [r * 0.3, -r * 0.36], [r * 0.8, -r * 0.3], [r * 0.62, r * 0.16], [r * 0.18, r * 0.14], [0, r * 0.04], [-r * 0.18, r * 0.14], [-r * 0.62, r * 0.16]]); c.fillStyle = '#4c2f9e'; c.fill();
+      const o = (t % 4.2) < 0.15 ? 0.12 : 1;
+      for (const s of [-1, 1]) { c.beginPath(); c.ellipse(s * r * 0.38, -r * 0.09, r * 0.2, r * 0.14 * o, s * -0.25, 0, TAU); c.fillStyle = '#eafffb'; c.fill(); dot(c, s * r * 0.36, -r * 0.09, r * 0.065 * o, '#10142a'); }
+      path(c, [[r * 0.05, -r * 0.55], [-r * 0.1, -r * 0.33], [r * 0.01, -r * 0.34], [-r * 0.05, -r * 0.18], [r * 0.12, -r * 0.42], [r * 0.01, -r * 0.41]]); c.fillStyle = '#ffd23f'; c.fill();
+      dot(c, 0, r * 0.3, r * 0.065, '#ff8fb0');
+      for (const s of [-1, 1]) for (const k of [0, 1]) { c.beginPath(); c.moveTo(s * r * 0.24, r * (0.34 + k * 0.1)); c.lineTo(s * r * 0.98, r * (0.26 + k * 0.2)); line(c, '#d8fff8', r * 0.025); }
+      c.beginPath(); c.arc(0, r * 0.42, r * (0.1 + v * 0.06), 0.15 * Math.PI, 0.85 * Math.PI); line(c, '#08302c', r * 0.05);
+    },
     lotus(c, r, t, v) { glow(c, r * 1.4, '#ff5fa2'); for (const [n, len, col] of [[10, 1, '#ff7ab6'], [8, 0.72, '#ffa9d0'], [6, 0.46, '#ffd7ea']]) around(n, (a) => { c.save(); c.rotate(a + t * 0.2 * len); c.beginPath(); c.ellipse(r * len * (0.55 + v * 0.1), 0, r * len * 0.45, r * len * 0.19, 0, 0, TAU); c.fillStyle = col; c.globalAlpha = 0.85; c.fill(); c.restore(); }); c.globalAlpha = 1; dot(c, 0, 0, r * (0.16 + v * 0.08), '#fff3a8'); },
     atom(c, r, t, v) { glow(c, r * 1.3, '#3f7dff'); for (let i = 0; i < 3; i++) { c.save(); c.rotate((i * TAU) / 6); c.beginPath(); c.ellipse(0, 0, r, r * 0.34, 0, 0, TAU); line(c, '#8fb4ff', r * 0.045); const a = t * (2 + i * 0.6); dot(c, Math.cos(a) * r, Math.sin(a) * r * 0.34, r * 0.1, '#eaf1ff'); c.restore(); } dot(c, 0, 0, r * (0.22 + v * 0.14), '#5d93ff'); dot(c, 0, 0, r * 0.1, '#ffffff'); },
     jelly(c, r, t, v) { glow(c, r * 1.4, '#c86bff'); const b = Math.sin(t * 2.4) * 0.08; for (let i = -3; i <= 3; i++) { c.beginPath(); c.moveTo(i * r * 0.2, r * 0.05); for (let k = 1; k <= 6; k++) c.lineTo(i * r * 0.2 + Math.sin(t * 3 + k * 0.8 + i) * r * 0.09, r * 0.05 + k * r * 0.17); line(c, '#e3b5ff', r * 0.04); } c.beginPath(); c.ellipse(0, 0, r * (0.8 + b + v * 0.08), r * (0.74 - b), 0, Math.PI, TAU); c.closePath(); c.fillStyle = '#b25cf0'; c.fill(); dot(c, -r * 0.25, -r * 0.4, r * 0.1, '#f4e1ff'); },

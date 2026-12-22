@@ -32,7 +32,7 @@ PLUGIN = {
 
 SWITCH_AT = 3.0          # keep equal to gui/persona_fx.SWITCH_AT
 STYLES = ("classic", "jarvis", "nova", "friday", "comet", "crystal", "glayos", "anime", "sarah",
-          "adrian", "rita", "lotus", "atom", "jelly", "ember", "frost", "bolt", "nebula", "cube", "moth", "gear", "planet", "prism", "pulse", "vortex", "lantern", "shuriken", "koi", "halo", "pixel", "owl", "cat", "robot", "ghost", "axolotl", "octopus", "sunflower", "mushroom", "ufo", "rocket", "dragonfly", "hourglass", "cloud", "cactus", "penguin")
+          "adrian", "rita", "lotus", "atom", "jelly", "ember", "frost", "bolt", "nebula", "cube", "moth", "gear", "planet", "prism", "pulse", "vortex", "lantern", "shuriken", "koi", "halo", "pixel", "owl", "cat", "zigzag", "robot", "ghost", "axolotl", "octopus", "sunflower", "mushroom", "ufo", "rocket", "dragonfly", "hourglass", "cloud", "cactus", "penguin")
 
 PERSONAS = {
     "nova": {
@@ -85,7 +85,7 @@ def current_look() -> str:
     from memory import config_manager as cm
     me = who()
     return (cm.get_plugin_config("roamies").get(f"style_{me}")
-            or {"ultron": "ultren", "jarvis": "jarvis"}.get(me, me))
+            or {"ultron": "ultren", "jarvis": "jarvis", "nova": "zigzag"}.get(me, me))
 
 
 def _scene(player, kind: str) -> None:

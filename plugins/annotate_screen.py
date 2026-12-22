@@ -62,6 +62,52 @@ _busy = threading.Lock()          # kept for compatibility; no longer blocks a n
 _gen = [0]                          # the newest request wins: an older one still thinking is dropped
 _last = {"q": "", "t": 0.0}        # the same request twice within seconds is drawn once
 _MAX_ELEMENTS = 140
+# what a colour means, so the drawing can be read at a glance
+_MEANING = {"check": "lime", "cross": "coral", "strike": "coral", "target": "sky"}
+
+
+def _read_text(img, area: dict, scale: float, wait: float = 5.0) -> list:
+    """Words on screen that the app does not report as controls, found by OCR (if installed)."""
+    found: list = []
+
+    def work():
+        try:
+            import numpy as np
+
+            from core import screenview
+            engine = screenview._ocr_reader()
+            if engine is None:
+                return
+            result = engine(np.array(img.convert("RGB")))
+            rows = result[0] if isinstance(result, tuple) else result
+            for box, text, *_ in rows or []:
+                xs, ys = [float(p[0]) for p in box], [float(p[1]) for p in box]
+                if str(text).strip():
+                    found.append(screenview.Element(
+                        eid=10_000 + len(found), role=screenview.ROLE_TEXT, name=str(text).strip(), value="",
+                        left=int(area["left"] + min(xs) / scale), top=int(area["top"] + min(ys) / scale),
+                        width=max(3, int((max(xs) - min(xs)) / scale)), height=max(3, int((max(ys) - min(ys)) / scale)),
+                        enabled=True, focused=False, scrollable=False, depth=0))
+        except Exception:
+            pass
+    t = threading.Thread(target=work, daemon=True, name="annotate-ocr")
+    t.start()
+    t.join(wait)
+    return [] if t.is_alive() else found[:90]
+
+
+def _snap(rect: list, elements) -> list:
+    """A guessed box becomes the real control or line of text it mostly covers."""
+    x, y, w, h = rect
+    best, score = None, 0.35
+    for e in elements:
+        ix = max(0, min(x + w, e.left + e.width) - max(x, e.left))
+        iy = max(0, min(y + h, e.top + e.height) - max(y, e.top))
+        inter = ix * iy
+        union = w * h + e.width * e.height - inter
+        if union > 0 and inter / union > score:
+            best, score = e, inter / union
+    return [best.left, best.top, best.width, best.height] if best else rect
 
 
 def _say(player, text):
@@ -151,6 +197,9 @@ CARDS beside the work (optional, max 2; "tie": the thing it explains; "card_size
   timeline (title, events [{{when, text}}]) · table (title, columns, rows) · quiz (title, questions [{{text, options, answer, explain}}])
   flow (title, nodes [{{id, text, shape: box|round|diamond}}], links [{{from, to, label, flow}}]) · model (title, parts [{{shape, at, size, tone}}])
 Tones: accent, teal, amber, coral, lilac, sky, lime, red, white.
+COLOUR MEANS SOMETHING, set "tone" on every mark: coral = an error or problem, lime = correct or done,
+amber = important, sky = click here, lilac = a suggestion. When several separate things are explained, give
+each its own tone, and name that colour in the caption ("the blue one is..."). Give key marks a short label.
 Be DETAILED and SPECIFIC to the topic: name what each thing does and why it matters here, connect related parts,
 number sequences, write short notes next to key spots, and add a card when a summary, a chart of what is shown,
 or a diagram of how it works would help. Use many different kinds of marks — never only boxes.
@@ -206,8 +255,8 @@ def _rich_beats(data: dict, by_id: dict, area: dict, slow: bool = False) -> list
                 x, y, w, h = (float(v) for v in b)
             except (TypeError, ValueError):
                 return None
-            return {"rect": [al + x / 1000 * aw, at + y / 1000 * ah, max(10, w / 1000 * aw), max(10, h / 1000 * ah)],
-                    "role": "", "name": ""}
+            rect = [al + x / 1000 * aw, at + y / 1000 * ah, max(10, w / 1000 * aw), max(10, h / 1000 * ah)]
+            return {"rect": _snap(rect, by_id.values()), "role": "", "name": ""}
         return None
 
     beats = []
@@ -260,6 +309,8 @@ def _rich_beats(data: dict, by_id: dict, area: dict, slow: bool = False) -> list
                     o["tie"] = t
             else:
                 continue
+            if o.get("kind") in _MEANING:
+                o["tone"] = _MEANING[o["kind"]]
             if isinstance(o.get("label"), str):
                 o["label"] = o["label"][:40]
             marks.append(o)
@@ -342,6 +393,10 @@ def _job(params: dict, player) -> None:
             els.append(e)
         els.sort(key=lambda e: (not e.interactable, e.depth))
         els = els[:(70 if fast else _MAX_ELEMENTS)]
+        if not fast or len(els) < 12:
+            crop = img
+            seen = {e.label.lower() for e in els}
+            els += [t for t in _read_text(crop, area, k) if t.label.lower() not in seen]
         by_id = {e.eid: e for e in els}
         lines = []
         for e in els:
@@ -386,6 +441,11 @@ def _job(params: dict, player) -> None:
             if params.get("gen") != _gen[0]:
                 return                     # a newer request replaced this one
             if beats:
+                try:
+                    player.avoid_rects([[int(v) for v in m["at"]["rect"]] for b in beats for m in b["marks"]
+                                        if isinstance(m.get("at"), dict)])
+                except Exception:
+                    pass
                 player.roamies({"draw_screen": {"monitor": mrect, "beats": beats,
                                                 "fast": fast, "slow": thorough}})
                 say = str(data.get("say") or "").strip()
@@ -459,6 +519,10 @@ def _job(params: dict, player) -> None:
                 "walkthrough": mode == "walkthrough"}
         if params.get("gen") != _gen[0]:
             return
+        try:
+            player.avoid_rects([m["rect"] for m in marks])
+        except Exception:
+            pass
         player.show_annotations(spec)
         say = str(data.get("say") or "").strip()
         if say:

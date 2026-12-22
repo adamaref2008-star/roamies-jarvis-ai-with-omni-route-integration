@@ -11,7 +11,7 @@ from PyQt6.QtWidgets import (QCheckBox, QDialog, QGridLayout, QLabel, QPushButto
 PICTURES = Path(__file__).resolve().parent.parent / "assets" / "roamie_designs"
 DESIGNS = ("classic", "jarvis", "nova", "friday", "comet", "crystal", "lotus", "atom", "jelly", "ember", "frost",
            "bolt", "nebula", "cube", "moth", "gear", "planet", "prism", "pulse", "vortex", "lantern",
-           "shuriken", "koi", "halo", "pixel", "owl", "cat", "robot", "ghost", "axolotl", "octopus", "sunflower",
+           "shuriken", "koi", "halo", "pixel", "owl", "cat", "zigzag", "robot", "ghost", "axolotl", "octopus", "sunflower",
            "mushroom", "ufo", "rocket", "dragonfly", "hourglass", "cloud", "cactus", "penguin", "glayos",
            "anime", "sarah", "adrian", "rita")
 HATS = ("none", "crown", "wizard", "party", "headphones", "shades", "bow", "halo", "sprout")

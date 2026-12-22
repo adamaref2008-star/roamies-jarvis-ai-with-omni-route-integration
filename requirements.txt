@@ -166,3 +166,6 @@ PyQt6-WebEngine>=6.6,<7
 
 # Voice ID: only the enrolled voice is answered (core/voiceid.py, runs on the CPU)
 sherpa-onnx>=1.10
+
+# Finds words on screen so drawings land on them (used when an app does not report its controls)
+rapidocr-onnxruntime>=1.3; python_version < "3.13"

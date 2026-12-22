@@ -2686,6 +2686,8 @@ class JarvisLive:
                     played = bytearray(backing.apply(bytes(batch)))
                 except Exception:
                     played = batch
+                if getattr(self.ui, "quiet", False):
+                    played = bytearray(len(played))      # mini mode: text only
                 try:
                     pcm = np.frombuffer(bytes(batch), dtype=np.int16)
                     heard = np.frombuffer(bytes(played), dtype=np.int16)

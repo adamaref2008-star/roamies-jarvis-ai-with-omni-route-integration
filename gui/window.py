@@ -128,6 +128,8 @@ class _CaptureGuard(QObject):
 
 class MainWindow(QMainWindow):
     _log_sig        = pyqtSignal(str)
+    _mini_sig       = pyqtSignal(str)          # "full" | "small" | "bubble"
+    _avoid_sig      = pyqtSignal(list)         # rectangles about to be drawn on
     _state_sig      = pyqtSignal(str)
     _content_sig    = pyqtSignal(str, str)   # (title, text) — thread-safe content display
     _codejob_sig    = pyqtSignal(object)     # dev_agent job state — live coding panel
@@ -525,6 +527,9 @@ class MainWindow(QMainWindow):
         self._capture_guard = _CaptureGuard(self)
         QApplication.instance().installEventFilter(self._capture_guard)
         self._log_sig.connect(self._shell_from_log)
+        self._mini_sig.connect(self._set_size_mode)
+        self._avoid_sig.connect(self._mini_avoid)
+        self._setup_mini()
         self.centralWidget().installEventFilter(self)
         self._annot_sig.connect(self._on_annot)
         self._region_sig.connect(self._pick_region)
@@ -2701,6 +2706,9 @@ class MainWindow(QMainWindow):
         self._view_btn = dock.add_button(DockButton("blob", "BLOB"))
         self._view_btn.setToolTip("Ultron's look: the neural blob or the burning face")
         self._view_btn.clicked.connect(self._toggle_ultron_view)
+        b = dock.add_button(DockButton("look", "MINI"))
+        b.setToolTip("Shrink to a small text chat  [Ctrl+Shift+M]")
+        b.clicked.connect(lambda: self._set_size_mode("small"))
         b = dock.add_button(DockButton("look", "ROAMIE"))
         b.setToolTip("Roamie Studio: designs, outfits, auras, tricks and a focus timer")
         b.clicked.connect(self._open_roamie_picker)
@@ -3097,6 +3105,74 @@ class MainWindow(QMainWindow):
         if callable(self.on_text_command):
             threading.Thread(target=self.on_text_command, daemon=True, args=(
                 "My Roamie focus timer just finished. Tell me in one short cheerful sentence.",)).start()
+
+    # ── mini mode ──
+    def _setup_mini(self) -> None:
+        self._mini, self._mini_quiet, self._auto_mini = None, False, False
+        self._hotkey_down = self._was_full = False
+        if sys.platform != "win32":
+            sc = QShortcut(QKeySequence("Ctrl+Shift+M"), self)
+            sc.activated.connect(lambda: self._set_size_mode("small"))
+        self._mini_tmr = QTimer(self)
+        self._mini_tmr.timeout.connect(self._mini_tick)
+        self._mini_tmr.start(120)
+        self._mini_ticks = 0
+
+    def _mini_tick(self) -> None:
+        """Windows: the hotkey works from any program, and a game or fullscreen video shrinks us."""
+        if sys.platform != "win32":
+            return
+        try:
+            from plugins import _uia
+            down = all(_uia.key_down(vk) for vk in (0x11, 0x10, 0x4D))     # Ctrl, Shift, M
+        except Exception:
+            down = False
+        if down and not self._hotkey_down:
+            self._set_size_mode("full" if self._mini_quiet else "small")
+        self._hotkey_down = down
+        self._mini_ticks += 1
+        if self._mini_ticks % 12:
+            return
+        from gui.mini_chat import fullscreen_app
+        full = fullscreen_app()
+        if full and not self._was_full and not self._mini_quiet and self.isVisible():
+            self._set_size_mode("bubble")
+            self._auto_mini = True
+        elif not full and self._was_full and self._auto_mini:
+            self._set_size_mode("full")
+        self._was_full = full
+
+    def _set_size_mode(self, mode: str) -> None:
+        self._auto_mini = False
+        if mode == "full":
+            if self._mini is not None:
+                self._mini.hide()
+            self._mini_quiet = False
+            self.showNormal()
+            self.raise_()
+            self.activateWindow()
+            return
+        if self._mini is None:
+            from gui.mini_chat import MiniChat
+            self._mini = MiniChat()
+            self._mini.asked.connect(self._mini_ask)
+            self._mini.mode_wanted.connect(self._set_size_mode)
+            self._log_sig.connect(self._mini.feed)
+        from plugins.persona import who
+        name = "Ultron" if who() == "ultron" else (self._assistant_name or "JARVIS")
+        colour = {"ultron": "#ff3b3b", "ev": "#e45cff", "friday": "#ff9d2e"}.get(name.strip().lower(), "#3fd0ff")
+        self._mini.set_assistant(name, colour)
+        self._mini_quiet = True
+        self._mini.show_mode(mode)
+        self.hide()
+
+    def _mini_ask(self, text: str) -> None:
+        if callable(self.on_text_command):
+            threading.Thread(target=self.on_text_command, args=(text,), daemon=True).start()
+
+    def _mini_avoid(self, rects: list) -> None:
+        if self._mini is not None:
+            self._mini.avoid(rects)
 
     def _open_roamie_picker(self) -> None:
         from gui.roamie_picker import RoamiePicker
