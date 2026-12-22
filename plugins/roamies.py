@@ -28,12 +28,20 @@ PLUGIN = {
         "draw / sketch / diagram / chart / flowchart / timeline / mind map / quiz me / flash "
         "cards, AND on your own whenever an explanation has structure (steps, history, numbers, "
         "comparisons, a process, a physical thing). deep=true for a thorough lesson, fast=true "
-        "for quick. show / hide the companion, ask, clear."
+        "for quick. show / hide the companion, ask, clear. Also the companion's fun side: action=outfit "
+        "with item (none, crown, wizard, party, headphones, shades, bow, halo, sprout); action=aura "
+        "with item (none, sparkles, hearts, bubbles, snow, flames, music, moons, rainbow, hologram); "
+        "action=trick with item (fireworks, confetti, meteors, hearts, portal, lightning, shockwave, "
+        "galaxy) for 'do a trick' / 'celebrate'; action=timer with minutes for 'set a focus timer' "
+        "(minutes 0 stops it); action=size with item (default, small, cursor)."
     ),
     "parameters": {
         "type": "OBJECT",
         "properties": {
-            "action": {"type": "STRING", "description": "draw (default when request given) | show | hide | ask | clear"},
+            "action": {"type": "STRING", "description": "draw (default when request given) | show | hide | ask | clear "
+                                                        "| outfit | aura | trick | timer | size"},
+            "item": {"type": "STRING", "description": "For outfit, aura, trick or size: which one."},
+            "minutes": {"type": "NUMBER", "description": "For timer: how long; 0 stops it."},
             "request": {"type": "STRING", "description": "For draw: what to draw, with any data the user gave."},
             "fast": {"type": "BOOLEAN", "description": "For draw: quick — one card, drawn fast ('quickly', 'just')."},
             "deep": {"type": "BOOLEAN", "description": "For draw: an in-depth lesson, several big cards in turn — "
@@ -161,12 +169,43 @@ def _draw(params, player):
             pass
 
 
+def _extra(action: str, p: dict, player) -> str | None:
+    """Outfit, aura, trick, timer and size; None when the action is something else."""
+    from gui.roamie_picker import AURAS, HATS, SIZES, TRICKS
+    item = str(p.get("item") or "").strip().lower()
+    choices = {"outfit": ("hat", HATS), "hat": ("hat", HATS), "aura": ("aura", AURAS),
+               "size": ("size", tuple(k for k, _ in SIZES))}
+    if action in choices:
+        key, allowed = choices[action]
+        if item not in allowed:
+            return "Choose one of: " + ", ".join(allowed)
+        from memory.config_manager import save_plugin_config
+        save_plugin_config("roamies", {key: item})
+        player.roamies({"extras": {key: item}})
+        return "Done."
+    if action == "trick":
+        import random
+        player.roamies({"trick": item if item in TRICKS else random.choice(TRICKS)})
+        return "Watch this."
+    if action == "timer":
+        try:
+            minutes = max(0.0, min(240.0, float(p.get("minutes") if p.get("minutes") is not None else 25)))
+        except (TypeError, ValueError):
+            minutes = 25.0
+        player.roamies({"timer": minutes})
+        return f"Timer set for {minutes:g} minutes." if minutes else "Timer stopped."
+    return None
+
+
 def run(parameters: dict, player=None, session_memory=None) -> str:
     try:
         p = parameters or {}
         action = str(p.get("action") or ("draw" if p.get("request") else "show")).strip().lower()
         if player is None or not callable(getattr(player, "roamies", None)):
             return "Roamies needs the main window."
+        extra = _extra(action, p, player)
+        if extra is not None:
+            return extra
         if action in ("show", "open", "start", "launch", "summon"):
             player.roamies({"show": True})
             return "Right beside your cursor."

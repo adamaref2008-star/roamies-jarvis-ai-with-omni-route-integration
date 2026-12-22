@@ -173,6 +173,7 @@ class RoamiesHost(QObject):
         self.click_watch = False
         self.look = "jarvis"
         self.tint = ""                   # the speech bubble's colour, per assistant
+        self.extras: dict = {}           # outfit, aura and size
         self.follow = False              # it sits in the corner unless asked to follow the mouse
         self._screen = None
         self._last_ptr = None
@@ -233,6 +234,18 @@ class RoamiesHost(QObject):
     def set_tint(self, colour: str):
         self.tint = colour or ""
         self._when_ready(f"window.Roamie && Roamie.setTint && Roamie.setTint({json.dumps(self.tint)})")
+
+    def set_extras(self, extras: dict):
+        self.extras.update(extras or {})
+        self._when_ready(f"window.Roamie && Roamie.extras && Roamie.extras.set({json.dumps(self.extras)})")
+        if "size" in self.extras:
+            self.host({"kind": "size", "size": self.extras["size"]})
+
+    def trick(self, name: str):
+        self._when_ready(f"window.Roamie && Roamie.extras && Roamie.extras.trick({json.dumps(str(name))})")
+
+    def timer(self, minutes: float):
+        self._when_ready(f"window.Roamie && Roamie.extras && Roamie.extras.timer({float(minutes)})")
 
     def set_follow(self, on: bool):
         self.follow = bool(on)
@@ -310,6 +323,7 @@ class RoamiesHost(QObject):
             for m in self._pending:
                 self.host(m)
             self._pending.clear()
+            QTimer.singleShot(900, lambda: self.set_extras({}))
             QTimer.singleShot(600, self._apply_follow)      # once the companion exists
             for code in self._pending_js:
                 self.js(code)

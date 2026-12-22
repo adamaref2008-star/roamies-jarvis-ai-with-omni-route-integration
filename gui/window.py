@@ -2702,7 +2702,7 @@ class MainWindow(QMainWindow):
         self._view_btn.setToolTip("Ultron's look: the neural blob or the burning face")
         self._view_btn.clicked.connect(self._toggle_ultron_view)
         b = dock.add_button(DockButton("look", "ROAMIE"))
-        b.setToolTip("Pick your companion's design")
+        b.setToolTip("Roamie Studio: designs, outfits, auras, tricks and a focus timer")
         b.clicked.connect(self._open_roamie_picker)
         b = dock.add_button(DockButton("mark", "EXPLAIN"))
         b.setToolTip("Explain something on your screen: drag round it (or click for the whole "
@@ -3048,6 +3048,7 @@ class MainWindow(QMainWindow):
             h.look = self._roamie_look()
             h.tint = self._roamie_tint()
             h.follow = bool(get_plugin_config("roamies").get("follow"))
+            h.extras = {k: v for k, v in get_plugin_config("roamies").items() if k in ("hat", "aura", "size")}
             self._roamies = h
             h.start()
             self._log.append_log("SYS: Roamies is running inside the assistant — F8 shows or hides it, "
@@ -3068,6 +3069,35 @@ class MainWindow(QMainWindow):
         from plugins.persona import current_look
         return current_look()
 
+    def _roamie_extra(self, key: str, value: str) -> None:
+        from memory.config_manager import save_plugin_config
+        save_plugin_config("roamies", {key: value})
+        if self._start_roamies():
+            self._roamies.set_extras({key: value})
+            self._roamies.summon(show=True)
+
+    def _roamie_timer(self, minutes: float) -> None:
+        """A ring on the companion, and a spoken word when it runs out. 0 stops it."""
+        if not self._start_roamies():
+            return
+        self._roamies.summon(show=True)
+        self._roamies.timer(minutes)
+        timer = getattr(self, "_focus_tmr", None)
+        if timer is None:
+            timer = self._focus_tmr = QTimer(self)
+            timer.setSingleShot(True)
+            timer.timeout.connect(self._roamie_timer_done)
+        timer.stop()
+        if minutes > 0:
+            timer.start(int(minutes * 60_000))
+            self._log.append_log(f"SYS: Roamie timer set for {minutes:g} minutes.")
+
+    def _roamie_timer_done(self) -> None:
+        self._log.append_log("SYS: Roamie timer finished.")
+        if callable(self.on_text_command):
+            threading.Thread(target=self.on_text_command, daemon=True, args=(
+                "My Roamie focus timer just finished. Tell me in one short cheerful sentence.",)).start()
+
     def _open_roamie_picker(self) -> None:
         from gui.roamie_picker import RoamiePicker
         from memory.config_manager import get_plugin_config, save_plugin_config
@@ -3084,8 +3114,16 @@ class MainWindow(QMainWindow):
             if self._roamies is not None:
                 self._roamies.set_follow(on)
 
-        self._picker = RoamiePicker(self, persona.current_look(),
-                                    bool(get_plugin_config("roamies").get("follow")), pick, follow)
+        def trick(name: str) -> None:
+            if self._start_roamies():
+                self._roamies.summon(show=True)
+                self._roamies.trick(name)
+
+        saved = get_plugin_config("roamies")
+        self._picker = RoamiePicker(
+            self, persona.current_look(), bool(saved.get("follow")), pick, follow, extras=saved,
+            on_hat=lambda v: self._roamie_extra("hat", v), on_aura=lambda v: self._roamie_extra("aura", v),
+            on_trick=trick, on_timer=self._roamie_timer, on_size=lambda v: self._roamie_extra("size", v))
         self._picker.show()
         self._picker.raise_()
 
@@ -3148,6 +3186,15 @@ class MainWindow(QMainWindow):
             self._roamies.clear()
         elif "look" in cmd:
             self._roamies.set_look(str(cmd["look"]))
+        elif "extras" in cmd:
+            if self._start_roamies():
+                self._roamies.set_extras(cmd["extras"])
+        elif "trick" in cmd:
+            if self._start_roamies():
+                self._roamies.summon(show=True)
+                self._roamies.trick(cmd["trick"])
+        elif "timer" in cmd:
+            self._roamie_timer(float(cmd["timer"]))
         elif "follow" in cmd:
             self._roamies.set_follow(bool(cmd["follow"]))
 
