@@ -26,7 +26,7 @@ jobs:
         shell: bash
         run: |
           export ULTRON_HOME="$RUNNER_TEMP/ultron"
-          mkdir -p "$RUNNER_TEMP/payload" && git archive HEAD | tar -x -C "$RUNNER_TEMP/payload"
+          mkdir -p "$RUNNER_TEMP/payload" && git archive HEAD | (cd "$RUNNER_TEMP/payload" && tar -x)
           uv run --no-project --python 3.12 packaging/bootstrap.py --payload "$RUNNER_TEMP/payload" --uv "$(command -v uv)" --setup-only
       - name: Test the installed app
         shell: bash
