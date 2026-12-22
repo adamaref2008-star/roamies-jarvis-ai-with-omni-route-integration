@@ -14,6 +14,8 @@ from PyQt6.QtGui import (QColor, QFont, QFontMetricsF, QLinearGradient, QPainter
                          QPolygonF, QRadialGradient)
 from PyQt6.QtWidgets import QWidget
 
+from gui import cinema_fx
+
 TAU = math.pi * 2
 #          name,            main,      second,    void,      what they are
 SHOWS = {
@@ -456,7 +458,14 @@ def paint(p: QPainter, kind: str, t: float, w: float, h: float, switch_at: float
     p.translate(math.sin(t * 91) * shake, math.cos(t * 77) * shake)
     p.fillRect(QRectF(-30, -30, w + 60, h + 60), _c(void))
     p.save()
+    if since >= 0:                                   # the camera punches in, then keeps creeping closer
+        zoom = 1 + 0.16 * (1 - _out(since / 0.45)) + 0.025 * since
+        p.translate(cx, cy)
+        p.scale(zoom, zoom)
+        p.translate(-cx, -cy)
     act(p, t, since, u, w, h, cx, cy, r, snap, face, main, second)
+    cinema_fx.around(p, k, t, since, u, w, h, cx, cy, r, main, second)
+    cinema_fx.lens(p, t, since, w, h, cx, cy, r, main, second)
     p.restore()
     if since >= 0:
         _name(p, k, w, cy + r * (2.45 if k == "duo" else 2.0), min(w * 0.1, h * 0.085), since, lettering)
@@ -488,12 +497,12 @@ def face_for(kind: str) -> QPixmap | None:
 class CinemaFX(QWidget):
     """The full-window scene. The identity itself is switched on a timer by the plugin."""
     finished = pyqtSignal()
-    TIMES = {"ultron": (4.0, 5.4), "jarvis_back": (3.5, 4.9)}       # (impact, end)
+    TIMES = {"ultron": (4.0, 6.6), "jarvis_back": (3.5, 6.0)}       # (impact, end)
 
     def __init__(self, parent: QWidget, kind: str, snapshot: QPixmap | None = None):
         super().__init__(parent)
         self.kind = kind_of(kind)
-        self.switch_at, self.total = self.TIMES.get(str(kind), (3.0, 4.8))
+        self.switch_at, self.total = self.TIMES.get(str(kind), (3.0, 5.6))
         self.snap, self.face = snapshot, face_for(kind)
         self.t0, self.fixed_t = time.time(), None
         self._tmr = QTimer(self)
@@ -506,6 +515,10 @@ class CinemaFX(QWidget):
         self.show()
         self.raise_()
         self._tmr.start(16)
+
+    def mousePressEvent(self, e):                    # a click skips to the end
+        self.t0 = time.time() - self.total
+        e.accept()
 
     def _tick(self) -> None:
         if time.time() - self.t0 >= self.total:
