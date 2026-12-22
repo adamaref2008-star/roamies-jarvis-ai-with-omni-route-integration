@@ -1,10 +1,33 @@
 """gui/game_panel.py — the GAME button's window: tell him what to do, watch him do it."""
 from __future__ import annotations
 
+import threading
+
 from PyQt6.QtCore import Qt, QTimer
-from PyQt6.QtWidgets import QDialog, QHBoxLayout, QLabel, QLineEdit, QPushButton, QSpinBox, QVBoxLayout
+from PyQt6.QtWidgets import (QApplication, QDialog, QHBoxLayout, QLabel, QLineEdit, QPushButton, QSpinBox,
+                             QVBoxLayout, QWidget)
 
 from gui.theme import C
+
+
+class StopBar(QWidget):
+    """Stays on top while he plays, so there is always a way to stop him."""
+
+    def __init__(self, panel: "GamePanel"):
+        super().__init__(None, Qt.WindowType.Tool | Qt.WindowType.FramelessWindowHint
+                         | Qt.WindowType.WindowStaysOnTopHint | Qt.WindowType.WindowDoesNotAcceptFocus)
+        self.setAttribute(Qt.WidgetAttribute.WA_ShowWithoutActivating)
+        self.panel = panel
+        row = QHBoxLayout(self)
+        row.setContentsMargins(12, 6, 6, 6)
+        self.label = QLabel("Game Pilot")
+        row.addWidget(self.label)
+        for text, fn in (("■ Stop", panel._stop), ("Open", panel.reopen)):
+            b = QPushButton(text)
+            b.clicked.connect(fn)
+            row.addWidget(b)
+        self.setStyleSheet("QWidget{background:#10060c;} QLabel{color:#fff;} QPushButton{background:#3a1020;"
+                           "color:#fff;border:1px solid #b0324a;border-radius:6px;padding:4px 10px;}")
 
 
 class GamePanel(QDialog):
@@ -43,6 +66,12 @@ class GamePanel(QDialog):
             b.clicked.connect(fn)
             row.addWidget(b)
         v.addLayout(row)
+        row = QHBoxLayout()
+        for text, fn in (("Test movement", self._test), ("✕  Cancel research", self._cancel)):
+            b = QPushButton(text)
+            b.clicked.connect(fn)
+            row.addWidget(b)
+        v.addLayout(row)
         self.state = QLabel("Idle.")
         self.state.setWordWrap(True)
         v.addWidget(self.state)
@@ -78,7 +107,8 @@ class GamePanel(QDialog):
         out = game_pilot.play(goal, self.game.text().strip(), self.minutes.value(),
                               getattr(self.parent(), "_player_ui", None), clicked=True)
         self.state.setText(out)
-        self.showMinimized()
+        if out.startswith("Playing"):
+            self._away()
 
     def _watch(self) -> None:
         self._run({"action": "watch", "on": True, "game": self.game.text().strip()})
@@ -88,10 +118,58 @@ class GamePanel(QDialog):
         self._run({"action": "research", "game": self.game.text().strip()})
         self.state.setText("Studying the game. What I learn is saved for next time.")
 
+    def _away(self) -> None:
+        """Out of the game's way, leaving the stop bar."""
+        if getattr(self, "bar", None) is None:
+            self.bar = StopBar(self)
+        self.hide()
+        self.bar.adjustSize()
+        screen = QApplication.primaryScreen().availableGeometry()
+        self.bar.move(screen.center().x() - self.bar.width() // 2, screen.top() + 6)
+        self.bar.show()
+
+    def reopen(self) -> None:
+        if getattr(self, "bar", None) is not None:
+            self.bar.hide()
+        self.showNormal()
+        self.raise_()
+        self.activateWindow()
+
+    def _test(self) -> None:
+        """Walk forward for a moment, no AI: shows whether the game takes my keys."""
+        self.state.setText("Walking forward for a moment…")
+        player = getattr(self.parent(), "_player_ui", None)
+
+        def go():
+            from core import game_loop
+            game_loop.move(["w"], 1.5, 0, player)
+
+        threading.Thread(target=go, daemon=True, name="game-test").start()
+
+    def _cancel(self) -> None:
+        try:
+            from core import game_pilot
+            n = game_pilot.cancel_research()
+            self.state.setText(f"Cancelled {n} research task(s)." if n else "No research is running.")
+        except Exception as e:
+            self.state.setText(f"Couldn't cancel: {e}")
+
     def _stop(self) -> None:
-        self._run({"action": "stop"})
+        from core import game_loop, game_pilot
+        game_loop.stop()                      # at once, not through a worker
+        game_pilot.watch(False)
+        self._cancel()
+        self.state.setText("Stopped.")
 
     def _refresh(self) -> None:
+        bar = getattr(self, "bar", None)
+        if bar is not None and bar.isVisible():
+            from core import game_loop
+            s = game_loop.state()
+            bar.label.setText(f"Game Pilot · {s['status'][:40]}")
+            bar.adjustSize()
+            if not s["running"]:
+                self.reopen()
         if not self.isVisible() or self.isMinimized():
             return
         try:

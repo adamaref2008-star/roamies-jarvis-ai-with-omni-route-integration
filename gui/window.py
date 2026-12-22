@@ -1605,6 +1605,7 @@ class MainWindow(QMainWindow):
         for _ in range(6):
             row = TaskRow()
             row.clicked.connect(self._open_task)
+            row.cancelled.connect(self._cancel_task)
             row.hide()
             rows_lay.addWidget(row)
             self._task_rows.append(row)
@@ -1783,6 +1784,16 @@ class MainWindow(QMainWindow):
             row.setVisible(task is not None)
         self._tasks_empty.setVisible(not shown)
         self._tasks_panel.set_code(f"{len(active)} ACTIVE" if active else "")
+
+    def _cancel_task(self, tid: str) -> None:
+        try:
+            from core.tasks import desktop
+            eng = desktop.engine()
+            if eng and eng.cancel(tid):
+                self._log.append_log("SYS: Task cancelled.")
+        except Exception as e:
+            self._log.append_log(f"ERR: cancel — {e}")
+        self._refresh_tasks()
 
     def _open_task(self, tid: str) -> None:
         try:
@@ -3509,9 +3520,7 @@ class MainWindow(QMainWindow):
             if getattr(self, "_game_dlg", None) is None:
                 from gui.game_panel import GamePanel
                 self._game_dlg = GamePanel(self, run_tool=lambda p: self._run_tool_async("game_pilot", p, speak=False))
-            self._game_dlg.show()
-            self._game_dlg.raise_()
-            self._game_dlg.activateWindow()
+            self._game_dlg.reopen()
         except Exception as e:
             self._log.append_log(f"ERR: Game Pilot — {e}")
 

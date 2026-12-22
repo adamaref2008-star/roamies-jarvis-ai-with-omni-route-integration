@@ -1638,6 +1638,8 @@ class TaskRow(QWidget):
     of its budget it has used, and the last thing it reported. Click to see it."""
 
     clicked = pyqtSignal(str)
+    cancelled = pyqtSignal(str)
+    _LIVE = ("queued", "scheduled", "running", "waiting_quota")
     _COLOURS = {"running": "PRI", "queued": "TEXT_DIM", "scheduled": "ACC2",
                 "waiting_quota": "ACC", "done": "GREEN", "failed": "RED", "cancelled": "TEXT_DIM"}
 
@@ -1653,7 +1655,14 @@ class TaskRow(QWidget):
 
     def mousePressEvent(self, e):
         if self._task and e.button() == Qt.MouseButton.LeftButton:
-            self.clicked.emit(self._task["id"])
+            live = self._task["status"] in self._LIVE
+            if live and self._cross().contains(e.position()):
+                self.cancelled.emit(self._task["id"])
+            else:
+                self.clicked.emit(self._task["id"])
+
+    def _cross(self) -> QRectF:
+        return QRectF(self.width() - 66, 1, 20, 18)
 
     def enterEvent(self, e):
         super().enterEvent(e)
@@ -1693,9 +1702,15 @@ class TaskRow(QWidget):
         p.setPen(QPen(col))
         p.drawText(QRectF(W - sw, 1, sw, 18), Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter, state)
 
+        live = t["status"] in self._LIVE
+        if live:                                       # ✕ cancels this task
+            p.setFont(px_font(12, QFont.Weight.Bold))
+            p.setPen(QPen(qcol(C.RED)))
+            p.drawText(self._cross(), Qt.AlignmentFlag.AlignCenter, "✕")
+
         p.setFont(px_font(11, QFont.Weight.DemiBold))
         p.setPen(QPen(qcol(C.WHITE)))
-        room = max(10, int(W - 16 - sw - 6))
+        room = max(10, int(W - 16 - sw - 6) - (44 if live else 0))
         p.drawText(QRectF(14, 1, room, 18), Qt.AlignmentFlag.AlignVCenter,
                    p.fontMetrics().elidedText(t.get("title") or "", Qt.TextElideMode.ElideRight, room))
 

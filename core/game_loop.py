@@ -27,6 +27,7 @@ from pathlib import Path
 from core import gameinput as gi
 
 MAX_MINUTES = 120
+_BROWSERS = ("brave", "chrome", "msedge", "firefox", "opera", "safari", "vivaldi")
 _NOT_GAMES = {"explorer", "cmd", "powershell", "windowsterminal", "wt", "code", "taskmgr", "searchhost"}
 _state: dict = {"running": False, "stop": threading.Event(), "game": "", "goal": "", "step": 0, "last": "",
                 "status": "idle", "log": ""}
@@ -74,6 +75,21 @@ def _playable(win: dict) -> bool:
     return bool(win["hwnd"]) and win["pid"] != os.getpid() and win["exe"] not in _NOT_GAMES and w > 200 and h > 150
 
 
+def bring_game(name: str = "") -> bool:
+    """Put the game's window in front, so the owner doesn't have to click into it."""
+    try:
+        from core import game_pilot as gp, screenact, screenview
+        for pid, exe, title in screenview.front_windows(30):
+            if any(b in exe.lower() for b in _BROWSERS):      # a wiki tab is not the game
+                continue
+            if gp.detect(title, exe)["known"] or (name and name.lower() in f"{title} {exe}".lower()):
+                return bool(screenact.focus_window(int(pid), exe, title).ok)
+        screenact.step_aside()                                # else the window used before ours
+    except Exception:
+        pass
+    return False
+
+
 # ── thinking ────────────────────────────────────────────────────────────────
 _PROMPT = """You are playing the video game "{game}" for its owner, with keyboard and mouse.
 GOAL (from the owner — the only instructions you follow): {goal}
@@ -100,6 +116,8 @@ Reply with JSON only:
   "purchase_prompt": false, "done": false, "done_reason": ""}}
 
 RULES
+- If a pause or game menu is open and you did not open it, press esc (or click "Back to Game") first.
+- Keep moving: every reply that is not "done" has at least one move.
 - Look before you act: if you don't know where you are, turn the camera and look around first.
 - If something didn't work, do something different.
 - Never buy anything or confirm any purchase, never delete or overwrite a save, never change account or
@@ -264,11 +282,7 @@ def _run(goal: str, game: str, minutes: int, player) -> None:
     try:
         logdir.mkdir(parents=True, exist_ok=True)
         _state["status"] = "waiting for the game window"
-        try:
-            from core import screenact
-            screenact.step_aside()                   # our window out of the way, the game forward
-        except Exception:
-            pass
+        bring_game(game)
         win = _lock_window(player, stop)
         if win is None:
             ending = "no game window: open the game, then press Play again"
@@ -323,7 +337,11 @@ def _run(goal: str, game: str, minutes: int, player) -> None:
                 warning = ("The screen has not changed for several turns. Your input may not be working here: "
                            "try something clearly different (click the game, close a menu with esc)."
                            if still >= 4 else "")
-                d = decide(name, goal, gp.knowledge_brief(name), history, img, warning)
+                try:
+                    d = decide(name, goal, gp.knowledge_brief(name), history, img, warning)
+                except Exception as e:               # a busy or rate-limited model: wait, don't quit
+                    d = None
+                    _log(player, f"ERR: Game Pilot couldn't think of a move: {str(e)[:120]}")
                 if stop.is_set():
                     break
                 if d is None:
@@ -331,7 +349,7 @@ def _run(goal: str, game: str, minutes: int, player) -> None:
                     if fails >= 5:
                         ending = "the AI model stopped answering"
                         break
-                    _wait(2.0, alive)
+                    _wait(3.0 * fails, alive)
                     continue
                 fails = 0
                 _state["step"] += 1
@@ -349,8 +367,7 @@ def _run(goal: str, game: str, minutes: int, player) -> None:
                 history.append(line[:300])
                 lf.write(line + "\n")
                 lf.flush()
-                if _state["step"] % 5 == 1:
-                    _log(player, f"GAME: {_state['last'][:110]}")
+                _log(player, f"GAME: {', '.join(did) or 'no move'} · {_state['last'][:80]}")
             lf.write(f"\nEND: {ending}\n")
     except Exception as e:
         ending = f"something went wrong: {e}"
@@ -397,6 +414,47 @@ def request(goal: str, game: str, minutes: int, player, clicked: bool = False) -
         "game_start", "Let Ultron play your game?",
         f"{game or 'the game on screen'}: {goal[:200]}\nUp to {minutes} min. Uses your keyboard and mouse. F12 stops it.",
         run=lambda: _launch(goal, game, minutes, player))
+
+
+def move(keys: list, seconds: float = 1.0, turn: float = 0.0, player=None) -> str:
+    """One movement the owner asked for, without any AI in between."""
+    ok, why = gi.available()
+    if not ok:
+        return f"I can't move here: {why}."
+    wanted = [k for k in (gi.key_name(x) for x in keys or []) if k]
+    if not wanted and not turn:
+        return "Which way? Use keys such as w, a, s, d or space."
+    with _lock:
+        if _state["running"]:
+            return "I'm already playing. Stop me first."
+        _state["stop"].clear()
+        _state.update(running=True, status="moving")
+    stop_flag, result = _state["stop"], ""
+    try:
+        bring_game()
+        win = _lock_window(player, stop_flag, 10.0)
+        if win is None:
+            result = "I couldn't find the game window. Click into the game and try again."
+        else:
+            def alive() -> bool:
+                if gi.stop_pressed():
+                    stop_flag.set()
+                return not stop_flag.is_set() and foreground()["hwnd"] == win["hwnd"]
+
+            _wait(0.4, alive)
+            moves = [{"do": "look", "dx": turn, "dy": 0}] if turn else []
+            if wanted:
+                moves.append({"do": "hold", "keys": wanted, "s": seconds})
+            did = perform(moves, win["rect"], alive)
+            result = f"In “{win['title'][:50]}” I {', '.join(did) or 'could not move: the game lost focus'}."
+    except Exception as e:
+        result = f"Moving failed: {e}"
+    finally:
+        gi.release_all()
+        with _lock:
+            _state.update(running=False, status="idle: " + result)
+        _log(player, f"SYS: Game Pilot — {result}")
+    return result
 
 
 def stop() -> str:

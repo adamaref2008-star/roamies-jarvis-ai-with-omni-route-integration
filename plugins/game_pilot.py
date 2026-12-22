@@ -7,16 +7,21 @@ PLUGIN = {
         "GAME PILOT — ALWAYS use this (never autopilot) to play any video game. 'play' (goal, game optional = the one on screen, minutes): Ultron moves the character and plays toward the goal "
         "with the keyboard and mouse ('start a survival world and build a house before night'); it confirms "
         "on screen first. 'watch' (on true/false): watches the game and coaches out loud. 'assist' (question): "
-        "answers about the game on screen right now ('what should I do?', 'how do I beat this?'). 'research' "
+        "answers about the game on screen right now ('what should I do?', 'how do I beat this?'). 'move' (keys such as ['w'] or ['w','space'], "
+        "seconds, turn -100..100): use this for 'walk forward', 'jump', 'go left', 'turn around'. 'cancel': cancel "
+        "game research. 'research' "
         "(game): studies a game's controls, mechanics and strategy. 'profile' (game): what it knows and has "
         "learned. 'stop'. Competitive online games with anti-cheat are watch/assist only. Best for turn-based, "
         "strategy, survival/building, farming, puzzle and RPG exploring; not fast reflex games."
     ),
     "parameters": {"type": "OBJECT", "properties": {
-        "action": {"type": "STRING", "description": "play | watch | assist | research | profile | stop | status"},
+        "action": {"type": "STRING", "description": "play | move | watch | assist | research | cancel | profile | stop | status"},
         "goal": {"type": "STRING"}, "game": {"type": "STRING"}, "question": {"type": "STRING"},
         "minutes": {"type": "INTEGER", "description": "For play: session length (default 30, max 120)."},
-        "on": {"type": "BOOLEAN"}}, "required": []},
+        "on": {"type": "BOOLEAN"},
+        "keys": {"type": "ARRAY", "items": {"type": "STRING"}, "description": "For move."},
+        "seconds": {"type": "NUMBER", "description": "For move (up to 5)."},
+        "turn": {"type": "NUMBER", "description": "For move: turn the camera, -100 left to 100 right."}}, "required": []},
     "behavior": "NON_BLOCKING",
     "tier": "core",
     "brief": "Game Pilot: research a game, watch and coach, or play it toward a goal; learns per game.",
@@ -37,6 +42,13 @@ def run(parameters: dict, player=None, session_memory=None) -> str:
         if a == "watch":
             on = p.get("on")
             return gp.watch(on is not False, game, player=player)
+        if a == "move":
+            from core import game_loop
+            keys = p.get("keys") or []
+            keys = keys if isinstance(keys, list) else str(keys).replace("+", " ").split()
+            return game_loop.move(keys, float(p.get("seconds") or 1), float(p.get("turn") or 0), player)
+        if a == "cancel":
+            return f"Cancelled {gp.cancel_research()} game research task(s)."
         if a == "stop":
             gp.watch(False)
             from core import game_loop
