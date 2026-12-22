@@ -454,6 +454,10 @@ class JarvisUI:
         """Thread-safe: start, check, stop or save the live notes, or pass on what was heard."""
         self._win._notes_sig.emit(str(action), str(text))
 
+    def video_study(self, action: str, text: str = "") -> None:
+        """Thread-safe: the video notes window."""
+        self._win._video_sig.emit(str(action), str(text))
+
     def debate_changed(self) -> None:
         self._win._debate_state_sig.emit()
 

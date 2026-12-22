@@ -70,7 +70,8 @@ def stream(prompt: str, img, models: list[str], key: str, timeout_ms: int = 60_0
         for config in (types.GenerateContentConfig(thinking_config=types.ThinkingConfig(thinking_budget=0)), None):
             started = False
             try:
-                for chunk in client.models.generate_content_stream(model=model, contents=[prompt, img], config=config):
+                for chunk in client.models.generate_content_stream(model=model, contents=[x for x in (prompt, img) if x is not None],
+                                                                 config=config):
                     if chunk.text:
                         started = True
                         yield chunk.text

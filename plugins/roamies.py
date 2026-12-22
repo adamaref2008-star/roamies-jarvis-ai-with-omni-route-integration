@@ -15,6 +15,7 @@ renderer is Roamies' ink.js, unchanged.
 """
 from __future__ import annotations
 
+import re
 import threading
 import time
 
@@ -123,11 +124,57 @@ def _clean(spec: dict) -> dict | None:
     return {"beats": beats} if beats else None
 
 
+def _live_cards(prompt: str, deep: bool, gen, player) -> bool:
+    """Show each card as soon as it is written. False: nothing was shown, use the ordinary way."""
+    from core import beatstream
+    from plugins.annotate_screen import _stream_pieces
+    pieces = _stream_pieces(prompt, None, deep)
+    if pieces is None:
+        return False
+    split, run, sent = beatstream.Splitter(), f"cards-{gen}-{int(time.time())}", 0
+
+    def send(beats: list, last: bool) -> None:
+        nonlocal sent
+        spec = {"beats": beats, "id": run, "seg": sent, "last": last}
+        if deep:
+            spec["deep"] = True
+        player.roamies({"draw": spec})
+        sent += 1
+
+    held = None                                  # one in hand, so the final one can be marked last
+    try:
+        for piece in pieces:
+            if gen is not None and gen != _gen[0]:
+                return True                      # a newer drawing request replaced this one
+            for raw in split.feed(piece):
+                made = _clean({"beats": [raw]})
+                if not made:
+                    continue
+                beat = made["beats"][0]
+                if held is None:
+                    send([beat], False)          # the first card goes straight to the screen
+                    if beat["say"]:
+                        player.request_say("Start explaining now, briefly, in your own manner: " + beat["say"])
+                    held = False
+                else:
+                    if held:
+                        send([held], False)
+                    held = beat
+    except Exception as e:
+        player.write_log(f"ERR: roamies draw — the live drawing stopped: {str(e)[:100]}")
+        if not sent:
+            return False
+    if not sent:
+        return False
+    send([held] if held else [], True)
+    return True
+
+
 def _draw(params, player):
     from core import gemini
     req = str(params.get("request") or "").strip()
     fast = bool(params.get("fast"))
-    deep = bool(params.get("deep")) and not fast
+    deep = (bool(params.get("deep")) or bool(re.search(r"\b(detail|thorough|in depth|in-depth)", req, re.I))) and not fast
     gen = params.get("gen")
     try:
         try:
@@ -141,6 +188,8 @@ def _draw(params, player):
                                 "mistakes, a summary, and a short quiz to check understanding" if deep
                                 else "1 beat with ONE card, the single best one — quick" if fast
                                 else "use 2-3 beats only if it truly has stages")
+        if not fast and not prov and _live_cards(prompt, deep, gen, player):
+            return
         resp = gemini.call(prompt, tier=gemini.FAST if fast else gemini.SMART,
                            timeout_ms=30_000 if fast else 90_000, provider="" if fast else prov)
         raw = (getattr(resp, "text", None) or "") if resp is not None else ""

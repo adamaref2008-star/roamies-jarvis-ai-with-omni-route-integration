@@ -370,6 +370,7 @@ TOOL = {
         "videos without captions. Also use for follow-ups about the video just watched - "
         "call it again with the new question and leave source empty. "
         "Not for PLAYING a video (video_player). "
+        "For revision notes from a YouTube link use video_study. "
         "Before calling, say one short sentence that you are watching it."),
     "parameters": {
         "type": "OBJECT",

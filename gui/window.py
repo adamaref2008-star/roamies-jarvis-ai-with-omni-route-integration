@@ -135,6 +135,7 @@ class MainWindow(QMainWindow):
     _debate_state_sig = pyqtSignal()
     _tutor_sig = pyqtSignal()
     _notes_sig = pyqtSignal(str, str)
+    _video_sig = pyqtSignal(str, str)
     _caption_sig    = pyqtSignal(str, str)     # spoken words for the companion
     _mini_opt_sig   = pyqtSignal(str, bool)    # tiny window: "speak" | "watch"
     _state_sig      = pyqtSignal(str)
@@ -547,6 +548,8 @@ class MainWindow(QMainWindow):
         self._tutor_sig.connect(self._show_tutor)
         self._notes = None
         self._notes_sig.connect(self._on_notes)
+        self._video_notes = None
+        self._video_sig.connect(self._on_video)
         self._setup_mini()
         self.centralWidget().installEventFilter(self)
         self._annot_sig.connect(self._on_annot)
@@ -2733,6 +2736,9 @@ class MainWindow(QMainWindow):
         b = dock.add_button(DockButton("look", "NOTES"))
         b.setToolTip("Explain something out loud and watch it turn into a mind map or flowchart.")
         b.clicked.connect(lambda _=False: self._on_notes("start", ""))
+        b = dock.add_button(DockButton("look", "VIDEO"))
+        b.setToolTip("Turn a YouTube video into key points, a mind map and flashcards.")
+        b.clicked.connect(lambda _=False: self._on_video("start", ""))
         b = dock.add_button(DockButton("look", "TODAY"))
         b.setToolTip("Where your time went today")
         b.clicked.connect(self._show_day)
@@ -3230,6 +3236,29 @@ class MainWindow(QMainWindow):
             self._notes.save()
         elif action == "stop":
             self._notes.stop()
+
+    def _on_video(self, action: str, text: str) -> None:
+        if self._video_notes is None:
+            from gui.video_notes import VideoPanel
+            self._video_notes = VideoPanel(say=lambda words: self.say_cb and self.say_cb(words))
+        panel = self._video_notes
+        if action == "ask":
+            panel.show()
+            panel.question_about(text)
+        elif action == "cards":
+            panel.keep()
+        elif action == "save":
+            panel.save()
+        else:
+            panel.show()
+            panel.raise_()
+            if not text:
+                clip = QApplication.clipboard().text().strip()
+                from core import videostudy
+                if videostudy.video_url(clip):
+                    panel.link.setText(clip)           # ready to press Enter
+            else:
+                panel.start(text)
 
     def _show_day(self) -> None:
         from core import insights
