@@ -94,3 +94,4 @@ config/roamie_custom/
 memory/insights/
 memory/shortcuts.json
 memory/alerts.json
+memory/tutor.json

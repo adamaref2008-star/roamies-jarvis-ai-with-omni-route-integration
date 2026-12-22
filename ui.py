@@ -446,6 +446,10 @@ class JarvisUI:
         """Thread-safe: let the assistants weigh in on a question."""
         self._win._debate_sig.emit(str(question), bool(forced))
 
+    def show_tutor(self) -> None:
+        """Thread-safe: open (or refresh) the language learning window."""
+        self._win._tutor_sig.emit()
+
     def debate_changed(self) -> None:
         self._win._debate_state_sig.emit()
 

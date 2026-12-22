@@ -133,6 +133,7 @@ class MainWindow(QMainWindow):
     _debate_sig     = pyqtSignal(str, bool)    # question, asked for on purpose
     _debate_done_sig = pyqtSignal(object, bool)
     _debate_state_sig = pyqtSignal()
+    _tutor_sig = pyqtSignal()
     _caption_sig    = pyqtSignal(str, str)     # spoken words for the companion
     _mini_opt_sig   = pyqtSignal(str, bool)    # tiny window: "speak" | "watch"
     _state_sig      = pyqtSignal(str)
@@ -541,6 +542,8 @@ class MainWindow(QMainWindow):
         self._debate_sig.connect(self._start_debate)
         self._debate_done_sig.connect(self._show_debate)
         self._debate_state_sig.connect(self._sync_debate_btn)
+        self._tutor = None
+        self._tutor_sig.connect(self._show_tutor)
         self._setup_mini()
         self.centralWidget().installEventFilter(self)
         self._annot_sig.connect(self._on_annot)
@@ -2721,6 +2724,9 @@ class MainWindow(QMainWindow):
         self._debate_btn = dock.add_button(DockButton("look", "ARGUE"))
         self._debate_btn.clicked.connect(self._toggle_debate)
         self._sync_debate_btn()
+        b = dock.add_button(DockButton("look", "LEARN"))
+        b.setToolTip("Learn a language: lessons, the words read aloud, practice and conversation.")
+        b.clicked.connect(self._show_tutor)
         b = dock.add_button(DockButton("look", "TODAY"))
         b.setToolTip("Where your time went today")
         b.clicked.connect(self._show_day)
@@ -3188,6 +3194,16 @@ class MainWindow(QMainWindow):
         elif not closed and getattr(self, "_debate_muted", False):
             self._debate_muted = False
             self._set_muted(False, "Microphone back on.")
+
+    def _show_tutor(self) -> None:
+        if self._tutor is None:
+            from gui.tutor_panel import TutorPanel
+            self._tutor = TutorPanel()
+            self._tutor.converse.connect(self._mini_ask)
+        else:
+            self._tutor.show_lesson()
+        self._tutor.show()
+        self._tutor.raise_()
 
     def _show_day(self) -> None:
         from core import insights
