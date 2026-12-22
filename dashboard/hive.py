@@ -428,7 +428,7 @@ def mini_identity() -> dict:
     me, look = who(), current_look()
     name = {"ultron": "Ultron", "nova": "EV", "friday": "Friday",
             "duo": "Vision & Wanda"}.get(me) or get_assistant_name() or "JARVIS"
-    colour = {"ultron": "#ff3b3b", "nova": "#e45cff", "friday": "#ff9d2e", "duo": "#8fd8ff"}.get(me, "#3fd0ff")
+    colour = {"ultron": "#ff3b3b", "nova": "#e45cff", "friday": "#ff9d2e", "duo": "#ffc21a"}.get(me, "#3fd0ff")
     picture = (custom_picture.path_for(me) if look == "custom" else
                Path(__file__).resolve().parent.parent / "assets" / "roamie_designs" / f"{look}.png")
     face = "data:image/png;base64," + base64.b64encode(picture.read_bytes()).decode() if picture.is_file() else ""

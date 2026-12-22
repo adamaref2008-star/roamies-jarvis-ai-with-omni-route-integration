@@ -63,7 +63,7 @@ PERSONAS = {
 }
 from core.duo import PERSONA as _DUO          # noqa: E402
 
-PERSONAS["duo"] = {"name": "Vision & Wanda", "color": "#8fd8ff", "voice": "Iapetus", "hud": "duo",
+PERSONAS["duo"] = {"name": "Vision & Wanda", "color": "#ffc21a", "voice": "Iapetus", "hud": "duo",
                    "persona": _DUO, "arrive": ""}
 QUIET = "Say nothing at all: the exchange is played for you."
 BACK = "Say ONE short line: JARVIS is back. Do not call any tools."
@@ -158,6 +158,8 @@ def migrate() -> None:
     mine = state()
     if mine.get("active") == "duo" and cm.get_assistant_name() == "Axiom & Ember":
         cm.update_config(assistant_name=PERSONAS["duo"]["name"], persona_prompt=PERSONAS["duo"]["persona"])
+    if mine.get("active") == "duo":                          # they are red and gold now
+        cm.update_config(ui_color=PERSONAS["duo"]["color"], persona_prompt=PERSONAS["duo"]["persona"])
     if mine.get("active") == "nova" and cm.get_assistant_name() == "Nova":
         cm.update_config(assistant_name="EV", persona_prompt=PERSONAS["nova"]["persona"])
     if mine.get("active") != "sage":

@@ -9,7 +9,7 @@ from PyQt6.QtGui import QBrush, QColor, QPainter, QPen, QRadialGradient
 
 TAU = math.pi * 2
 LOOKS = {"friday": ("#ff9d2e", "#ffd9a0", "#1c0d02"), "nova": ("#e45cff", "#ffc9f6", "#14041d"),
-         "duo": ("#8fd8ff", "#3fe39a", "#03100f")}
+         "duo": ("#e8263b", "#ffd23f", "#160204")}
 
 
 def _c(hex_, a: float = 1.0) -> QColor:
