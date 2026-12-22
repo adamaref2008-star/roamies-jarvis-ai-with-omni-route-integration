@@ -87,6 +87,7 @@ def main() -> int:
 
     command = [str(tools.python_in(env, windowed=True)), str(app / "launcher.py")]
     os.chdir(app)
+    os.environ["PYTHONUTF8"] = "1"                          # emoji must never crash a Windows build
     if os.name == "nt":                                     # hand over, so no console stays open
         subprocess.Popen(command, cwd=app, stdin=subprocess.DEVNULL,
                          stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,

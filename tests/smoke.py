@@ -90,6 +90,20 @@ def _():
     assert not errors, errors[:3]
 
 
+@check("the launcher survives emoji on a Windows code page")
+def _():
+    import shutil
+    import subprocess
+    with tempfile.TemporaryDirectory() as d:
+        shutil.copy(ROOT / "launcher.py", d)
+        Path(d, "main.py").write_text('import sys\nsys.stdout.reconfigure(encoding="utf-8")\nprint("\\U0001F3A4 mic", flush=True)\n', encoding="utf-8")
+        env = dict(os.environ, PYTHONIOENCODING="cp1252:strict")
+        r = subprocess.run([sys.executable, str(Path(d, "launcher.py"))], env=env,
+                           capture_output=True, timeout=60)
+        assert r.returncode == 0, r.stderr.decode(errors="replace")[-600:]
+        assert "mic" in Path(d, "memory", "phoenix", "app.log").read_text(encoding="utf-8")
+
+
 @check("plugins all load")
 def _():
     from core import plugin_loader

@@ -36,9 +36,40 @@ MAX_CRASHES, CRASH_WINDOW = 3, 600
 BACKOFF_MAX = 30
 
 
+def echo(text: str) -> None:
+    """Show text if there is anywhere to show it. Never raises: the installed app has no
+    console, and a Windows code page cannot encode the emoji the app prints."""
+    out = sys.stdout
+    if out is None:
+        return
+    try:
+        out.write(text)
+        out.flush()
+    except UnicodeError:
+        enc = getattr(out, "encoding", None) or "ascii"
+        try:
+            out.write(text.encode(enc, "replace").decode(enc))
+        except Exception:
+            pass
+    except Exception:
+        pass
+
+
+def app_log():
+    """A fresh memory/phoenix/app.log for this run, so a problem can be looked up."""
+    try:
+        LOGDIR.mkdir(parents=True, exist_ok=True)
+        path = LOGDIR / "app.log"
+        if path.exists():
+            os.replace(path, LOGDIR / "app.previous.log")
+        return open(path, "w", encoding="utf-8", errors="replace", buffering=1)
+    except Exception:
+        return None
+
+
 def log(msg: str) -> None:
     line = f"{time.strftime('%Y-%m-%d %H:%M:%S')} {msg}"
-    print(line, flush=True)
+    echo(line + "\n")
     try:
         LOGDIR.mkdir(parents=True, exist_ok=True)
         with open(LOGDIR / "launcher.log", "a", encoding="utf-8") as f:
@@ -115,7 +146,7 @@ def sync_packages() -> None:
 
 
 def run_once() -> tuple[int, float, str]:
-    env = dict(os.environ, ULTRON_LAUNCHER="1", PYTHONUNBUFFERED="1")
+    env = dict(os.environ, ULTRON_LAUNCHER="1", PYTHONUNBUFFERED="1", PYTHONUTF8="1")
     t0 = time.monotonic()
     proc = subprocess.Popen([sys.executable, str(ROOT / "main.py")], cwd=str(ROOT), env=env,
                             stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
@@ -138,11 +169,19 @@ def run_once() -> tuple[int, float, str]:
             except Exception:
                 pass
     threading.Thread(target=healthy_timer, daemon=True).start()
+    record, written = app_log(), 0
     for line in proc.stdout:                     # pass the app's output through
-        sys.stdout.write(line)
+        echo(line)
+        if record and written < 5_000_000:       # a chatty run can't fill the disk
+            try:
+                written += record.write(line)
+            except Exception:
+                pass
         tail.append(line)
         del tail[:-80]
     code = proc.wait()
+    if record:
+        record.close()
     return code, time.monotonic() - t0, "".join(tail)
 
 
