@@ -3477,12 +3477,15 @@ class MainWindow(QMainWindow):
                 mon = dict(spec.get("monitor") or {})
                 if mon:
                     scr, _k = screen_for(mon)
-                    n = len(spec.get("beats") or [])
+                    n = 12 if "seg" in spec else len(spec.get("beats") or [])   # more may follow
                     self._roamies.pin_to(scr, 60.0 + 25.0 * n)
             except Exception:
                 pass
             out = self._to_qt_beats(spec)
             out["fast"], out["slow"] = bool(spec.get("fast")), bool(spec.get("slow"))
+            for key in ("id", "seg", "last"):       # one drawing arriving a part at a time
+                if key in spec:
+                    out[key] = spec[key]
             self._roamies.draw(out)
         elif cmd.get("clear"):
             self._roamies.clear()

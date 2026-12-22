@@ -84,13 +84,13 @@
           return o;
         });
         const say = String(b.say || '');
-        return { say, caption: say, voiced: false, wait: b.wait || null, n: i + 1, marks,
+        return { say, caption: say, voiced: false, wait: b.wait || null, n: (spec.seg || 0) + i + 1, marks,
                  ...(b.read && !spec.fast ? { read: b.read } : {}) };
       });
       // Pen speed for this drawing: quick drawings fly, thorough lessons take their time.
       window.Roamie.inkSpeed = spec.fast ? 3.5 : spec.slow ? 0.9 : 1.3;
-      const id = `jarvis-${++seq}`;
-      window.__roamieHost({ kind: 'agent', e: { type: 'draw', id, seg: 0, beats, edits: [], last: true, win: spec.win || null, busy: [], ...(spec.deep ? { deep: true } : {}) } });
+      const id = spec.id || `jarvis-${++seq}`, seg = spec.seg || 0;
+      window.__roamieHost({ kind: 'agent', e: { type: 'draw', id, seg, beats, edits: [], last: spec.last !== false, win: spec.win || null, busy: [], ...(spec.deep ? { deep: true } : {}) } });
       return id;
     } catch (e) { console.error('jarvisDraw', e); return ''; }
   };

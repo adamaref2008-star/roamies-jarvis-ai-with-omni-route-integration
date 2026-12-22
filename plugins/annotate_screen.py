@@ -327,6 +327,80 @@ def _rich_beats(data: dict, by_id: dict, area: dict, slow: bool = False) -> list
     return beats
 
 
+def _stream_pieces(prompt: str, img, thorough: bool):
+    """The model's reply as it arrives, or None when only the ordinary call can be used."""
+    from core import beatstream, gemini
+    key = gemini.api_key()
+    if not key or gemini._provider_first():            # the user put another service first
+        return None
+    ladder = gemini._LADDERS[gemini.SMART if thorough else gemini.FAST]
+    models = [m for m in gemini.usable_rungs(ladder) if str(m).startswith("gemini-")][:3]
+    return beatstream.stream(prompt, img, models, key) if models else None
+
+
+def _live_draw(prompt, img, params, player, by_id, area, mrect, fast: bool, thorough: bool) -> bool:
+    """Draw each part as soon as it is written, talking from the first one. False: nothing was drawn."""
+    from core import beatstream
+    pieces = _stream_pieces(prompt, img, thorough)
+    if pieces is None:
+        return False
+    split, run = beatstream.Splitter(), f"live-{params.get('gen')}-{int(time.time())}"
+    captions: list[str] = []
+    spoke_at, speech_s, drawn = 0.0, 0.0, 0
+
+    def send(beats: list, last: bool) -> None:
+        nonlocal drawn
+        try:
+            player.avoid_rects([[int(v) for v in m["at"]["rect"]] for b in beats for m in b["marks"]
+                                if isinstance(m.get("at"), dict)])
+        except Exception:
+            pass
+        player.roamies({"draw_screen": {"monitor": mrect, "beats": beats, "fast": fast, "slow": thorough,
+                                        "id": run, "seg": drawn, "last": last}})
+        drawn += 1
+
+    held = None                                 # one beat in hand, so the final one can be marked last
+    try:
+        for piece in pieces:
+            if params.get("gen") != _gen[0]:
+                return True                     # a newer request replaced this one
+            for raw in split.feed(piece):
+                made = _rich_beats({"beats": [raw]}, by_id, area, slow=thorough)
+                if not made:
+                    continue
+                beat = made[0]
+                beat["wait"] = "click" if raw.get("wait") == "click" else None
+                if fast:
+                    beat.pop("read", None)
+                captions.append(beat["say"])
+                if held is None:
+                    send([beat], False)         # the first one goes straight to the screen
+                    words = " ".join(p for p in (split.say, beat["say"]) if p)
+                    if words:
+                        _say(player, "Start explaining now, out loud, briefly and in your own manner: " + words)
+                        spoke_at, speech_s = time.time(), 0.4 * len(words.split())
+                    held = False
+                else:
+                    if held:
+                        send([held], False)
+                    held = beat
+    except Exception as e:
+        _log(player, f"ERR: annotate_screen — the live drawing stopped: {str(e)[:100]}")
+        if not drawn:
+            return False
+    if not drawn:
+        return False
+    send([held] if held else [], True)
+    rest = " ".join(c for c in captions[1:] if c)
+    if rest:
+        while time.time() - spoke_at < speech_s and params.get("gen") == _gen[0]:
+            time.sleep(0.2)                     # don't talk over the opening
+        if params.get("gen") == _gen[0]:
+            _say(player, "Carry on the explanation in step with the drawing, covering these points in order, "
+                         "naturally and without repeating yourself: " + rest)
+    return True
+
+
 def _cards_instead(params: dict, player) -> None:
     """A lesson with nothing to draw on the screen: the card lesson (plugins/roamies.py)."""
     try:
@@ -350,23 +424,23 @@ def _job(params: dict, player) -> None:
             player.clear_annotations()            # never photograph our own drawings
         except Exception:
             pass
-        time.sleep(0.25)
+        time.sleep(0.1)
         fast = bool(params.get("fast"))
         # The user just spoke to us or pressed our button, so OUR window is in front.
         # Explain theirs: bring the window they were using forward first.
         try:
             from core import frontwin
             if frontwin.focus_user_window():
-                time.sleep(0.35)
+                time.sleep(0.15)
         except Exception:
             pass
-        view = screenview.look(budget_s=1.0 if fast else 2.0)
+        view = screenview.look(budget_s=0.7 if fast else 1.2)
         if getattr(view, "source", "") == "self":
             # still us in front (another OS, or the bring-forward was refused): step aside
             try:
                 player.minimise_main()
                 time.sleep(0.7)
-                view = screenview.look(budget_s=1.0 if fast else 2.0)
+                view = screenview.look(budget_s=0.7 if fast else 1.2)
             except Exception:
                 pass
         mon = screenview.monitor_rect(view)
@@ -396,7 +470,7 @@ def _job(params: dict, player) -> None:
         if not fast or len(els) < 12:
             crop = img
             seen = {e.label.lower() for e in els}
-            els += [t for t in _read_text(crop, area, k) if t.label.lower() not in seen]
+            els += [t for t in _read_text(crop, area, k, wait=1.0 if fast else 1.8) if t.label.lower() not in seen]
         by_id = {e.eid: e for e in els}
         lines = []
         for e in els:
@@ -408,7 +482,7 @@ def _job(params: dict, player) -> None:
 
         # shrink the picture for the model (aspect kept)
         img = img.convert("RGB")
-        cap = 1100 if fast else 1600            # a smaller picture is a quicker answer
+        cap = 1000 if fast else 1400            # a smaller picture is a quicker answer
         if img.width > cap:
             img = img.resize((cap, int(img.height * cap / img.width)))
 
@@ -430,6 +504,8 @@ def _job(params: dict, player) -> None:
                                          ("Cards carry the lesson; each card is full and specific — real numbers, names, "
                                           "steps — never filler." if mode == "lesson" else _DEPTH_NORMAL)))
             _log(player, "SYS: Annotating the screen…")
+            if _live_draw(prompt, img, params, player, by_id, area, mrect, fast, thorough):
+                return
             resp = gemini.call([prompt, img], tier=gemini.FAST if fast else gemini.SMART,
                                timeout_ms=30_000 if fast else 90_000, vision=True)
             raw = (getattr(resp, "text", None) or "") if resp is not None else ""
