@@ -37,7 +37,7 @@ from PyQt6.QtWidgets import QApplication
 _OS = platform.system()
 ROOT = Path(__file__).resolve().parent.parent / "roamies"
 LOOKS = ("custom", "classic", "jarvis", "glayos", "ultren", "anime", "sarah", "adrian", "rita",
-         "nova", "friday", "duo", "comet", "crystal",
+         "nova", "friday", "duo", "spidey", "comet", "crystal",
          "lotus", "atom", "jelly", "ember", "frost", "bolt", "nebula", "cube", "moth", "gear", "planet", "prism", "pulse", "vortex", "lantern", "shuriken", "koi", "halo", "pixel", "owl", "cat", "zigzag", "robot", "ghost", "axolotl", "octopus", "sunflower", "mushroom", "ufo", "rocket", "dragonfly", "hourglass", "cloud", "cactus", "penguin")
 
 

@@ -134,8 +134,9 @@ class Card(QWidget):
         shape = QPainterPath()
         shape.addRoundedRect(box, 26, 26)
         back = QLinearGradient(0, 0, w, h)
-        back.setColorAt(0, QColor("#111a31"))
-        back.setColorAt(1, QColor("#070910"))
+        warm, blue = self.color.name() == "#ffc21a", self.color.name() == "#e62338"
+        back.setColorAt(0, QColor("#7a2408" if warm else "#101f66" if blue else "#111a31"))
+        back.setColorAt(1, QColor("#3b0f02" if warm else "#050b2b" if blue else "#070910"))
         p.fillPath(shape, back)
         p.setClipPath(shape)
         other = QColor.fromHsv((max(0, self.color.hue()) + 70) % 360, 190, 255)

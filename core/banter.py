@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import random
 
-NAMES = {"jarvis": "JARVIS", "ultron": "Ultron", "friday": "Friday", "nova": "EV", "duo": "Vision & Wanda"}
+NAMES = {"jarvis": "JARVIS", "ultron": "Ultron", "friday": "Friday", "nova": "EV", "duo": "Vision & Wanda", "spidey": "Spider-Man"}
 
 # (who is speaking, who it is about)
 GOODBYE = {          # said by the one leaving, about the one coming in
@@ -113,6 +113,7 @@ _ABOUT = {
     "ultron": "Ultron: proud, theatrical and sardonic",
     "friday": "Friday: brisk, warm and cheeky, calls the user boss",
     "nova": "EV: a calm, practical lab-and-suit companion, sparing with words",
+    "spidey": "Spider-Man: a young, joking, big-hearted hero who looks up to EV",
     "duo": "Vision and Wanda: a precise synthetic mind and a fiery partner who talk over each other",
 }
 _MARK = "\n\nTHE OTHERS:"

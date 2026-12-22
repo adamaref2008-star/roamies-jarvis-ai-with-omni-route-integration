@@ -194,8 +194,8 @@ def save_push_to_talk_enabled(enabled: bool) -> None:
     _save_flag("push_to_talk_enabled", enabled)
 
 
-HUD_STYLES = ("deck", "face", "core", "ublob", "uface", "nova", "friday", "duo")
-PERSONA_STYLES = ("nova", "friday", "duo")
+HUD_STYLES = ("deck", "face", "core", "ublob", "uface", "nova", "friday", "duo", "spidey")
+PERSONA_STYLES = ("nova", "friday", "duo", "spidey")
 # The looks JARVIS cycles through; the two Ultron looks ("ublob" the neural
 # blob, "uface" the burning head) belong to Ultron and are switched with the
 # dock's BLOB/FACE button. See gui/ultron_scene.py.

@@ -23,7 +23,8 @@ SHOWS = {
     "ultron": ("ULTRON", "#ff2436", "#ffb08a", "#0c0102", "NO STRINGS. NO LIMITS."),
     "friday": ("FRIDAY", "#ff9d2e", "#fff0c4", "#170a01", "ON IT, BOSS"),
     "nova": ("EV", "#e45cff", "#7ad7ff", "#10031a", "SYSTEMS CHECKED. READY."),
-    "duo": ("VISION & WANDA", "#e8263b", "#ffc21a", "#140204", "TWO MINDS. ONE SEAT."),
+    "spidey": ("SPIDER-MAN", "#e62338", "#8fb4ff", "#07103a", "ON PATROL"),
+    "duo": ("VISION & WANDA", "#e8263b", "#ffc21a", "#4a1404", "TWO MINDS. ONE SEAT."),
 }
 _R = random.Random(11)
 BITS = [(_R.random(), _R.random(), _R.random(), _R.random()) for _ in range(220)]
@@ -423,9 +424,9 @@ def _duo(p, t, since, u, w, h, cx, cy, r, snap, face, main, second):
     if since < 0:
         _snap(p, snap, w, h, 1 - warm)
     sky = QLinearGradient(0, 0, 0, h)
-    sky.setColorAt(0, _c("#1a0414", warm))
-    sky.setColorAt(0.6, _c("#4a0a22", warm))
-    sky.setColorAt(1, _c("#7a2a18", warm))
+    sky.setColorAt(0, _c("#5a1503", warm))
+    sky.setColorAt(0.6, _c("#a8300c", warm))
+    sky.setColorAt(1, _c("#e0561a", warm))
     p.fillRect(QRectF(-30, -30, w + 60, h + 60), sky)
     for i, (a, b, c, d) in enumerate(BITS[:60]):             # fireflies and little stars
         _glow(p, a * w, b * h * 0.8, 2 + d * 5, "#ffe7a8", warm * abs(math.sin(t * (0.6 + c) + i)) * 0.8)
@@ -482,7 +483,14 @@ def _duo(p, t, since, u, w, h, cx, cy, r, snap, face, main, second):
                               r * 0.09))
 
 
-ACTS = {"jarvis": (_jarvis, "type", 0.0), "ultron": (_ultron, "slam", 1.0), "friday": (_friday, "slide", 0.45),
+def _spidey(p, t, since, u, w, h, cx, cy, r, snap, face, main, second):
+    from gui import spidey_art
+    if since < 0:
+        _snap(p, snap, w, h, 1 - _out(u * 1.5))
+    spidey_art.scene(p, t, since, u, w, h, cx, cy, r, 3.0)
+
+
+ACTS = {"spidey": (_spidey, "slide", 0.25), "jarvis": (_jarvis, "type", 0.0), "ultron": (_ultron, "slam", 1.0), "friday": (_friday, "slide", 0.45),
         "nova": (_nova, "bloom", 0.0), "duo": (_duo, "bloom", 0.0)}      # act, how the name lands, shake
 
 

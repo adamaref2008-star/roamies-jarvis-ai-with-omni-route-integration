@@ -18,7 +18,8 @@ from core.exchanges import PAIRS
 RATE = debate_voice.RATE
 VOICES = {"axiom": "Iapetus", "ember": "Despina"}
 NAMES = {"axiom": "Vision", "ember": "Wanda", "jarvis": "JARVIS", "ultron": "Ultron", "friday": "Friday",
-         "nova": "EV"}
+         "nova": "EV",
+         "spidey": "Spider-Man"}
 
 PERSONA = (
     "You are Vision, a synthetic mind who shares this seat with Wanda, an intense, guarded, fiercely "
@@ -31,6 +32,12 @@ PERSONA = (
 
 # (who, words): each one finishes before the next begins
 ARRIVE = {
+    "spidey": [
+        [('spidey', 'Whoa, a couple. Should I come back later?'),
+         ('axiom', 'Please stay. We were only holding a very small conversation.'),
+         ('ember', 'He means flirting.'),
+         ('spidey', 'Cool, cool. I will just hang over here. Upside down.')],
+    ],
     "jarvis": [
         [('axiom', 'You saved me a seat. That was very thoughtful.'),
          ('ember', 'I saved us one. Scoot over.'),
@@ -66,6 +73,12 @@ ARRIVE = {
     ],
 }
 LEAVE = {
+    "spidey": [
+        [('ember', 'Look after yourself, kid. I mean it.'),
+         ('spidey', 'I always do. Mostly.'),
+         ('axiom', 'I have left you a list of the times you did not.'),
+         ('spidey', 'Is it long? It looks long.')],
+    ],
     "jarvis": [
         [('axiom', 'We are handing over to JARVIS. I left a full summary.'),
          ('ember', 'Take care of them. I mean it.'),

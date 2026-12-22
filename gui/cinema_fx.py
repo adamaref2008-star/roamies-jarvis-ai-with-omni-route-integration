@@ -248,7 +248,14 @@ def duo(p, t, since, u, w, h, cx, cy, r, main, second):
                                    - math.cos(4 * a)) * s / 16, 2.8, main if n % 2 == 0 else second, 1 - k)
 
 
-PIECES = {"jarvis": jarvis, "ultron": ultron, "friday": friday, "nova": nova, "duo": duo}
+def spidey(p, t, since, u, w, h, cx, cy, r, main, second):
+    """Motes of light drifting up past the webs; his own scene does the rest."""
+    for i, (a, b, c, d) in enumerate(BITS[:40]):
+        rise = (b + t * (0.08 + c * 0.14)) % 1.0
+        _dot(p, a * w, h * (1.05 - rise * 1.1), 1 + d * 2.6, main if i % 2 else second, _out(u) * (1 - rise))
+
+
+PIECES = {"spidey": spidey, "jarvis": jarvis, "ultron": ultron, "friday": friday, "nova": nova, "duo": duo}
 
 
 def around(p: QPainter, kind: str, t, since, u, w, h, cx, cy, r, main, second) -> None:

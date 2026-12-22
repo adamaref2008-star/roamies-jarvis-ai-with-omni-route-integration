@@ -2721,7 +2721,7 @@ class MainWindow(QMainWindow):
         b.setToolTip("Pilot mode — the AI takes the mouse. Esc twice or move the mouse to stop.")
         b.clicked.connect(self._ask_pilot)
         self._ultron_btn = dock.add_button(DockButton("ultron", "JARVIS"))
-        self._ultron_btn.setToolTip("Choose your assistant: JARVIS, Ultron, Friday, EV, or Vision and Wanda")
+        self._ultron_btn.setToolTip("Choose your assistant: JARVIS, Ultron, Friday, EV, Spider-Man, or Vision and Wanda")
         self._ultron_btn.clicked.connect(self._open_ai_menu)
         self._view_btn = dock.add_button(DockButton("blob", "BLOB"))
         self._view_btn.setToolTip("Ultron's look: the neural blob or the burning face")
@@ -3424,7 +3424,7 @@ class MainWindow(QMainWindow):
             return
         self._mini_identity = identity
         colour = {"ultron": "#ff3b3b", "ev": "#e45cff", "friday": "#ff9d2e",
-                  "vision & wanda": "#ffc21a"}.get(name.strip().lower(), "#3fd0ff")
+                  "vision & wanda": "#ffc21a", "spider-man": "#e62338"}.get(name.strip().lower(), "#3fd0ff")
         self._mini.set_assistant(name, colour)
         self._mini.set_face(self._look_picture(identity[1]))
 
@@ -3935,7 +3935,7 @@ class MainWindow(QMainWindow):
         self._set_ultron_shell(ultron, style)
         if hasattr(self, "_ultron_btn"):
             me = self._current_ai()
-            self._ultron_btn._label = "V + W" if me == "duo" else {k: n.upper() for k, n, _, _ in self.ASSISTANTS}[me]
+            self._ultron_btn._label = "V + W" if me == "duo" else "SPIDEY" if me == "spidey" else {k: n.upper() for k, n, _, _ in self.ASSISTANTS}[me]
             self._ultron_btn._kind = "ultron" if me == "ultron" else "mark" if me == "jarvis" else "chip"
             self._ultron_btn.update()
             self._view_btn.setVisible(ultron)          # blob/face is only Ultron's
@@ -4061,7 +4061,8 @@ class MainWindow(QMainWindow):
                   ("ultron", "Ultron", "#ff2a2a", "cold genius"),
                   ("friday", "Friday", "#ff9d2e", "tactical and cheeky"),
                   ("nova", "EV", "#e45cff", "calm lab partner"),
-                  ("duo", "Vision & Wanda", "#ffc21a", "two voices, one seat"))
+                  ("duo", "Vision & Wanda", "#ffc21a", "two voices, one seat"),
+                  ("spidey", "Spider-Man", "#e62338", "quick, funny, big-hearted"))
 
     def _current_ai(self) -> str:
         from plugins.persona import who

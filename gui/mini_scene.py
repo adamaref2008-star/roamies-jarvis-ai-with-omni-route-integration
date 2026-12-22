@@ -13,6 +13,7 @@ LASTS = 4.6                                     # long enough to read what they 
 SWITCH_AT = 1.3                                  # the window changes colour while it is covered
 SCENES = {"jarvis": "All systems yours again.", "ultron": "I'll take it from here.",
           "friday": "Morning! What are we doing?", "nova": "Online. Ready when you are.",
+          "spidey": "Hey! Okay, what did I miss?",
           "duo": "Good evening. Hey, you."}
 
 

@@ -880,7 +880,8 @@ class UltronShell(QWidget):
                           ("studio", "Studio  (F6)"), ("setup", "Settings…"), (None, None),
                           ("jarvis", "Stand down — back to JARVIS"),
                           ("ai:friday", "Switch to Friday"), ("ai:nova", "Switch to EV"),
-                          ("ai:duo", "Switch to Vision & Wanda")):
+                          ("ai:duo", "Switch to Vision & Wanda"),
+                          ("ai:spidey", "Switch to Spider-Man")):
             if key is None:
                 m.addSeparator()
                 continue

@@ -161,7 +161,7 @@ def _nova(p, t, w, h, cx, cy, face, line, main, second, switch_at):
 
 def _duo(p, t, w, h, cx, cy, face, line, main, second, switch_at):
     from gui import duo_faces
-    p.fillRect(QRectF(0, 0, w, h), _c("#2a0612", _out(t / 0.4)))
+    p.fillRect(QRectF(0, 0, w, h), _c("#a8300c", _out(t / 0.4)))
     ew, eh = w * 0.78, w * 0.5
     y = h * 0.67 + (1 - _out(t / 0.6)) * h
     env = QRectF(cx - ew / 2, y - eh / 2, ew, eh)
@@ -208,7 +208,26 @@ def _duo(p, t, w, h, cx, cy, face, line, main, second, switch_at):
         _text(p, QRectF(w * 0.08, h * 0.86, w * 0.84, h * 0.09), line, w * 0.042, _c("#ffd9d9", k), bold=False)
 
 
-ACTS = {"jarvis": _jarvis, "ultron": _ultron, "friday": _friday, "nova": _nova, "duo": _duo}
+def _spidey(p, t, w, h, cx, cy, face, line, main, second, switch_at):
+    from gui import spidey_art
+    p.fillRect(QRectF(0, 0, w, h), _c("#07103a", _out(t / 0.4)))
+    spidey_art.web(p, cx, cy, h * 0.75, -math.pi / 2, math.tau, "#ffffff", 0.5, _clamp(t / 1.0), 12, 9)
+    drop = _clamp((t - 0.5) / 0.8)
+    y = cy - (1 - drop) ** 2 * h * 0.7 + math.sin(max(0.0, t - 1.3) * 8) * 22 * max(0.0, 1 - (t - 1.3) / 1.4)
+    flip = _clamp((t - 1.6) / 0.5)
+    p.setPen(QPen(_c("#ffffff", 0.9), 2.5))
+    p.drawLine(QPointF(cx, 0), QPointF(cx, y - w * 0.2))
+    p.save()
+    p.translate(cx, y)
+    p.rotate(180 * (1 - flip * flip * (3 - 2 * flip)))
+    spidey_art.face(p, 0, 0, w * 0.2, t, 0.3 if t > 2.1 else 0.1)
+    p.restore()
+    k = _clamp((t - switch_at - 0.5) / 0.4)
+    if k > 0:
+        _caption(p, "spidey", w, h, k, line, sub="#b9ccff")
+
+
+ACTS = {"spidey": _spidey, "jarvis": _jarvis, "ultron": _ultron, "friday": _friday, "nova": _nova, "duo": _duo}
 
 
 def paint(p: QPainter, kind: str, t: float, w: float, h: float, switch_at: float, total: float,

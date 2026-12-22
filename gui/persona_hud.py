@@ -74,9 +74,14 @@ def paint(p: QPainter, style: str, W: int, H: int, cx: float, cy: float, r: floa
             path = QPainterPath(QPointF(sx + dx * 36, sy))
             path.quadTo(sx, sy, sx, sy + dy * 36)
         p.drawPath(path)
-    _text(p, QRectF(0, 12, W, 24), {"friday": "F R I D A Y", "duo": "V I S I O N   &   W A N D A"}.get(style, "E V"), _c(light), 17,
+    if style == "spidey":                              # webs in the corners
+        from gui import spidey_art
+        for x, y, start in ((0, 0, 0.0), (W, 0, 1.5708), (W, H, 3.1416), (0, H, -1.5708)):
+            spidey_art.web(p, x, y, min(W, H) * 0.34, start, 1.5708, "#ffffff", 0.28)
+    _text(p, QRectF(0, 12, W, 24), {"friday": "F R I D A Y", "duo": "V I S I O N   &   W A N D A",
+           "spidey": "S P I D E R - M A N"}.get(style, "E V"), _c(light), 17,
           Qt.AlignmentFlag.AlignHCenter, QFont.Weight.Bold)
-    _text(p, QRectF(0, 36, W, 18), {"friday": "tactical assistant", "duo": "two minds, one seat"}.get(style, "lab partner"),
+    _text(p, QRectF(0, 36, W, 18), {"friday": "tactical assistant", "duo": "two minds, one seat", "spidey": "on patrol"}.get(style, "lab partner"),
           _c(main, 0.9), 11, Qt.AlignmentFlag.AlignHCenter)
     cw = min(188.0, (W - r * 3.1) / 2 - 8)
     if cw >= 128:

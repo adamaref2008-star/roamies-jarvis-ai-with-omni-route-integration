@@ -9,7 +9,8 @@ from PyQt6.QtGui import QBrush, QColor, QPainter, QPen, QRadialGradient
 
 TAU = math.pi * 2
 LOOKS = {"friday": ("#ff9d2e", "#ffd9a0", "#1c0d02"), "nova": ("#e45cff", "#ffc9f6", "#14041d"),
-         "duo": ("#e8263b", "#ffd23f", "#160204")}
+         "spidey": ("#e62338", "#8fb4ff", "#07103a"),
+         "duo": ("#e8263b", "#ffd23f", "#4a1404")}
 
 
 def _c(hex_, a: float = 1.0) -> QColor:
@@ -120,7 +121,11 @@ def paint(p: QPainter, style: str, cx: float, cy: float, r: float, level: float,
     p.save()
     p.translate(cx, cy + math.sin(time.time() * 1.4) * r * 0.025)
     t, level = time.time() % 3600.0, max(0.0, min(1.0, level))
-    if style == "duo":
+    if style == "spidey":
+        from gui import spidey_art
+        spidey_art.web(p, 0, 0, r * 1.55, -math.pi / 2, TAU, "#8fb4ff", 0.45, 1.0, 14, 6)
+        spidey_art.face(p, 0, 0, r * 0.85, t, level)
+    elif style == "duo":
         from gui import duo_faces
         duo_faces.together(p, 0, 0, r, t, level)
     else:

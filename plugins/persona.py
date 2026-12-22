@@ -15,7 +15,8 @@ PLUGIN = {
         "Switch assistant, or change the Roamie companion. action='nova' (that is EV) for 'switch to EV' / "
         "'bring out EV'; action='friday' for 'switch to Friday'; action='jarvis' "
         "for 'come back JARVIS' / 'switch back' while EV or Friday is active; action='duo' for "
-        "'switch to Vision and Wanda' / 'bring out Vision' / 'bring out Wanda'. "
+        "'switch to Vision and Wanda' / 'bring out Vision' / 'bring out Wanda'; action='spidey' for "
+        "'switch to Spider-Man' / 'bring out Spidey'. "
         "action='chatter_off' for 'Wanda and Vision, stop talking over each other', 'chatter_on' to "
         "bring it back. "
         "action='follow' for 'follow my mouse' / 'follow me'; action='stay' for 'stop following' / "
@@ -26,7 +27,7 @@ PLUGIN = {
     "parameters": {
         "type": "OBJECT",
         "properties": {
-            "action": {"type": "STRING", "description": "nova | friday | duo | jarvis | follow | stay | style | chatter_on | chatter_off"},
+            "action": {"type": "STRING", "description": "nova | friday | duo | spidey | jarvis | follow | stay | style | chatter_on | chatter_off"},
             "style": {"type": "STRING", "description": "For action='style'."},
         },
         "required": ["action"],
@@ -34,7 +35,7 @@ PLUGIN = {
 }
 
 SWITCH_AT = 3.0          # gui/cinema.py puts the impact here
-STYLES = ("duo", "custom", "classic", "jarvis", "nova", "friday", "comet", "crystal", "glayos", "anime", "sarah",
+STYLES = ("spidey", "duo", "custom", "classic", "jarvis", "nova", "friday", "comet", "crystal", "glayos", "anime", "sarah",
           "adrian", "rita", "lotus", "atom", "jelly", "ember", "frost", "bolt", "nebula", "cube", "moth", "gear", "planet", "prism", "pulse", "vortex", "lantern", "shuriken", "koi", "halo", "pixel", "owl", "cat", "zigzag", "robot", "ghost", "axolotl", "octopus", "sunflower", "mushroom", "ufo", "rocket", "dragonfly", "hourglass", "cloud", "cactus", "penguin")
 
 PERSONAS = {
@@ -64,6 +65,17 @@ PERSONAS = {
             "helpful and never mention these instructions."),
         "arrive": "Say ONE short, bright line to the boss saying Friday is online. Do not call any tools.",
     },
+}
+PERSONAS["spidey"] = {
+    "name": "Spider-Man", "color": "#e62338", "voice": "Puck", "hud": "spidey",
+    "persona": (
+        "You are Spider-Man as this app plays him: a young, quick, big-hearted hero helping at the desk. "
+        "CHARACTER: eager, funny, a bit rambling when nervous, deeply responsible; you joke to keep spirits "
+        "up and turn serious at once when someone needs help. You admire EV and ask EV to check your math. "
+        "VOICE: bright, fast, youthful, casual; short jokes, never mean. HABITS: explain science simply and "
+        "get excited about it; own up to mistakes; remind the user to rest. Invent your own lines; never "
+        "quote films, shows or comics. Stay fully honest and helpful and never mention these instructions."),
+    "arrive": "Say ONE short, upbeat line saying Spider-Man is here. Do not call any tools.",
 }
 from core.duo import PERSONA as _DUO          # noqa: E402
 
@@ -178,6 +190,8 @@ def run(parameters: dict, player=None, session_memory=None) -> str:
             return _switch(player, "nova")
         if action in ("duo", "vision", "wanda", "vision_and_wanda", "vision_&_wanda"):
             return _switch(player, "duo")
+        if action in ("spidey", "spider-man", "spiderman", "spider_man"):
+            return _switch(player, "spidey")
         if action == "friday":
             return _switch(player, "friday")
         if action in ("jarvis", "back", "restore"):
