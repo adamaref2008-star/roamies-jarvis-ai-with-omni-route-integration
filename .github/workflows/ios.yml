@@ -1,0 +1,34 @@
+# Builds the iPhone app on a Mac in the cloud. No signing keys are used or stored.
+name: iPhone app
+on:
+  push:
+    branches: [main]
+    paths: ["ios/**", ".github/workflows/ios.yml"]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Make the Xcode project
+        run: |
+          brew install xcodegen
+          cd ios && xcodegen
+      - name: Build
+        run: |
+          cd ios
+          xcodebuild -project Ultron.xcodeproj -scheme Ultron -configuration Release -sdk iphoneos \
+            -destination 'generic/platform=iOS' -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO build | tee build.log | grep -E "error:|warning: |BUILD" || true
+          grep -q "BUILD SUCCEEDED" build.log || { grep -B3 -A3 "error:" build.log; exit 1; }
+      - name: Package an unsigned IPA
+        run: |
+          cd ios/build/Build/Products/Release-iphoneos
+          mkdir Payload && cp -r Ultron.app Payload/
+          zip -qr "$GITHUB_WORKSPACE/Ultron-unsigned.ipa" Payload
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Ultron-unsigned-ipa
+          path: Ultron-unsigned.ipa

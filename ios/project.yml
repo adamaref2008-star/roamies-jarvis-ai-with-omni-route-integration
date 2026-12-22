@@ -1,0 +1,36 @@
+# The Xcode project is generated from this file:  brew install xcodegen && xcodegen
+name: Ultron
+options:
+  bundleIdPrefix: com.marklviii
+  deploymentTarget:
+    iOS: "16.0"
+targets:
+  Ultron:
+    type: application
+    platform: iOS
+    sources: [Ultron]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.marklviii.ultron
+        MARKETING_VERSION: "1.0.0"
+        CURRENT_PROJECT_VERSION: "1"
+        SWIFT_VERSION: "5.0"
+        TARGETED_DEVICE_FAMILY: "1"
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        CODE_SIGN_STYLE: Automatic
+    info:
+      path: Ultron/Info.plist
+      properties:
+        CFBundleDisplayName: Ultron
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        UILaunchScreen: {}
+        UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
+        UIUserInterfaceStyle: Dark
+        NSCameraUsageDescription: Scan the pairing code on your PC and send photos to Ultron.
+        NSMicrophoneUsageDescription: Talk to Ultron.
+        NSSpeechRecognitionUsageDescription: Turn what you say into a message for Ultron.
+        NSLocalNetworkUsageDescription: Connect to Ultron running on your PC.
+        NSAppTransportSecurity:
+          # The PC serves plain HTTP on your own network or over Tailscale (which encrypts it).
+          NSAllowsArbitraryLoads: true
