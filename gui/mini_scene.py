@@ -12,9 +12,7 @@ from gui import cinema, mini_acts
 LASTS = 4.6                                     # long enough to read what they say
 SWITCH_AT = 1.3                                  # the window changes colour while it is covered
 SCENES = {"jarvis": "All systems yours again.", "ultron": "I'll take it from here.",
-          "friday": "Morning! What are we doing?", "nova": "Online. Ready when you are.",
-          "spidey": "Hey! Okay, what did I miss?",
-          "duo": "Good evening. Hey, you."}
+          "friday": "Morning! What are we doing?", "nova": "Hiii! I'm here!"}
 
 
 def scene_for(kind: str) -> str:

@@ -1,7 +1,7 @@
 """The little window's own switching scenes: small, snappy and nothing like the big ones.
 
 JARVIS flips over in tiles, Ultron glitches the box like bad tape, Friday clips on an ID badge,
-EV drops out of a capsule machine, and Vision and Wanda open a love letter.
+EV drops out of a capsule machine.
 """
 from __future__ import annotations
 
@@ -137,7 +137,7 @@ def _nova(p, t, w, h, cx, cy, face, line, main, second, switch_at):
         p.setBrush(_c("#f3f0ff"))
         p.drawPie(QRectF(-rad, -rad, rad * 2, rad * 2), 180 * 16, 180 * 16)
         p.restore()
-        _text(p, QRectF(0, cy + rad * 1.4, w, 30), "running a check…", w * 0.045, _c("#ffffff", 0.8), False)
+        _text(p, QRectF(0, cy + rad * 1.4, w, 30), "something's in there…", w * 0.045, _c("#ffffff", 0.8), False)
     else:
         s = _out(since / 0.6)
         for half, dy, col in ((0, -1, main), (180, 1, "#f3f0ff")):     # it splits
@@ -159,75 +159,7 @@ def _nova(p, t, w, h, cx, cy, face, line, main, second, switch_at):
         _caption(p, "nova", w, h, _clamp(since / 0.5), line, sub="#ffc9f6")
 
 
-def _duo(p, t, w, h, cx, cy, face, line, main, second, switch_at):
-    from gui import duo_faces
-    p.fillRect(QRectF(0, 0, w, h), _c("#a8300c", _out(t / 0.4)))
-    ew, eh = w * 0.78, w * 0.5
-    y = h * 0.67 + (1 - _out(t / 0.6)) * h
-    env = QRectF(cx - ew / 2, y - eh / 2, ew, eh)
-    opened = _clamp((t - 0.7) / 0.6)
-    since = t - switch_at
-    p.setPen(QPen(_c("#ffc21a"), 2.5))
-    p.setBrush(_c("#8e1426"))
-    p.drawRoundedRect(env, 10, 10)
-    flap = env.top() + eh * 0.55 * (1 - 2 * opened)            # the flap lifts
-    p.setBrush(_c("#b41e33"))
-    p.drawPolygon(QPolygonF([env.topLeft(), env.topRight(), QPointF(cx, flap)]))
-    rise = _out((t - 1.0) / 0.7)
-    if rise > 0:                                               # the letter slides up with them on it
-        card = QRectF(cx - ew * 0.42, env.top() - rise * w * 0.52, ew * 0.84, w * 0.55)
-        p.setBrush(_c("#fff3df"))
-        p.drawRoundedRect(card, 14, 14)
-        lean = math.sin(t * 2.4) * 3
-        for x, angle, draw, size in ((cx - w * 0.13, 7 + lean, duo_faces.axiom, 0.12),
-                                     (cx + w * 0.13, -9 - lean, duo_faces.ember, 0.11)):
-            p.save()
-            p.translate(x, card.center().y())
-            p.rotate(angle)
-            draw(p, 0, 0, w * size, t)
-            p.restore()
-    front = QPainterPath(env.bottomLeft())                     # the envelope's front, over the letter
-    front.lineTo(cx, y + eh * 0.02)
-    front.lineTo(env.bottomRight())
-    front.closeSubpath()
-    p.setPen(QPen(_c("#ffc21a"), 2.5))
-    p.setBrush(_c("#a3182c"))
-    p.drawPath(front)
-    seal = 1 - opened
-    if seal > 0:
-        p.setBrush(_c("#ffc21a", seal))
-        p.drawPath(_heart(cx, y + eh * 0.02, w * 0.055))
-    for i in range(16):
-        s = (t * (0.25 + (i % 5) * 0.05) + i * 0.173) % 1.0
-        p.setPen(Qt.PenStyle.NoPen)
-        p.setBrush(_c(main if i % 2 else second, max(0.0, _clamp(since / 0.4)) * (1 - s)))
-        p.drawPath(_heart((i * 71) % w + math.sin(t * 2 + i) * 9, h * (1 - s), 5 + i % 4 * 2))
-    k = _clamp(since / 0.5)
-    if k > 0:
-        _text(p, QRectF(0, h * 0.06, w, h * 0.09), NAMES["duo"], w * 0.075, _c("#ffd95a", k), spacing=2)
-        _text(p, QRectF(w * 0.08, h * 0.86, w * 0.84, h * 0.09), line, w * 0.042, _c("#ffd9d9", k), bold=False)
-
-
-def _spidey(p, t, w, h, cx, cy, face, line, main, second, switch_at):
-    from gui import spidey_art
-    p.fillRect(QRectF(0, 0, w, h), _c("#07103a", _out(t / 0.4)))
-    spidey_art.web(p, cx, cy, h * 0.75, -math.pi / 2, math.tau, "#ffffff", 0.5, _clamp(t / 1.0), 12, 9)
-    drop = _clamp((t - 0.5) / 0.8)
-    y = cy - (1 - drop) ** 2 * h * 0.7 + math.sin(max(0.0, t - 1.3) * 8) * 22 * max(0.0, 1 - (t - 1.3) / 1.4)
-    flip = _clamp((t - 1.6) / 0.5)
-    p.setPen(QPen(_c("#ffffff", 0.9), 2.5))
-    p.drawLine(QPointF(cx, 0), QPointF(cx, y - w * 0.2))
-    p.save()
-    p.translate(cx, y)
-    p.rotate(180 * (1 - flip * flip * (3 - 2 * flip)))
-    spidey_art.face(p, 0, 0, w * 0.2, t, 0.3 if t > 2.1 else 0.1)
-    p.restore()
-    k = _clamp((t - switch_at - 0.5) / 0.4)
-    if k > 0:
-        _caption(p, "spidey", w, h, k, line, sub="#b9ccff")
-
-
-ACTS = {"spidey": _spidey, "jarvis": _jarvis, "ultron": _ultron, "friday": _friday, "nova": _nova, "duo": _duo}
+ACTS = {"jarvis": _jarvis, "ultron": _ultron, "friday": _friday, "nova": _nova}
 
 
 def paint(p: QPainter, kind: str, t: float, w: float, h: float, switch_at: float, total: float,

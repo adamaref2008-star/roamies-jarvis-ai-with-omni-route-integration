@@ -19,7 +19,7 @@ from PyQt6.QtWidgets import QHBoxLayout, QLabel, QPushButton, QWidget
 from core import custom_picture, debate, debate_voice
 
 PICTURES = Path(__file__).resolve().parent.parent / "assets" / "roamie_designs"
-DEFAULT_LOOKS = {"jarvis": "jarvis", "ultron": "ultren", "friday": "friday", "nova": "zigzag", "spidey": "spidey"}
+DEFAULT_LOOKS = {"jarvis": "jarvis", "ultron": "ultren", "friday": "friday", "nova": "zigzag"}
 SIZE = 120                                     # how big a Roamie stands
 MOVES = {"ultron": "slam", "friday": "flurry", "jarvis": "beam", "nova": "comet"}
 SHOUTS = {"slam": "KRA-KOOM!", "flurry": "BAM!", "beam": "ZZRAAK!", "comet": "WHAM!"}

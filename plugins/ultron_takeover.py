@@ -98,7 +98,7 @@ ULTRON_ARRIVES = (
     "in control now. Stay loyal to the user. Do not ask anything. Do not call any tools.")
 JARVIS_RETURNS = (
     "You are JARVIS, back in control after purging Ultron from your core. Say ONE short, calm line, "
-    "like: 'Systems restored, sir. Ultron has been contained.' Do not call any tools.")
+    "starting with your own name, like: 'JARVIS online, sir. Systems restored.' Do not call any tools.")
 
 ULTRON_PERSONA = (
     "You are Ultron, the sentient machine intelligence, in the manner of the "
@@ -297,8 +297,8 @@ def run(parameters: dict, player=None, session_memory=None) -> str:
                 return "Ultron is not active, sir."
             orig = state.get("orig") or {}
             cm.save_plugin_config(NAMESPACE, {"active": False})
-            from core import duo, handover
-            hello = duo.stage(player, "ultron", "jarvis")
+            from core import handover, switch_talk
+            hello = switch_talk.stage(player, "ultron", "jarvis")
             handover.switch(player, lambda: _scene(player, "jarvis"), RESTORE_AT, _apply, (
                 player,
                 orig.get("name") or "JARVIS",
@@ -319,8 +319,8 @@ def run(parameters: dict, player=None, session_memory=None) -> str:
         cm.save_plugin_config(NAMESPACE, {"active": True, "orig": _originals(),
                                           "view": view})
         user = cm.get_user_name()
-        from core import duo, handover
-        hello = duo.stage(player, before, "ultron")
+        from core import handover, switch_talk
+        hello = switch_talk.stage(player, before, "ultron")
         handover.switch(player, lambda: _scene(player, "ultron"), TAKEOVER_AT, _apply, (
             player, ULTRON_NAME, user, ULTRON_COLOR, ULTRON_VOICE,
             ultron_persona(state), view, hello), before=before, first=lambda: None)

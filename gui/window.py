@@ -508,6 +508,8 @@ class MainWindow(QMainWindow):
         self._annot = None
         self._picker = None
         self._ushell = None                     # Ultron's own interface (gui/ultron_shell.py)
+        self._invasion = None                   # gui/invasion.Overlay
+        QTimer.singleShot(700, self._sync_invasion)     # he may already be in charge
         self._minimise_sig.connect(self.showMinimized)
         self._aura = None
         self._pilot_sig.connect(self._pilot_visual)
@@ -2721,18 +2723,18 @@ class MainWindow(QMainWindow):
         b.setToolTip("Pilot mode — the AI takes the mouse. Esc twice or move the mouse to stop.")
         b.clicked.connect(self._ask_pilot)
         self._ultron_btn = dock.add_button(DockButton("ultron", "JARVIS"))
-        self._ultron_btn.setToolTip("Choose your assistant: JARVIS, Ultron, Friday, EV, Spider-Man, or Vision and Wanda")
+        self._ultron_btn.setToolTip("Choose your assistant: JARVIS, Ultron, Friday or EV")
         self._ultron_btn.clicked.connect(self._open_ai_menu)
         self._view_btn = dock.add_button(DockButton("blob", "BLOB"))
         self._view_btn.setToolTip("Ultron's look: the neural blob or the burning face")
         self._view_btn.clicked.connect(self._toggle_ultron_view)
         dock.add_gap()
         self._debate_btn = off_bar("look", "ARGUE", "", self._toggle_debate)
-        from core import duo
+        from core import switch_talk
         self._talk_btn = off_bar("look", "CHATS", "The assistants talk to each other when you switch: on or off",
                                  lambda _=False: self._toggle_switch_talk())
         self._talk_btn.setCheckable(True)
-        self._talk_btn.setChecked(duo.switch_talk_on())
+        self._talk_btn.setChecked(switch_talk.switch_talk_on())
         dock.add_group(DockButton("study", "STUDY"), [
             ("📝  Live notes", off_bar("study", "NOTES", "Explain something out loud and watch it become a diagram.",
                                       lambda _=False: self._on_notes("start", ""))),
@@ -2870,12 +2872,26 @@ class MainWindow(QMainWindow):
         save_hud_style(style)
         self.hud.hud_style = style
         self.hud.update()
+        self._sync_invasion()
         try:
             self._refresh_hud_btn()
         except Exception:
             pass
         self._sync_dock()
         QTimer.singleShot(0, self._update_connectors)
+
+    def _sync_invasion(self) -> None:
+        """Ultron's cables lie over the whole window while his screen is up."""
+        try:
+            on = self.hud.hud_style in ("ublob", "uface")
+            if on and self._invasion is None:
+                from gui.invasion import Overlay
+                self._invasion = Overlay(self.centralWidget())
+            if self._invasion is not None:
+                self._invasion.set_on(on)
+                self._keep_fx_on_top()
+        except Exception as e:
+            print(f"[Invasion] {e}")
 
     # ── Ultron edition: dock actions ─────────────────────────────────────────
     def _run_tool_async(self, name: str, params: dict, speak: bool = False) -> None:
@@ -3147,9 +3163,9 @@ class MainWindow(QMainWindow):
 
     # ── the assistants arguing ──
     def _toggle_switch_talk(self) -> None:
-        from core import duo
-        on = not duo.switch_talk_on()
-        duo.set_switch_talk(on)
+        from core import switch_talk
+        on = not switch_talk.switch_talk_on()
+        switch_talk.set_switch_talk(on)
         self._talk_btn.setChecked(on)
         self._log.append_log(f"SYS: Chats when switching are {'on' if on else 'off'}.")
 
@@ -3437,7 +3453,7 @@ class MainWindow(QMainWindow):
             return
         self._mini_identity = identity
         colour = {"ultron": "#ff3b3b", "ev": "#e45cff", "friday": "#ff9d2e",
-                  "vision & wanda": "#ffc21a", "spider-man": "#e62338"}.get(name.strip().lower(), "#3fd0ff")
+                  "vision & wanda": "#ffc21a"}.get(name.strip().lower(), "#3fd0ff")
         self._mini.set_assistant(name, colour)
         self._mini.set_face(self._look_picture(identity[1]))
 
@@ -3948,7 +3964,7 @@ class MainWindow(QMainWindow):
         self._set_ultron_shell(ultron, style)
         if hasattr(self, "_ultron_btn"):
             me = self._current_ai()
-            self._ultron_btn._label = "V + W" if me == "duo" else "SPIDEY" if me == "spidey" else {k: n.upper() for k, n, _, _ in self.ASSISTANTS}[me]
+            self._ultron_btn._label = {k: n.upper() for k, n, _, _ in self.ASSISTANTS}[me]
             self._ultron_btn._kind = "ultron" if me == "ultron" else "mark" if me == "jarvis" else "chip"
             self._ultron_btn.update()
             self._view_btn.setVisible(ultron)          # blob/face is only Ultron's
@@ -4073,9 +4089,7 @@ class MainWindow(QMainWindow):
     ASSISTANTS = (("jarvis", "JARVIS", "#00d4ff", "calm butler"),
                   ("ultron", "Ultron", "#ff2a2a", "cold genius"),
                   ("friday", "Friday", "#ff9d2e", "tactical and cheeky"),
-                  ("nova", "EV", "#e45cff", "calm lab partner"),
-                  ("duo", "Vision & Wanda", "#ffc21a", "two voices, one seat"),
-                  ("spidey", "Spider-Man", "#e62338", "quick, funny, big-hearted"))
+                  ("nova", "EV", "#e45cff", "curious lab partner"))
 
     def _current_ai(self) -> str:
         from plugins.persona import who

@@ -134,15 +134,6 @@ _PALETTE_DEFAULTS: dict[str, str] = {k: getattr(C, k) for k in _HUE_LINKED}
 
 DEFAULT_UI_COLOR = _PALETTE_DEFAULTS["PRI"]
 
-# assistants whose backgrounds are their own colour, not a shade of the accent
-_BACKGROUNDS = {
-    "#ffc21a": {"BG": "#4a1404", "PANEL": "#591b07", "PANEL2": "#62200a", "DARK": "#3b0f02",
-                "BAR_BG": "#6e2a0c"},                                     # Vision and Wanda: orange-red
-    "#e62338": {"BG": "#07103a", "PANEL": "#0b1650", "PANEL2": "#0e1b5c", "DARK": "#050b2b",
-                "BAR_BG": "#132270"},                                     # Spider-Man: deep blue under red
-}
-
-
 def apply_ui_accent(accent_hex: str) -> bool:
     """
     Re-derives the whole teal-family palette from the chosen accent colour
@@ -178,8 +169,6 @@ def apply_ui_accent(accent_hex: str) -> bool:
         r, g, b = colorsys.hsv_to_rgb((h + dh) % 1.0, s, v)
         setattr(C, key, "#{:02x}{:02x}{:02x}".format(
             int(r * 255 + 0.5), int(g * 255 + 0.5), int(b * 255 + 0.5)))
-    for key, value in _BACKGROUNDS.get(accent_hex, {}).items():
-        setattr(C, key, value)
     return True
 
 

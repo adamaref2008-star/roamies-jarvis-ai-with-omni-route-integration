@@ -196,66 +196,7 @@ def nova(p, t, since, u, w, h, cx, cy, r, main, second):
                                  for j in range(6)]))
 
 
-# ── Vision and Wanda: a moon rises, two ribbons of light twine, petals and shooting stars ──
-def duo(p, t, since, u, w, h, cx, cy, r, main, second):
-    warm = _out(u)
-    moon = QPointF(w * 0.82, h * (0.5 - 0.33 * warm))
-    g = QRadialGradient(moon, r * 1.6)
-    g.setColorAt(0, _c("#fff2c4", 0.55 * warm))
-    g.setColorAt(1, _c("#fff2c4", 0))
-    _fill(p, "#000000", 0)
-    p.setBrush(g)
-    p.drawEllipse(moon, r * 1.6, r * 1.6)
-    _fill(p, "#fff6dc", warm)
-    p.drawEllipse(moon, r * 0.5, r * 0.5)
-    for side, col in ((0.0, main), (math.pi, second)):        # twining ribbons
-        path = QPainterPath()
-        for i in range(70):
-            f = i / 69
-            x = f * w
-            y = h * 0.73 + math.sin(f * 11 + t * 2.4 + side) * h * 0.06 * math.sin(f * math.pi)
-            path.moveTo(x, y) if i == 0 else path.lineTo(x, y)
-        for width, al in ((18, 0.12), (7, 0.3), (2.5, 0.95)):
-            _pen(p, col, width, al * warm)
-            p.drawPath(path)
-        for i in range(6):
-            f = (t * 0.17 + i / 6 + side / TAU / 6) % 1.0
-            _dot(p, f * w, h * 0.73 + math.sin(f * 11 + t * 2.4 + side) * h * 0.06 * math.sin(f * math.pi),
-                 3.5, "#fff2c4", warm)
-    for i, (a, b, c, d) in enumerate(BITS[:70]):              # petals
-        fall = (b + t * (0.07 + c * 0.1)) % 1.0
-        p.save()
-        p.translate(a * w + math.sin(t * 1.4 + i) * 40, fall * h * 1.1 - h * 0.05)
-        p.rotate(t * 90 * (d - 0.5) + i * 37)
-        _fill(p, ("#ff5a7a", "#ff8fa3", "#e8263b")[i % 3], 0.85 * warm)
-        s = 5 + d * 9
-        p.drawEllipse(QPointF(0, 0), s, s * 0.45 * (0.3 + abs(math.sin(t * 3 + i))))
-        p.restore()
-    for i in range(4):                                        # shooting stars
-        k = (t * 0.55 + i * 0.29) % 1.0
-        x, y = w * (0.05 + i * 0.27) + k * w * 0.22, h * (0.08 + (i % 2) * 0.09) + k * h * 0.12
-        for j in range(12):
-            _dot(p, x - j * 9, y - j * 5, 2.4 * (1 - j / 13), "#ffe7a8", warm * (1 - j / 12) * math.sin(k * math.pi))
-    if since > 1.1:                                           # little heart fireworks
-        for n, (fx, fy, delay) in enumerate(((0.15, 0.3, 1.1), (0.86, 0.52, 1.45), (0.2, 0.58, 1.8))):
-            k = (since - delay) / 0.9
-            if 0 < k < 1:
-                for j in range(30):
-                    a = j * TAU / 30
-                    s = _out(k) * r * 0.75
-                    _dot(p, w * fx + 16 * math.sin(a) ** 3 * s / 16,
-                         h * fy - (13 * math.cos(a) - 5 * math.cos(2 * a) - 2 * math.cos(3 * a)
-                                   - math.cos(4 * a)) * s / 16, 2.8, main if n % 2 == 0 else second, 1 - k)
-
-
-def spidey(p, t, since, u, w, h, cx, cy, r, main, second):
-    """Motes of light drifting up past the webs; his own scene does the rest."""
-    for i, (a, b, c, d) in enumerate(BITS[:40]):
-        rise = (b + t * (0.08 + c * 0.14)) % 1.0
-        _dot(p, a * w, h * (1.05 - rise * 1.1), 1 + d * 2.6, main if i % 2 else second, _out(u) * (1 - rise))
-
-
-PIECES = {"spidey": spidey, "jarvis": jarvis, "ultron": ultron, "friday": friday, "nova": nova, "duo": duo}
+PIECES = {"jarvis": jarvis, "ultron": ultron, "friday": friday, "nova": nova}
 
 
 def around(p: QPainter, kind: str, t, since, u, w, h, cx, cy, r, main, second) -> None:

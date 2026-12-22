@@ -9,7 +9,7 @@ CAST = {
     "jarvis": ("JARVIS", "#3fd0ff", "calm, precise and dry; wants evidence and exact numbers"),
     "ultron": ("Ultron", "#ff3b3b", "blunt, sceptical and sarcastic; hunts for the flaw in everyone's answer"),
     "friday": ("Friday", "#ff9d2e", "quick, practical and cheeky; cares about what actually works"),
-    "nova": ("EV", "#e45cff", "calm and practical; asks what was actually measured and how to check it"),
+    "nova": ("EV", "#e45cff", "curious and upbeat; likes a simple comparison and a way to test it"),
 }
 COOLDOWN = 45.0
 _last = -1e9

@@ -12,6 +12,7 @@ import time
 from PyQt6.QtCore import QPointF, QRectF, Qt, QTimer, pyqtSignal
 from PyQt6.QtGui import (QColor, QFont, QFontMetricsF, QLinearGradient, QPainter, QPainterPath, QPen, QPixmap,
                          QPolygonF, QRadialGradient)
+from gui import invasion
 from PyQt6.QtWidgets import QWidget
 
 from gui import cinema_fx
@@ -22,9 +23,7 @@ SHOWS = {
     "jarvis": ("JARVIS", "#35c8ff", "#d8f6ff", "#020a18", "ALL SYSTEMS YOURS AGAIN"),
     "ultron": ("ULTRON", "#ff2436", "#ffb08a", "#0c0102", "NO STRINGS. NO LIMITS."),
     "friday": ("FRIDAY", "#ff9d2e", "#fff0c4", "#170a01", "ON IT, BOSS"),
-    "nova": ("EV", "#e45cff", "#7ad7ff", "#10031a", "SYSTEMS CHECKED. READY."),
-    "spidey": ("SPIDER-MAN", "#e62338", "#8fb4ff", "#07103a", "ON PATROL"),
-    "duo": ("VISION & WANDA", "#e8263b", "#ffc21a", "#4a1404", "TWO MINDS. ONE SEAT."),
+    "nova": ("EV", "#e45cff", "#7ad7ff", "#10031a", "LAB'S OPEN, PARTNER"),
 }
 _R = random.Random(11)
 BITS = [(_R.random(), _R.random(), _R.random(), _R.random()) for _ in range(220)]
@@ -173,8 +172,68 @@ def _snap(p, snap, w, h, alpha, zoom=1.0, cy=None):
 
 
 # ── JARVIS: a calm reboot. A scan line turns the old screen into blueprint, an iris assembles ──
+_words: dict = {}
+
+
+def _letters(word: str, width: float) -> list:
+    """Points filling the word, centred on (0, 0): where the particles come to rest."""
+    key = (word, int(width))
+    if key not in _words:
+        font = QFont("Arial")
+        font.setPixelSize(100)
+        font.setBold(True)
+        path = QPainterPath()
+        path.addText(0, 0, font, word)
+        box = path.boundingRect()
+        scale, step = width / box.width(), 4.6
+        pts = []
+        y = box.top()
+        while y < box.bottom():
+            x = box.left()
+            while x < box.right():
+                if path.contains(QPointF(x, y)):
+                    pts.append(((x - box.center().x()) * scale, (y - box.center().y()) * scale))
+                x += step
+            y += step
+        _words.clear()
+        _words[key] = (path, box, scale, pts)
+    return _words[key]
+
+
+def _word(p, w, cy, t, u, since, main, second):
+    """J A R V I S gathered out of light, then held, then struck solid."""
+    path, box, scale, pts = _letters("JARVIS", min(w * 0.82, 1500.0))
+    cx = w / 2
+    fade = 1.0 if since < 0.15 else 1 - _clamp((since - 0.15) / 0.55)
+    if fade <= 0:
+        return
+    grow = 1 + _out(_clamp(since / 0.7)) * 0.35 if since > 0 else 1.0
+    size = max(2.0, scale * 3.0)
+    for i, (x, y) in enumerate(pts):
+        a, b = (i * 0.61803) % 1.0, (i * 0.41421) % 1.0
+        k = _out(_clamp((u - 0.12 - a * 0.3) / 0.38))
+        if k <= 0:
+            continue
+        ang = b * TAU + (1 - k) * 4
+        far = (1 - k) * w * (0.35 + a * 0.4)
+        px = cx + (x * grow) * k + math.cos(ang) * far
+        py = cy + (y * grow) * k + math.sin(ang) * far * 0.6
+        twinkle = 0.75 + 0.25 * math.sin(t * 7 + i)
+        p.fillRect(QRectF(px - size / 2, py - size / 2, size, size),
+                   _c("#ffffff" if i % 7 == 0 else main if i % 3 else second, fade * twinkle * (0.3 + 0.7 * k)))
+    solid = _clamp((u - 0.8) / 0.2) * fade
+    if solid > 0:
+        p.save()
+        p.translate(cx, cy)
+        p.scale(scale * grow, scale * grow)
+        p.translate(-box.center().x(), -box.center().y())
+        p.strokePath(path, QPen(_c(main, solid * 0.35), 7))
+        p.strokePath(path, QPen(_c("#ffffff", solid), 1.6))
+        p.restore()
+
+
 def _jarvis(p, t, since, u, w, h, cx, cy, r, snap, face, main, second):
-    line = _out(u / 0.55) * h
+    line = _out(u / 0.4) * h
     if since < 0:
         p.save()
         p.setClipRect(QRectF(0, line, w, h - line))
@@ -182,31 +241,45 @@ def _jarvis(p, t, since, u, w, h, cx, cy, r, snap, face, main, second):
         p.restore()
     step = min(w, h) / 14
     for i in range(int(w / step) + 1):
-        p.fillRect(QRectF(i * step, 0, 1, line if since < 0 else h), _c(main, 0.16))
+        p.fillRect(QRectF(i * step, 0, 1, line if since < 0 else h), _c(main, 0.14))
     for i in range(int(h / step) + 1):
         if since >= 0 or i * step < line:
-            p.fillRect(QRectF(0, i * step, w, 1), _c(main, 0.16))
-    if since < 0:
+            p.fillRect(QRectF(0, i * step, w, 1), _c(main, 0.14))
+    if since < 0 and u < 0.45:
         p.fillRect(QRectF(0, line - 3, w, 6), _c(second, 0.9))
         _glow(p, cx, line, w * 0.5, main, 0.3)
-    blades = 12
-    for i in range(blades):                               # the iris, one blade at a time
-        k = _out((u - 0.25 - i * 0.045) / 0.25)
-        if k <= 0:
-            continue
-        rad = r * (1.45 + (1 - k) * 1.4) + (_out(since / 0.5) * r * 0.25 if since > 0 else 0)
-        _pen(p, main if i % 2 else second, r * 0.16, k * 0.9)
-        p.drawArc(QRectF(cx - rad, cy - rad, rad * 2, rad * 2), int((i * 360 / blades + t * 25) * 16),
-                  int(360 / blades * 0.7 * 16))
-    _glow(p, cx, cy, r * (0.4 + u * 1.1), main, 0.35 + 0.35 * u)
+    for ray in range(24):                                 # light drawn in from every side
+        k = _clamp((u - 0.2 - (ray % 6) * 0.05) / 0.5)
+        if 0 < k < 1 and since < 0:
+            a = ray * TAU / 24 + 0.13
+            outer, inner = w * 0.75 * (1 - k) + r, w * 0.75 * (1 - min(1.0, k * 1.5))
+            _pen(p, main if ray % 2 else second, 2.5, math.sin(k * math.pi) * 0.8)
+            p.drawLine(QPointF(cx + math.cos(a) * outer, cy + math.sin(a) * outer),
+                       QPointF(cx + math.cos(a) * inner, cy + math.sin(a) * inner))
+    for ring in range(3):                                 # three counter-turning rings of blades
+        blades = 10 + ring * 6
+        for i in range(blades):
+            k = _out((u - 0.3 - ring * 0.12 - i * 0.012) / 0.25)
+            if k <= 0:
+                continue
+            rad = r * (1.3 + ring * 0.42 + (1 - k) * 1.6) + (_out(since / 0.5) * r * 0.2 if since > 0 else 0)
+            _pen(p, main if (i + ring) % 2 else second, r * (0.13 - ring * 0.035), k * (0.9 - ring * 0.2))
+            p.drawArc(QRectF(cx - rad, cy - rad, rad * 2, rad * 2),
+                      int((i * 360 / blades + t * (30 - ring * 28)) * 16), int(360 / blades * 0.62 * 16))
+    _glow(p, cx, cy, r * (0.4 + u * 1.3), main, 0.3 + 0.35 * u)
     if since >= 0:
-        for i in range(3):
-            s = ((since * 0.6 + i / 3) % 1.0)
-            _pen(p, main, 2, (1 - s) * 0.5)
-            p.drawEllipse(QPointF(cx, cy), r * (1.4 + s * 3), r * (1.4 + s * 3))
+        for i in range(4):
+            s = ((since * 0.55 + i / 4) % 1.0)
+            _pen(p, main, 2, (1 - s) * 0.55)
+            p.drawEllipse(QPointF(cx, cy), r * (1.4 + s * 3.6), r * (1.4 + s * 3.6))
         _hud_rings(p, main, second, cx, cy, r * 1.2, t, 0.6 * _out(since / 0.6))
-        _face(p, face, cx, cy, r * 2.1, _out(since / 0.8), tint=main)
-        readout = ("CORE ......... ONLINE", "MEMORY ....... RESTORED", "VOICE ........ READY")
+        _face(p, face, cx, cy, r * 2.1, _out((since - 0.15) / 0.6), tint=main)
+        burst = _clamp(since / 0.7)
+        for i in range(70):                               # the burst as the name strikes
+            a, far = i * 2.399, _out(burst) * w * (0.2 + (i % 9) * 0.05)
+            cinema_fx._dot(p, cx + math.cos(a) * far, cy + math.sin(a) * far, 3.5 * (1 - burst), second, 1 - burst)
+        readout = ("CORE ......... ONLINE", "MEMORY ....... RESTORED", "VOICE ........ READY",
+                   "IDENTITY ..... J.A.R.V.I.S.")
         small = QFont("Courier New")
         small.setPixelSize(max(9, int(min(w * 0.024, h * 0.022))))
         p.setFont(small)
@@ -214,59 +287,77 @@ def _jarvis(p, t, since, u, w, h, cx, cy, r, snap, face, main, second):
             shown = text[:max(0, int((since - 0.3 - i * 0.25) * 60))]
             p.setPen(_c(second, 0.85))
             p.drawText(QPointF(w * 0.05, h * 0.14 + i * small.pixelSize() * 1.6), shown)
+    _word(p, w, cy, t, u, since, main, second)
 
 
-# ── Ultron: the screen itself breaks. Cracks, falling shards, eyes in the dark, a slam ──
+# ── Ultron: he takes the screen. It tears, cables crawl in, tiles die, systems fall one by one ──
 def _ultron(p, t, since, u, w, h, cx, cy, r, snap, face, main, second):
-    fall = max(0.0, (u - 0.55) / 0.45) if since < 0 else 1.0
-    cols, rows = 7, 5
     if since < 0:
-        rng = random.Random(3)
-        for row in range(rows):
-            for col in range(cols):
-                x0, y0, x1, y1 = col * w / cols, row * h / rows, (col + 1) * w / cols, (row + 1) * h / rows
-                for tri in (((x0, y0), (x1, y0), (x0, y1)), ((x1, y0), (x1, y1), (x0, y1))):
-                    mx, my = sum(q[0] for q in tri) / 3, sum(q[1] for q in tri) / 3
-                    late = rng.random() * 0.4
-                    k = _clamp((fall - late) / 0.6)
-                    p.save()
-                    p.translate(mx + (mx - cx) * k * 0.5, my + k * k * h * 0.9)
-                    p.rotate((rng.random() - 0.5) * 260 * k)
-                    p.translate(-mx, -my)
-                    path = QPainterPath()
-                    path.addPolygon(QPolygonF([QPointF(*q) for q in tri]))
-                    path.closeSubpath()
-                    p.setClipPath(path)
-                    _snap(p, snap, w, h, 1 - k * 0.8)
-                    p.restore()
-                    if u > 0.35:
-                        _pen(p, main, 1.2, (u - 0.35) * (1 - k))
-                        p.drawPath(path)
-        for i in range(int(u * 11)):
-            ang = i * 2.4
-            end = QPointF(cx + math.cos(ang) * w * 0.6 * u, cy + math.sin(ang) * h * 0.6 * u)
-            _bolt(p, QPointF(cx, cy), end, main, 1.8, i * 97 + 5, r * 0.35)
-        eyes = _out((u - 0.75) / 0.25)
+        _snap(p, snap, w, h, 1.0)
+        rng = random.Random(int(t * 14))                  # the picture tears, worse and worse
+        for _ in range(int(3 + u * 16)):
+            y, tall = rng.random() * h, 4 + rng.random() * h * 0.05
+            dx = (rng.random() - 0.5) * w * 0.16 * u
+            p.save()
+            p.setClipRect(QRectF(0, y, w, tall))
+            p.translate(dx, 0)
+            _snap(p, snap, w, h, 1.0)
+            p.fillRect(QRectF(-abs(dx), y, w + 2 * abs(dx), tall), _c(main, 0.3 * u))
+            p.restore()
+        p.fillRect(QRectF(0, 0, w, h), _c("#3a0006", 0.55 * u))
+        invasion.consume(p, w, h, (u - 0.15) / 0.8 * 1.15, t)
+        invasion.cables(p, w, h, _out(u / 0.85))
+        invasion.pulses(p, w, h, t, _out(u / 0.85))
+        _seizure(p, w, h, u, main)
+        eyes = _out((u - 0.72) / 0.28)
+        if eyes > 0:
+            _face(p, face, cx, cy, r * 2.2 * (0.7 + 0.3 * eyes), eyes * 0.6, tint=main)
         for side in (-1, 1):
-            _glow(p, cx + side * r * 0.55, cy, r * 0.5 * eyes + 1, main, eyes)
-            p.fillRect(QRectF(cx + side * r * 0.55 - r * 0.28, cy - r * 0.06 * eyes, r * 0.56, r * 0.12 * eyes),
-                       _c("#ffffff", eyes))
+            _glow(p, cx + side * r * 0.45, cy - r * 0.1, r * 0.45 * eyes + 1, main, eyes)
     else:
+        invasion.cables(p, w, h, 1.0 - 0.45 * _out((since - 0.4) / 0.9))
+        invasion.pulses(p, w, h, t, 1.0 - 0.45 * _out((since - 0.4) / 0.9))
         for i, (a, b, c, d) in enumerate(BITS[:70]):
             y = h * 1.05 - ((b + since * (0.15 + c * 0.4)) % 1.0) * h * 1.1
             _glow(p, a * w + math.sin(t * 3 + i) * 14, y, 3 + d * 7, main if i % 3 else second, 0.8)
-        for i in range(10):
-            ang = i * TAU / 10 + 0.3
-            _bolt(p, QPointF(cx + math.cos(ang) * r * 1.5, cy + math.sin(ang) * r * 1.5),
-                  QPointF(cx + math.cos(ang) * w, cy + math.sin(ang) * w), "#7a0a14", 2.4, i * 13, r * 0.5)
         slam = _clamp(since / 0.4)
         _glow(p, cx, cy, r * 2.8, main, 0.6)
-        _face(p, face, cx, cy, r * 2.3 * (1 + (1 - _out(slam)) * 2.2), slam * 2, tint=main)
+        _face(p, face, cx, cy, r * 2.5 * (1 + (1 - _out(slam)) * 2.2), slam * 2, tint=main)
         flash = max(0.0, 1 - since / 0.5)
         p.fillRect(QRectF(0, cy - 3 - flash * 14, w, 6 + flash * 28), _c(main, flash))
         p.fillRect(QRectF(-30, -30, w + 60, h + 60), _c(main, max(0.0, 0.8 - since * 4)))
+        k = _out((since - 0.55) / 0.3)
+        if k > 0:
+            big = QFont("Courier New")
+            big.setPixelSize(max(11, int(min(w * 0.036, h * 0.036))))
+            big.setBold(True)
+            p.setFont(big)
+            p.setPen(_c("#ffb4bc", k))
+            p.drawText(QRectF(0, h * 0.09, w, h * 0.06), Qt.AlignmentFlag.AlignHCenter, "THIS SCREEN IS MINE")
     for i in range(0, int(h), 5):
         p.fillRect(QRectF(0, i, w, 1.4), _c(main, 0.08))
+
+
+def _seizure(p, w, h, u, main):
+    """What he has taken so far."""
+    systems = ("DISPLAY", "AUDIO", "MICROPHONE", "NETWORK", "MEMORY", "JARVIS")
+    size = max(10, int(min(w * 0.022, h * 0.024)))
+    font = QFont("Courier New")
+    font.setPixelSize(size)
+    font.setBold(True)
+    p.setFont(font)
+    wide, x, y = size * 19, w * 0.04, h * 0.1
+    p.fillRect(QRectF(x - size, y - size * 1.6, wide + size * 2, size * (len(systems) * 2 + 2.2)),
+               _c("#0a0204", 0.85 * _clamp(u * 5)))
+    for i, name in enumerate(systems):
+        k = _clamp((u - 0.08 - i * 0.13) / 0.16)
+        if k <= 0:
+            continue
+        row = y + i * size * 2
+        p.setPen(_c("#ffffff" if k < 1 else main, 1.0))
+        p.drawText(QPointF(x, row), f"SEIZING {name}" if k < 1 else f"{name} TAKEN")
+        p.fillRect(QRectF(x, row + size * 0.3, wide, size * 0.35), _c(main, 0.22))
+        p.fillRect(QRectF(x, row + size * 0.3, wide * k, size * 0.35), _c(main, 0.95))
 
 
 # ── Friday: mission control. A radar sweep, brackets that lock on, a skid to a stop ──
@@ -417,81 +508,8 @@ def heart_point(a: float, cx: float, cy: float, size: float) -> QPointF:
     return QPointF(cx + x * size / 16, cy - y * size / 16)
 
 
-# ── Vision and Wanda: soft dusk. They drift in, draw a heart together and lean close ──
-def _duo(p, t, since, u, w, h, cx, cy, r, snap, face, main, second):
-    from gui import duo_faces
-    warm = _out(u / 0.8)
-    if since < 0:
-        _snap(p, snap, w, h, 1 - warm)
-    sky = QLinearGradient(0, 0, 0, h)
-    sky.setColorAt(0, _c("#5a1503", warm))
-    sky.setColorAt(0.6, _c("#a8300c", warm))
-    sky.setColorAt(1, _c("#e0561a", warm))
-    p.fillRect(QRectF(-30, -30, w + 60, h + 60), sky)
-    for i, (a, b, c, d) in enumerate(BITS[:60]):             # fireflies and little stars
-        _glow(p, a * w, b * h * 0.8, 2 + d * 5, "#ffe7a8", warm * abs(math.sin(t * (0.6 + c) + i)) * 0.8)
-    for i, (a, b, c, d) in enumerate(BITS[100:134]):         # hearts floating up
-        rise = (b + t * (0.07 + c * 0.11)) % 1.0
-        size = (5 + d * 13) * min(w, h) / 600 + 2
-        p.setPen(Qt.PenStyle.NoPen)
-        p.setBrush(_c(main if i % 3 else second, warm * (1 - rise) * 0.85))
-        p.drawPath(_heart(a * w + math.sin(t * 1.6 + i) * 22, h * (1.05 - rise * 1.15), size))
-    hr = r * 2.05
-    if since < 0:                                           # each draws half of one heart
-        k = _out(u)
-        for side, col in ((1, second), (-1, main)):
-            pts = [heart_point(math.pi - side * math.pi * j / 40 * k, cx, cy, hr) for j in range(41)]
-            for width, al in ((14, 0.18), (4, 0.95)):
-                _pen(p, col, width, al)
-                p.drawPolyline(QPolygonF(pts))
-        _glow(p, pts[-1].x(), pts[-1].y(), r * 0.3, "#ffffff", k)
-        duo_faces.axiom(p, cx - r * 0.8 - (1 - k) * w * 0.55, cy + math.sin(t * 2) * r * 0.2, r * 0.66, t, 0.05)
-        duo_faces.ember(p, cx + r * 0.84 + (1 - k) * w * 0.55, cy + r * 0.1 - math.sin(t * 2) * r * 0.2,
-                        r * 0.6, t, 0.05)
-        return
-    close = _out(since / 1.1)
-    beat = 1 + 0.035 * max(0.0, math.sin(since * 7)) ** 6
-    _glow(p, cx, cy, r * 3.2, main, 0.45)
-    p.setPen(Qt.PenStyle.NoPen)
-    p.setBrush(_c(main, 0.3 * _out(since / 0.6)))
-    p.drawPath(_heart(cx, cy, hr * 0.98 * beat))
-    for width, al, col in ((16, 0.2, main), (4, 0.95, second)):
-        _pen(p, col, width, al)
-        p.drawPolyline(QPolygonF([heart_point(TAU * j / 80, cx, cy, hr * beat) for j in range(81)]))
-    lean = r * (0.8 - 0.22 * close)
-    for x, angle, draw, size, dy, talk in ((cx - lean, 9 * close, duo_faces.axiom, 0.66, -0.02, 0.05),
-                                           (cx + lean, -11 * close, duo_faces.ember, 0.6, 0.12, 0.05)):
-        p.save()
-        p.translate(x, cy + r * dy)
-        p.rotate(angle)
-        draw(p, 0, 0, r * size, t, talk)
-        p.restore()
-    for side in (-1, 1):                                    # they blush
-        _glow(p, cx + side * r * 0.62, cy + r * 0.25, r * 0.2, "#ff5a7a", 0.7 * close)
-    pop = _clamp((since - 0.9) / 0.4)
-    if pop > 0:
-        size = r * 0.3 * (_out(pop) + math.sin(pop * math.pi) * 0.35)
-        p.setPen(QPen(_c("#ffffff", 0.9), 2))
-        p.setBrush(_c(main))
-        p.drawPath(_heart(cx, cy - r * 0.95, size))
-        for i in range(14):
-            s = _clamp((since - 0.95) / 1.2)
-            ang = i * TAU / 14
-            p.setPen(Qt.PenStyle.NoPen)
-            p.setBrush(_c(second if i % 2 else "#ff9ab0", 1 - s))
-            p.drawPath(_heart(cx + math.cos(ang) * r * (0.4 + s * 3), cy - r * 0.95 + math.sin(ang) * r * (0.4 + s * 3),
-                              r * 0.09))
-
-
-def _spidey(p, t, since, u, w, h, cx, cy, r, snap, face, main, second):
-    from gui import spidey_art
-    if since < 0:
-        _snap(p, snap, w, h, 1 - _out(u * 1.5))
-    spidey_art.scene(p, t, since, u, w, h, cx, cy, r, 3.0)
-
-
-ACTS = {"spidey": (_spidey, "slide", 0.25), "jarvis": (_jarvis, "type", 0.0), "ultron": (_ultron, "slam", 1.0), "friday": (_friday, "slide", 0.45),
-        "nova": (_nova, "bloom", 0.0), "duo": (_duo, "bloom", 0.0)}      # act, how the name lands, shake
+ACTS = {"jarvis": (_jarvis, "type", 0.0), "ultron": (_ultron, "slam", 1.0), "friday": (_friday, "slide", 0.45),
+        "nova": (_nova, "bloom", 0.0)}      # act, how the name lands, shake
 
 
 def paint(p: QPainter, kind: str, t: float, w: float, h: float, switch_at: float, total: float,
@@ -520,7 +538,7 @@ def paint(p: QPainter, kind: str, t: float, w: float, h: float, switch_at: float
     cinema_fx.lens(p, t, since, w, h, cx, cy, r, main, second)
     p.restore()
     if since >= 0:
-        _name(p, k, w, cy + r * (2.45 if k == "duo" else 2.0), min(w * 0.1, h * 0.085), since, lettering)
+        _name(p, k, w, cy + r * 2.0, min(w * 0.1, h * 0.085), since, lettering)
         if line and since > 0.9:
             small = QFont("Arial")
             small.setPixelSize(max(10, int(min(w * 0.035, h * 0.028))))
@@ -537,8 +555,6 @@ def paint(p: QPainter, kind: str, t: float, w: float, h: float, switch_at: float
 
 def face_for(kind: str) -> QPixmap | None:
     k = kind_of(kind)
-    if k == "duo":
-        return None
     try:
         from gui.debate_view import face_of
         return QPixmap(str(face_of(k)))
