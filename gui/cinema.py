@@ -12,7 +12,7 @@ import time
 from PyQt6.QtCore import QPointF, QRectF, Qt, QTimer, pyqtSignal
 from PyQt6.QtGui import (QColor, QFont, QFontMetricsF, QLinearGradient, QPainter, QPainterPath, QPen, QPixmap,
                          QPolygonF, QRadialGradient)
-from gui import invasion
+from gui import cores, invasion
 from PyQt6.QtWidgets import QWidget
 
 from gui import cinema_fx
@@ -273,7 +273,7 @@ def _jarvis(p, t, since, u, w, h, cx, cy, r, snap, face, main, second):
             _pen(p, main, 2, (1 - s) * 0.55)
             p.drawEllipse(QPointF(cx, cy), r * (1.4 + s * 3.6), r * (1.4 + s * 3.6))
         _hud_rings(p, main, second, cx, cy, r * 1.2, t, 0.6 * _out(since / 0.6))
-        _face(p, face, cx, cy, r * 2.1, _out((since - 0.15) / 0.6), tint=main)
+        cores.jarvis_core(p, cx, cy, r * 1.05, t, _out((since - 0.15) / 0.6))
         burst = _clamp(since / 0.7)
         for i in range(70):                               # the burst as the name strikes
             a, far = i * 2.399, _out(burst) * w * (0.2 + (i % 9) * 0.05)
@@ -310,10 +310,8 @@ def _ultron(p, t, since, u, w, h, cx, cy, r, snap, face, main, second):
         invasion.pulses(p, w, h, t, _out(u / 0.85))
         _seizure(p, w, h, u, main)
         eyes = _out((u - 0.72) / 0.28)
-        if eyes > 0:
-            _face(p, face, cx, cy, r * 2.2 * (0.7 + 0.3 * eyes), eyes * 0.6, tint=main)
-        for side in (-1, 1):
-            _glow(p, cx + side * r * 0.45, cy - r * 0.1, r * 0.45 * eyes + 1, main, eyes)
+        if eyes > 0:                                      # the eye surfaces, still half shut
+            cores.ultron_core(p, cx, cy, r * (0.8 + 0.3 * eyes), t, eyes, 0.35 * eyes)
     else:
         invasion.cables(p, w, h, 1.0 - 0.45 * _out((since - 0.4) / 0.9))
         invasion.pulses(p, w, h, t, 1.0 - 0.45 * _out((since - 0.4) / 0.9))
@@ -322,7 +320,7 @@ def _ultron(p, t, since, u, w, h, cx, cy, r, snap, face, main, second):
             _glow(p, a * w + math.sin(t * 3 + i) * 14, y, 3 + d * 7, main if i % 3 else second, 0.8)
         slam = _clamp(since / 0.4)
         _glow(p, cx, cy, r * 2.8, main, 0.6)
-        _face(p, face, cx, cy, r * 2.5 * (1 + (1 - _out(slam)) * 2.2), slam * 2, tint=main)
+        cores.ultron_core(p, cx, cy, r * 1.2 * (1 + (1 - _out(slam)) * 1.8), t, slam * 2, 0.35 + 0.65 * _out(since / 0.5))
         flash = max(0.0, 1 - since / 0.5)
         p.fillRect(QRectF(0, cy - 3 - flash * 14, w, 6 + flash * 28), _c(main, flash))
         p.fillRect(QRectF(-30, -30, w + 60, h + 60), _c(main, max(0.0, 0.8 - since * 4)))

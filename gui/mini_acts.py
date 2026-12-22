@@ -12,6 +12,7 @@ from PyQt6.QtCore import QPointF, QRectF, Qt
 from PyQt6.QtGui import QColor, QFont, QLinearGradient, QPainter, QPainterPath, QPen, QPixmap, QPolygonF
 
 from gui import cinema
+from gui import cores
 from gui.cinema import _c, _clamp, _face, _glow, _heart, _out
 
 NAMES = {k: v[0] for k, v in cinema.SHOWS.items()}
@@ -57,7 +58,7 @@ def _jarvis(p, t, w, h, cx, cy, face, line, main, second, switch_at):
             p.setPen(QPen(_c(main if i != 1 else second, k * (0.9 - i * 0.2)), 3 - i * 0.7))
             p.drawArc(QRectF(cx - rad, cy - rad, rad * 2, rad * 2),
                       int((t * (70 + i * 40) * (-1) ** i) * 16), int(250 - i * 50) * 16)
-        _face(p, face, cx, cy, w * 0.34 * (0.7 + 0.3 * _out(k)), k)
+        cores.jarvis_core(p, cx, cy, w * 0.17 * (0.7 + 0.3 * _out(k)), t, k)
         _caption(p, "jarvis", w, h, k, line, sub="#9fdcff")
 
 
@@ -74,9 +75,7 @@ def _ultron(p, t, w, h, cx, cy, face, line, main, second, switch_at):
     k = _clamp((t - switch_at) / 0.35)
     if k > 0:
         jitter = (rng.random() - 0.5) * 24 * (1 - k)
-        for dx, al in ((-7, 0.35), (7, 0.35)):
-            _face(p, face, cx + dx + jitter * 2, cy, w * 0.5, al * k)
-        _face(p, face, cx + jitter, cy, w * 0.5, k)
+        cores.ultron_core(p, cx + jitter, cy, w * 0.19, t, k, _out((t - switch_at) / 0.6))
         p.fillRect(QRectF(0, (t * h * 0.7) % h, w, 3), _c(main, 0.7))
         _caption(p, "ultron", w, h, k, line, sub="#ff9a9a")
     for y in range(0, int(h), 4):
