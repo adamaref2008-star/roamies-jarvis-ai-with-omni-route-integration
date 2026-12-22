@@ -39,6 +39,20 @@ def is_command(text: str) -> bool:
     return bool(_STOP.search(str(text or "").lower()))
 
 
+_BREAK = re.compile(r"[.!?;,]+|\b(?:and then|after that|then|because|which|so that|but|also|and)\b", re.I)
+_FILLER = re.compile(r"^(?:(?:um+|uh+|so|okay|ok|like|well|now)\b[ ,]*)+", re.I)
+
+
+def phrases(text: str) -> list[str]:
+    """Speech cut into short lines, with no AI involved, so they can be shown at once."""
+    out = []
+    for bit in _BREAK.split(str(text or "")):
+        words = _FILLER.sub("", bit.strip()).split()
+        for i in range(0, len(words), 7):
+            out.append(" ".join(words[i:i + 7]))
+    return [p for p in out if p]
+
+
 def tree(nodes: list) -> list[dict]:
     """Clean the model's nodes: unique ids, real parents, no loops."""
     out, seen = [], set()
@@ -95,6 +109,22 @@ class Session:
             return False
         new = self.words() - self._built
         return new > 0 and self._flush or new >= (4 if not self.map else MIN_NEW_WORDS)
+
+    def with_draft(self, base: dict | None = None, after: int | None = None) -> dict | None:
+        """The diagram plus boxes for the words the AI hasn't organised yet."""
+        base = self.map if base is None else base
+        after = self._built if after is None else after
+        new = phrases(" ".join(self.text().split()[after:]))[-8:]
+        if not new:
+            return base or None
+        flow = base.get("kind") == "flow"
+        nodes = list(base.get("nodes") or [])
+        if not nodes:
+            nodes = [{"id": "draft-top", "text": self.topic or "Your explanation", "parent": ""}]
+        top = nodes[0]["id"]
+        nodes += [{"id": f"draft{i}", "text": t, "parent": top, "draft": True} for i, t in enumerate(new)]
+        return {"title": base.get("title") or self.topic or "Notes", "kind": "flow" if flow else "mindmap",
+                "nodes": nodes}
 
     def build(self, ask, stream=None, show=None) -> dict | None:
         from core import gemini

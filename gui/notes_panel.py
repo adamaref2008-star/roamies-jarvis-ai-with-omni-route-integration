@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import threading
+import time
 
 from PyQt6.QtCore import QPointF, QRectF, Qt, QTimer, pyqtSignal
 from PyQt6.QtGui import QColor, QFont, QPainter, QPainterPath, QPen
@@ -90,7 +91,12 @@ class Diagram(QWidget):
             fill = QColor(TONES[tone])
             fill.setAlpha(45)
             p.setBrush(fill)
-            p.setPen(QPen(QColor(TONES[tone]), 2))
+            pen = QPen(QColor(TONES[tone]), 2)
+            if n.get("draft"):                       # your words, not yet organised
+                pen.setStyle(Qt.PenStyle.DashLine)
+                fill.setAlpha(18)
+                p.setBrush(fill)
+            p.setPen(pen)
             p.drawRoundedRect(box, 12, 12)
             p.setPen(QColor("#f1f5ff"))
             p.drawText(box.adjusted(8, 3, -8, -3),
@@ -120,7 +126,7 @@ class NotesPanel(QWidget):
         self.status.setTextFormat(Qt.TextFormat.PlainText)
         self.status.setWordWrap(True)
         box.addWidget(self.status)
-        area = QScrollArea()
+        area = self.area = QScrollArea()
         area.setWidgetResizable(True)
         self.diagram = Diagram()
         area.setWidget(self.diagram)
@@ -160,6 +166,7 @@ class NotesPanel(QWidget):
     def heard(self, text: str) -> None:
         if self.listening and self.session.add(text):
             self.status.setText(f"Listening… {self.session.words()} words so far.")
+            self._paint()
             self.refresh()
 
     def hearing(self, piece: str) -> None:
@@ -167,7 +174,18 @@ class NotesPanel(QWidget):
         if self.listening:
             self.session.hear(piece)
             self.status.setText("Hearing: " + self.session.partial[-90:])
+            self._paint()                              # at once, without waiting for the AI
             self.refresh()
+
+    def _paint(self, base: dict | None = None, after: int | None = None) -> None:
+        data = self.session.with_draft(base, after)
+        if not data:
+            return
+        self.diagram.show_map(data)
+        last = data["nodes"][-1]
+        if last.get("draft"):                          # keep the newest words in view
+            x, y, _tone = self.diagram.spots[last["id"]]
+            self.area.ensureVisible(int(x + BOX_W / 2), int(y + BOX_H / 2), BOX_W // 2, BOX_H)
 
     def _typed(self) -> None:
         text = self.typed.text()
@@ -192,14 +210,16 @@ class NotesPanel(QWidget):
             return
         self._busy = True
 
+        start, count = time.monotonic(), session.words()
+
         def show(part):                          # boxes appear while the reply is still coming
-            self.done.emit(lambda: session is self.session and self.diagram.show_map(part))
+            self.done.emit(lambda: session is self.session and self._paint(part, count))
 
         def finish(made):
             self._busy = False
             if made and session is self.session:
-                self.diagram.show_map(made)
-                self.setWindowTitle("Live notes: " + made["title"])
+                self._paint()
+                self.setWindowTitle(f"Live notes: {made['title']}  (AI took {time.monotonic() - start:.1f}s)")
         self._run(lambda: session.build(self.ask, self.stream, show), finish)
 
     def check(self) -> None:
