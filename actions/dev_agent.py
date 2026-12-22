@@ -20,6 +20,7 @@ API_CONFIG_PATH  = BASE_DIR / "config" / "api_keys.json"
 PROJECTS_DIR     = Path.home() / "Desktop" / "JarvisProjects"
 MAX_FIX_ATTEMPTS = 5
 # Model choice, timeout and fallback ladder all live in core/gemini.py.
+from core import confirm
 from core import gemini
 from core import studio
 
@@ -264,6 +265,42 @@ Code for {file_path}:"""
             raise RateLimitError(str(e))
         raise
 
+# a plain package name with optional extras and versions: no options, paths or links
+_PACKAGE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]*(\[[A-Za-z0-9,._-]+\])?"
+                      r"(\s*[<>=!~]=?\s*[A-Za-z0-9.*]+(\s*,\s*[<>=!~]=?\s*[A-Za-z0-9.*]+)*)?$")
+
+
+def _pip_install(packages: list[str], project_dir: Path) -> str:
+    try:
+        result = subprocess.run(
+            [sys.executable, "-m", "pip", "install"] + packages,
+            capture_output=True, text=True,
+            encoding="utf-8", errors="replace",
+            timeout=120, cwd=str(project_dir)
+        )
+        if result.returncode == 0:
+            return f"Installed: {', '.join(packages)}"
+        return f"Install failed: {result.stderr[:200]}"
+    except subprocess.TimeoutExpired:
+        return "Dependency install timed out."
+    except Exception as e:
+        return f"Install error: {e}"
+
+
+def _ask_install(packages: list[str], project_dir: Path) -> str:
+    """Nothing is installed until the person presses CONFIRM on screen."""
+    refused = [p for p in packages if not _PACKAGE.match(p.strip())]
+    wanted = [p.strip() for p in packages if p not in refused]
+    note = f"Refused (not a package name): {', '.join(refused)}. " if refused else ""
+    if not wanted:
+        return note or "Nothing to install."
+    return note + confirm.request(
+        key="pip_install",
+        title=f"Install {len(wanted)} Python package{'s' if len(wanted) > 1 else ''}?",
+        detail=", ".join(wanted) + " — chosen by the AI for this project",
+        run=lambda: _pip_install(wanted, project_dir))
+
+
 def _install_dependencies(dependencies: list[str], project_dir: Path) -> str:
     if not dependencies:
         return "No external dependencies."
@@ -283,21 +320,7 @@ def _install_dependencies(dependencies: list[str], project_dir: Path) -> str:
     if not to_install:
         return f"All dependencies already installed: {', '.join(dependencies)}"
 
-    print(f"[DevAgent] 📦 Installing: {to_install}")
-    try:
-        result = subprocess.run(
-            [sys.executable, "-m", "pip", "install"] + to_install,
-            capture_output=True, text=True,
-            encoding="utf-8", errors="replace",
-            timeout=120, cwd=str(project_dir)
-        )
-        if result.returncode == 0:
-            return f"Installed: {', '.join(to_install)}"
-        return f"Install warning (non-fatal): {result.stderr[:200]}"
-    except subprocess.TimeoutExpired:
-        return "Dependency install timed out (non-fatal)."
-    except Exception as e:
-        return f"Install error (non-fatal): {e}"
+    return _ask_install(to_install, project_dir)
 
 def _open_vscode(project_dir: Path) -> bool:
     vscode_candidates = [
@@ -307,9 +330,11 @@ def _open_vscode(project_dir: Path) -> bool:
     ]
     for cmd in vscode_candidates:
         try:
-            subprocess.Popen(
-                [cmd, str(project_dir)],
-                shell=True,
+            exe = shutil.which(cmd)
+            if not exe:
+                continue
+            subprocess.Popen(                    # no shell: the path is only ever an argument
+                [exe, str(project_dir)],
                 stdout=subprocess.DEVNULL,
                 stderr=subprocess.DEVNULL
             )
@@ -353,27 +378,10 @@ def _run_project(run_command: str, project_dir: Path, timeout: int = 30) -> str:
     except Exception as e:
         return f"Run error: {e}"
 
-def _try_auto_install(error_output: str, project_dir: Path) -> bool:
-    """If there is a ModuleNotFoundError, tries to auto-install the missing package."""
-    pattern = re.compile(
-        r"No module named ['\"]([a-zA-Z0-9_\-\.]+)['\"]", re.IGNORECASE
-    )
-    match = pattern.search(error_output)
-    if not match:
-        return False
-
-    pkg = match.group(1).replace("_", "-").split(".")[0]
-    print(f"[DevAgent] 🔧 Auto-installing missing package: {pkg}")
-    try:
-        result = subprocess.run(
-            [sys.executable, "-m", "pip", "install", pkg],
-            capture_output=True, text=True,
-            encoding="utf-8", errors="replace",
-            timeout=60, cwd=str(project_dir)
-        )
-        return result.returncode == 0
-    except Exception:
-        return False
+def _missing_package(error_output: str) -> str:
+    """The package a ModuleNotFoundError is asking for, or ""."""
+    match = re.search(r"No module named ['\"]([a-zA-Z0-9_\-\.]+)['\"]", error_output, re.IGNORECASE)
+    return match.group(1).split(".")[0].replace("_", "-") if match else ""
 
 def _fix_files(
     error_output: str,
@@ -571,7 +579,6 @@ def _build_project(
     _open_vscode(project_dir)
 
     last_output   = ""
-    auto_installs = 0  
 
     _update("testing")
     for attempt in range(1, MAX_FIX_ATTEMPTS + 1):
@@ -592,13 +599,12 @@ def _build_project(
             break
 
         error_type = _classify_error(last_output)
-        if error_type == "dependency_error" and auto_installs < 3:
-            installed = _try_auto_install(last_output, project_dir)
-            if installed:
-                auto_installs += 1
-                log("Missing dependency installed, retrying...")
-                time.sleep(1)
-                continue
+        missing = _missing_package(last_output) if error_type == "dependency_error" else ""
+        if missing:
+            asked = _ask_install([missing], project_dir)
+            log(asked)
+            return (f"Project '{proj_name}' is saved at {project_dir}, but it needs the package "
+                    f"'{missing}'. {asked} After it is installed, ask me to run the project again.")
 
         log(f"Fixing errors (type: {error_type})...")
         try:

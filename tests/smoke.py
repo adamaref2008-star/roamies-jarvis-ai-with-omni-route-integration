@@ -1,0 +1,140 @@
+"""Checks that need no camera, microphone, API key or network.
+
+    python tests/smoke.py
+
+Prints one line per check and exits non-zero if anything failed. A check whose
+package isn't installed is reported as SKIP, never as a pass.
+"""
+from __future__ import annotations
+
+import os
+import random
+import sys
+import tempfile
+import traceback
+import types
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
+os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+results: list = []
+
+
+def check(name):
+    def wrap(fn):
+        try:
+            fn()
+            results.append("PASS")
+            print("PASS", name)
+        except ImportError as e:
+            results.append("SKIP")
+            print("SKIP", name, f"(not installed: {e.name})")
+        except Exception:
+            results.append("FAIL")
+            print("FAIL", name)
+            traceback.print_exc()
+        return fn
+    return wrap
+
+
+@check("every Python file compiles")
+def _():
+    bad = []
+    for path in ROOT.rglob("*.py"):
+        if any(part.startswith(".") or part in ("venv", "node_modules") for part in path.relative_to(ROOT).parts):
+            continue
+        try:
+            compile(path.read_text(encoding="utf-8-sig"), str(path), "exec")
+        except SyntaxError as e:
+            bad.append(f"{path.relative_to(ROOT)}:{e.lineno} {e.msg}")
+    assert not bad, bad
+
+
+@check("every Holo Lab experience survives random hand input and drawing")
+def _():
+    from PyQt6.QtGui import QImage, QPainter
+    from PyQt6.QtWidgets import QApplication
+    import holo
+    from core import holo as hands_lib
+    from gui.holo_lab import HoloLab
+    app = QApplication.instance() or QApplication([])
+    real_hook, errors = sys.excepthook, []
+    sys.excepthook = lambda *info: errors.append(info[1])
+    try:
+        lab = HoloLab()
+        lab.resize(960, 540)
+        rng = random.Random(1)
+        for cls in holo.load():
+            experience = lab.experience(cls.name)
+            lab.pick(experience)
+            now = 10.0
+            for i in range(90):
+                if i % 10 == 0:
+                    hands = [hands_lib.Hand(k, False, rng.random(), rng.random(), 0, [(.5, .5)] * 5,
+                                            rng.choice(("point", "two", "open", "fist", "pinch")))
+                             for k in "ab"[:rng.randint(0, 2)]]
+                now += .033
+                experience.update(hands, 16 / 9, now)
+                lab.hands = hands
+                lab._effects(hands)
+                if i % 3 == 0:
+                    image = QImage(960, 540, QImage.Format.Format_ARGB32_Premultiplied)
+                    painter = QPainter(image)
+                    experience.paint(painter, 960, 540, lab.palette_main() if hasattr(lab, "palette_main") else True)
+                    painter.end()
+        lab.close()
+        app.processEvents()
+    finally:
+        sys.excepthook = real_hook
+    assert not errors, errors[:3]
+
+
+@check("plugins all load")
+def _():
+    from core import plugin_loader
+    log: list = []
+    registry = plugin_loader.discover_plugins(ROOT / "plugins", set(), logger=log.append)
+    assert len(registry.get_tool_declarations()) >= 20, log
+    assert any(" 0 rejected" in line for line in log), log
+
+
+@check("nothing is installed without a confirmation")
+def _():
+    from actions import dev_agent
+    from core import confirm
+    ran, shown = [], []
+    real_run = dev_agent.subprocess.run
+
+    def fake_run(cmd, *a, **k):
+        if "install" in cmd:
+            ran.append(cmd)
+        return types.SimpleNamespace(returncode=1, stdout="", stderr="")
+
+    dev_agent.subprocess.run = fake_run
+    try:
+        confirm.bind(lambda title, detail: shown.append(detail), lambda: None)
+        with tempfile.TemporaryDirectory() as folder:
+            dev_agent._install_dependencies(["requests>=2", "--index-url=http://bad.example", "git+http://x"],
+                                            Path(folder))
+            assert shown and "requests" in shown[0] and "bad.example" not in shown[0] and "git+" not in shown[0]
+            assert not ran, "installed before being confirmed"
+    finally:
+        dev_agent.subprocess.run = real_run
+        confirm.bind(None, None)
+
+
+@check("the phone server rejects strangers and throttles guessing")
+def _():
+    from fastapi.testclient import TestClient
+    from dashboard.server import DashboardServer
+    client = TestClient(DashboardServer().app)
+    for path in ("/api/files", "/api/hive/status", "/api/hive/screen", "/api/hive/chat", "/api/hive/missions"):
+        assert client.get(path).status_code in (401, 403), path
+    assert client.post("/api/command", json={"text": "hi"}).status_code == 401
+    codes = [client.get("/auto-login?key=WRONGKEY").status_code for _ in range(12)]
+    assert 429 in codes, codes
+
+
+print(f"\n{results.count('PASS')} passed, {results.count('FAIL')} failed, {results.count('SKIP')} skipped")
+sys.exit(1 if "FAIL" in results else 0)
