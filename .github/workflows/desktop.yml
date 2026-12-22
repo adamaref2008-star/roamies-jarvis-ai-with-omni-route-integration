@@ -1,0 +1,135 @@
+# Installs the app on real Windows, macOS and Linux machines, tests it, then publishes the downloads.
+name: Desktop app
+on:
+  push:
+    branches: [main]
+    paths: ["packaging/**", ".github/workflows/desktop.yml", "requirements.txt"]
+  workflow_dispatch:
+permissions:
+  contents: read
+env:
+  UV_BASE: https://github.com/astral-sh/uv/releases/latest/download
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, macos-15, ubuntu-24.04]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+      - name: Linux system libraries
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y libportaudio2 libxcb-cursor0 libegl1 libgl1 libxkbcommon0 libnss3 libasound2t64
+      - name: Install the way a user would
+        shell: bash
+        run: |
+          export ULTRON_HOME="$RUNNER_TEMP/ultron"
+          mkdir -p "$RUNNER_TEMP/payload" && git archive HEAD | tar -x -C "$RUNNER_TEMP/payload"
+          uv run --no-project --python 3.12 packaging/bootstrap.py --payload "$RUNNER_TEMP/payload" --uv "$(command -v uv)" --setup-only
+      - name: Test the installed app
+        shell: bash
+        env:
+          QT_QPA_PLATFORM: offscreen
+          QTWEBENGINE_CHROMIUM_FLAGS: --no-sandbox
+          PYTHONUTF8: "1"
+        run: |
+          cd "$RUNNER_TEMP/ultron/app"
+          PY="$RUNNER_TEMP/ultron/env/bin/python"; [ -f "$PY" ] || PY="$RUNNER_TEMP/ultron/env/Scripts/python.exe"
+          "$PY" tests/smoke.py
+          "$PY" -c "import main; print('the app imports')"
+  publish:
+    needs: test
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    outputs:
+      tag: ${{ steps.v.outputs.tag }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Common files
+        id: v
+        run: |
+          echo "tag=desktop-1.0.${GITHUB_RUN_NUMBER}" >> "$GITHUB_OUTPUT"
+          mkdir -p out payload && git archive HEAD -- . ':!ios' ':!.github' ':!packaging' | tar -x -C payload
+          echo "$GITHUB_SHA" > payload/BUILD_SHA
+          fetch() { curl -fsSL -O "$UV_BASE/$1" && curl -fsSL -O "$UV_BASE/$1.sha256" && sha256sum -c "$1.sha256"; }
+          mkdir dl && cd dl
+          fetch uv-x86_64-pc-windows-msvc.zip
+          for a in x86_64-unknown-linux-gnu x86_64-apple-darwin aarch64-apple-darwin; do fetch "uv-$a.tar.gz"; tar -xzf "uv-$a.tar.gz"; done
+          unzip -q uv-x86_64-pc-windows-msvc.zip -d win
+      - name: Linux download
+        run: |
+          mkdir -p linux/Ultron-Linux && cp -R payload packaging/bootstrap.py packaging/linux/install.sh packaging/ultron.png linux/Ultron-Linux/
+          cp dl/uv-x86_64-unknown-linux-gnu/uv linux/Ultron-Linux/uv
+          tar -czf out/Ultron-Linux-x86_64.tar.gz -C linux Ultron-Linux
+      - name: Stage Windows and macOS
+        run: |
+          mkdir -p win && cp -R payload packaging/bootstrap.py packaging/windows/ultron.ico win/ && cp dl/win/uv.exe win/
+          A=mac/Ultron.app/Contents; mkdir -p $A/MacOS $A/Resources
+          cp packaging/macos/Ultron $A/MacOS/ && sed "s/VERSION/1.0.${GITHUB_RUN_NUMBER}/" packaging/macos/Info.plist > $A/Info.plist
+          cp -R payload packaging/bootstrap.py packaging/ultron.png $A/Resources/
+          cp dl/uv-aarch64-apple-darwin/uv $A/Resources/uv-arm64
+          cp dl/uv-x86_64-apple-darwin/uv $A/Resources/uv-x86_64
+          tar -czf mac.tar.gz -C mac Ultron.app && tar -czf win.tar.gz win
+      - uses: actions/upload-artifact@v4
+        with:
+          name: stage
+          path: |
+            mac.tar.gz
+            win.tar.gz
+            out/
+  windows:
+    needs: publish
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: {name: stage}
+      - name: Build the installer
+        shell: pwsh
+        run: |
+          tar -xzf win.tar.gz
+          if (-not (Test-Path "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe")) { choco install innosetup -y --no-progress }
+          & "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" "/DAppVersion=1.0.$env:GITHUB_RUN_NUMBER" "/DStage=$PWD\win" "/O$PWD\dist" packaging\windows\ultron.iss
+          if ($LASTEXITCODE) { exit 1 }
+      - uses: actions/upload-artifact@v4
+        with: {name: windows, path: dist/}
+  macos:
+    needs: publish
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: {name: stage}
+      - name: Build the disk image
+        run: |
+          mkdir dmg dist && tar -xzf mac.tar.gz -C dmg
+          mkdir Ultron.iconset
+          for s in 16 32 128 256 512; do
+            sips -z $s $s packaging/ultron.png --out Ultron.iconset/icon_${s}x${s}.png >/dev/null
+            sips -z $((s*2)) $((s*2)) packaging/ultron.png --out Ultron.iconset/icon_${s}x${s}@2x.png >/dev/null
+          done
+          iconutil -c icns Ultron.iconset -o dmg/Ultron.app/Contents/Resources/Ultron.icns
+          codesign --force --deep -s - dmg/Ultron.app
+          ln -s /Applications dmg/Applications
+          hdiutil create -volname Ultron -srcfolder dmg -ov -format UDZO dist/Ultron-macOS.dmg
+      - uses: actions/upload-artifact@v4
+        with: {name: macos, path: dist/}
+  release:
+    needs: [publish, windows, macos]
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with: {path: all}
+      - name: Publish the downloads
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "${{ needs.publish.outputs.tag }}" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --latest \
+            --title "Ultron desktop ${{ needs.publish.outputs.tag }}" \
+            --notes "Windows: Ultron-Setup-Windows.exe. macOS: Ultron-macOS.dmg. Linux: Ultron-Linux-x86_64.tar.gz (unpack, then ./install.sh). The apps are not code-signed, so your computer will warn the first time." \
+            all/windows/* all/macos/* all/stage/out/*

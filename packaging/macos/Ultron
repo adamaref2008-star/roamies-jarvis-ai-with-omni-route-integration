@@ -1,0 +1,18 @@
+#!/bin/sh
+# Ultron.app's program. First start shows setup in Terminal; later starts go straight to the app.
+RES="$(cd "$(dirname "$0")/../Resources" && pwd)"
+case "$(uname -m)" in arm64) UV="$RES/uv-arm64" ;; *) UV="$RES/uv-x86_64" ;; esac
+DATA="$HOME/Library/Application Support/Ultron"
+if [ ! -f "$DATA/env/.requirements" ]; then
+  mkdir -p "$DATA"
+  SETUP="$DATA/first-setup.command"
+  {
+    echo '#!/bin/sh'
+    printf '"%s" run --no-project --python 3.12 "%s" --payload "%s" --uv "%s" --setup-only && open "%s"\n' \
+      "$UV" "$RES/bootstrap.py" "$RES/payload" "$UV" "$(cd "$RES/../.." && pwd)"
+  } > "$SETUP"
+  chmod +x "$SETUP"
+  exec open -a Terminal "$SETUP"
+fi
+mkdir -p "$DATA"
+exec "$UV" run --no-project --python 3.12 "$RES/bootstrap.py" --payload "$RES/payload" --uv "$UV" >>"$DATA/ultron.log" 2>&1

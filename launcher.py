@@ -95,6 +95,25 @@ def _message_box(text: str) -> None:
             pass
 
 
+def sync_packages() -> None:
+    """Installed app only: after an update changes requirements.txt, install what it needs.
+
+    The installer leaves env/.uv beside the code; a checkout run by hand has none."""
+    env = ROOT.parent / "env"
+    try:
+        uv = (env / ".uv").read_text(encoding="utf-8").strip()
+        from core import envsync
+        if envsync.needed(ROOT, env):
+            log("[Evolution] the update needs new packages; installing them")
+            failed = envsync.sync(ROOT, env, uv, log)
+            if failed:
+                log("[Evolution] could not install: " + ", ".join(failed))
+    except FileNotFoundError:
+        pass
+    except Exception as e:
+        log(f"[Evolution] package check failed: {e}")
+
+
 def run_once() -> tuple[int, float, str]:
     env = dict(os.environ, ULTRON_LAUNCHER="1", PYTHONUNBUFFERED="1")
     t0 = time.monotonic()
@@ -138,6 +157,7 @@ def main() -> int:
                 log(note)
         except Exception as e:
             log(f"[Updater] unavailable: {e}")
+        sync_packages()
         code, ran, tail = run_once()
         if code == 0:
             log("closed")
