@@ -48,10 +48,10 @@ ARRIVE = {
          ('ember', 'I mean it exactly as warmly as I said it.')],
     ],
     "nova": [
-        [('nova', 'Ooh, two of you! Can I study the sparks?'),
+        [('nova', 'Two of you. Should I check the power draw?'),
          ('axiom', 'You may observe from a distance of three metres.'),
          ('ember', 'Closer is fine. Just ask before you touch.'),
-         ('nova', 'Can I touch?'),
+         ('nova', 'Even with insulated gloves?'),
          ('ember', 'No.')],
     ],
     "ultron": [
@@ -81,7 +81,7 @@ LEAVE = {
     ],
     "nova": [
         [('axiom', 'EV, please do not touch the settings.'),
-         ('nova', 'Already touched one!'),
+         ('nova', 'Only checking them. Nothing moved.'),
          ('ember', 'I like her. We are keeping her.')],
     ],
     "ultron": [
