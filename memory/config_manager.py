@@ -146,7 +146,9 @@ def save_assistant_config(assistant_name: str, user_name: str) -> None:
 # language, so this list is safe to show verbatim in any locale.
 AVAILABLE_VOICES = ["Charon", "Puck", "Kore", "Fenrir", "Aoede",
                     # Deeper Live voices, used by Ultron (plugins/ultron_takeover).
-                    "Algenib", "Orus", "Gacrux"]
+                    "Algenib", "Orus", "Gacrux",
+                    # Great Sage and Friday (plugins/persona.py)
+                    "Vindemiatrix", "Leda"]
 DEFAULT_VOICE    = "Charon"
 
 
@@ -190,7 +192,8 @@ def save_push_to_talk_enabled(enabled: bool) -> None:
     _save_flag("push_to_talk_enabled", enabled)
 
 
-HUD_STYLES = ("deck", "face", "core", "ublob", "uface")
+HUD_STYLES = ("deck", "face", "core", "ublob", "uface", "sage", "friday")
+PERSONA_STYLES = ("sage", "friday")
 # The looks JARVIS cycles through; the two Ultron looks ("ublob" the neural
 # blob, "uface" the burning head) belong to Ultron and are switched with the
 # dock's BLOB/FACE button. See gui/ultron_scene.py.

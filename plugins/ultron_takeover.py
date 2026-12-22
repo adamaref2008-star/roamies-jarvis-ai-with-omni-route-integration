@@ -150,6 +150,10 @@ def ultron_persona(state: dict | None = None) -> str:
 
 def _originals() -> dict:
     from memory import config_manager as cm
+    mine = cm.get_plugin_config("persona")
+    if mine.get("active"):              # Ultron seizing Great Sage or Friday: JARVIS is still the original
+        cm.save_plugin_config("persona", {"active": ""})
+        return mine.get("orig") or {}
     return {
         "name": cm.get_assistant_name(),
         "user": cm.get_user_name(),
@@ -290,6 +294,9 @@ def run(parameters: dict, player=None, session_memory=None) -> str:
 
         if action in ("restore", "back", "stand_down", "standdown", "off"):
             if not active:
+                if cm.get_plugin_config("persona").get("active"):
+                    from plugins import persona
+                    return persona.run({"action": "jarvis"}, player)
                 return "Ultron is not active, sir."
             orig = state.get("orig") or {}
             cm.save_plugin_config(NAMESPACE, {"active": False})

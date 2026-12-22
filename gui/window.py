@@ -3035,7 +3035,8 @@ class MainWindow(QMainWindow):
             h.message.connect(self._roamies_msg)
             h.ask_requested.connect(self._open_ask_beside_cursor)
             from memory.config_manager import get_plugin_config
-            h.look = "ultren" if get_plugin_config("ultron_takeover").get("active") else "jarvis"
+            h.look = self._roamie_look()
+            h.follow = bool(get_plugin_config("roamies").get("follow"))
             self._roamies = h
             h.start()
             self._log.append_log("SYS: Roamies is running inside the assistant — F8 shows or hides it, "
@@ -3045,6 +3046,14 @@ class MainWindow(QMainWindow):
             self._log.append_log(f"ERR: Roamies — {e}")
             self._roamies = None
             return False
+
+    def _roamie_look(self) -> str:
+        """Each assistant wears its own; JARVIS wears whatever style was chosen."""
+        from memory.config_manager import get_plugin_config
+        if get_plugin_config("ultron_takeover").get("active"):
+            return "ultren"
+        return (get_plugin_config("persona").get("active")
+                or get_plugin_config("roamies").get("style") or "jarvis")
 
     def _roamies_msg(self, msg: dict) -> None:
         t = str(msg.get("type") or "")
@@ -3105,6 +3114,8 @@ class MainWindow(QMainWindow):
             self._roamies.clear()
         elif "look" in cmd:
             self._roamies.set_look(str(cmd["look"]))
+        elif "follow" in cmd:
+            self._roamies.set_follow(bool(cmd["follow"]))
 
     def _open_karaoke(self, lines, cb) -> None:
         try:
@@ -3154,7 +3165,10 @@ class MainWindow(QMainWindow):
     def _play_takeover_fx(self, kind: str) -> None:
         """Ultron seizing JARVIS (kind='ultron'), or JARVIS taking back (kind='jarvis')."""
         try:
-            from gui.takeover_fx import TakeoverFX
+            if kind in ("sage", "friday", "jarvis_back"):
+                from gui.persona_fx import PersonaFX as TakeoverFX
+            else:
+                from gui.takeover_fx import TakeoverFX
             cw = self.centralWidget()
             if self._fx is not None:
                 try:
@@ -3406,10 +3420,15 @@ class MainWindow(QMainWindow):
             # the middle of a switch, the saved look can be Ultron's while
             # JARVIS is in charge (or the other way round): repair it here
             # instead of showing one assistant in the other's body.
-            from memory.config_manager import ULTRON_STYLES, JARVIS_STYLES
+            from memory.config_manager import ULTRON_STYLES, JARVIS_STYLES, PERSONA_STYLES
+            persona = "" if ultron else str(get_plugin_config("persona").get("active") or "")
             if getattr(self, "_fx", None) is not None:
                 pass        # a takeover scene is playing; it sets the look itself
-            elif not ultron and style in ULTRON_STYLES:
+            elif persona:
+                if style != persona:
+                    style = persona
+                    self._set_hud_style(style)
+            elif not ultron and style in ULTRON_STYLES + PERSONA_STYLES:
                 orig = (get_plugin_config("ultron_takeover").get("orig") or {})
                 style = orig.get("hud") if orig.get("hud") in JARVIS_STYLES else "deck"
                 self._set_hud_style(style)
@@ -3422,7 +3441,7 @@ class MainWindow(QMainWindow):
         if getattr(self, "_buddy", None) is not None:
             self._buddy.ultron = ultron
         if getattr(self, "_roamies", None) is not None:
-            want = "ultren" if ultron else "jarvis"
+            want = self._roamie_look()
             if self._roamies.look != want:
                 self._roamies.set_look(want)
         self._set_ultron_shell(ultron, style)

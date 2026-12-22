@@ -36,7 +36,8 @@ from PyQt6.QtWidgets import QApplication
 
 _OS = platform.system()
 ROOT = Path(__file__).resolve().parent.parent / "roamies"
-LOOKS = ("classic", "jarvis", "glayos", "ultren", "anime", "sarah", "adrian", "rita")
+LOOKS = ("classic", "jarvis", "glayos", "ultren", "anime", "sarah", "adrian", "rita",
+         "sage", "friday", "comet", "crystal")
 
 
 def available() -> bool:
@@ -170,6 +171,7 @@ class RoamiesHost(QObject):
         self.esc_on = False
         self.click_watch = False
         self.look = "jarvis"
+        self.follow = False              # it sits in the corner unless asked to follow the mouse
         self._screen = None
         self._last_ptr = None
         self._keys = {"esc": False, "lb": False, "ask": False}
@@ -225,6 +227,15 @@ class RoamiesHost(QObject):
     def set_look(self, look: str):
         self.look = look if look in LOOKS else "jarvis"
         self.js(f"window.__roamieHost && window.__roamieHost({json.dumps({'kind': 'look', 'look': self.look})})")
+
+    def set_follow(self, on: bool):
+        self.follow = bool(on)
+        if self.ready:
+            self._apply_follow()
+
+    def _apply_follow(self):
+        self.host({"kind": "avatar_pin", "release": True} if self.follow
+                  else {"kind": "avatar_pin", "corner": "bottom-right", "margin": 24})
 
     def say_reply(self, text: str):
         """A finished reply from the assistant, as one streamed turn."""
@@ -292,6 +303,7 @@ class RoamiesHost(QObject):
             for m in self._pending:
                 self.host(m)
             self._pending.clear()
+            QTimer.singleShot(600, self._apply_follow)      # once the companion exists
             for code in self._pending_js:
                 self.js(code)
             self._pending_js.clear()
