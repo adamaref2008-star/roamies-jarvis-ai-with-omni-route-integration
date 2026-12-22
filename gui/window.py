@@ -2962,7 +2962,9 @@ class MainWindow(QMainWindow):
         self._toggle_ultron()
 
     def _shell_menu(self, key: str) -> None:
-        if key == "command":
+        if key == "holo":
+            self._open_holo("")
+        elif key == "command":
             self._open_command_center("")
         elif key == "game":
             self._open_game_pilot()
@@ -3466,6 +3468,10 @@ class MainWindow(QMainWindow):
                 self._holo.experience("Creator").save()
             elif verb == "calibrate":
                 self._holo.calibrate()
+            elif verb == "glow":
+                self._holo.bloom.on, self._holo.bloom.slow = arg == "on", 0
+            elif verb == "gestures":
+                self._holo.gestures_on = arg == "on"
             elif verb == "gesture":
                 g, _, does = arg.partition("=")
                 if not self._holo.map_gesture(g, does):

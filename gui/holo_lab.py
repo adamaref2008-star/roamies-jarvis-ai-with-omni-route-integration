@@ -177,6 +177,7 @@ class HoloLab(QWidget):
         self.hands: list[holo.Hand] = []
         self.tab_down: set = set()
         self.world = None                # shared physics, made when first needed
+        self.live = False                # on screen and reading the camera
         self.fx = Effects()
         self.bloom = Bloom()
         self.gestures_on = True
@@ -278,9 +279,11 @@ class HoloLab(QWidget):
         if self._sound and self.synth is None:
             self.synth = Looper(holo.Synth())
         self.timer.start(33)
+        self.live = True
         super().showEvent(e)
 
     def closeEvent(self, e):
+        self.live = False
         self.timer.stop()
         for experience in self.experiences:          # lets go of the mouse if it was held
             experience.close()

@@ -134,6 +134,42 @@ def status() -> dict:
     return out
 
 
+def _experiences() -> list[dict]:
+    import holo
+    return [{"name": c.name, "category": c.category} for c in holo.load()]
+
+
+def holo_info(player) -> dict:
+    """The Holo Lab's state and what it offers."""
+    try:
+        state = player.holo_status() if player else {"open": False}
+        return {"status": state, "experiences": _experiences()}
+    except Exception as e:
+        return {"status": {"open": False}, "experiences": [], "error": str(e)}
+
+
+def holo_control(player, action: str, value: str = "") -> str:
+    """Open, close and adjust the Holo Lab. Only these fixed actions; "!" marks a refusal."""
+    if player is None:
+        return "!Ultron on the PC isn't ready yet."
+    on_off = value if value in ("on", "off") else ""
+    if action == "open":
+        names = {e["name"].lower() for e in _experiences()}
+        if value and value.lower() not in names:
+            return "!There's no Holo Lab experience with that name."
+        player.open_holo(value.lower())
+        return f"Opening {value or 'the Holo Lab'} on your PC."
+    if action == "close":
+        player.open_holo("close")
+        return "Closed the Holo Lab; the camera is released."
+    if action in ("glow", "gestures") and on_off:
+        if not player.holo_status().get("open"):
+            return "!Open the Holo Lab first."
+        player.open_holo(f"{action}:{on_off}")
+        return f"Turned {action} {on_off}."
+    return "!Unknown Holo Lab action."
+
+
 def stop_all() -> str:
     done = []
     for name, fn in (("Navigator", lambda: __import__("core.navigator", fromlist=["x"]).stop()),
@@ -583,6 +619,21 @@ def install(app, server, auth, valid) -> None:
             if server._wake_callback:
                 server._wake_callback()
         return JSONResponse({"ok": True, **res})
+
+    @app.get("/api/hive/holo")
+    async def holo_get(req: Request):
+        if not auth(req):
+            return deny()
+        return JSONResponse(holo_info(getattr(server, "_player", None)))
+
+    @app.post("/api/hive/holo")
+    async def holo_post(req: Request):
+        if not auth(req):
+            return deny()
+        d = await req.json()
+        result = holo_control(getattr(server, "_player", None), str(d.get("action") or ""),
+                              str(d.get("value") or ""))
+        return JSONResponse({"ok": not result.startswith("!"), "result": result.lstrip("!")})
 
     @app.post("/api/hive/game")
     async def game(req: Request):

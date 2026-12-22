@@ -129,11 +129,24 @@ def _():
     from fastapi.testclient import TestClient
     from dashboard.server import DashboardServer
     client = TestClient(DashboardServer().app)
-    for path in ("/api/files", "/api/hive/status", "/api/hive/screen", "/api/hive/chat", "/api/hive/missions"):
+    for path in ("/api/files", "/api/hive/status", "/api/hive/screen", "/api/hive/chat", "/api/hive/missions",
+                 "/api/hive/holo"):
         assert client.get(path).status_code in (401, 403), path
     assert client.post("/api/command", json={"text": "hi"}).status_code == 401
     codes = [client.get("/auto-login?key=WRONGKEY").status_code for _ in range(12)]
     assert 429 in codes, codes
+
+
+@check("the phone can only do the listed HoloLab actions")
+def _():
+    from dashboard import hive
+    sent: list = []
+    player = types.SimpleNamespace(open_holo=sent.append, holo_status=lambda: {"open": True})
+    assert not hive.holo_control(player, "open", "Piano").startswith("!") and sent == ["piano"]
+    for action, value in (("open", "realm:anything"), ("run", "x"), ("glow", "maybe"), ("save", "")):
+        assert hive.holo_control(player, action, value).startswith("!"), (action, value)
+    assert sent == ["piano"]
+    assert len(hive.holo_info(player)["experiences"]) >= 30
 
 
 print(f"\n{results.count('PASS')} passed, {results.count('FAIL')} failed, {results.count('SKIP')} skipped")

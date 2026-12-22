@@ -291,6 +291,16 @@ class JarvisUI:
         """Thread-safe: open the Holo Lab ('build', 'strings') or 'close' it."""
         self._win._holo_sig.emit(str(mode or ""))
 
+    def holo_status(self) -> dict:
+        """What the Holo Lab is doing (plain values only; safe to read from another thread)."""
+        lab = getattr(self._win, "_holo", None)
+        if lab is None or not getattr(lab, "live", False):
+            return {"open": False}
+        feed = getattr(lab, "feed", None)
+        return {"open": True, "experience": lab.current.name, "hands": len(lab.hands),
+                "problem": str(getattr(feed, "problem", "") or ""), "glow": bool(lab.bloom.on),
+                "gestures": bool(lab.gestures_on)}
+
     def open_command_center(self, section: str = "") -> None:
         """Thread-safe: open the Command Center, optionally at a section."""
         self._win._cc_sig.emit(str(section or ""))

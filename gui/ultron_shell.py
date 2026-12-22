@@ -161,6 +161,13 @@ class _RoundBtn(QPushButton):
             for y, x in ((11, 18), (15, 11), (19, 17)):
                 p.drawLine(QPointF(8, y), QPointF(22, y))
                 p.drawEllipse(QPointF(x, y), 1.6, 1.6)
+        elif k == "holo":                            # a floating wireframe cube
+            front, back = QRectF(8.5, 12, 9, 9), QRectF(12.5, 8, 9, 9)
+            p.drawRect(front)
+            p.drawRect(back)
+            for a, b in ((front.topLeft(), back.topLeft()), (front.topRight(), back.topRight()),
+                         (front.bottomRight(), back.bottomRight())):
+                p.drawLine(a, b)
         elif k == "close":
             p.drawLine(QPointF(10, 10), QPointF(20, 20))
             p.drawLine(QPointF(20, 10), QPointF(10, 20))
@@ -259,6 +266,8 @@ class UltronShell(QWidget):
         self._core_rect = QRectF()
         self._card_hits: list = []
 
+        self.b_holo = _RoundBtn("holo", "Holo Lab — build, play and fight with your hands (camera)", self)
+        self.b_holo.clicked.connect(lambda: self.menu_action.emit("holo"))
         self.b_eye = _RoundBtn("eye", "Vision mode — let Ultron watch your screen", self)
         self.b_hist = _RoundBtn("history", "Transcript", self)
         self.b_menu = _RoundBtn("sliders", "Pilot, explain, 3-D, OmniRoute, voice ID, settings", self)
@@ -310,8 +319,8 @@ class UltronShell(QWidget):
     def resizeEvent(self, e):
         super().resizeEvent(e)
         W, H = self.width(), self.height()
-        x = W - 18 - 4 * 36 + 6
-        for i, b in enumerate((self.b_eye, self.b_hist, self.b_menu, self.b_close)):
+        x = W - 18 - 5 * 36 + 6
+        for i, b in enumerate((self.b_holo, self.b_eye, self.b_hist, self.b_menu, self.b_close)):
             b.move(int(x + i * 36), 16)
         bar_w = min(560, W - 80)
         self._bar = QRectF((W - bar_w) / 2, H - 64, bar_w, 44)
@@ -858,7 +867,7 @@ class UltronShell(QWidget):
         m = QMenu(self)
         m.setStyleSheet("QMenu { background: #12030a; color: #f3d6da; border: 1px solid #7a0d18; }"
                         "QMenu::item:selected { background: #3a0610; }")
-        for key, text in (("game", "Game Pilot…"), ("command", "Command Center  (F9)"), ("view", "Switch blob / face"),
+        for key, text in (("holo", "Holo Lab"), ("game", "Game Pilot…"), ("command", "Command Center  (F9)"), ("view", "Switch blob / face"),
                           ("navigator", "Navigator — give me a goal for your PC…"),
                           ("pilot", "Pilot mode…"),
                           ("explain", "Explain something on screen  (Ctrl+Shift+A)"),
