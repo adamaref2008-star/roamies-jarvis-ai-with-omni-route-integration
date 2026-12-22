@@ -3220,6 +3220,10 @@ class MainWindow(QMainWindow):
         self._tutor.raise_()
 
     def _on_notes(self, action: str, text: str) -> None:
+        if action == "heard":
+            from core import screennotes
+            if screennotes.asked(text):
+                action, text = "screen", ""           # "read my screen" needs nothing else
         if action in ("heard", "hearing"):
             if self._notes is not None:
                 (self._notes.heard if action == "heard" else self._notes.hearing)(text)
@@ -3227,7 +3231,10 @@ class MainWindow(QMainWindow):
         if self._notes is None:
             from gui.notes_panel import NotesPanel
             self._notes = NotesPanel(on_screen=True)
-        if action == "start":
+            self._notes.say_aloud = lambda words: self.say_cb and self.say_cb(words)
+        if action in ("screen", "text"):
+            self._notes.read_screen(text if action == "text" else "")
+        elif action == "start":
             self._notes.start(text)
         elif action == "check":
             if self._notes.overlay is None or not self._notes.overlay.visible():
@@ -3373,6 +3380,7 @@ class MainWindow(QMainWindow):
             from gui.mini_chat import MiniChat
             self._mini = MiniChat()
             self._mini.asked.connect(self._mini_ask)
+            self._mini.notes_wanted.connect(lambda text: self._on_notes("text" if text else "screen", text))
             self._mini.mode_wanted.connect(self._set_size_mode)
             self._mini.speak_wanted.connect(lambda on: self._set_mini_option("speak", on))
             self._mini.watch_wanted.connect(lambda on: self._set_mini_option("watch", on))

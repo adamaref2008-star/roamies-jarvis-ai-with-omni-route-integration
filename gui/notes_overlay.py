@@ -102,9 +102,10 @@ class Ink(QWidget):
             wide = min(self.width() * 0.6, QFontMetrics(font).horizontalAdvance(self.caption) + 40)
             self._label(p, self.caption, QRectF((self.width() - wide) / 2, 14, wide, 40), TONES[0])
         if self.review:
-            tall = 24 * len(self.review) + 20
-            self._label(p, "\n".join(self.review), QRectF(24, self.height() - tall - 90,
-                                                          min(560, self.width() * 0.4), tall), TONES[2])
+            text, wide = "\n\n".join(self.review), min(560, int(self.width() * 0.3))
+            tall = QFontMetrics(font).boundingRect(0, 0, wide - 24, 4000,
+                                                   int(Qt.TextFlag.TextWordWrap), text).height() + 24
+            self._label(p, text, QRectF(24, max(70, self.height() - tall - 90), wide, tall), TONES[2])
         if not self.map:
             return
         k, ox, oy = self.placing()
@@ -154,16 +155,22 @@ class Ink(QWidget):
 class Overlay:
     """The ink on the screen under the cursor, plus a little bar that can be clicked."""
 
-    def __init__(self, check, save, window, close):
+    def __init__(self, buttons):
         self.ink = Ink()
         self.bar = QWidget(None, _FLAGS)
         self.bar.setAttribute(Qt.WidgetAttribute.WA_ShowWithoutActivating)
         self.bar.setStyleSheet("QWidget{background:#0b101c;} QPushButton{background:#17213a;color:#e9eefb;"
-                               "border:1px solid #2d3c60;border-radius:9px;padding:6px 12px;}")
+                               "border:1px solid #2d3c60;border-radius:11px;padding:10px 16px;font-size:14px;}"
+                               "QPushButton:hover{background:#263760;border-color:#8fe3ff;}")
         row = QHBoxLayout(self.bar)
-        row.setContentsMargins(6, 6, 6, 6)
-        for text, slot in (("Check me", check), ("Save", save), ("Type / window", window), ("✕ Close", close)):
+        row.setContentsMargins(8, 8, 8, 8)
+        row.setSpacing(6)
+        for i, (text, slot, tip) in enumerate(buttons):
             b = QPushButton(text)
+            b.setToolTip(tip)
+            b.setCursor(Qt.CursorShape.PointingHandCursor)
+            if i == 0:                               # the one most people want
+                b.setStyleSheet("background:#8fe3ff;color:#07101c;font-weight:700;border:none;")
             b.clicked.connect(lambda _=False, s=slot: s())
             row.addWidget(b)
 

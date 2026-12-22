@@ -121,6 +121,9 @@ class NotesPanel(QWidget):
         self.stream = stream or (livenotes.stream_model if ask is livenotes.ask_model else None)
         self.session: livenotes.Session | None = None
         self._busy = False
+        self.say_aloud = None              # set by the app: speak an explanation
+        self._reading, self._read_at = False, 0.0
+        self.grab_screen = None
         self.done.connect(lambda finish: finish())
         box = QVBoxLayout(self)
         self.status = QLabel()
@@ -165,13 +168,80 @@ class NotesPanel(QWidget):
             self.show()
             self.raise_()
             return
-        if self.overlay is None:
-            from gui.notes_overlay import Overlay
-            self.overlay = Overlay(self.check, self.save, self.show_window, self.dismiss)
-        self.overlay.ink.clear()
-        self.overlay.ink.caption = f"Listening: explain {self.session.topic or 'your topic'}"
+        self._ensure_overlay()
+        self.overlay.ink.caption = "Just talk, or press Read my screen"
         self.hide()
         self.overlay.show()
+
+    def _ensure_overlay(self) -> None:
+        if self.overlay is None:
+            from gui.notes_overlay import Overlay
+            self.overlay = Overlay([("📖 Read my screen", self.read_screen, "Explain what you're looking at"),
+                                    ("🎙 I'll explain", self.start, "Talk, and it draws what you say"),
+                                    ("✅ Check me", self.check, "What did I get wrong or miss?"),
+                                    ("💾 Save", self.save, "Keep these notes"),
+                                    ("⌨ Type", self.show_window, "Type instead of talking"),
+                                    ("✕", self.dismiss, "Close the notes")])
+        self.overlay.ink.clear()
+
+    def read_screen(self, text: str = "") -> None:
+        """Notes about what's on the screen (or about some text), with nothing to type or say first."""
+        if self._reading or time.monotonic() - self._read_at < 6:
+            return                                   # asked twice at once: by voice and by the assistant
+        from core import screennotes
+        self._reading, self._read_at = True, time.monotonic()
+        self._tick.stop()                            # this isn't the user's own explanation
+        session = self.session = livenotes.Session()
+        self.review.hide()
+        if self.on_screen:
+            self.hide()
+            self._ensure_overlay()
+            self.overlay.hide()                      # not in its own picture
+        else:
+            self.show()
+
+        def appear():
+            if self.on_screen:
+                self.overlay.show()
+            self._say("Reading it…" if not text else "Making notes…")
+
+        def show(part):
+            self.done.emit(lambda: session is self.session and self._draw(part))
+
+        def work():
+            image = None
+            if not text:
+                image = (self.grab_screen or screennotes.grab)()
+            self.done.emit(appear)
+            return screennotes.explain(image, text, show, self.ask if self.ask is not livenotes.ask_model else None)
+
+        def finish(made):
+            self._reading = False
+            if session is not self.session:
+                return
+            if not made:
+                appear()
+                self._say("I couldn't read that just now. Press Read my screen to try again.")
+                return
+            lines = made.pop("explain")
+            session.map, session.said = made, lines or [made["title"]]
+            session._built = session.words()
+            self._draw(made)
+            self._say(made["title"])
+            self.review.setText("\n\n".join(lines))
+            self.review.setVisible(bool(lines))
+            if self.overlay is not None and self.overlay.visible():
+                self.overlay.ink.review = lines
+                self.overlay.ink.update()
+            if lines and self.say_aloud:
+                self.say_aloud("Explain this to the user briefly in your own manner; the notes are on their "
+                               "screen: " + " ".join(lines))
+        QTimer.singleShot(220, lambda: self._run(work, finish))
+
+    def _draw(self, data: dict) -> None:
+        self.diagram.show_map(data)
+        if self.overlay is not None and self.overlay.visible():
+            self.overlay.ink.show_map(data)
 
     def _say(self, text: str) -> None:
         """The status line, in the window and on the screen."""

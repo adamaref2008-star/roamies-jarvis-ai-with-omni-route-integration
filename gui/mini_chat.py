@@ -10,14 +10,14 @@ import sys
 import time
 
 from PyQt6.QtCore import QEasingCurve, QPoint, QPointF, QRect, QRectF, Qt, QTimer, QVariantAnimation, pyqtSignal
-from PyQt6.QtGui import (QBrush, QColor, QConicalGradient, QGuiApplication, QKeySequence, QLinearGradient, QPainter,
+from PyQt6.QtGui import (QBrush, QColor, QConicalGradient, QCursor, QGuiApplication, QKeySequence, QLinearGradient, QPainter,
                          QPainterPath, QPen, QPixmap, QRadialGradient, QShortcut)
 from PyQt6.QtWidgets import (QGraphicsOpacityEffect, QGridLayout, QHBoxLayout, QLabel, QLineEdit, QPushButton,
                              QScrollArea, QVBoxLayout, QWidget)
 
 BOX, BUBBLE = (370, 560), (96, 96)
 QUICK = (("👁 My screen", "What's on my screen right now?"), ("🧠 Quiz me", "Quiz me with flashcards."),
-         ("📝 Notes", "Take live notes while I explain something."), ("✨ Surprise", "Surprise me with something cool."))
+         ("📖 Read screen", ""), ("✨ Surprise", "Surprise me with something cool."))
 SEEING = "#4ade80"
 
 
@@ -119,6 +119,12 @@ class Card(QWidget):
     def __init__(self):
         super().__init__()
         self.color, self.busy = QColor("#3fd0ff"), False
+        self.pointer: QPoint | None = None            # a soft light follows the mouse
+        self.ripples: list[tuple[float, QPointF]] = []
+        self.party_until = 0.0
+
+    def ripple(self, at: QPointF) -> None:
+        self.ripples = self.ripples[-5:] + [(time.monotonic(), at)]
 
     def paintEvent(self, _):
         p = QPainter(self)
@@ -149,6 +155,30 @@ class Card(QWidget):
             spark.setAlpha(int(110 * math.sin(u * math.pi)))
             p.setBrush(spark)
             p.drawEllipse(QPointF((i * 67 + 23) % w + math.sin(t + i) * 7, h * (1 - u)), 1.6, 1.6)
+        if self.pointer is not None:
+            glow = QRadialGradient(QPointF(self.pointer), 110)
+            tint = QColor(self.color)
+            tint.setAlpha(60)
+            glow.setColorAt(0, tint)
+            tint.setAlpha(0)
+            glow.setColorAt(1, tint)
+            p.fillRect(self.rect(), glow)
+        for born, at in self.ripples:
+            u = (t - born) / 0.7
+            if u < 1:
+                ring = QColor(self.color)
+                ring.setAlpha(int(170 * (1 - u)))
+                p.setBrush(Qt.BrushStyle.NoBrush)
+                p.setPen(QPen(ring, 2))
+                p.drawEllipse(at, 10 + 90 * u, 10 + 90 * u)
+        if t < self.party_until:                             # you poked the little one
+            left = self.party_until - t
+            for i in range(26):
+                a, far = i * 2.4, (1.6 - left) * (60 + (i % 5) * 34)
+                bit = QColor.fromHsv((i * 41) % 360, 190, 255, int(255 * min(1.0, left)))
+                p.setPen(Qt.PenStyle.NoPen)
+                p.setBrush(bit)
+                p.drawEllipse(QPointF(46 + math.cos(a) * far, 46 + math.sin(a) * far), 3.4, 3.4)
         p.setClipping(False)
         edge = QConicalGradient(QPointF(w / 2, h / 2), -(t * (150 if self.busy else 45)) % 360)
         bright, dim = QColor(self.color), QColor(self.color)
@@ -182,6 +212,7 @@ class Dots(QWidget):
 
 class MiniChat(QWidget):
     asked = pyqtSignal(str)
+    notes_wanted = pyqtSignal(str)                # "" = read the screen; otherwise notes about this text
     mode_wanted = pyqtSignal(str)                 # "full" | "small" | "bubble"
     speak_wanted = pyqtSignal(bool)
     watch_wanted = pyqtSignal(bool)
@@ -193,6 +224,10 @@ class MiniChat(QWidget):
         self.name, self.color = "JARVIS", "#3fd0ff"
         self.mode = "small"
         self._lines: list[str] = []
+        self._sent: list[str] = []
+        self._recall = 0
+        self._actions: QWidget | None = None
+        self._pokes = 0
         self._drag: QPoint | None = None
         self._pressed_at = QPoint()
         self._busy_until = 0.0
@@ -269,7 +304,7 @@ class MiniChat(QWidget):
             b = QPushButton(label)
             b.setObjectName("quick")
             b.setCursor(Qt.CursorShape.PointingHandCursor)
-            b.clicked.connect(lambda _=False, a=ask: self._send_text(a))
+            b.clicked.connect(lambda _=False, a=ask: self._send_text(a) if a else self.notes_wanted.emit(""))
             quick.addWidget(b, i // 2, i % 2)
         box.addLayout(quick)
 
@@ -278,6 +313,9 @@ class MiniChat(QWidget):
         self.input.setPlaceholderText("Ask anything…")
         self.input.setFixedHeight(38)
         self.input.returnPressed.connect(self._send)
+        for key, step in (("Up", -1), ("Down", 1)):      # bring back what you typed before
+            QShortcut(QKeySequence(key), self.input, activated=lambda s=step: self._history(s),
+                      context=Qt.ShortcutContext.WidgetShortcut)
         send = QPushButton("➤")
         send.setObjectName("send")
         send.setFixedSize(38, 38)
@@ -350,12 +388,15 @@ class MiniChat(QWidget):
             return
         busy = time.monotonic() < self._busy_until
         self.orb.busy = self.bubble_orb.busy = busy
-        self.status.setText(self._status_text())
+        if time.monotonic() >= getattr(self, "_poked_until", 0.0):
+            self.status.setText(self._status_text())
         self.orb.hover = self.orb.underMouse()
         self.bubble_orb.hover = self.mode == "bubble" and self.underMouse()
         (self.bubble_orb if self.mode == "bubble" else self.orb).update()
         if self.mode != "bubble" and self._ghost is None:
             self.card.busy = busy
+            at = self.card.mapFromGlobal(QCursor.pos())
+            self.card.pointer = at if self.card.rect().contains(at) else None
             self.card.update()
             self.dots.setVisible(busy)
             self.dots.update()
@@ -401,10 +442,49 @@ class MiniChat(QWidget):
             line_box.addStretch()
         self.messages.addWidget(row)
         self._arrive(row)
+        if kind == "theirs":
+            self._offer(text)
         while self.messages.count() > 41:                 # the stretch plus forty messages
             old = self.messages.takeAt(1).widget()
             if old:
                 old.deleteLater()
+
+    def _offer(self, answer: str) -> None:
+        """One-tap things to do with the latest answer."""
+        if self._actions is not None:
+            self._actions.hide()
+            self._actions.deleteLater()
+        self._actions = row = QWidget()
+        row.setObjectName("inner")
+        line = QHBoxLayout(row)
+        line.setContentsMargins(0, 0, 0, 0)
+        line.setSpacing(5)
+        for label, do in (("📋 Copy", lambda: QGuiApplication.clipboard().setText(answer)),
+                          ("🔍 More", lambda: self._send_text("Tell me more about that.")),
+                          ("🗺 Draw it", lambda: self.notes_wanted.emit(answer))):
+            b = QPushButton(label)
+            b.setObjectName("quick")
+            b.setCursor(Qt.CursorShape.PointingHandCursor)
+            b.clicked.connect(lambda _=False, d=do, bb=None: d())
+            if label.endswith("Copy"):
+                b.clicked.connect(lambda _=False, bb=b: bb.setText("✓ Copied"))
+            line.addWidget(b)
+        line.addStretch()
+        self.messages.addWidget(row)
+
+    def _history(self, step: int) -> None:
+        if not self._sent:
+            return
+        self._recall = max(0, min(len(self._sent), self._recall + step))
+        self.input.setText(self._sent[self._recall] if self._recall < len(self._sent) else "")
+
+    def poke(self) -> None:
+        """Clicking the little one in the corner."""
+        self._pokes += 1
+        self.card.party_until = time.monotonic() + 1.5
+        self.orb.hover = True
+        self.status.setText(("hehe!", "that tickles ✨", "again? okay!", "I like you too 💙")[self._pokes % 4])
+        self._poked_until = time.monotonic() + 1.8
 
     def _arrive(self, row: QWidget) -> None:
         """A new message fades and slides into place."""
@@ -433,6 +513,8 @@ class MiniChat(QWidget):
             self._send_text(text)
 
     def _send_text(self, text: str) -> None:
+        self._sent = (self._sent + [text])[-20:]
+        self._recall = len(self._sent)
         self.feed("You: " + text)
         self._busy_until = time.monotonic() + 25
         self.asked.emit(text)
@@ -545,6 +627,8 @@ class MiniChat(QWidget):
         if e.button() == Qt.MouseButton.LeftButton:
             self._pressed_at = e.globalPosition().toPoint()
             self._drag = self._pressed_at - self.pos()
+            if self.mode != "bubble":
+                self.card.ripple(e.position())
 
     def mouseMoveEvent(self, e):
         if self._drag is not None:
@@ -555,6 +639,10 @@ class MiniChat(QWidget):
         self._drag = None
         if self.mode == "bubble" and moved < 6:
             self.mode_wanted.emit("small")
+        elif self.mode != "bubble" and moved < 6:
+            spot = self.orb.mapFrom(self, e.position().toPoint())
+            if self.orb.rect().contains(spot):
+                self.poke()
 
 
 class Toast(QLabel):
