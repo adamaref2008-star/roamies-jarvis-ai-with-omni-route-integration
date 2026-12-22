@@ -101,7 +101,9 @@ def _switch(player, key: str) -> str:
     from memory import config_manager as cm
     from plugins import ultron_takeover as ut
 
+    from core import banter
     mine, ultron = state(), cm.get_plugin_config(ut.NAMESPACE)
+    before = who()                                   # read before anything is changed
     if key == "jarvis":
         if ultron.get("active"):
             return ut.run({"action": "restore"}, player)
@@ -109,11 +111,13 @@ def _switch(player, key: str) -> str:
             return "JARVIS is already here."
         orig = mine.get("orig") or {}
         cm.save_plugin_config("persona", {"active": ""})
+        parting = banter.pick(banter.GOODBYE, before, "jarvis")
+        hello = banter.say_this(banter.pick(banter.HELLO, "jarvis", before), BACK)
         _scene(player, "jarvis_back")
         threading.Timer(SWITCH_AT, ut._apply, args=(
             player, orig.get("name") or "JARVIS", orig.get("user") or "", orig.get("color") or "#00d4ff",
-            orig.get("voice") or "", orig.get("persona") or "", orig.get("hud") or "deck", BACK)).start()
-        return "Say one short goodbye, handing back to JARVIS."
+            orig.get("voice") or "", orig.get("persona") or "", orig.get("hud") or "deck", hello)).start()
+        return banter.say_this(parting, "Say one short goodbye, handing back to JARVIS.")
 
     if mine.get("active") == key:
         return f"{PERSONAS[key]['name']} is already here."
@@ -124,12 +128,14 @@ def _switch(player, key: str) -> str:
     else:
         orig = mine.get("orig") if mine.get("active") else ut._originals()
     cm.save_plugin_config("persona", {"active": key, "orig": orig})
-    who = PERSONAS[key]
+    them = PERSONAS[key]
+    parting = banter.pick(banter.GOODBYE, before, key)
+    hello = banter.say_this(banter.pick(banter.HELLO, key, before), them["arrive"])
     _scene(player, key)
     threading.Timer(SWITCH_AT, ut._apply, args=(
-        player, who["name"], cm.get_user_name(), who["color"], who["voice"], who["persona"],
-        who["hud"], who["arrive"])).start()
-    return f"Say one short sentence handing over to {who['name']}, then stop."
+        player, them["name"], cm.get_user_name(), them["color"], them["voice"], them["persona"],
+        them["hud"], hello)).start()
+    return banter.say_this(parting, f"Say one short sentence handing over to {them['name']}, then stop.")
 
 
 def migrate() -> None:

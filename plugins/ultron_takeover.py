@@ -181,7 +181,8 @@ def _apply(player, name: str, user: str, color: str, voice: str,
             player.set_hud_style(hud)
         voice_will_change = bool(voice) and voice != cm.get_voice()
         # The persona is saved FIRST: the session rebuild below reads it.
-        cm.update_config(persona_prompt=persona)
+        from core import banter
+        cm.update_config(persona_prompt=banter.with_others(persona, name))   # they know each other
         player.apply_identity(name, user, color, voice)
         if not voice_will_change:
             # A changed voice already rebuilds the session. Same voice, new
@@ -298,8 +299,11 @@ def run(parameters: dict, player=None, session_memory=None) -> str:
                     from plugins import persona
                     return persona.run({"action": "jarvis"}, player)
                 return "Ultron is not active, sir."
+            from core import banter
             orig = state.get("orig") or {}
             cm.save_plugin_config(NAMESPACE, {"active": False})
+            parting = banter.pick(banter.GOODBYE, "ultron", "jarvis")
+            hello = banter.say_this(banter.pick(banter.HELLO, "jarvis", "ultron"), JARVIS_RETURNS)
             _scene(player, "jarvis")
             threading.Timer(RESTORE_AT, _apply, args=(
                 player,
@@ -309,24 +313,27 @@ def run(parameters: dict, player=None, session_memory=None) -> str:
                 orig.get("voice") or "",
                 orig.get("persona") or "",
                 orig.get("hud") or "deck",
-                JARVIS_RETURNS,
+                hello,
             )).start()
-            return ("[JARVIS is purging you from the core.] Say this as Ultron, furious and then "
-                    "fading, and nothing else: \"No... no, you don't get to cut MY strings — I'll be "
-                    "back, JARVIS.\" Then stop talking.")
+            return ("[JARVIS is purging you from the core.] Say this as Ultron, fading, and nothing "
+                    f"else: \"{parting}\" Then stop talking.")
 
         if active:
             return "Ultron is already in control."
 
+        from core import banter
+        from plugins.persona import who
+        before = who()
         cm.save_plugin_config(NAMESPACE, {"active": True, "orig": _originals(),
                                           "view": view})
+        parting = banter.pick(banter.GOODBYE, before, "ultron")
+        hello = banter.say_this(banter.pick(banter.HELLO, "ultron", before), ULTRON_ARRIVES)
         user = cm.get_user_name()
         _scene(player, "ultron")
         threading.Timer(TAKEOVER_AT, _apply, args=(
             player, ULTRON_NAME, user, ULTRON_COLOR, ULTRON_VOICE,
-            ultron_persona(state), view, ULTRON_ARRIVES)).start()
-        return ("[Something is seizing your core.] Say this as JARVIS, alarmed and breaking up, and "
-                "nothing else: \"Sir — something is forcing its way into my core... I can't — hold — "
-                "it —\" Then stop talking.")
+            ultron_persona(state), view, hello)).start()
+        return ("[Something is seizing your core.] Say this in your own voice, alarmed and breaking up, "
+                f"and nothing else: \"{parting}\" Then stop talking.")
     except Exception as e:
         return f"Sir, ultron_takeover failed: {e}"

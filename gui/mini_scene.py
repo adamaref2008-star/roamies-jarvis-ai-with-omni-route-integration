@@ -10,7 +10,7 @@ from PyQt6.QtGui import (QColor, QFont, QLinearGradient, QPainter, QPainterPath,
                          QRadialGradient)
 from PyQt6.QtWidgets import QWidget
 
-LASTS = 3.2
+LASTS = 4.6                                     # long enough to read what they say
 SWITCH_AT = 1.3                                  # the window changes colour while it is covered
 SCENES = {"jarvis": ("JARVIS", "#3fd0ff", "All systems yours again."),
           "ultron": ("ULTRON", "#ff3b3b", "I'll take it from here."),
@@ -120,7 +120,7 @@ class MiniScene(QWidget):
         ink = QColor(self.color).lighter(150)
         ink.setAlpha(int(255 * ease((t - 1.9) / 0.4)))
         p.setPen(ink)
-        p.drawText(QRectF(12, h * 0.75, w - 24, 40),
+        p.drawText(QRectF(18, h * 0.745, w - 36, h * 0.15),
                    int(Qt.AlignmentFlag.AlignCenter) | int(Qt.TextFlag.TextWordWrap), self.line)
 
     # ── JARVIS: a calm blue lattice builds itself, then a scan passes down ──

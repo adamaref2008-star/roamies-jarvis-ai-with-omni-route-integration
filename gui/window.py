@@ -3413,7 +3413,9 @@ class MainWindow(QMainWindow):
                 self._mini.set_face(face)
                 self._mini_identity = None           # the next check confirms it
             self._mini_hold = time.monotonic() + 8
-            self._mini.play_scene(kind, face, change)
+            from core import banter
+            words = banter.latest[1] if banter.latest[0] == me else ""
+            self._mini.play_scene(kind, face, change, words)
         except Exception as e:
             print(f"[Takeover] mini scene: {e}")
 

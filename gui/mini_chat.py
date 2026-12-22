@@ -371,7 +371,7 @@ class MiniChat(QWidget):
         self.orb.set_face(path)
         self.bubble_orb.set_face(path)
 
-    def play_scene(self, kind: str, face, on_switch) -> None:
+    def play_scene(self, kind: str, face, on_switch, line: str = "") -> None:
         """The arrival scene. From the bubble it opens up, plays, and shrinks back."""
         from gui.mini_scene import MiniScene
         was_bubble = self.mode == "bubble"
@@ -384,6 +384,8 @@ class MiniChat(QWidget):
             self._scene.hide()
             self._scene.deleteLater()
         scene = self._scene = MiniScene(self, kind, QPixmap(str(face)) if face else None)
+        if line:
+            scene.line = line
         scene.switched.connect(on_switch)
 
         def done():
