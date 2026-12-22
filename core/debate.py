@@ -26,6 +26,7 @@ Do any of them disagree on the SUBSTANCE (a different answer, not just different
 Reply with JSON only:
 {{"disagree": true or false,
  "turns": [{{"who": "jarvis|ultron|friday|nova", "say": "one short line"}}],
+ "winner": "who turned out right: jarvis|ultron|friday|nova, or empty if nobody clearly did",
  "verdict": "one or two sentences: the best answer, saying plainly if it is still uncertain"}}
 If they disagree, "turns" is a lively argument of 4 to 7 lines: each speaker in character, answering the
 previous point, no insults about the user, and whoever is wrong concedes. Judge by facts, not by who is
@@ -100,7 +101,8 @@ def run(question: str, ask) -> dict | None:
     turns = [{"who": t["who"], "say": str(t["say"])[:240]} for t in data.get("turns") or []
              if isinstance(t, dict) and t.get("who") in CAST and t.get("say")][:7]
     return {"question": question, "answers": answers, "disagree": bool(data.get("disagree")) and bool(turns),
-            "turns": turns, "verdict": str(data.get("verdict") or "")[:400]}
+            "turns": turns, "verdict": str(data.get("verdict") or "")[:400],
+            "winner": data.get("winner") if data.get("winner") in CAST else None}
 
 
 def ask_model(prompt: str) -> str:
