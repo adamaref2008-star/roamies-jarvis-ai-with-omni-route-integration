@@ -438,6 +438,10 @@ class JarvisUI:
         """Thread-safe: the tiny window's speak / watch switches."""
         self._win._mini_opt_sig.emit(str(key), bool(on))
 
+    def caption(self, kind: str, text: str) -> None:
+        """Thread-safe: the reply's words as they are being spoken."""
+        self._win._caption_sig.emit(str(kind), str(text))
+
     def mini(self, mode: str) -> None:
         """Thread-safe: full window, small chat box or bubble."""
         self._win._mini_sig.emit(str(mode))

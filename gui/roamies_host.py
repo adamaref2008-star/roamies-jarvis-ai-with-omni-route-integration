@@ -265,9 +265,20 @@ class RoamiesHost(QObject):
         text = " ".join(str(text or "").split())
         if not text:
             return
+        self._when_ready("window.Roamie && (Roamie.quickClose = false)")   # time to read it
         self.host({"kind": "agent", "e": {"type": "start"}})
         self.host({"kind": "agent", "e": {"type": "text", "text": text}})
         self.host({"kind": "agent", "e": {"type": "done", "speech": text}})
+
+    def caption(self, kind: str, text: str):
+        """One step of a reply being spoken: start, the next words, or done."""
+        if kind == "start":
+            self._when_ready("window.Roamie && (Roamie.quickClose = true)")   # read along: close soon after
+            self.host({"kind": "agent", "e": {"type": "start"}})
+        elif kind == "text":
+            self.host({"kind": "agent", "e": {"type": "text", "text": text}})
+        elif kind == "done":
+            self.host({"kind": "agent", "e": {"type": "done", "speech": text}})
 
     def heard(self, text: str):
         """What the user said, shown under the cursor before the answer."""

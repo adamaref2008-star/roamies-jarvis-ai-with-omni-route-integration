@@ -791,6 +791,8 @@ class JarvisLive:
         self.ui.run_tool     = self._run_tool_for_plugin
         self.ui.live_vision  = self._set_live_vision   # screen_share: stream the screen live
         self.ui.mini_watcher = self._set_mini_watch    # tiny mode: see the screen, stay quiet
+        from core.captions import Captions
+        self._captions = Captions(self.ui.caption)     # the companion's words, in step with the voice
         # Voice ID: the gate in front of the mic, and the tap enrolment records through.
         self._mic_tap = None
         self.ui.set_mic_tap = lambda fn: setattr(self, "_mic_tap", fn)
@@ -1545,6 +1547,7 @@ class JarvisLive:
     def interrupt(self) -> None:
         """Stop JARVIS mid-speech: drain queued audio and open mic immediately."""
         self._interrupted = True
+        self._captions.cancel()
         try:
             from core import backing
             backing.stop()              # an interrupted song stops with its band
@@ -2487,6 +2490,7 @@ class JarvisLive:
                             # Split into ~50 ms chunks so interrupt() stops audio within 50 ms
                             # (24000 Hz × 2 bytes/sample × 0.05 s = 2400 bytes per slice)
                             _audio_data = response.data
+                            self._captions.add_audio(len(_audio_data))
                             _SLICE = 2400
                             for _i in range(0, len(_audio_data), _SLICE):
                                 self.audio_in_queue.put_nowait(_audio_data[_i : _i + _SLICE])
@@ -2505,6 +2509,7 @@ class JarvisLive:
                             # twice AND made the avatar mouth it twice.
                             if txt and not _is_repeat_chunk(txt, out_buf):
                                 out_buf.append(txt)
+                                self._captions.add_text(txt)
                                 # Hand the words to the mouth as they arrive, so
                                 # the avatar can form the consonants the audio
                                 # alone cannot show. Pure string work — it adds
@@ -2655,6 +2660,7 @@ class JarvisLive:
                         and self._turn_done_event.is_set()
                         and self.audio_in_queue.empty()
                     ):
+                        self._captions.finish()
                         self.set_speaking(False)
                         self._turn_done_event.clear()
                         try:
@@ -2748,6 +2754,7 @@ class JarvisLive:
                     pass
 
                 try:
+                    self._captions.played(len(batch))
                     await asyncio.to_thread(stream.write, bytes(played))
                 except (RuntimeError, asyncio.CancelledError):
                     break   # executor shutting down — exit cleanly

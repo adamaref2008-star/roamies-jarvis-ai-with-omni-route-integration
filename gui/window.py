@@ -130,6 +130,7 @@ class MainWindow(QMainWindow):
     _log_sig        = pyqtSignal(str)
     _mini_sig       = pyqtSignal(str)          # "full" | "small" | "bubble"
     _avoid_sig      = pyqtSignal(list)         # rectangles about to be drawn on
+    _caption_sig    = pyqtSignal(str, str)     # spoken words for the companion
     _mini_opt_sig   = pyqtSignal(str, bool)    # tiny window: "speak" | "watch"
     _state_sig      = pyqtSignal(str)
     _content_sig    = pyqtSignal(str, str)   # (title, text) — thread-safe content display
@@ -531,6 +532,8 @@ class MainWindow(QMainWindow):
         self._mini_sig.connect(self._set_size_mode)
         self._avoid_sig.connect(self._mini_avoid)
         self._mini_opt_sig.connect(self._set_mini_option)
+        self._captioned = False
+        self._caption_sig.connect(self._on_caption)
         self._setup_mini()
         self.centralWidget().installEventFilter(self)
         self._annot_sig.connect(self._on_annot)
@@ -3674,6 +3677,16 @@ class MainWindow(QMainWindow):
         if self.on_text_command:
             threading.Thread(target=self.on_text_command, args=(text,), daemon=True).start()
 
+    def _on_caption(self, kind: str, text: str) -> None:
+        if not self._roamies_on():
+            return
+        if kind == "begin":
+            self._captioned = True            # this reply is shown word by word, not again at the end
+        elif kind == "cancel":
+            self._captioned = False
+        else:
+            self._roamies.caption(kind, text)
+
     def _buddy_from_log(self, text: str) -> None:
         """Put the assistant's own lines in the buddy's bubble."""
         if self._roamies_on():
@@ -3682,6 +3695,9 @@ class MainWindow(QMainWindow):
             if t.startswith("You:"):
                 self._roamies.heard(t[4:].strip())
             elif name and t.startswith(name + ":"):
+                if self._captioned:
+                    self._captioned = False
+                    return
                 self._roamies.say_reply(t[len(name) + 1:].strip())
             return
         b = self._buddy
