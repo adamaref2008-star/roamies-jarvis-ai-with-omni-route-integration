@@ -21,8 +21,9 @@ from core import custom_picture, debate, debate_voice
 PICTURES = Path(__file__).resolve().parent.parent / "assets" / "roamie_designs"
 DEFAULT_LOOKS = {"jarvis": "jarvis", "ultron": "ultren", "friday": "friday", "nova": "zigzag"}
 SIZE = 120                                     # how big a Roamie stands
-MOVES = {"ultron": "shove", "friday": "bonk", "jarvis": "pulse", "nova": "swing"}
-SHOUTS = {"shove": "SHOVE!", "bonk": "BONK!", "pulse": "VWOOM", "swing": "YOINK!"}
+MOVES = {"ultron": "slam", "friday": "flurry", "jarvis": "beam", "nova": "comet"}
+SHOUTS = {"slam": "KRA-KOOM!", "flurry": "BAM!", "beam": "ZZRAAK!", "comet": "WHAM!"}
+WINDUP = {"slam": 0.95, "flurry": 0.4, "beam": 0.7, "comet": 0.75}      # seconds before it lands
 
 
 def face_of(who: str):
@@ -35,7 +36,8 @@ class Actor:
     def __init__(self, key: str, home: float, start: float):
         self.key, self.home = key, home
         self.x, self.y, self.vx, self.vy = start, 0.0, 0.0, 0.0      # y: height above the floor, negative is up
-        self.angle = self.spin = self.squash = 0.0
+        self.angle = self.spin = self.squash = self.shield = 0.0
+        self.trail: list[tuple] = []
         self.mood, self.mood_until = "", 0.0
         self.face: QPixmap | None = None
 
@@ -87,7 +89,13 @@ class DebateView(QWidget):
         self.rings: list[list] = []               # [x, y, born, colour]
         self.shout: tuple | None = None           # (word, x, y, born)
         self.shake = 0.0
-        self._charge: tuple | None = None         # (attacker, target, move, until)
+        self._charge: tuple | None = None         # (attacker, target, move, lands_at, began)
+        self._hits: list[tuple] = []              # follow-up blows: (at, attacker, target, last)
+        self.beam: tuple | None = None            # (attacker, target, born)
+        self.cracks: list[tuple] = []             # (x, born, spokes)
+        self.flash = self.slow = 0.0
+        self.banner: tuple = ("", 0.0)
+        self._attacks = 0
         self._steps: list = []
         self._ticket = 0
         self.speech_over.connect(self._spoken)
@@ -115,10 +123,13 @@ class DebateView(QWidget):
         self.question = result["question"]
         self.speaker, self.text, self.winner, self._charge = None, "", None, None
         self.bits, self.rings, self.shout = [], [], None
+        self._hits, self.cracks, self.beam = [], [], None
+        self.flash = self.slow = 0.0
+        self.banner, self._attacks = ("", 0.0), 0
         turns = result["turns"] or [{"who": k, "say": v} for k, v in result["answers"].items()]
-        self._steps = [(t["who"], t["say"]) for t in turns]
+        self._steps = [(t["who"], t["say"], t.get("kind", "open"), t.get("to")) for t in turns]
         if result["verdict"]:
-            self._steps.append((None, result["verdict"]))
+            self._steps.append((None, result["verdict"], "verdict", None))
         self._won_by = result.get("winner") if result.get("winner") in self.actors else None
         self._voice_label()
         self.show()
@@ -173,65 +184,112 @@ class DebateView(QWidget):
             self.mic.emit(False)
 
     # ── script ──
+    def _announce(self, text: str) -> None:
+        self.banner = (text, time.monotonic())
+
     def _step(self) -> None:
         if not self._steps:
             return
-        who, text = self._steps.pop(0)
+        who, text, kind, other = self._steps.pop(0)
         previous, self.speaker = self.speaker, who
         self.text, self.shown_at = text, time.monotonic()
+        now = self.shown_at
         if who is None:
+            self._announce("VERDICT")
             self._finale()
-        elif previous and previous != who:        # answering someone: go and get them
+        elif kind == "attack" and other in self.actors and other != who:
+            if not self._attacks:
+                self._announce("REBUTTALS")
+            self._attacks += 1
             move = MOVES[who]
-            self._charge = (who, previous, move, time.monotonic() + (0.05 if move == "pulse" else 0.42))
-            self.actors[who].feel("angry", 1.6)
+            actor = self.actors[who]
+            self._charge = (who, other, move, now + WINDUP[move], now)
+            actor.feel("angry", 2.2)
+            if move == "slam":
+                actor.vy = -1000
+            elif move == "comet":
+                actor.vy = -760
+        elif kind == "concede":
+            self.actors[who].feel("sulk", 3.0)     # no blow: a bow, and fair play
+            self.shout = ("FAIR POINT", self.actors[who].x, self.height() - SIZE * 1.5, now)
         else:
-            self.actors[who].vy -= 420            # a little hop to take the floor
+            if previous is None:
+                self._announce("OPENING STATEMENTS")
+            self.actors[who].vy -= 420             # a little hop to take the floor
         if debate.speaking():
-            self._say(who, text)                  # the next line starts when this one ends
+            self._say(who, text)                   # the next line starts when this one ends
         elif self._steps:
-            self._next.start(int(1900 + 60 * len(text)))
+            self._next.start(int(2100 + 60 * len(text)))
 
     def _finale(self) -> None:
         self.winner = self._won_by
+        self._charge, self._hits, self.beam = None, [], None
+        self.flash = 0.5
         for key, actor in self.actors.items():
             if self.winner is None or key == self.winner:
-                actor.vy -= 620
+                actor.vy -= 760
+                actor.spin += 900
                 actor.feel("happy", 30)
-                self._confetti(actor.x, self.height() - SIZE * 1.6, 14)
+                self._confetti(actor.x, self.height() - SIZE * 1.6, 30)
+                self.rings.append([actor.x, self.height() - SIZE * 0.6, time.monotonic(), "#ffd23f"])
             else:
+                actor.hit(1.0 if actor.x >= self.actors[self.winner].x else -1.0, 320)
                 actor.feel("sulk", 30)
 
-    def _confetti(self, x: float, y: float, count: int) -> None:
+    def _confetti(self, x: float, y: float, count: int, colour: str = "") -> None:
         now = time.monotonic()
         for _ in range(count):
-            colour = random.choice([c for _n, c, _m in debate.CAST.values()])
-            self.bits.append([x, y, random.uniform(-260, 260), random.uniform(-420, -60), now, colour])
+            tone = colour or random.choice([c for _n, c, _m in debate.CAST.values()])
+            self.bits.append([x, y, random.uniform(-380, 380), random.uniform(-520, -60), now, tone])
 
-    def _impact(self, attacker: Actor, target: Actor, move: str) -> None:
+    def _impact(self, attacker: Actor, target: Actor, move: str, now: float) -> None:
         way = 1.0 if target.x >= attacker.x else -1.0
         colour = debate.CAST[attacker.key][1]
         y = self.height() - SIZE * 0.9
-        if move == "shove":
-            target.hit(way, 900)
-            attacker.vx *= -0.25
-            self.shake = 14
-        elif move == "bonk":
-            target.hit(way * 0.4, 420)
-            target.squash = 0.55
-            attacker.vy = -520
-            self.shake = 8
-        elif move == "swing":
-            target.hit(-way, 640)                 # yanked towards her
-            self.shake = 7
-        else:                                     # a ring that pushes everyone off
-            self.rings.append([attacker.x, y, time.monotonic(), colour])
+        blocked = self._attacks % 3 == 0             # now and then the guard holds
+        power = 0.35 if blocked else 1.0
+        if blocked:
+            target.shield = 1.0
+        if move == "slam":
+            target.hit(way, 1000 * power)
+            self.cracks.append((attacker.x, now, [random.uniform(0.5, 1.0) for _ in range(9)]))
+            self.rings.append([attacker.x, self.height() - 52, now, colour])
             for other in self.actors.values():
-                if other is not attacker:
-                    other.hit(1.0 if other.x >= attacker.x else -1.0, 520 if other is target else 300)
+                if other not in (attacker, target):
+                    other.vy -= 380                  # the ground throws everyone up
+            self.shake, self.flash = 22, 0.45
+        elif move == "beam":
+            self.beam = (attacker.key, target.key, now)
+            target.hit(way, 820 * power)
+            attacker.vx -= way * 260                 # recoil
+            self.shake, self.flash = 13, 0.3
+        elif move == "comet":
+            target.hit(way, 880 * power)
+            attacker.vx *= -0.6
+            attacker.vy = -420
+            attacker.spin += way * 700
+            self.shake, self.flash = 15, 0.3
+        else:                                        # a flurry: three quick ones, then the big one
+            self._hits = [(now + i * 0.13, attacker.key, target.key, i == 3) for i in range(4)]
+            return
+        self.slow = 0.28
+        self.shout = ("BLOCKED!" if blocked else SHOUTS[move], target.x, y - SIZE * 0.6, now)
+        self._confetti(target.x, y, 22, "" if not blocked else "#bfe8ff")
+
+    def _blow(self, attacker: Actor, target: Actor, last: bool, now: float) -> None:
+        way = 1.0 if target.x >= attacker.x else -1.0
+        y = self.height() - SIZE * 0.9
+        attacker.vx += way * 220
+        self._confetti(target.x - way * SIZE * 0.3, y + random.uniform(-25, 25), 8, debate.CAST[attacker.key][1])
+        if last:
+            target.hit(way, 780)
+            attacker.vy = -380
+            self.shake, self.flash, self.slow = 14, 0.3, 0.25
+            self.shout = (SHOUTS["flurry"], target.x, y - SIZE * 0.6, now)
+        else:
+            target.angle += way * 14
+            target.squash = 0.25
             self.shake = 6
-        self.shout = (SHOUTS[move], target.x, y - SIZE * 0.6, time.monotonic())
-        self._confetti(target.x, y, 8)
 
     # ── motion ──
     def _tick(self) -> None:
@@ -242,21 +300,20 @@ class DebateView(QWidget):
         self.update()
 
     def advance(self, dt: float, now: float) -> None:
+        if self.slow > 0:                              # slow motion just after a big hit
+            self.slow -= dt
+            dt *= 0.35
         charge = self._charge
+        busy_hits = {a for _t, a, _o, _l in self._hits}
         for key, a in self.actors.items():
-            goal = a.home
-            if charge and charge[0] == key and charge[2] != "pulse":
-                victim = self.actors[charge[1]]
-                goal = victim.x - (1 if victim.x >= a.x else -1) * SIZE * 0.55
-                a.vx += (goal - a.x) * 90 * dt     # a dash
-                if charge[2] == "bonk" and a.y == 0:
-                    a.vy = -640
-            elif self.speaker == key:
-                a.vx += (goal - a.x) * 26 * dt
-            else:
-                a.vx += (goal - a.x) * 14 * dt
+            goal, pull = a.home, 26 if self.speaker == key else 14
+            attacking = charge and charge[0] == key and charge[2] != "beam"
+            if attacking or key in busy_hits:
+                victim = self.actors[charge[1] if attacking else self._hits[0][2]]
+                goal, pull = victim.x - (1 if victim.x >= a.x else -1) * SIZE * 0.6, 60
+            a.vx += (goal - a.x) * pull * dt
             a.vx *= max(0.0, 1 - 4.2 * dt)
-            a.vy += 1900 * dt                      # gravity
+            a.vy += 1900 * dt                          # gravity
             was_inside = SIZE / 2 <= a.x <= self.width() - SIZE / 2
             a.x += a.vx * dt
             if was_inside and not SIZE / 2 <= a.x <= self.width() - SIZE / 2:
@@ -270,26 +327,36 @@ class DebateView(QWidget):
             a.spin += (-a.angle * 60 - a.spin * 5) * dt
             a.angle += a.spin * dt
             a.squash = max(0.0, a.squash - dt * 1.4)
+            a.shield = max(0.0, a.shield - dt * 1.3)
+            fast = abs(a.vx) + abs(a.vy) > 420
+            a.trail = (a.trail + [(a.x, a.y)])[-7:] if fast else a.trail[1:]
             if a.mood and now > a.mood_until:
                 a.mood = ""
-        # anyone knocked into a neighbour passes it on
+        # anyone knocked into a neighbour passes it on (only while both are near the floor)
         row = sorted(self.actors.values(), key=lambda a: a.x)
         for left, right in zip(row, row[1:]):
             overlap = SIZE * 0.62 - (right.x - left.x)
-            if overlap > 0 and left.x > 0 and right.x < self.width():
+            if overlap > 0 and left.x > 0 and right.x < self.width() and left.y > -30 and right.y > -30:
                 push = overlap * 9
                 left.vx -= push
                 right.vx += push
         if charge and now >= charge[3]:
             self._charge = None
-            self._impact(self.actors[charge[0]], self.actors[charge[1]], charge[2])
+            self._impact(self.actors[charge[0]], self.actors[charge[1]], charge[2], now)
+        while self._hits and now >= self._hits[0][0]:
+            _at, attacker, target, last = self._hits.pop(0)
+            self._blow(self.actors[attacker], self.actors[target], last, now)
         self.shake = max(0.0, self.shake - dt * 40)
+        self.flash = max(0.0, self.flash - dt * 1.8)
         for b in self.bits:
             b[3] += 900 * dt
             b[0] += b[2] * dt
             b[1] += b[3] * dt
         self.bits = [b for b in self.bits if now - b[4] < 1.3]
         self.rings = [r for r in self.rings if now - r[2] < 0.7]
+        self.cracks = [c for c in self.cracks if now - c[1] < 3.0]
+        if self.beam and now - self.beam[2] > 0.55:
+            self.beam = None
 
     # ── paint ──
     def paintEvent(self, _):
@@ -300,6 +367,14 @@ class DebateView(QWidget):
         if self.shake:
             p.translate(random.uniform(-self.shake, self.shake), random.uniform(-self.shake, self.shake) * 0.5)
         floor = self.height() - 52
+        for x, born, spokes in self.cracks:        # the floor gives way
+            fade = max(0.0, 1 - (now - born) / 3.0)
+            p.setPen(QPen(QColor(15, 10, 20, int(220 * fade)), 3))
+            for i, reach in enumerate(spokes):
+                angle = i / len(spokes) * math.tau
+                mid = QPointF(x + math.cos(angle) * 55 * reach, floor + math.sin(angle) * 9 * reach + 4)
+                p.drawLine(QPointF(x, floor), mid)
+                p.drawLine(mid, QPointF(x + math.cos(angle + 0.25) * 120 * reach, floor + math.sin(angle + 0.25) * 18 * reach))
         for x, y, born, colour in self.rings:
             u = (now - born) / 0.7
             ring = QColor(colour)
@@ -308,12 +383,21 @@ class DebateView(QWidget):
             p.setBrush(Qt.BrushStyle.NoBrush)
             p.drawEllipse(QPointF(x, y), 30 + 340 * u, 30 + 340 * u)
         charge = self._charge
-        if charge and charge[2] == "swing":       # EV's thread
+        if charge and charge[2] == "comet":       # EV's thread, to swing in on
             a, b = self.actors[charge[0]], self.actors[charge[1]]
             p.setPen(QPen(QColor("#e45cff"), 3))
-            p.drawLine(QPointF(a.x, floor - SIZE * 0.6 + a.y), QPointF(b.x, floor - SIZE * 0.6 + b.y))
+            p.drawLine(QPointF(a.x, floor - SIZE * 0.6 + a.y), QPointF((a.x + b.x) / 2, 40))
+        for a in self.actors.values():            # speed trails
+            tone = QColor(debate.CAST[a.key][1])
+            p.setPen(Qt.PenStyle.NoPen)
+            for i, (x, y) in enumerate(a.trail):
+                tone.setAlpha(12 + i * 13)
+                p.setBrush(tone)
+                size = SIZE * (0.16 + i * 0.035)
+                p.drawEllipse(QPointF(x, floor - SIZE / 2 + y), size, size)
         for a in sorted(self.actors.values(), key=lambda a: a.key == self.speaker):
             self._paint_actor(p, a, floor, now)
+        self._paint_powers(p, floor, now)
         p.setPen(Qt.PenStyle.NoPen)
         for x, y, _vx, _vy, born, colour in self.bits:
             c = QColor(colour)
@@ -323,6 +407,86 @@ class DebateView(QWidget):
         if self.shout and now - self.shout[3] < 0.7:
             self._paint_shout(p, now)
         self._paint_words(p, floor, now)
+        self._paint_banner(p, floor, now)
+
+    def _paint_powers(self, p: QPainter, floor: float, now: float) -> None:
+        """Charging orbs, the beam, and shields."""
+        charge = self._charge
+        if charge:
+            a, move = self.actors[charge[0]], charge[2]
+            u = min(1.0, (now - charge[4]) / max(0.01, charge[3] - charge[4]))
+            tone = QColor(debate.CAST[a.key][1])
+            centre = QPointF(a.x, floor - SIZE / 2 + a.y)
+            p.setPen(QPen(tone, 3))
+            p.setBrush(Qt.BrushStyle.NoBrush)
+            for i in range(3):                     # power drawing inwards
+                r = SIZE * (1.2 - ((u * 2 + i / 3) % 1) * 0.7)
+                p.drawArc(QRectF(centre.x() - r, centre.y() - r, r * 2, r * 2),
+                          int((now * 260 + i * 120) % 360) * 16, 70 * 16)
+            if move == "beam":
+                way = 1 if self.actors[charge[1]].x >= a.x else -1
+                orb = QPointF(a.x + way * SIZE * 0.62, centre.y())
+                glow = QRadialGradient(orb, 10 + 30 * u)
+                glow.setColorAt(0.0, QColor("#ffffff"))
+                glow.setColorAt(0.45, tone)
+                tone.setAlpha(0)
+                glow.setColorAt(1.0, tone)
+                p.setPen(Qt.PenStyle.NoPen)
+                p.setBrush(glow)
+                p.drawEllipse(orb, 10 + 30 * u, 10 + 30 * u)
+        if self.beam:
+            a, b = self.actors[self.beam[0]], self.actors[self.beam[1]]
+            fade = max(0.0, 1 - (now - self.beam[2]) / 0.55)
+            start = QPointF(a.x + (SIZE * 0.55 if b.x >= a.x else -SIZE * 0.55), floor - SIZE / 2 + a.y)
+            end = QPointF(b.x, floor - SIZE / 2 + b.y)
+            for width, colour, alpha in ((34, debate.CAST[a.key][1], 90), (18, debate.CAST[a.key][1], 200), (6, "#ffffff", 255)):
+                c = QColor(colour)
+                c.setAlpha(int(alpha * fade))
+                p.setPen(QPen(c, width * (0.6 + 0.4 * fade), Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap))
+                p.drawLine(start, end)
+            p.setPen(QPen(QColor(255, 255, 255, int(230 * fade)), 2))
+            for _ in range(9):                     # sparks where it lands
+                angle, reach = random.uniform(0, math.tau), random.uniform(25, 70)
+                p.drawLine(end, QPointF(end.x() + math.cos(angle) * reach, end.y() + math.sin(angle) * reach))
+        for a in self.actors.values():
+            if a.shield <= 0:
+                continue
+            tone = QColor(debate.CAST[a.key][1]).lighter(150)
+            r, cx, cy = SIZE * 0.72, a.x, floor - SIZE / 2 + a.y
+            shape = QPainterPath()
+            for i in range(7):
+                point = QPointF(cx + math.cos(i / 6 * math.tau) * r, cy + math.sin(i / 6 * math.tau) * r)
+                shape.lineTo(point) if i else shape.moveTo(point)
+            tone.setAlpha(int(70 * a.shield))
+            p.setBrush(tone)
+            tone.setAlpha(int(255 * a.shield))
+            p.setPen(QPen(tone, 4))
+            p.drawPath(shape)
+
+    def _paint_banner(self, p: QPainter, floor: float, now: float) -> None:
+        if self.flash > 0:                         # a soft flash round the impact, not the whole screen
+            glow = QRadialGradient(QPointF(self.width() / 2, floor - 60), self.width() * 0.35)
+            glow.setColorAt(0.0, QColor(255, 255, 255, int(150 * self.flash)))
+            glow.setColorAt(1.0, QColor(255, 255, 255, 0))
+            p.fillRect(self.rect(), glow)
+        text, born = self.banner
+        age = now - born
+        if not text or age > 1.4:
+            return
+        f = QFont(p.font())
+        f.setPixelSize(38)
+        f.setWeight(QFont.Weight.Black)
+        f.setItalic(True)
+        wide = QFontMetrics(f).horizontalAdvance(text)
+        slide = max(0.0, 1 - age / 0.25) * -self.width() / 2
+        alpha = int(255 * min(1.0, (1.4 - age) / 0.3))
+        path = QPainterPath()
+        path.addText((self.width() - wide) / 2 + slide, 92, f, text)
+        p.setPen(QPen(QColor(10, 12, 24, alpha), 8))
+        p.drawPath(path)
+        p.setPen(Qt.PenStyle.NoPen)
+        p.setBrush(QColor(255, 210, 63, alpha))
+        p.drawPath(path)
 
     def _paint_actor(self, p: QPainter, a: Actor, floor: float, now: float) -> None:
         colour = QColor(debate.CAST[a.key][1])

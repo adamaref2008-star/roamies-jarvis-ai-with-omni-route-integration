@@ -14,23 +14,39 @@ CAST = {
 COOLDOWN = 45.0
 _last = -1e9
 
-_OPINION = """You are {name}, an AI assistant who is {manner}. Answer the question honestly in at most
-two short sentences, in your own original words. If you are unsure, say so. Never quote films or shows.
+_OPINION = """You are {name}, an AI assistant who is {manner}. You are about to debate this question.
+Take a clear position and give your best concrete reason, in at most two short sentences of your own.
+If you are honestly unsure, say which way you lean and why. Never quote films or shows.
 Question: {question}"""
 
-_JUDGE = """Four assistants answered the same question separately.
+_SIDES = """Four assistants answered the same question separately.
 Question: {question}
 {answers}
 
 Do any of them disagree on the SUBSTANCE (a different answer, not just different wording)?
 Reply with JSON only:
-{{"disagree": true or false,
- "turns": [{{"who": "jarvis|ultron|friday|nova", "say": "one short line"}}],
- "winner": "who turned out right: jarvis|ultron|friday|nova, or empty if nobody clearly did",
- "verdict": "one or two sentences: the best answer, saying plainly if it is still uncertain"}}
-If they disagree, "turns" is a lively argument of 4 to 7 lines: each speaker in character, answering the
-previous point, no insults about the user, and whoever is wrong concedes. Judge by facts, not by who is
-loudest. If they agree, "turns" is empty. Characters: {manners}"""
+{{"disagree": true or false, "sides": [["names holding one position"], ["names holding the other"]]}}
+Use only these names: jarvis, ultron, friday, nova."""
+
+_REBUT = """You are {name}, who is {manner}, in a live debate.
+Question: {question}
+The debate so far:
+{transcript}
+
+Now answer {other} directly. Pick out their actual point, then counter it with a NEW reason, fact or
+example; do not repeat anything already said. If they have genuinely convinced you, admit it and say
+what changed your mind. Never invent facts or statistics. One or two spoken sentences, in character,
+no insults about the user. Reply with JSON only: {{"say": "...", "concede": true or false}}"""
+
+_JUDGE = """Judge this debate by facts and reasoning, not by who was loudest.
+Question: {question}
+{transcript}
+
+Reply with JSON only:
+{{"winner": "jarvis|ultron|friday|nova, or empty if nobody was clearly right",
+ "verdict": "one or two sentences: the best answer and the point that decided it, saying plainly if it is still uncertain"}}"""
+
+REBUTTALS = 5
 
 _ASKING = re.compile(r"^(what|which|why|how|who|when|where|is|are|am|was|were|does|do|did|can|could|should|would|will)\b")
 _COMMANDS = re.compile(r"^(can|could|would|will) you\b|^(do|how about you)\b.*\b(open|play|set|close|draw)\b")
@@ -73,8 +89,15 @@ def may_start(forced: bool) -> bool:
     return True
 
 
+def _spoken(turns: list) -> str:
+    return "\n".join(f"{CAST[t['who']][0]} ({t['who']}): {t['say']}" for t in turns)
+
+
 def run(question: str, ask) -> dict | None:
-    """ask(prompt) -> text. None when the models could not be reached."""
+    """Openings, then a real back-and-forth, then a judge. None when the models can't be reached.
+
+    ask(prompt) -> text. Every rebuttal is its own request that reads what was actually said."""
+    from core import gemini
     answers: dict[str, str] = {}
 
     def opinion(key):
@@ -91,18 +114,43 @@ def run(question: str, ask) -> dict | None:
     answers = {k: v for k, v in answers.items() if v}
     if len(answers) < 2:
         return None
-    from core import gemini
-    raw = ask(_JUDGE.format(question=question,
-                            answers="\n".join(f"{k} ({CAST[k][0]}): {v}" for k, v in answers.items()),
-                            manners="; ".join(f"{k}: {c[2]}" for k, c in CAST.items())))
-    data = gemini.parse_json(raw, default=None)
-    if not isinstance(data, dict):
+
+    def as_json(prompt):
+        try:
+            data = gemini.parse_json(ask(prompt), default=None)
+        except Exception as e:
+            print(f"[Debate] {e}")
+            return None
+        return data if isinstance(data, dict) else None
+
+    turns = [{"who": k, "say": answers[k], "kind": "open", "to": None} for k in CAST if k in answers]
+    split = as_json(_SIDES.format(question=question, answers=_spoken(turns)))
+    if split is None:
         return None
-    turns = [{"who": t["who"], "say": str(t["say"])[:240]} for t in data.get("turns") or []
-             if isinstance(t, dict) and t.get("who") in CAST and t.get("say")][:7]
-    return {"question": question, "answers": answers, "disagree": bool(data.get("disagree")) and bool(turns),
-            "turns": turns, "verdict": str(data.get("verdict") or "")[:400],
-            "winner": data.get("winner") if data.get("winner") in CAST else None}
+    sides = [[w for w in side if w in answers] for side in (split.get("sides") or [])[:2]
+             if isinstance(side, list)]
+    disagree = bool(split.get("disagree")) and len(sides) == 2 and all(sides) \
+        and not set(sides[0]) & set(sides[1])
+    if disagree:
+        other = sides[0][0]
+        for i in range(REBUTTALS):
+            side = sides[(i + 1) % 2]                 # the sides take turns, the challenged one second
+            who = side[(i // 2) % len(side)]
+            name, _c, manner = CAST[who]
+            reply = as_json(_REBUT.format(name=name, manner=manner, question=question,
+                                          transcript=_spoken(turns), other=CAST[other][0]))
+            say = " ".join(str((reply or {}).get("say") or "").split())[:240]
+            if not say:
+                continue
+            conceded = reply.get("concede") is True
+            turns.append({"who": who, "say": say, "kind": "concede" if conceded else "attack", "to": other})
+            if conceded:
+                break
+            other = who
+    ruling = as_json(_JUDGE.format(question=question, transcript=_spoken(turns))) or {}
+    return {"question": question, "answers": answers, "disagree": disagree, "turns": turns,
+            "verdict": str(ruling.get("verdict") or "")[:400],
+            "winner": ruling.get("winner") if ruling.get("winner") in CAST else None}
 
 
 def ask_model(prompt: str) -> str:

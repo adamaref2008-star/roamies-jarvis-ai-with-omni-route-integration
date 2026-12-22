@@ -38,4 +38,4 @@ def run(parameters: dict, player=None, session_memory=None) -> str:
     if player is None:
         return "That needs the main window."
     player.debate(question, True)
-    return "They're thinking about it. Say only: let's hear them out."
+    return "The debate takes a few seconds to prepare. Say only: let's hear them out."
