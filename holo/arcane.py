@@ -295,6 +295,28 @@ ELEMENTS = {"Fire": ("#ff7a30", 50, "synth"), "Ice": ("#bfefff", 88, "bells"), "
             "Plasma": ("#4dffd2", 55, "guitar")}
 
 
+_ORDER = list(ELEMENTS)
+# what two elements make together, listed in the order of ELEMENTS
+_MIXES = (
+    "Steam|Firestorm lightning|Scalding mist|Wildfire|Magma|Hellflame|Sunfire|Meteor core|Solar plasma",
+    "Frozen lightning|Glacier|Blizzard|Permafrost|Black frost|Aurora|Zero mass|Cryo plasma",
+    "Electric sea|Thunder cyclone|Magnet rock|Dark thunder|Holy bolt|Ion storm|Ball lightning",
+    "Typhoon|Mudslide|Abyss|Rainbow spray|Floating sea|Ion tide",
+    "Sandstorm|Night gale|Halo wind|Zero-g cyclone|Jet stream",
+    "Obsidian|Crystal|Asteroid belt|Molten glass",
+    "Eclipse|Black hole|Void fire",
+    "Light bend|Star beam",
+    "Neutron orb",
+)
+MIXES = {(_ORDER[i], _ORDER[i + 1 + j]): name
+         for i, row in enumerate(_MIXES) for j, name in enumerate(row.split("|"))}
+
+
+def mix_name(a: str, b: str) -> str:
+    key = tuple(sorted((a, b), key=_ORDER.index))
+    return MIXES[key]
+
+
 class Elements(Powered):
     name, category, order = "Elements", "Energy", -1
     help = "pick an element · pinch or point where it should happen · open palm = stronger sweep"
@@ -302,18 +324,59 @@ class Elements(Powered):
     def __init__(self, lab=None):
         super().__init__(lab)
         self.element = "Fire"
+        self.second = None              # the element being mixed in
+        self.mixing = False
+        self.pulse = 0
         self.specks: list = []               # [x, y, vx, vy, life, colour]
         self.arcs: list = []
         self.cool = 0
         self.rng = np.random.default_rng(6)
         for i, n in enumerate(ELEMENTS):
             self.buttons.append(Button(n, .055 if i < 5 else .945, .22 + (i % 5) * .12,
-                                       lambda n=n: setattr(self, "element", n), w=.085, h=.08,
-                                       colour=ELEMENTS[n][0], on=lambda n=n: self.element == n))
+                                       lambda n=n: self.choose(n), w=.085, h=.08,
+                                       colour=ELEMENTS[n][0], on=lambda n=n: n in (self.element, self.second)))
+        self.buttons.append(Button("Mix two", .26, .945, self.toggle_mix, w=.13, on=lambda: self.mixing,
+                                   colour="#ffd166"))
         self.buttons.append(Button("Add objects", .42, .945,
                                    lambda: [self.world.spawn(x=self.world.aspect * (.3 + i * .14), y=.25)
                                             for i in range(4)], w=.13))
         self.buttons.append(Button("Clear", .58, .945, lambda: self.world.clear(), w=.1))
+
+    def toggle_mix(self):
+        self.mixing, self.second = not self.mixing, None
+        self.say("now pick a second element" if self.mixing else "one element")
+
+    def choose(self, name):
+        if self.mixing and name != self.element:
+            self.second = name
+            self.say(f"{self.element} + {name} = {mix_name(self.element, name)}!")
+        else:
+            self.element, self.second = name, None
+
+    def blend(self, x, y, wide):
+        """Both elements at once, plus a burst that belongs to the mixture."""
+        first, second = self.element, self.second
+        for name in (first, second):
+            self.element = name
+            self.cast(x, y, wide)
+        self.element = first
+        w = self.world
+        ax = x / w.aspect
+        for name in (first, second):
+            self.sparks(ax, y, 3, ELEMENTS[name][0], speed=.014, up=.004, size=.018)
+        self.pulse -= 1
+        if self.pulse > 0:
+            return
+        self.pulse = 26
+        pair = {first, second}
+        power = .05 if pair & {"Fire", "Storm", "Plasma", "Earth"} else .025
+        w.blast(x, y, power, .5 if wide else .35, ELEMENTS[second][0],
+                breaking=bool(pair & {"Fire", "Storm"}) and bool(pair & {"Earth", "Plasma", "Wind"}))
+        self.boom(ax, y, ELEMENTS[first][0], 1.0, sound=False)
+        if "Ice" in pair:
+            for b in w.bodies:
+                if np.linalg.norm(b["p"] - (x, y)) < .4:
+                    b["frozen"] = max(b["frozen"], 60)
 
     def gesture(self, action):
         names = list(ELEMENTS)
@@ -391,7 +454,10 @@ class Elements(Powered):
         active = False
         for h in hands:
             if h.pinch or h.gesture in ("point", "open"):
-                self.cast(h.x * aspect, h.y, wide=h.gesture == "open")
+                if self.second:
+                    self.blend(h.x * aspect, h.y, h.gesture == "open")
+                else:
+                    self.cast(h.x * aspect, h.y, wide=h.gesture == "open")
                 active = True
         if active and int(now * 6) != getattr(self, "_beat", None):
             self._beat = int(now * 6)
@@ -419,7 +485,8 @@ class Elements(Powered):
             glow(p, [QLineF(u[0], u[1], v[0], v[1]) for u, v in zip(pts, pts[1:])], colour, 1.8)
         for b in self.buttons:
             b.paint(p, W, H_, main)
-        text(p, W / 2, H_ * .15, self.element, ELEMENTS[self.element][0], 14, 300)
+        title = f"{mix_name(self.element, self.second)}  ({self.element} + {self.second})" if self.second else self.element
+        text(p, W / 2, H_ * .15, title, ELEMENTS[self.second or self.element][0], 14, 600)
 
 
 class Sandbox(Powered):

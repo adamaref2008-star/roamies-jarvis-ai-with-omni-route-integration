@@ -11,7 +11,7 @@ import numpy as np
 from PyQt6.QtCore import QLineF, QPointF, Qt
 from PyQt6.QtGui import QColor, QPen
 
-from holo.base import PALETTE, glow
+from holo.base import PALETTE, glow, has
 
 FLOOR = .9
 LIMIT = 70
@@ -62,6 +62,7 @@ class World:
         self.aspect = 16 / 9
         self.t = 0.0
         self.strike = None
+        self.events: list = []          # explosions for the effects engine
         for i in range(5):
             self.spawn("block" if i % 2 else "ball", .35 + i * .27, .3)
 
@@ -82,9 +83,10 @@ class World:
         return self.bodies[min(near)[1]] if near else None
 
     def shatter(self, body) -> None:
-        if body not in self.bodies or body["kind"] == "shard":
+        if not has(self.bodies, body) or body["kind"] == "shard":
             return
         self.bodies = [b for b in self.bodies if b is not body]
+        self.events = self.events[-20:] + [(body["p"][0], body["p"][1], body["col"], .45)]
         for i in range(5):
             a = i * 1.2566 + self.rng.random()
             self.spawn("shard", *(body["p"] + (math.cos(a) * body["r"] * .6, math.sin(a) * body["r"] * .6)),
@@ -93,6 +95,7 @@ class World:
 
     def blast(self, x, y, strength=.03, radius=.45, colour="#ffffff", breaking=False) -> None:
         self.rings.append([x, y, .02, colour])
+        self.events = self.events[-20:] + [(x, y, colour, min(1.6, strength * 30))]
         for body in list(self.bodies):
             d = body["p"] - (x, y)
             dist = float(np.linalg.norm(d)) + 1e-6

@@ -7,8 +7,13 @@ import time
 from PyQt6.QtCore import QLineF, QPointF, QRectF, Qt
 from PyQt6.QtGui import QColor, QFont, QPainter, QPen
 
-CATEGORIES = ("Create", "Music", "Science", "Energy", "Control", "Games", "Playground")
+CATEGORIES = ("Create", "Music", "Science", "Space", "Energy", "Control", "Games", "Playground")
 PALETTE = ("#22d3ff", "#ffd166", "#ff5d8f", "#7dffa0", "#c59bff", "#ffffff")
+
+
+def has(items, item) -> bool:
+    """Is this very object in the list? (`in` compares contents, which fails on arrays.)"""
+    return any(o is item for o in items)
 
 
 def near(x, y, bx, by, r, aspect) -> bool:
@@ -79,6 +84,19 @@ class Experience:
         self.lab = lab                      # .synth (may be None), .message
         self.buttons: list[Button] = []
         self._down: set = set()
+
+    def boom(self, x, y, colour="#ffb020", size=1.0, sound=True) -> None:
+        """An explosion at (x, y), fractions of the view."""
+        fx = getattr(self.lab, "fx", None)
+        if fx:
+            fx.boom(x, y, colour, size, getattr(self, "aspect", 16 / 9))
+        if sound:
+            self.play(36, min(1.0, .5 + size * .3), "drum")
+
+    def sparks(self, x, y, n, colour, **how) -> None:
+        fx = getattr(self.lab, "fx", None)
+        if fx:
+            fx.sparks(x, y, n, colour, aspect=getattr(self, "aspect", 16 / 9), **how)
 
     def say(self, message: str) -> None:
         if self.lab is not None:

@@ -22,6 +22,7 @@ from PyQt6.QtWidgets import QWidget
 
 from core import holo
 import holo as lab_modules
+from holo.fx import Bloom, Effects
 from holo.base import CATEGORIES, Button, Looper
 from gui.theme import C
 
@@ -176,6 +177,8 @@ class HoloLab(QWidget):
         self.hands: list[holo.Hand] = []
         self.tab_down: set = set()
         self.world = None                # shared physics, made when first needed
+        self.fx = Effects()
+        self.bloom = Bloom()
         self.gestures_on = True
         self.capture = False             # hands are driving the PC: ignore tabs and gestures
         self._normal = None
@@ -190,7 +193,7 @@ class HoloLab(QWidget):
     def _build_tabs(self) -> None:
         cats = [c for c in CATEGORIES if any(e.category == c for e in self.experiences)]
         cats += sorted({e.category for e in self.experiences} - set(cats))
-        self.tabs = [Button(c.upper(), .052 + i * .093, .035, lambda c=c: self.pick_category(c), w=.088, h=.05,
+        self.tabs = [Button(c.upper(), .045 + i * .082, .035, lambda c=c: self.pick_category(c), w=.078, h=.05,
                             on=lambda c=c: self.current.category == c) for i, c in enumerate(cats)]
         mine = [e for e in self.experiences if e.category == self.current.category]
         if len(mine) > 1:
@@ -234,6 +237,9 @@ class HoloLab(QWidget):
     def pick(self, experience) -> None:
         if experience is not self.current:
             self.current.close()
+        self.fx.clear()
+        if self.world is not None:
+            self.world.events.clear()
         self.current = experience
         self.current._down = set(self.tab_down)
         self.message = experience.help
@@ -245,7 +251,8 @@ class HoloLab(QWidget):
     def set_mode(self, mode: str) -> None:
         """By name or area: 'draw', 'piano', 'music', 'globe', 'build', 'strings'…"""
         m = str(mode or "").strip().lower()
-        m = {"domain": "arcana", "realm": "arcana", "cursed energy": "arcana", "powers lab": "arcana",
+        m = {"planets": "solar system", "planet": "solar system", "suns": "solar system", "anime": "surge",
+             "mix": "elements", "domain": "arcana", "realm": "arcana", "cursed energy": "arcana", "powers lab": "arcana",
              "elemental": "elements", "sandbox": "god mode", "armor": "creator", "armour": "creator",
              "command": "command mode", "reactor": "star core", "sand": "sand & water", "water": "sand & water",
              "beats": "beat maker", "gear": "gears", "kaleidoscope": "symmetry", "game": "games", "tower defense": "core keepers", "tower defence": "core keepers",
@@ -329,9 +336,23 @@ class HoloLab(QWidget):
             self.message = f"{self.current.name} had a problem: {e}"
         if isinstance(self.synth, Looper):
             self.synth.tick(now)
+        self._effects(rest)
         if self.message and not self._message_at:
             self._message_at = now
         self.update()
+
+    def _effects(self, hands) -> None:
+        aspect = self.width() / max(1, self.height())
+        if self.world is not None and self.world.events:
+            for x, y, colour, size in self.world.events:
+                self.fx.boom(x / aspect, y, colour, size * .7, aspect, ring=False)
+            self.world.events.clear()
+        colours = {"pinch": "#ffd166", "point": "#c59bff", "fist": "#ff5d8f"}
+        for h in hands:
+            if h.tips and h.key != "mouse":
+                x, y = h.tips[1] if len(h.tips) > 1 else h.tips[0]
+                self.fx.trail(h.key, x, y, colours.get(h.gesture, "#22d3ff"))
+        self.fx.update({h.key for h in hands})
 
     def calibrate(self) -> None:
         """Hold a comfortable pinch for 3 seconds: your pinch becomes the threshold."""
@@ -400,6 +421,9 @@ class HoloLab(QWidget):
         elif k == Qt.Key.Key_G:
             self.gestures_on = not self.gestures_on
             self.message = "gestures on" if self.gestures_on else "gestures off (pinching still works)"
+        elif k == Qt.Key.Key_B:
+            self.bloom.on, self.bloom.slow = not self.bloom.on, 0
+            self.message = "glow on" if self.bloom.on else "glow off"
         elif k == Qt.Key.Key_C:
             self.calibrate()
         elif k in (Qt.Key.Key_Plus, Qt.Key.Key_Equal, Qt.Key.Key_Minus):
@@ -445,12 +469,31 @@ class HoloLab(QWidget):
             box = QRectF(W / 2 - r * H, H * .54 - r * H, 2 * r * H, 2 * r * H)
             for k in range(3):
                 p.drawArc(box, int((t * speed + k * 120) * 16), span * 16)
-        self.current.paint(p, W, H, main)
+        self._content(p, W, H, main)
         for b in ([] if self.capture else self.tabs):
             b.paint(p, W, H, main)
         self._paint_hands(p, W, H, main, hot)
         note = (feed.problem if feed is not None else "") or self.message or self.current.help
         lab_modules.base.text(p, W / 2, H - 14, note, hot if self.message else main, 9, W - 20)
+
+    def _content(self, p, W, H, main):
+        """The experience and its effects, shaken and made to glow."""
+        started = time.monotonic()
+        dx, dy = self.fx.offset(H)
+        q = self.bloom.begin(W, H) if self.bloom.on else p
+        try:
+            q.save()
+            q.translate(dx, dy)
+            self.current.paint(q, W, H, main)
+            self.fx.paint(q, W, H)
+            q.restore()
+        finally:
+            if q is not p:
+                q.end()
+        if q is not p:
+            self.bloom.end(p)
+        if self.bloom.timed(time.monotonic() - started):
+            self.message = "glow switched off to keep things smooth (press B to try again)"
 
     def _paint_hands(self, p, W, H, main, hot):
         feed = self.feed

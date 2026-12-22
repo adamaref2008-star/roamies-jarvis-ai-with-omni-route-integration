@@ -23,10 +23,27 @@ Press **HOLO** on the dock, or say "open the holo lab". Pinch the tabs at the to
 | Create | **Creator** (robot, rocket, solar system, DNA, or "create a hologram of a car engine": grab parts with both hands, resize, pull apart, freeze, save by name, or scan an object you hold up), **Draw** (freehand in the air, rough shapes tidied, line/circle/square/triangle/star/hexagon, 3 layers, undo/redo, copy, connect, tilt in 3-D) and **Solids** (cube, sphere, pyramid, cylinder, ring; save as `.obj`) |
 | Music | **Laser harp**, **guitar** (chords, electric), **piano** (octaves, 4 sounds), **drums**, and a **Loop** button to record and layer them |
 | Science | **Globe**, **molecules**, **models** (your own `.obj`/`.glb`, or "create a hologram of a heart") |
-| Energy | **Arcana** and **Elements** (see below), **Powers** (energy orb you can push away, lightning, fire, shield, portals, black hole, freeze time) and **Particle lab** |
+| Space | **Solar system**: shaded planets under gravity; add planets, suns and black holes; explode worlds; supernova |
+| Energy | **Surge**, **Arcana** and **Elements** (see below), **Powers** (energy orb you can push away, lightning, fire, shield, portals, black hole, freeze time) and **Particle lab** |
 | Control | **Air mouse** (move, click, drag windows, scroll), **media buttons**, **volume & slides**, **symbol launcher** (draw a shape to open an app) |
 | Games | **Chess** (vs computer or two players), **Core Keepers** (tower defence), **Sky Range** (archery), **Comet Guard**, **Light Paths** (mirror puzzles), **Rune Duel** (draw spells) |
 | Playground | **God mode** (one shared physics world: grab, spawn, attract, repel, float, freeze, explode, slow time), **physics sandbox**, **sand & water** |
+
+**Surge**, big anime-style powers of the lab's own:
+
+| Do this | Result |
+|---|---|
+| Two fists | Power up: aura, lifting objects |
+| Hold both palms high | Sky pillar |
+| Clap your open palms together | Thunderclap |
+| Slam both palms down | Quake |
+| Point and draw, then let go | Storm serpent strikes |
+| Flick one open palm fast | Crystal volley |
+| Point high, then swipe down | Meteor shower |
+
+In **Elements**, press **Mix two** and pick a second element: all 45 pairs work (fire + earth = magma).
+In **Solar system**, pinch a world to fling it, pinch empty space to look around, use two hands to zoom
+and two fingers to tilt. Press **B** to turn the glow off on a slower PC.
 
 **Arcana**, the lab's own power system (the world's objects react, and each use costs energy):
 
