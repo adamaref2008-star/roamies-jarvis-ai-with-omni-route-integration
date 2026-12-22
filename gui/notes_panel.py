@@ -107,7 +107,7 @@ class NotesPanel(QWidget):
     done = pyqtSignal(object)
     stopped = pyqtSignal()
 
-    def __init__(self, ask=livenotes.ask_model, stream=None):
+    def __init__(self, ask=livenotes.ask_model, stream=None, on_screen: bool = False):
         super().__init__(None, Qt.WindowType.Window | Qt.WindowType.WindowStaysOnTopHint)
         self.setAttribute(Qt.WidgetAttribute.WA_ShowWithoutActivating)
         self.setWindowTitle("Live notes")
@@ -117,6 +117,7 @@ class NotesPanel(QWidget):
             "QPushButton{background:#17213a;border:1px solid #2d3c60;border-radius:10px;padding:8px 14px;} "
             "QLineEdit{background:#121a2b;border:1px solid #2d3c60;border-radius:10px;padding:8px;}")
         self.ask = ask
+        self.on_screen, self.overlay = on_screen, None
         self.stream = stream or (livenotes.stream_model if ask is livenotes.ask_model else None)
         self.session: livenotes.Session | None = None
         self._busy = False
@@ -158,14 +159,43 @@ class NotesPanel(QWidget):
         self.diagram.map = {}
         self.diagram.update()
         self.review.hide()
-        self.status.setText(f"Listening. Explain {self.session.topic or 'your topic'} out loud.")
+        self._say(f"Listening. Explain {self.session.topic or 'your topic'} out loud.")
         self._tick.start(500)
+        if not self.on_screen:
+            self.show()
+            self.raise_()
+            return
+        if self.overlay is None:
+            from gui.notes_overlay import Overlay
+            self.overlay = Overlay(self.check, self.save, self.show_window, self.dismiss)
+        self.overlay.ink.clear()
+        self.overlay.ink.caption = f"Listening: explain {self.session.topic or 'your topic'}"
+        self.hide()
+        self.overlay.show()
+
+    def _say(self, text: str) -> None:
+        """The status line, in the window and on the screen."""
+        self.status.setText(text)
+        if self.overlay is not None and self.overlay.visible():
+            self.overlay.ink.caption = text[-110:]
+            self.overlay.ink.update()
+
+    def show_window(self) -> None:
         self.show()
         self.raise_()
+        self.activateWindow()
+        self.typed.setFocus()
+
+    def dismiss(self) -> None:
+        """Take the drawing off the screen and stop listening."""
+        self.stop()
+        if self.overlay is not None:
+            self.overlay.hide()
+        self.hide()
 
     def heard(self, text: str) -> None:
         if self.listening and self.session.add(text):
-            self.status.setText(f"Listening… {self.session.words()} words so far.")
+            self._say(f"Listening… {self.session.words()} words so far.")
             self._paint()
             self.refresh()
 
@@ -173,7 +203,7 @@ class NotesPanel(QWidget):
         """Words as they are recognised, mid-sentence."""
         if self.listening:
             self.session.hear(piece)
-            self.status.setText("Hearing: " + self.session.partial[-90:])
+            self._say("Hearing: " + self.session.partial[-90:])
             self._paint()                              # at once, without waiting for the AI
             self.refresh()
 
@@ -182,6 +212,8 @@ class NotesPanel(QWidget):
         if not data:
             return
         self.diagram.show_map(data)
+        if self.overlay is not None and self.overlay.visible():
+            self.overlay.ink.show_map(data)
         last = data["nodes"][-1]
         if last.get("draft"):                          # keep the newest words in view
             x, y, _tone = self.diagram.spots[last["id"]]
@@ -225,16 +257,16 @@ class NotesPanel(QWidget):
     def check(self) -> None:
         session = self.session
         if session is None or not session.text():
-            self.status.setText("Explain something first, then press Check me.")
+            self._say("Explain something first, then press Check me.")
             return
-        self.status.setText("Checking what you said…")
+        self._say("Checking what you said…")
         self.refresh(force=True)
 
         def finish(result):
             if session is not self.session:
                 return
             if not result:
-                self.status.setText("I couldn't check it just now. Try again.")
+                self._say("I couldn't check it just now. Try again.")
                 return
             lines = [f"{mark} {x}" for key, mark in (("right", "✅"), ("wrong", "❌"), ("missing", "➕"))
                      for x in result[key]]
@@ -242,23 +274,26 @@ class NotesPanel(QWidget):
                 lines.append("❓ " + result["question"])
             self.review.setText("\n".join(lines) or "Nothing to correct that I'm sure of.")
             self.review.show()
-            self.status.setText("Here's how that went.")
+            if self.overlay is not None and self.overlay.visible():
+                self.overlay.ink.review = lines[:10] or ["Nothing to correct that I'm sure of."]
+            self._say("Here's how that went.")
         topic = session.topic or session.map.get("title", "")
         self._run(lambda: session.check(self.ask, livenotes.lecture_for(topic)), finish)
 
     def save(self) -> None:
         if self.session is None or not self.session.text():
-            self.status.setText("Nothing to save yet.")
+            self._say("Nothing to save yet.")
             return
-        self.status.setText(f"Saved to {self.session.save()}")
+        self._say(f"Saved to {self.session.save()}")
 
     def stop(self) -> None:
         if self.listening:
             self._tick.stop()
             self.refresh(force=True)
-            self.status.setText("Stopped listening. You can still press Check me or Save.")
+            self._say("Stopped listening. You can still press Check me or Save.")
             self.stopped.emit()
 
     def closeEvent(self, event):
-        self.stop()
+        if self.overlay is None or not self.overlay.visible():     # otherwise only the window goes
+            self.stop()
         super().closeEvent(event)

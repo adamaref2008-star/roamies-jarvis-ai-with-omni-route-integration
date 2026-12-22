@@ -3,7 +3,7 @@
 PLUGIN = {
     "name": "live_notes",
     "description": (
-        "The USER explains a topic and a mind map or flowchart is drawn from their words. action=start "
+        "The USER explains a topic and a mind map or flowchart is drawn on their screen from their words. action=start "
         "(topic) for 'let me explain ...', 'take notes while I explain'; check for 'check me' / "
         "'what did I miss'; stop for 'stop the notes'; save."
     ),
@@ -22,8 +22,8 @@ def run(parameters: dict, player=None, session_memory=None) -> str:
         return "Live notes need the main window."
     player.live_notes(action, str(p.get("topic") or ""))
     if action == "start":
-        return ("The notes window is listening. Say only 'Go ahead'. While they explain, do NOT teach, "
+        return ("The notes are being drawn on their screen. Say only 'Go ahead'. While they explain, do NOT teach, "
                 "correct or summarise: answer each pause with at most 'mm-hm', until they ask you to check or stop.")
     if action == "check":
-        return "The corrections are appearing in the notes window. Say one short encouraging sentence."
+        return "The corrections are appearing on screen. Say one short encouraging sentence."
     return "Done."

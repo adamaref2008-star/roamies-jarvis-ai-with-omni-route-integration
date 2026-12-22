@@ -3226,11 +3226,12 @@ class MainWindow(QMainWindow):
             return
         if self._notes is None:
             from gui.notes_panel import NotesPanel
-            self._notes = NotesPanel()
+            self._notes = NotesPanel(on_screen=True)
         if action == "start":
             self._notes.start(text)
         elif action == "check":
-            self._notes.show()
+            if self._notes.overlay is None or not self._notes.overlay.visible():
+                self._notes.show()
             self._notes.check()
         elif action == "save":
             self._notes.save()

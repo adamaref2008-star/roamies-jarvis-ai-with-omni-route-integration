@@ -10,10 +10,14 @@ import sys
 import time
 
 from PyQt6.QtCore import QEasingCurve, QPoint, QPointF, QRect, QRectF, Qt, QTimer, QVariantAnimation, pyqtSignal
-from PyQt6.QtGui import QColor, QGuiApplication, QKeySequence, QPainter, QPen, QPixmap, QRadialGradient, QShortcut
-from PyQt6.QtWidgets import (QHBoxLayout, QLabel, QLineEdit, QPushButton, QScrollArea, QVBoxLayout, QWidget)
+from PyQt6.QtGui import (QBrush, QColor, QConicalGradient, QGuiApplication, QKeySequence, QLinearGradient, QPainter,
+                         QPainterPath, QPen, QPixmap, QRadialGradient, QShortcut)
+from PyQt6.QtWidgets import (QGraphicsOpacityEffect, QGridLayout, QHBoxLayout, QLabel, QLineEdit, QPushButton,
+                             QScrollArea, QVBoxLayout, QWidget)
 
-BOX, BUBBLE = (350, 470), (96, 96)
+BOX, BUBBLE = (370, 560), (96, 96)
+QUICK = (("👁 My screen", "What's on my screen right now?"), ("🧠 Quiz me", "Quiz me with flashcards."),
+         ("📝 Notes", "Take live notes while I explain something."), ("✨ Surprise", "Surprise me with something cool."))
 SEEING = "#4ade80"
 
 
@@ -109,6 +113,73 @@ class Orb(QWidget):
         self._paint_seeing(p)
 
 
+class Card(QWidget):
+    """The chat's backdrop: deep glass, two slow coloured lights, drifting sparks and a light running round the edge."""
+
+    def __init__(self):
+        super().__init__()
+        self.color, self.busy = QColor("#3fd0ff"), False
+
+    def paintEvent(self, _):
+        p = QPainter(self)
+        p.setRenderHint(QPainter.RenderHint.Antialiasing)
+        t, w, h = time.monotonic(), self.width(), self.height()
+        box = QRectF(1.5, 1.5, w - 3, h - 3)
+        shape = QPainterPath()
+        shape.addRoundedRect(box, 26, 26)
+        back = QLinearGradient(0, 0, w, h)
+        back.setColorAt(0, QColor("#111a31"))
+        back.setColorAt(1, QColor("#070910"))
+        p.fillPath(shape, back)
+        p.setClipPath(shape)
+        other = QColor.fromHsv((max(0, self.color.hue()) + 70) % 360, 190, 255)
+        for i, tint in enumerate((QColor(self.color), other)):
+            spot = QPointF(w * (0.5 + 0.45 * math.sin(t * 0.31 + i * 3.1)),
+                           h * (0.18 + 0.64 * i + 0.1 * math.cos(t * 0.43 + i)))
+            glow = QRadialGradient(spot, w * 0.75)
+            tint.setAlpha(70 if self.busy else 46)
+            glow.setColorAt(0, tint)
+            tint.setAlpha(0)
+            glow.setColorAt(1, tint)
+            p.fillRect(self.rect(), glow)
+        p.setPen(Qt.PenStyle.NoPen)
+        for i in range(16):                                  # sparks rising
+            u = (t * (0.025 + (i % 5) * 0.008) + i * 0.137) % 1
+            spark = QColor(self.color)
+            spark.setAlpha(int(110 * math.sin(u * math.pi)))
+            p.setBrush(spark)
+            p.drawEllipse(QPointF((i * 67 + 23) % w + math.sin(t + i) * 7, h * (1 - u)), 1.6, 1.6)
+        p.setClipping(False)
+        edge = QConicalGradient(QPointF(w / 2, h / 2), -(t * (150 if self.busy else 45)) % 360)
+        bright, dim = QColor(self.color), QColor(self.color)
+        dim.setAlpha(55)
+        for stop, c in ((0.0, bright), (0.16, dim), (0.5, other), (0.66, dim), (1.0, bright)):
+            edge.setColorAt(stop, c)
+        p.setBrush(Qt.BrushStyle.NoBrush)
+        p.setPen(QPen(QBrush(edge), 2.4))
+        p.drawPath(shape)
+
+
+class Dots(QWidget):
+    """Three hopping dots while it thinks."""
+
+    def __init__(self):
+        super().__init__()
+        self.color = QColor("#3fd0ff")
+        self.setFixedSize(64, 24)
+
+    def paintEvent(self, _):
+        p = QPainter(self)
+        p.setRenderHint(QPainter.RenderHint.Antialiasing)
+        p.setPen(Qt.PenStyle.NoPen)
+        p.setBrush(QColor("#151d2e"))
+        p.drawRoundedRect(QRectF(self.rect()), 12, 12)
+        for i in range(3):
+            up = max(0.0, math.sin(time.monotonic() * 7 - i * 0.9))
+            p.setBrush(self.color)
+            p.drawEllipse(QPointF(18 + i * 14, 14 - up * 6), 3.6, 3.6)
+
+
 class MiniChat(QWidget):
     asked = pyqtSignal(str)
     mode_wanted = pyqtSignal(str)                 # "full" | "small" | "bubble"
@@ -135,7 +206,7 @@ class MiniChat(QWidget):
 
         root = QVBoxLayout(self)
         root.setContentsMargins(0, 0, 0, 0)
-        self.card = QWidget()
+        self.card = Card()
         self.card.setObjectName("card")
         root.addWidget(self.card)
         box = QVBoxLayout(self.card)
@@ -188,6 +259,20 @@ class MiniChat(QWidget):
             lambda _lo, hi: self.scroll.verticalScrollBar().setValue(hi))
         box.addWidget(self.scroll, 1)
 
+        self.dots = Dots()
+        self.dots.hide()
+        box.addWidget(self.dots)
+
+        quick = QGridLayout()
+        quick.setSpacing(6)
+        for i, (label, ask) in enumerate(QUICK):
+            b = QPushButton(label)
+            b.setObjectName("quick")
+            b.setCursor(Qt.CursorShape.PointingHandCursor)
+            b.clicked.connect(lambda _=False, a=ask: self._send_text(a))
+            quick.addWidget(b, i // 2, i % 2)
+        box.addLayout(quick)
+
         row = QHBoxLayout()
         self.input = QLineEdit()
         self.input.setPlaceholderText("Ask anything…")
@@ -215,14 +300,15 @@ class MiniChat(QWidget):
         c = QColor(self.color)
         soft = f"rgba({c.red()},{c.green()},{c.blue()},"
         self.setStyleSheet(
-            f"QWidget#card{{background:#0a0e17;border:1px solid {soft}120);border-radius:22px;}} "
             "QWidget#inner,QScrollArea{background:transparent;border:none;} "
             "QScrollBar:vertical{background:transparent;width:6px;} "
             "QScrollBar::handle:vertical{background:#2b3650;border-radius:3px;min-height:24px;} "
             "QScrollBar::add-line:vertical,QScrollBar::sub-line:vertical{height:0;} "
             "QLabel{color:#e9eefb;} QLabel#status{color:#7f8cab;font-size:11px;} "
             f"QLabel#mine{{background:{soft}55);border:1px solid {soft}110);border-radius:14px;padding:8px 12px;}} "
-            "QLabel#theirs{background:#151d2e;border:1px solid #222d45;border-radius:14px;padding:8px 12px;} "
+            f"QLabel#theirs{{background:rgba(24,33,54,235);border:1px solid #2b3858;border-left:3px solid {self.color};border-radius:14px;padding:8px 12px;}} "
+            "QPushButton#quick{background:rgba(18,26,44,210);color:#cdd8f5;border:1px solid #273454;border-radius:12px;padding:6px 4px;font-size:12px;} "
+            f"QPushButton#quick:hover{{background:{soft}60);color:#ffffff;border-color:{self.color};}} "
             "QLabel#note{color:#ff9b9b;font-size:11px;padding:2px 6px;} "
             "QPushButton#round{background:#141b2a;color:#c3cee8;border:1px solid #232e47;border-radius:15px;} "
             f"QPushButton#round:hover{{border-color:{self.color};}} "
@@ -230,7 +316,8 @@ class MiniChat(QWidget):
             f"QPushButton#chip:checked{{background:{soft}45);color:#ffffff;border-color:{self.color};}} "
             f"QLineEdit{{background:#121a2a;color:#ffffff;border:1px solid #27324c;border-radius:18px;padding:0 14px;}} "
             f"QLineEdit:focus{{border-color:{self.color};}} "
-            f"QPushButton#send{{background:{self.color};color:#07101c;border:none;border-radius:19px;font-size:15px;}}")
+            "QPushButton#send{background:qlineargradient(x1:0,y1:0,x2:1,y2:1,stop:0 #ffffff,"
+            f"stop:0.45 {self.color},stop:1 {c.darker(170).name()});color:#07101c;border:none;border-radius:19px;font-size:15px;}}")
 
     # ── state ──
     def set_assistant(self, name: str, color: str) -> None:
@@ -238,6 +325,7 @@ class MiniChat(QWidget):
         self.title.setText(self.name)
         self.title.setStyleSheet(f"color:{self.color};font-size:16px;font-weight:700;")
         self.orb.color = self.bubble_orb.color = QColor(self.color)
+        self.card.color = self.dots.color = QColor(self.color)
         self._style()
 
     def set_face(self, path) -> None:
@@ -266,6 +354,11 @@ class MiniChat(QWidget):
         self.orb.hover = self.orb.underMouse()
         self.bubble_orb.hover = self.mode == "bubble" and self.underMouse()
         (self.bubble_orb if self.mode == "bubble" else self.orb).update()
+        if self.mode != "bubble" and self._ghost is None:
+            self.card.busy = busy
+            self.card.update()
+            self.dots.setVisible(busy)
+            self.dots.update()
         near = self.underMouse() or (self.mode != "bubble" and self.isActiveWindow())
         self.setWindowOpacity(1.0 if near or busy else 0.9 if self.mode == "bubble" else 0.94)
 
@@ -307,18 +400,42 @@ class MiniChat(QWidget):
         if kind != "mine":
             line_box.addStretch()
         self.messages.addWidget(row)
+        self._arrive(row)
         while self.messages.count() > 41:                 # the stretch plus forty messages
             old = self.messages.takeAt(1).widget()
             if old:
                 old.deleteLater()
 
+    def _arrive(self, row: QWidget) -> None:
+        """A new message fades and slides into place."""
+        if not self.isVisible():
+            return
+        fade = QGraphicsOpacityEffect(row)
+        fade.setOpacity(0.0)
+        row.setGraphicsEffect(fade)
+        move = QVariantAnimation(row)
+        move.setDuration(280)
+        move.setEasingCurve(QEasingCurve.Type.OutCubic)
+        move.setStartValue(0.0)
+        move.setEndValue(1.0)
+
+        def step(v):
+            fade.setOpacity(float(v))
+            row.layout().setContentsMargins(0, int(14 * (1 - float(v))), 0, 0)
+        move.valueChanged.connect(step)
+        move.finished.connect(lambda: row.setGraphicsEffect(None))
+        move.start()
+
     def _send(self) -> None:
         text = self.input.text().strip()
         if text:
             self.input.clear()
-            self.feed("You: " + text)
-            self._busy_until = time.monotonic() + 25
-            self.asked.emit(text)
+            self._send_text(text)
+
+    def _send_text(self, text: str) -> None:
+        self.feed("You: " + text)
+        self._busy_until = time.monotonic() + 25
+        self.asked.emit(text)
 
     # ── size and place ──
     def show_mode(self, mode: str) -> None:
