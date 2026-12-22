@@ -155,6 +155,32 @@ class Card(QWidget):
             spark.setAlpha(int(110 * math.sin(u * math.pi)))
             p.setBrush(spark)
             p.drawEllipse(QPointF((i * 67 + 23) % w + math.sin(t + i) * 7, h * (1 - u)), 1.6, 1.6)
+        fine = QColor(self.color)                             # a fine dot grid a wave of light runs over
+        wave = (t * 0.22) % 1.6 - 0.3
+        for gy in range(14, h, 18):
+            near = max(0.0, 1 - abs(gy / h - wave) * 7)
+            fine.setAlpha(int(22 + 110 * near))
+            p.setBrush(fine)
+            for gx in range(14, w, 18):
+                p.drawEllipse(QPointF(gx, gy), 0.9 + near * 0.7, 0.9 + near * 0.7)
+        level = 1.0 if self.busy else 0.22                    # a soft voice wave along the bottom
+        for i, (speed, alpha) in enumerate(((2.2, 70), (-3.1, 45), (1.4, 30))):
+            wavepath = QPainterPath(QPointF(0, h))
+            for x in range(0, w + 8, 8):
+                wavepath.lineTo(x, h - 10 - i * 4 - math.sin(x * 0.028 + t * speed + i) * 9 * level
+                                * math.sin(math.pi * x / max(1, w)))
+            wavepath.lineTo(w, h)
+            fill = QColor(self.color)
+            fill.setAlpha(alpha)
+            p.setBrush(fill)
+            p.drawPath(wavepath)
+        shine = (t % 7.0) / 1.1                               # now and then the glass catches the light
+        if shine < 1:
+            sx = -w * 0.6 + shine * w * 2.2
+            beam = QLinearGradient(sx - 60, 0, sx + 60, 60)
+            for stop, a in ((0.0, 0), (0.5, 34), (1.0, 0)):
+                beam.setColorAt(stop, QColor(255, 255, 255, a))
+            p.fillRect(self.rect(), beam)
         if self.pointer is not None:
             glow = QRadialGradient(QPointF(self.pointer), 110)
             tint = QColor(self.color)
@@ -186,6 +212,10 @@ class Card(QWidget):
         for stop, c in ((0.0, bright), (0.16, dim), (0.5, other), (0.66, dim), (1.0, bright)):
             edge.setColorAt(stop, c)
         p.setBrush(Qt.BrushStyle.NoBrush)
+        halo = QColor(self.color)                             # a breathing halo under the running light
+        halo.setAlpha(int(34 + 26 * (0.5 + 0.5 * math.sin(t * (5 if self.busy else 1.6)))))
+        p.setPen(QPen(halo, 7))
+        p.drawPath(shape)
         p.setPen(QPen(QBrush(edge), 2.4))
         p.drawPath(shape)
 

@@ -1,4 +1,4 @@
-"""A short arrival scene over the mini window whenever the assistant changes (gui/cinema)."""
+"""A short arrival scene over the mini window whenever the assistant changes (gui/mini_acts)."""
 from __future__ import annotations
 
 import time
@@ -7,7 +7,7 @@ from PyQt6.QtCore import QRectF, Qt, QTimer, pyqtSignal
 from PyQt6.QtGui import QPainter, QPainterPath, QPixmap
 from PyQt6.QtWidgets import QWidget
 
-from gui import cinema
+from gui import cinema, mini_acts
 
 LASTS = 4.6                                     # long enough to read what they say
 SWITCH_AT = 1.3                                  # the window changes colour while it is covered
@@ -67,5 +67,5 @@ class MiniScene(QWidget):
         shape = QPainterPath()
         shape.addRoundedRect(QRectF(1, 1, self.width() - 2, self.height() - 2), 26, 26)
         p.setClipPath(shape)
-        cinema.paint(p, self.kind, self._now(), self.width(), self.height(), SWITCH_AT, LASTS,
+        mini_acts.paint(p, self.kind, self._now(), self.width(), self.height(), SWITCH_AT, LASTS,
                      face=self.face, line=self.line)
