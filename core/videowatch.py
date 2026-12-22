@@ -11,7 +11,6 @@ import time
 
 _status: str | None = None          # "playing" | "paused" | None (nothing, or unknown)
 _started = False
-_info: dict = {}                    # app, title, artist, album of what's playing
 
 
 def status() -> str | None:
@@ -21,12 +20,6 @@ def status() -> str | None:
         _started = True
         threading.Thread(target=_poll, daemon=True, name="videowatch").start()
     return _status
-
-
-def playing_info() -> dict:
-    """What the player says it is playing; empty when nothing or unknown."""
-    status()
-    return dict(_info)
 
 
 def _poll() -> None:
@@ -40,25 +33,15 @@ def _poll() -> None:
         return
 
     async def run():
-        global _status, _info
+        global _status
         manager = await Manager.request_async()
         while True:
             try:
                 session = manager.get_current_session()
                 code = int(session.get_playback_info().playback_status) if session else -1
                 _status = "playing" if code == 4 else "paused" if code == 5 else None
-                info = {}
-                if session:
-                    info["app"] = session.source_app_user_model_id or ""
-                    try:
-                        track = await session.try_get_media_properties_async()
-                        info.update(title=track.title or "", artist=track.artist or "",
-                                    album=track.album_title or "")
-                    except Exception:
-                        pass                        # some players give no details
-                _info = info
             except Exception:
-                _status, _info = None, {}
+                _status = None
             await asyncio.sleep(0.7)
     while True:
         try:
@@ -66,7 +49,6 @@ def _poll() -> None:
         except Exception as e:
             print(f"[Video] {e}")
             _status = None
-            _info.clear()
             time.sleep(10)
 
 

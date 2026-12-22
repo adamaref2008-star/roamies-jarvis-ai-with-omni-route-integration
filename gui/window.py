@@ -2721,9 +2721,6 @@ class MainWindow(QMainWindow):
         self._debate_btn = dock.add_button(DockButton("look", "ARGUE"))
         self._debate_btn.clicked.connect(self._toggle_debate)
         self._sync_debate_btn()
-        self._dance_btn = dock.add_button(DockButton("look", "DANCE"))
-        self._dance_btn.clicked.connect(self._toggle_dance)
-        self._start_dj()
         b = dock.add_button(DockButton("look", "TODAY"))
         b.setToolTip("Where your time went today")
         b.clicked.connect(self._show_day)
@@ -3131,39 +3128,6 @@ class MainWindow(QMainWindow):
         if callable(self.on_text_command):
             threading.Thread(target=self.on_text_command, daemon=True, args=(
                 "My Roamie focus timer just finished. Tell me in one short cheerful sentence.",)).start()
-
-    # ── dancing to music ──
-    def _start_dj(self) -> None:
-        from gui.dance_floor import Dj
-        self._dj = Dj(lambda: self._roamies if self._roamies_on() else None, self._log_sig.emit)
-        self._beat_tmr = QTimer(self)
-        self._beat_tmr.timeout.connect(lambda: self._dj.listen())
-        self._beat_tmr.start(33)
-        self._dj_tmr = QTimer(self)
-        self._dj_tmr.timeout.connect(self._dj_tick)
-        self._dj_tmr.start(500)
-        self._sync_dance_btn()
-
-    def _dj_tick(self) -> None:
-        from gui.mini_chat import fullscreen_app
-        arguing = getattr(self, "_debate_view", None)
-        try:
-            self._dj.tick(bool(fullscreen_app()) or (arguing is not None and arguing.isVisible()))
-        except Exception as e:
-            print(f"[Dance] {e}")
-
-    def _sync_dance_btn(self) -> None:
-        from gui.dance_floor import settings
-        on = settings()["on"]
-        self._dance_btn.setCheckable(True)
-        self._dance_btn.setChecked(on)
-        self._dance_btn.setToolTip(f"Dancing is {'ON' if on else 'OFF'}: the Roamie by your mouse dances when music plays.")
-
-    def _toggle_dance(self) -> None:
-        from gui.dance_floor import save, settings
-        save(on=not settings()["on"])
-        self._log.append_log(f"SYS: Dancing is {'on' if settings()['on'] else 'off'}.")
-        self._sync_dance_btn()
 
     # ── the assistants arguing ──
     def _sync_debate_btn(self) -> None:

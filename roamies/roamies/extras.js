@@ -12,14 +12,12 @@
     W = innerWidth; H = innerHeight;
     for (const c of [back, front]) { c.width = W * dpr; c.height = H * dpr; c.style.width = W + 'px'; c.style.height = H + 'px'; }
   };
-  const agent = () => R.tiles?.find((t) => t.creature?.agent)?.creature.agent;
   const where = () => {
-    const a = agent();
+    const a = R.tiles?.[0]?.creature?.agent;
     if (!a || a.visible === false) return null;
     const p = a.pos; if (!p) return null;
     const x = p.x ?? p[0], y = p.y ?? p[1];
-    const d = R.danceOffset?.(p.r ?? 36);
-    return Number.isFinite(x) ? { x: x + (d?.dx ?? 0), y: y + (d?.dy ?? 0), r: p.r ?? 36 } : null;
+    return Number.isFinite(x) ? { x, y, r: p.r ?? 36 } : null;
   };
   const poly = (c, pts, fill, edge) => { c.beginPath(); pts.forEach(([x, y], i) => (i ? c.lineTo(x, y) : c.moveTo(x, y))); c.closePath(); c.fillStyle = fill; c.fill(); if (edge) { c.strokeStyle = edge; c.lineWidth = 1.5; c.stroke(); } };
   const dot = (c, x, y, r, col) => { c.beginPath(); c.arc(x, y, Math.max(0, r), 0, TAU); c.fillStyle = col; c.fill(); };
@@ -125,25 +123,6 @@
     if (make) shows.push({ t: 0, ...make(p) });
   };
 
-  // ── dancing: a gentle bob and sway of the companion itself, on the beat of what's playing ──
-  const groove = { on: false, at: -1e9, n: 0 };
-  R.danceOffset = (r) => {
-    if (!groove.on) return null;
-    const since = (performance.now() - groove.at) / 1000;
-    const u = Math.min(1, since / 0.45), hop = Math.sin(u * Math.PI), side = groove.n % 2 ? 1 : -1;
-    const glide = side * (1 - 2 * Math.pow(1 - u, 2));      // drifts from the last side to this one
-    const land = since < 0.14 ? 1 - since / 0.14 : 0;
-    return { dx: glide * r * 0.09, dy: -hop * r * 0.14, tilt: glide * 0.09, sx: 1 + land * 0.05, sy: 1 - land * 0.05 };
-  };
-  const stayOut = () => { const a = agent(); if (a && a.visible === false) a.show(); };
-  const dance = (on) => { groove.on = !!on; R.dancing = groove.on; if (on) stayOut(); };
-  const beat = () => {
-    if (!groove.on) return;
-    groove.at = performance.now(); groove.n++; stayOut();
-    const p = where();
-    if (p && groove.n % 4 === 0) spawn({ kind: 'note', x: p.x + (groove.n % 8 ? 1 : -1) * p.r * 1.1, y: p.y - p.r * 0.6, vy: -26, s: 15, col: ['#8fe3ff', '#ff8fc7', '#ffe27a'][(groove.n / 4) % 3], decay: 0.7 });
-  };
-
   // the user's own picture as a design: it breathes, and talks with a little bounce
   R.ownPicture = (url) => {
     const img = new Image(); img.src = url;
@@ -159,7 +138,7 @@
   R.extras = {
     hats: Object.keys(HATS), auras: [...Object.keys(AURAS), ...Object.keys(RINGS)], tricks: Object.keys(TRICKS),
     set(o) { if (o.hat !== undefined) state.hat = o.hat || 'none'; if (o.aura !== undefined) state.aura = o.aura || 'none'; },
-    trick: play, dance, beat,
+    trick: play,
     timer(minutes) { state.timer = minutes > 0 ? { total: minutes * 60, end: Date.now() + minutes * 60000 } : null; },
     get state() { return { ...state }; },
   };

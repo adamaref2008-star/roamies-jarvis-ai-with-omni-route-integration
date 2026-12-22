@@ -515,8 +515,6 @@
         ctx.fillStyle = '#e6fffa'; ctx.fill(tip);
       };
       const drawLook = (bx, by, env, ctx) => {
-        const groove = form !== 'cursor' ? window.Roamie.danceOffset?.(R) : null;
-        if (groove) { bx += groove.dx; by += groove.dy; }
         const J = drawn(look) || Roamie.classic;
         if (!J) return;
         const A = act?.name;
@@ -539,7 +537,6 @@
           else {
             const squash = clamp(1 + sq.x * .05, .76, 1.28);
             ctx.translate(bx, by); ctx.scale(squash, 1 / squash);
-            if (groove) { ctx.translate(0, R); ctx.rotate(groove.tilt); ctx.scale(groove.sx, groove.sy); ctx.translate(0, -R); }
             J.body({ctx}, 0, 0, R, jst);
           }
           ctx.restore(); return;
