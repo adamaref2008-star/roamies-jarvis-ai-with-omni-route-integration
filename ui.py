@@ -287,6 +287,9 @@ class JarvisUI:
         except Exception:
             pass
 
+    def show_update(self) -> None:
+        self._win._update_sig.emit()
+
     def open_holo(self, mode: str = "") -> None:
         """Thread-safe: open the Holo Lab ('build', 'strings') or 'close' it."""
         self._win._holo_sig.emit(str(mode or ""))

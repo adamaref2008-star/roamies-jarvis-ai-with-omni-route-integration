@@ -12,8 +12,8 @@ from pathlib import Path
 PLUGIN = {
     "name": "evolution",
     "description": (
-        "Ultron's own upkeep. UPDATES: 'status', 'check' (is there an update?), 'install' (install "
-        "it now; restarts), 'channel' (value auto|ask|off), 'history', 'rollback' (undo the last update "
+        "Ultron's own upkeep. UPDATES: 'status', 'check' (is there an update?), 'install' (opens a download "
+        "screen with time and storage; no restart unless the owner chooses it), 'channel' (value auto|ask|off), 'history', 'rollback' (undo the last update "
         "or improvement). THE ENGINEER — improving his own code in an isolated lab, tested, installed "
         "only after the owner confirms: 'improve' (goal: what to get better at or fix), "
         "'engineer_status', 'cancel', 'proposals', 'apply' (proposal id — shows a CONFIRM button), "
@@ -117,6 +117,11 @@ def run(parameters: dict, player=None, session_memory=None) -> str:
             if not evolution.under_launcher():
                 return ("Updates install when I start through launcher.py (which can also undo a bad one). "
                         "Tell the owner to close me and start me with: python launcher.py")
+            if player is not None and hasattr(player, "show_update"):
+                player.show_update()
+                return ("The update screen is open: it shows the download, the time left and the storage. "
+                        "You keep running; it installs at the next start, or when the owner presses "
+                        "Restart now. Say so in one short sentence.")
             updater.EVO.mkdir(parents=True, exist_ok=True)
             (updater.EVO / "install_now").write_text("1")
             evolution.request_restart(player)

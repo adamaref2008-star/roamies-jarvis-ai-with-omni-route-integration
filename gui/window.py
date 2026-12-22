@@ -168,6 +168,7 @@ class MainWindow(QMainWindow):
     _pilot_sig      = pyqtSignal(bool)       # the AI has the mouse: coloured cursor + aura
     _fx_sig         = pyqtSignal(str)        # the takeover scene: "ultron" seizes / "jarvis" takes back
     _cc_sig         = pyqtSignal(str)        # open the Command Center at a section
+    _update_sig     = pyqtSignal()           # the update screen
     _holo_sig       = pyqtSignal(str)        # Holo Lab: "build" / "strings" / "close"
 
     def __init__(self, face_path: str):
@@ -495,6 +496,7 @@ class MainWindow(QMainWindow):
         self._fx_sig.connect(self._play_takeover_fx)
         self._cc_sig.connect(self._open_command_center)
         self._holo_sig.connect(self._open_holo)
+        self._update_sig.connect(self._open_update)
         self._holo = None
         self._cc = None
         sc_cc = QShortcut(QKeySequence("F9"), self)
@@ -3440,6 +3442,14 @@ class MainWindow(QMainWindow):
             self._cc.refresh()
         except Exception as e:
             self._log.append_log(f"ERR: Command Center — {e}")
+
+    def _open_update(self) -> None:
+        from gui.update_dialog import UpdateDialog
+        dialog = getattr(self, "_update_dialog", None)
+        if dialog is None or not (dialog.isVisible() or dialog.fetch.busy):
+            dialog = self._update_dialog = UpdateDialog(self)
+        dialog.show()                                # not modal: Jarvis stays usable
+        dialog.raise_()
 
     def _open_holo(self, mode: str = "") -> None:
         try:

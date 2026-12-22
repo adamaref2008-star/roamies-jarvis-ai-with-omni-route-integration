@@ -136,8 +136,26 @@ def check() -> dict:
 
 
 # ── staging ─────────────────────────────────────────────────────────────────
-def stage(sha: str, timeout: float = 120.0) -> Path:
-    """Download and unpack one version, and compile-check it. Returns its folder."""
+class Cancelled(Exception):
+    pass
+
+
+def project_size(sha: str, timeout: float = 15.0) -> int:
+    """Unpacked bytes of one version, asked before downloading it (0 if unknown)."""
+    try:
+        url = f"https://api.github.com/repos/{repo()}/git/trees/{sha}?recursive=1"
+        req = urllib.request.Request(url, headers={**UA, "Accept": "application/vnd.github+json"})
+        with urllib.request.urlopen(req, timeout=timeout) as r:
+            tree = json.loads(r.read().decode("utf-8"))["tree"]
+        return sum(int(x.get("size", 0)) for x in tree if x.get("type") == "blob")
+    except Exception:
+        return 0
+
+
+def stage(sha: str, timeout: float = 120.0, progress=None, cancelled=None) -> Path:
+    """Download and unpack one version, and compile-check it. Returns its folder.
+
+    progress(bytes_so_far, total_or_0) is called as it downloads; cancelled() stops it."""
     STAGING.mkdir(parents=True, exist_ok=True)
     dest = STAGING / sha[:12]
     if (dest / ".ok").exists():
@@ -147,7 +165,18 @@ def stage(sha: str, timeout: float = 120.0) -> Path:
     url = f"https://codeload.github.com/{repo()}/zip/{sha}"
     req = urllib.request.Request(url, headers=UA)
     with urllib.request.urlopen(req, timeout=timeout) as r, open(zpath, "wb") as f:
-        shutil.copyfileobj(r, f)
+        total = int(r.headers.get("Content-Length") or 0)
+        got = 0
+        while True:
+            if cancelled and cancelled():
+                raise Cancelled()
+            chunk = r.read(1 << 16)
+            if not chunk:
+                break
+            f.write(chunk)
+            got += len(chunk)
+            if progress:
+                progress(got, total)
     return stage_zip(zpath, dest)
 
 
@@ -351,7 +380,7 @@ def auto_update(log=print) -> str:
             return ""
         info = check()
         if info.get("error") or not info.get("available"):
-            if forced:
+            if forced and not info.get("error"):            # offline: try again next start
                 flag.unlink(missing_ok=True)
             return ""
         if ch == "ask" and not forced:
