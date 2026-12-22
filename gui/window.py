@@ -498,6 +498,11 @@ class MainWindow(QMainWindow):
         self._cc_sig.connect(self._open_command_center)
         self._holo_sig.connect(self._open_holo)
         self._update_sig.connect(self._open_update)
+        try:                                        # a Stop button whenever Game Pilot plays
+            from gui.game_bar import GameBar
+            self._game_bar = GameBar(self._open_game_pilot)
+        except Exception as e:
+            print(f"[GameBar] unavailable: {e}")
         self._access_sig.connect(self._open_full_access)
         self._holo = None
         self._cc = None
