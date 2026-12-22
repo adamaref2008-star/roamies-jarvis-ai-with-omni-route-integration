@@ -89,3 +89,7 @@ ios/Ultron/Info.plist
 
 # the user's own Roamie pictures stay on their PC
 config/roamie_custom/
+
+# the user's activity totals, last camera look and shortcuts
+memory/insights/
+memory/shortcuts.json

@@ -1433,7 +1433,22 @@ class JarvisLive:
             self.ui.write_log(f"ERR: Not connected, so I can't hear or answer. {why}")
         return why
 
+    def _shortcut(self, said: str) -> bool:
+        """Run the user's own shortcut when what was said or typed is exactly its phrase."""
+        try:
+            from core import shortcuts
+            key = shortcuts.match(said)
+            if not key:
+                return False
+            self.ui.write_log(f"SYS: {shortcuts.run(key, self.ui)}")
+            return True
+        except Exception as e:
+            print(f"[Shortcut] {e}")
+            return False
+
     def _on_text_command(self, text: str):
+        if self._shortcut(text):
+            return
         if not self._loop or not self.session:
             why = getattr(self, "_problem", "")
             self.ui.write_log("SYS: I'm not connected yet, so that wasn't sent. "
@@ -2539,6 +2554,7 @@ class JarvisLive:
                             if full_in:
                                 self._last_out_logged = ""   # new exchange
                                 self.ui.write_log(f"You: {full_in}")
+                                self._shortcut(full_in)
                                 # Drawing safety net: a request to draw that the model
                                 # answered in words only is drawn anyway (core/draw_router).
                                 try:

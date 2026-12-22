@@ -2711,6 +2711,9 @@ class MainWindow(QMainWindow):
         self._view_btn = dock.add_button(DockButton("blob", "BLOB"))
         self._view_btn.setToolTip("Ultron's look: the neural blob or the burning face")
         self._view_btn.clicked.connect(self._toggle_ultron_view)
+        b = dock.add_button(DockButton("look", "TODAY"))
+        b.setToolTip("Where your time went today")
+        b.clicked.connect(self._show_day)
         b = dock.add_button(DockButton("look", "MINI"))
         b.setToolTip("Shrink to a small text chat  [Ctrl+Shift+M]")
         b.clicked.connect(lambda: self._set_size_mode("small"))
@@ -3116,6 +3119,10 @@ class MainWindow(QMainWindow):
             threading.Thread(target=self.on_text_command, daemon=True, args=(
                 "My Roamie focus timer just finished. Tell me in one short cheerful sentence.",)).start()
 
+    def _show_day(self) -> None:
+        from core import insights
+        self._content_sig.emit("Your day", insights.report(1))
+
     # ── mini mode ──
     def _setup_mini(self) -> None:
         self._mini, self._mini_quiet, self._auto_mini = None, False, False
@@ -3130,6 +3137,8 @@ class MainWindow(QMainWindow):
         self._mini_tmr = QTimer(self)
         self._mini_tmr.timeout.connect(self._mini_tick)
         self._mini_tmr.start(120)
+        from core import insights
+        insights.start()
         self._mini_ticks = 0
 
     def _mini_tick(self) -> None:
