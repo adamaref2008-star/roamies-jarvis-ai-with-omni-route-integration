@@ -175,13 +175,6 @@ class Card(QWidget):
             fill.setAlpha(alpha)
             p.setBrush(fill)
             p.drawPath(wavepath)
-        shine = (t % 7.0) / 1.1                               # now and then the glass catches the light
-        if shine < 1:
-            sx = -w * 0.6 + shine * w * 2.2
-            beam = QLinearGradient(sx - 60, 0, sx + 60, 60)
-            for stop, a in ((0.0, 0), (0.5, 34), (1.0, 0)):
-                beam.setColorAt(stop, QColor(255, 255, 255, a))
-            p.fillRect(self.rect(), beam)
         if self.pointer is not None:
             glow = QRadialGradient(QPointF(self.pointer), 110)
             tint = QColor(self.color)
