@@ -32,11 +32,13 @@ from PyQt6.QtWidgets import (QComboBox, QFileDialog, QFrame, QHBoxLayout, QInput
                              QMessageBox, QPushButton, QScrollArea, QStackedWidget, QVBoxLayout,
                              QWidget)
 
+from gui.command_widgets import Backdrop, Emblem, Systems
 from gui.theme import C
 
 SECTIONS = ["Overview", "Intelligence", "Companions", "PC Control", "Council", "Workshop", "Evolution",
             "Study Center", "Security", "Activity"]
 GOOD, WARN, BAD = "#00ff88", "#ffb547", "#ff3355"
+ICONS = ("◈", "✦", "❖", "⌖", "⬡", "⚒", "⟳", "✎", "⛨", "≋")          # one per section, in order
 
 
 def esc(s) -> str:
@@ -121,7 +123,9 @@ class CommandCenter(QWidget):
         head = QFrame()
         head.setObjectName("head")
         hl = QHBoxLayout(head)
-        hl.setContentsMargins(20, 12, 20, 12)
+        hl.setContentsMargins(20, 10, 20, 10)
+        hl.addWidget(Emblem())
+        hl.addSpacing(12)
         self.h_name = QLabel("ULTRON")
         self.h_name.setObjectName("hName")
         sub = QLabel("COMMAND CENTER  ·  MK LVIII")
@@ -132,11 +136,17 @@ class CommandCenter(QWidget):
         col.addWidget(sub)
         hl.addLayout(col)
         hl.addStretch(1)
+        self.h_clock = QLabel("")
+        self.h_clock.setObjectName("hClock")
+        hl.addWidget(self.h_clock)
+        hl.addSpacing(18)
         self.h_state = QLabel("● SYSTEM ONLINE")
         self.h_state.setObjectName("hState")
+        self.h_state.setFixedHeight(30)
         hl.addWidget(self.h_state)
         stop = QPushButton("■  STOP EVERYTHING")
         stop.setObjectName("danger")
+        stop.setCursor(Qt.CursorShape.PointingHandCursor)
         stop.setToolTip("Stops Navigator, Pilot, The Engineer and any exam at once")
         stop.clicked.connect(self._stop_all)
         hl.addWidget(stop)
@@ -152,7 +162,8 @@ class CommandCenter(QWidget):
         nl.setSpacing(4)
         self._nav_btns = []
         for i, name in enumerate(SECTIONS):
-            b = QPushButton(name.upper())
+            b = QPushButton(f"{ICONS[i]}   {name.upper()}")
+            b.setCursor(Qt.CursorShape.PointingHandCursor)
             b.setCheckable(True)
             b.setObjectName("navBtn")
             b.clicked.connect(lambda _c, i=i: self.show_section(i))
@@ -163,7 +174,7 @@ class CommandCenter(QWidget):
         self.n_foot.setObjectName("navFoot")
         self.n_foot.setWordWrap(True)
         nl.addWidget(self.n_foot)
-        nav.setFixedWidth(190)
+        nav.setFixedWidth(206)
         body.addWidget(nav)
         self.stack = QStackedWidget()
         body.addWidget(self.stack, 1)
@@ -182,7 +193,8 @@ class CommandCenter(QWidget):
     # ── layout ───────────────────────────────────────────────────────────────
     def _page(self, cards: list[list[tuple[str, str]]]) -> QWidget:
         """cards: rows of (key, title)."""
-        inner = QWidget()
+        inner = Backdrop()
+        inner.setObjectName("page")
         v = QVBoxLayout(inner)
         v.setContentsMargins(16, 16, 16, 16)
         v.setSpacing(12)
@@ -190,6 +202,10 @@ class CommandCenter(QWidget):
             h = QHBoxLayout()
             h.setSpacing(12)
             for key, title in row:
+                if key == "ov_sys":                      # painted tiles, not a text panel
+                    self.cards[key] = Systems()
+                    h.addWidget(self.cards[key], 1)
+                    continue
                 c = Card(title)
                 self.cards[key] = c
                 h.addWidget(c, 1)
@@ -300,21 +316,30 @@ class CommandCenter(QWidget):
             #head QLabel, #nav QLabel {{ background: transparent; }}
             #hName {{ color: {C.PRI}; font-size: 22px; font-weight: 600; letter-spacing: 6px; }}
             #hSub {{ color: {C.TEXT_DIM}; font-size: 11px; letter-spacing: 3px; }}
-            #hState {{ color: {GOOD}; font-size: 12px; letter-spacing: 2px; padding-right: 14px; }}
+            #head {{ background: qlineargradient(x1:0, y1:0, x2:1, y2:0, stop:0 {C.PANEL2}, stop:0.5 {C.PANEL},
+                     stop:1 {C.PANEL2}); border-bottom: 2px solid {C.PRI_DIM}; }}
+            #hState {{ color: {GOOD}; font-size: 12px; letter-spacing: 2px; padding: 6px 14px; margin-right: 10px;
+                       border: 1px solid {C.BORDER_B}; border-radius: 13px; background: {C.PANEL2}; }}
+            #hClock {{ color: {C.WHITE}; font-size: 22px; letter-spacing: 3px; }}
             #nav {{ background: {C.PANEL}; border-right: 1px solid {C.BORDER}; }}
-            #navBtn {{ background: transparent; color: {C.TEXT_MED}; border: none; text-align: left;
-                       padding: 9px 12px; font-size: 12px; letter-spacing: 2px; }}
-            #navBtn:hover {{ color: {C.WHITE}; background: {C.PRI_GHO}; }}
-            #navBtn:checked {{ color: {C.PRI}; background: {C.PRI_GHO}; border-left: 2px solid {C.PRI}; }}
+            #navBtn {{ background: transparent; color: {C.TEXT_MED}; border: 1px solid transparent;
+                       border-radius: 8px; text-align: left; padding: 10px 12px; font-size: 12px;
+                       letter-spacing: 2px; }}
+            #navBtn:hover {{ color: {C.WHITE}; background: {C.PRI_GHO}; border-color: {C.BORDER}; }}
+            #navBtn:checked {{ color: {C.WHITE}; border: 1px solid {C.PRI}; border-left: 4px solid {C.PRI};
+                       background: qlineargradient(x1:0, y1:0, x2:1, y2:0, stop:0 {C.PRI_GHO}, stop:1 {C.PANEL}); }}
             #navFoot {{ color: {C.TEXT_DIM}; font-size: 11px; }}
-            #card {{ background: {C.PANEL2}; border: 1px solid {C.BORDER}; border-radius: 6px; }}
-            #cardTitle {{ color: {C.PRI}; font-size: 11px; letter-spacing: 3px; background: transparent; }}
-            #cardBody {{ color: {C.WHITE}; background: transparent; }}
+            #card {{ background: qlineargradient(x1:0, y1:0, x2:1, y2:1, stop:0 {C.PANEL2}, stop:1 {C.PANEL});
+                     border: 1px solid {C.BORDER}; border-top: 2px solid {C.PRI_DIM}; border-radius: 10px; }}
+            #card:hover {{ border-color: {C.BORDER_B}; border-top-color: {C.PRI}; }}
+            #cardTitle {{ color: {C.PRI}; font-size: 12px; font-weight: 600; letter-spacing: 3px;
+                          background: transparent; padding-bottom: 4px; }}
+            #cardBody {{ color: {C.WHITE}; background: transparent; line-height: 150%; }}
             QPushButton#act {{ background: {C.PRI_GHO}; color: {C.PRI}; border: 1px solid {C.BORDER_B};
-                               border-radius: 4px; padding: 5px 12px; }}
-            QPushButton#act:hover {{ border-color: {C.PRI}; color: {C.WHITE}; }}
+                               border-radius: 8px; padding: 7px 14px; }}
+            QPushButton#act:hover {{ border-color: {C.PRI}; color: {C.WHITE}; background: {C.PRI_DIM}; }}
             QPushButton#danger {{ background: #2a0610; color: #ff6b80; border: 1px solid #7a1828;
-                                  border-radius: 4px; padding: 5px 12px; }}
+                                  border-radius: 8px; padding: 7px 14px; }}
             QPushButton#danger:hover {{ border-color: #ff3355; color: #ffd0d6; }}
             QComboBox {{ background: {C.PANEL}; color: {C.WHITE}; border: 1px solid {C.BORDER_A};
                          padding: 3px 8px; border-radius: 4px; }}
@@ -348,6 +373,7 @@ class CommandCenter(QWidget):
         pc, evo, st, sec = d.get("pc", {}), d.get("evolution", {}), d.get("study", {}), d.get("security", {})
         persona = ov.get("persona", "JARVIS")
         self.h_name.setText(" ".join(persona.upper()))
+        self.h_clock.setText(time.strftime("%H:%M"))
         alerts = ov.get("alerts", [])
         need = [a for a in alerts if a["level"] == "action"]
         self.h_state.setText(f"● {len(need)} WAITING FOR YOU" if need else "● SYSTEM ONLINE")
@@ -357,11 +383,12 @@ class CommandCenter(QWidget):
                             + f"\nupdated {time.strftime('%H:%M:%S')}")
 
         # overview
-        rows = "".join(
-            f"<td style='padding:6px 18px 6px 0'>{dot(GOOD if s['ok'] else WARN)} <b>{esc(s['name'])}</b><br>"
-            f"<span style='color:{C.PRI}'>{esc(s['state'])}</span><br>"
-            f"<span style='color:{C.TEXT_DIM}'>{esc(s['detail'])}</span></td>" for s in ov.get("systems", []))
-        self.cards["ov_sys"].set(f"<table><tr>{rows}</tr></table>")
+        due, waiting = st.get("due", 0), len(need)
+        self.cards["ov_sys"].show_systems(ov.get("systems", []), [
+            ("waiting for you", waiting, WARN if waiting else None),
+            ("cards due", due, WARN if due else None),
+            ("lectures", len(st.get("lectures", [])), None),
+            ("memories", intel.get("memories", 0), None)])
         act = ov.get("active", [])
         self.cards["ov_active"].set("<br>".join(
             f"{dot(GOOD)} <b>{esc(a['name'])}</b> — {esc(a['state'])}<br><span style='color:{C.TEXT_DIM}'>"
