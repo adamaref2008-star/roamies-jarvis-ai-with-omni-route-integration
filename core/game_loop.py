@@ -27,9 +27,10 @@ from pathlib import Path
 from core import gameinput as gi
 
 MAX_MINUTES = 120
+START_DELAY = 60            # time to open and unpause the game before the first key press
 _BROWSERS = ("brave", "chrome", "msedge", "firefox", "opera", "safari", "vivaldi")
 _NOT_GAMES = {"explorer", "cmd", "powershell", "windowsterminal", "wt", "code", "taskmgr", "searchhost"}
-_state: dict = {"running": False, "stop": threading.Event(), "game": "", "goal": "", "step": 0, "last": "",
+_state: dict = {"running": False, "stop": threading.Event(), "go": threading.Event(), "game": "", "goal": "", "step": 0, "last": "",
                 "status": "idle", "log": ""}
 _lock = threading.Lock()
 
@@ -88,6 +89,30 @@ def bring_game(name: str = "") -> bool:
     except Exception:
         pass
     return False
+
+
+def countdown(seconds: float, player, stop: threading.Event) -> bool:
+    """Give the owner time to get the game ready. False if stopped meanwhile.
+    "Start now" (skip) ends the wait early."""
+    if seconds <= 0:
+        return not stop.is_set()
+    _state["go"].clear()
+    _log(player, f"SYS: Game Pilot starts in {int(seconds)}s: open your game and unpause it. F12 cancels.")
+    _say(player, f"[GAME PILOT] Tell the owner briefly: they have {int(seconds)} seconds to open the game and "
+                 "unpause it before you start.")
+    end = time.monotonic() + seconds
+    while time.monotonic() < end and not _state["go"].is_set():
+        if gi.stop_pressed():
+            stop.set()
+        if stop.is_set():
+            return False
+        _state["status"] = f"starting in {int(end - time.monotonic()) + 1}s: open and unpause your game"
+        time.sleep(0.2)
+    return not stop.is_set()
+
+
+def start_now() -> None:
+    _state["go"].set()
 
 
 # ── thinking ────────────────────────────────────────────────────────────────
@@ -283,6 +308,9 @@ def _run(goal: str, game: str, minutes: int, player) -> None:
         logdir.mkdir(parents=True, exist_ok=True)
         _state["status"] = "waiting for the game window"
         bring_game(game)
+        if not countdown(START_DELAY, player, stop):
+            return
+        bring_game(game)
         win = _lock_window(player, stop)
         if win is None:
             ending = "no game window: open the game, then press Play again"
@@ -416,7 +444,7 @@ def request(goal: str, game: str, minutes: int, player, clicked: bool = False) -
         run=lambda: _launch(goal, game, minutes, player))
 
 
-def move(keys: list, seconds: float = 1.0, turn: float = 0.0, player=None) -> str:
+def move(keys: list, seconds: float = 1.0, turn: float = 0.0, player=None, delay: float = 0) -> str:
     """One movement the owner asked for, without any AI in between."""
     ok, why = gi.available()
     if not ok:
@@ -432,6 +460,10 @@ def move(keys: list, seconds: float = 1.0, turn: float = 0.0, player=None) -> st
     stop_flag, result = _state["stop"], ""
     try:
         bring_game()
+        if delay:
+            if not countdown(delay, player, stop_flag):
+                return "Cancelled before moving."
+            bring_game()
         win = _lock_window(player, stop_flag, 10.0)
         if win is None:
             result = "I couldn't find the game window. Click into the game and try again."

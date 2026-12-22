@@ -432,6 +432,24 @@ def _live_model() -> str:
     return getattr(sys.modules.get("main"), "LIVE_MODEL", None) or _LIVE_FALLBACK
 
 
+def _with_images_as_parts(contents):
+    """Turn PIL pictures into image parts. The Live and provider rungs only read
+    parts, and silently left a bare picture out, so the model answered blind."""
+    def one(item):
+        if not (hasattr(item, "save") and hasattr(item, "mode") and hasattr(item, "size")):
+            return item
+        import io
+        from google.genai import types as gtypes
+        buf = io.BytesIO()
+        item.convert("RGB").save(buf, "JPEG", quality=85)
+        return gtypes.Part.from_bytes(data=buf.getvalue(), mime_type="image/jpeg")
+
+    if isinstance(contents, (list, tuple)):
+        return [one(x) for x in contents]
+    wrapped = one(contents)
+    return contents if wrapped is contents else [wrapped]
+
+
 def _to_live_parts(contents) -> list:
     """REST `contents` -> Live `parts`. Accepts a bare string, a list of
     strings, and the SDK's Part objects (which is how every image is passed
@@ -803,6 +821,7 @@ def call(contents, tier: str = FAST, config=None,
     a silent None during a session nobody can debug is how the original problem
     stayed hidden.
     """
+    contents = _with_images_as_parts(contents)
     # `tier` is normally FAST or SMART. Anything else is taken to be an explicit
     # model name — screen_agent lets the user pick one in its settings — and it
     # is tried first, with the reasoning ladder behind it. So a user's choice is

@@ -129,6 +129,14 @@ def _():
         fullaccess.LOG = old
 
 
+@check("pictures reach the model instead of being dropped")
+def _():
+    from PIL import Image
+    from core import gemini
+    parts = gemini._to_live_parts(gemini._with_images_as_parts(["look", Image.new("RGB", (32, 18))]))
+    assert any("inline_data" in p for p in parts), parts
+
+
 @check("plugins all load")
 def _():
     from core import plugin_loader

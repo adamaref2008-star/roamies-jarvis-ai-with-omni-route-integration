@@ -22,12 +22,20 @@ class StopBar(QWidget):
         row.setContentsMargins(12, 6, 6, 6)
         self.label = QLabel("Game Pilot")
         row.addWidget(self.label)
-        for text, fn in (("■ Stop", panel._stop), ("Open", panel.reopen)):
+        self.now = None
+        for text, fn in (("Start now", self._start), ("■ Stop", panel._stop), ("Open", panel.reopen)):
             b = QPushButton(text)
             b.clicked.connect(fn)
             row.addWidget(b)
+            if self.now is None:
+                self.now = b
         self.setStyleSheet("QWidget{background:#10060c;} QLabel{color:#fff;} QPushButton{background:#3a1020;"
                            "color:#fff;border:1px solid #b0324a;border-radius:6px;padding:4px 10px;}")
+
+
+    def _start(self) -> None:
+        from core import game_loop
+        game_loop.start_now()
 
 
 class GamePanel(QDialog):
@@ -137,14 +145,15 @@ class GamePanel(QDialog):
 
     def _test(self) -> None:
         """Walk forward for a moment, no AI: shows whether the game takes my keys."""
-        self.state.setText("Walking forward for a moment…")
+        self.state.setText("Get your game ready. I'll walk forward after the countdown.")
         player = getattr(self.parent(), "_player_ui", None)
 
         def go():
             from core import game_loop
-            game_loop.move(["w"], 1.5, 0, player)
+            game_loop.move(["w"], 1.5, 0, player, delay=game_loop.START_DELAY)
 
         threading.Thread(target=go, daemon=True, name="game-test").start()
+        QTimer.singleShot(300, self._away)        # the bar shows the countdown
 
     def _cancel(self) -> None:
         try:
@@ -166,7 +175,8 @@ class GamePanel(QDialog):
         if bar is not None and bar.isVisible():
             from core import game_loop
             s = game_loop.state()
-            bar.label.setText(f"Game Pilot · {s['status'][:40]}")
+            bar.label.setText(f"Game Pilot · {s['status'][:64]}")
+            bar.now.setVisible(s["status"].startswith("starting in"))
             bar.adjustSize()
             if not s["running"]:
                 self.reopen()
