@@ -8,12 +8,13 @@ PLUGIN = {
     "name": "hive",
     "description": (
         "ULTRON HIVE, the owner's iPhone app. 'info' (how to open it on the phone, at home and away), "
+        "'mini' (how to get the small chat page with notifications on the phone), "
         "'notifications' (set up push notifications), 'send_file' (path: put a PC file in the phone's "
         "Files tab, e.g. 'send this PDF to my phone'), 'notify' (text: push a message to the phone now), "
         "'startup_on' / 'startup_off' (start Ultron with Windows)."
     ),
     "parameters": {"type": "OBJECT", "properties": {
-        "action": {"type": "STRING", "description": "info | notifications | send_file | notify | startup_on | startup_off"},
+        "action": {"type": "STRING", "description": "info | mini | notifications | send_file | notify | startup_on | startup_off"},
         "path": {"type": "STRING"}, "text": {"type": "STRING"}}, "required": []},
     "tier": "core",
     "brief": "Hive: the iPhone app — info, push notifications, send files to the phone, start with Windows.",
@@ -49,6 +50,9 @@ def run(parameters: dict, player=None, session_memory=None) -> str:
             hive_notify.send("File ready on your PC", f"{src.name} is in the Files tab of the Hive app.", "default")
             return f"{src.name} is ready in the phone's Files tab (Documents\\Ultron Outbox)."
         ts = hive.tailscale_ip()
+        if a == "mini":
+            from dashboard.server import _local_ip
+            return (f"On the phone open http://{ts or _local_ip()}:8000/hive/mini, pair it, then Share → Add to Home Screen.")
         try:
             from dashboard.server import _local_ip
             lan = _local_ip()

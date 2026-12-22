@@ -411,6 +411,29 @@ def chat_send(text: str, server=None) -> dict:
     return {"id": mine["id"], "route": "text"}
 
 
+def alert_list() -> dict:
+    from core import alerts, hive_notify
+    return {"connected": hive_notify.enabled(),
+            "alerts": [{"id": r["id"], "label": alerts.describe(r)} for r in alerts.everything()]}
+
+
+def mini_identity() -> dict:
+    """Who is on at the PC, for the phone's header: name, colour and Roamie picture."""
+    import base64
+    from pathlib import Path
+
+    from core import custom_picture
+    from memory.config_manager import get_assistant_name
+    from plugins.persona import current_look, who
+    me, look = who(), current_look()
+    name = {"ultron": "Ultron", "nova": "EV", "friday": "Friday"}.get(me) or get_assistant_name() or "JARVIS"
+    colour = {"ultron": "#ff3b3b", "nova": "#e45cff", "friday": "#ff9d2e"}.get(me, "#3fd0ff")
+    picture = (custom_picture.path_for(me) if look == "custom" else
+               Path(__file__).resolve().parent.parent / "assets" / "roamie_designs" / f"{look}.png")
+    face = "data:image/png;base64," + base64.b64encode(picture.read_bytes()).decode() if picture.is_file() else ""
+    return {"name": name, "color": colour, "face": face}
+
+
 # ── routes ───────────────────────────────────────────────────────────────────
 def install(app, server, auth, valid) -> None:
     from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, Response
@@ -429,6 +452,38 @@ def install(app, server, auth, valid) -> None:
     @app.get("/hive", response_class=HTMLResponse)
     async def hive_page():
         return HTMLResponse((STATIC / "hive.html").read_text(encoding="utf-8"))
+
+    @app.get("/hive/mini", response_class=HTMLResponse)
+    async def mini_page():
+        return HTMLResponse((STATIC / "mini.html").read_text(encoding="utf-8"))
+
+    @app.get("/api/hive/mini")
+    async def mini_who(req: Request):
+        if not auth(req):
+            return deny()
+        return JSONResponse(mini_identity())
+
+    @app.get("/api/hive/alerts")
+    async def alerts_get(req: Request):
+        if not auth(req):
+            return deny()
+        return JSONResponse(alert_list())
+
+    @app.post("/api/hive/alerts")
+    async def alerts_post(req: Request):
+        if not auth(req):
+            return deny()
+        from core import alerts
+        d = await req.json()
+        error = ""
+        if d.get("delete"):
+            alerts.delete(str(d["delete"]))
+        else:
+            try:
+                alerts.add(d.get("kind"), d.get("value"), d.get("text"))
+            except ValueError as e:
+                error = str(e)
+        return JSONResponse({**alert_list(), "error": error})
 
     @app.get("/hive/manifest.json")
     async def manifest():
@@ -655,7 +710,11 @@ def install(app, server, auth, valid) -> None:
             from memory.config_manager import update_config
             c = dict(hive_notify.cfg())
             ip = tailscale_ip() or server._ip
-            c["hive_url"] = f"http://{ip}:8000/hive"
+            try:
+                page = (await req.json()).get("page")
+            except Exception:
+                page = None
+            c["hive_url"] = f"http://{ip}:8000/hive" + ("/mini" if page == "mini" else "")
             update_config(hive=c)
         except Exception:
             pass

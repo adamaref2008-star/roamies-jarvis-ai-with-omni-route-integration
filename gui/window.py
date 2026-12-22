@@ -3137,8 +3137,9 @@ class MainWindow(QMainWindow):
         self._mini_tmr = QTimer(self)
         self._mini_tmr.timeout.connect(self._mini_tick)
         self._mini_tmr.start(120)
-        from core import insights
+        from core import alerts, insights
         insights.start()
+        alerts.start()
         self._mini_ticks = 0
 
     def _mini_tick(self) -> None:

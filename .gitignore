@@ -93,3 +93,4 @@ config/roamie_custom/
 # the user's activity totals, last camera look and shortcuts
 memory/insights/
 memory/shortcuts.json
+memory/alerts.json
