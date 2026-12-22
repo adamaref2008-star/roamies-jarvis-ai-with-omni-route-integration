@@ -1,4 +1,4 @@
-"""Friday's and Nova's own screens: a title, two glass panels and a voice bar round the face."""
+"""Friday's and EV's own screens: a title, two glass panels and a voice bar round the orb."""
 from __future__ import annotations
 
 import math
@@ -74,7 +74,7 @@ def paint(p: QPainter, style: str, W: int, H: int, cx: float, cy: float, r: floa
             path = QPainterPath(QPointF(sx + dx * 36, sy))
             path.quadTo(sx, sy, sx, sy + dy * 36)
         p.drawPath(path)
-    _text(p, QRectF(0, 12, W, 24), "F R I D A Y" if style == "friday" else "N O V A", _c(light), 17,
+    _text(p, QRectF(0, 12, W, 24), "F R I D A Y" if style == "friday" else "E V", _c(light), 17,
           Qt.AlignmentFlag.AlignHCenter, QFont.Weight.Bold)
     _text(p, QRectF(0, 36, W, 18), "tactical assistant" if style == "friday" else "lab partner",
           _c(main, 0.9), 11, Qt.AlignmentFlag.AlignHCenter)

@@ -2696,7 +2696,7 @@ class MainWindow(QMainWindow):
         b.setToolTip("Pilot mode — the AI takes the mouse. Esc twice or move the mouse to stop.")
         b.clicked.connect(self._ask_pilot)
         self._ultron_btn = dock.add_button(DockButton("ultron", "JARVIS"))
-        self._ultron_btn.setToolTip("Choose your assistant: JARVIS, Ultron, Friday or Nova")
+        self._ultron_btn.setToolTip("Choose your assistant: JARVIS, Ultron, Friday or EV")
         self._ultron_btn.clicked.connect(self._open_ai_menu)
         self._view_btn = dock.add_button(DockButton("blob", "BLOB"))
         self._view_btn.setToolTip("Ultron's look: the neural blob or the burning face")
@@ -3607,7 +3607,7 @@ class MainWindow(QMainWindow):
     ASSISTANTS = (("jarvis", "JARVIS", "#00d4ff", "calm butler"),
                   ("ultron", "Ultron", "#ff2a2a", "cold genius"),
                   ("friday", "Friday", "#ff9d2e", "tactical and cheeky"),
-                  ("nova", "Nova", "#e45cff", "curious lab partner"))
+                  ("nova", "EV", "#e45cff", "curious lab partner"))
 
     def _current_ai(self) -> str:
         from plugins.persona import who

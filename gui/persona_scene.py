@@ -1,11 +1,11 @@
-"""The faces of Friday (amber, angular) and Nova (violet-pink, round). Both original designs."""
+"""The orbs of Friday (amber) and EV (violet). The saved style key for EV stays "nova"."""
 from __future__ import annotations
 
 import math
 import time
 
 from PyQt6.QtCore import QPointF, QRectF, Qt
-from PyQt6.QtGui import QBrush, QColor, QLinearGradient, QPainter, QPainterPath, QPen, QRadialGradient
+from PyQt6.QtGui import QBrush, QColor, QPainter, QPen, QRadialGradient
 
 TAU = math.pi * 2
 LOOKS = {"friday": ("#ff9d2e", "#ffd9a0", "#1c0d02"), "nova": ("#e45cff", "#ffc9f6", "#14041d")}
@@ -15,15 +15,6 @@ def _c(hex_, a: float = 1.0) -> QColor:
     c = QColor(hex_)
     c.setAlphaF(max(0.0, min(1.0, a)))
     return c
-
-
-def _poly(points: int, r: float, angle: float = 0.0, cx: float = 0.0, cy: float = 0.0) -> QPainterPath:
-    path = QPainterPath()
-    for i in range(points + 1):
-        a = angle + i / points * TAU
-        pt = QPointF(cx + math.cos(a) * r, cy + math.sin(a) * r)
-        path.lineTo(pt) if i else path.moveTo(pt)
-    return path
 
 
 def _glow(p: QPainter, x: float, y: float, r: float, colour: str, a: float) -> None:
@@ -54,105 +45,74 @@ def _plate(p: QPainter, path: QPainterPath, r: float, style: str) -> None:
     p.drawPath(path)
 
 
-def _mouth(p: QPainter, r: float, y: float, level: float, t: float, colour: str) -> None:
-    """A voice line that lies still when silent and dances when she speaks."""
-    path = QPainterPath()
-    for i in range(33):
-        u = i / 32
-        swell = math.sin(u * math.pi)
-        wave = math.sin(u * 18 + t * 14) * level * r * 0.13 * swell
-        pt = QPointF((u - 0.5) * r * 0.62, y + wave + swell * r * 0.035 * (1 - level))
-        path.lineTo(pt) if i else path.moveTo(pt)
-    for width, a in ((r * 0.075, 0.25), (r * 0.026, 1.0)):
-        _line(p, colour, width, a)
-        p.drawPath(path)
-
-
-def _blink(t: float) -> float:
-    u = t % 4.3
-    return max(0.08, abs(u - 0.09) / 0.09) if u < 0.18 else 1.0
-
-
 def paint_friday(p: QPainter, r: float, t: float, level: float, thinking: bool) -> None:
+    """A calm amber core inside a ring of voice bars and two slow arcs."""
     main, light, _ = LOOKS["friday"]
-    _glow(p, 0, 0, r * 1.6, main, 0.32 + level * 0.15)
-    spin = t * (1.6 if thinking else 0.3)
-    for i in range(3):                                      # segmented halo
-        _line(p, main if i != 1 else light, r * (0.035 if i == 0 else 0.012), 0.9 - i * 0.2)
-        rr = r * (1.14 + i * 0.1)
-        for k in range(6 + i * 3):
-            start = spin * (-1) ** i * 57 + k * 360 / (6 + i * 3)
-            p.drawArc(QRectF(-rr, -rr, rr * 2, rr * 2), int(start * 16), int(360 / (6 + i * 3) * 0.55 * 16))
-    head = QPainterPath(QPointF(-r * 0.56, -r * 0.82))
-    for x, y in ((0.56, -0.82), (0.86, -0.34), (0.74, 0.42), (0.28, 0.9), (-0.28, 0.9), (-0.74, 0.42),
-                 (-0.86, -0.34), (-0.56, -0.82)):
-        head.lineTo(x * r, y * r)
-    _plate(p, head, r, "friday")
-    _line(p, light, r * 0.008, 0.5)
-    for x0, y0, x1, y1 in ((-0.56, -0.82, -0.2, -0.56), (0.56, -0.82, 0.2, -0.56), (-0.2, -0.56, 0.2, -0.56),
-                           (-0.74, 0.42, -0.36, 0.3), (0.74, 0.42, 0.36, 0.3), (0, 0.66, 0, 0.9)):
-        p.drawLine(QPointF(x0 * r, y0 * r), QPointF(x1 * r, y1 * r))
-    open_ = _blink(t)
-    look = math.sin(t * 0.7) * r * 0.03
-    for side in (-1, 1):                                    # angled visor eyes
-        eye = QPainterPath(QPointF(side * r * 0.14 + look, -r * 0.08))
-        eye.lineTo(side * r * 0.60 + look, -r * 0.08 - r * 0.17 * open_)
-        eye.lineTo(side * r * 0.52 + look, -r * 0.08 + r * 0.08 * open_)
-        eye.lineTo(side * r * 0.22 + look, -r * 0.08 + r * 0.1 * open_)
-        eye.closeSubpath()
-        _glow(p, side * r * 0.36 + look, -r * 0.1, r * 0.34, main, 0.5)
-        p.setPen(QPen(_c(light), r * 0.014))
-        p.setBrush(_c("#fff6e6"))
-        p.drawPath(eye)
-    _mouth(p, r, r * 0.45, level, t, light)
-    p.setBrush(_c(main))
+    spin = t * (110 if thinking else 24)
+    _glow(p, 0, 0, r * 1.7, main, 0.22 + level * 0.16)
+    bars = 120
+    for i in range(bars):                                    # the voice, all the way round
+        a = i / bars * TAU
+        wave = 0.5 + 0.5 * math.sin(i * 0.42 + t * 5.5) * math.sin(i * 0.13 - t * 2.1)
+        length = r * (0.025 + wave * (0.04 + level * 0.3))
+        _line(p, main if i % 3 else light, r * 0.012, 0.45 + wave * 0.5)
+        p.drawLine(QPointF(math.cos(a) * r * 0.78, math.sin(a) * r * 0.78),
+                   QPointF(math.cos(a) * (r * 0.78 + length), math.sin(a) * (r * 0.78 + length)))
+    for rr, speed, span, width, a in ((1.24, 1.0, 100, 0.022, 0.95), (1.36, -0.6, 62, 0.008, 0.6)):
+        _line(p, light if rr > 1.3 else main, r * width, a)
+        for half in (0, 180):
+            p.drawArc(QRectF(-r * rr, -r * rr, r * rr * 2, r * rr * 2), int((spin * speed + half) * 16), span * 16)
+    for rr, a in ((0.66, 0.55), (0.5, 0.25)):
+        _line(p, main, r * 0.008, a)
+        p.drawEllipse(QPointF(0, 0), r * rr, r * rr)
+    core = r * (0.3 + level * 0.09 + 0.012 * math.sin(t * 2))
+    _glow(p, 0, 0, core * 2.1, main, 0.9)
+    g = QRadialGradient(0, -core * 0.3, core * 1.3)
+    g.setColorAt(0, _c("#ffffff"))
+    g.setColorAt(0.45, _c(light))
+    g.setColorAt(1, _c(main, 0.9))
     p.setPen(Qt.PenStyle.NoPen)
-    p.drawPath(_poly(6, r * (0.07 + level * 0.025), math.pi / 6, 0, -r * 0.4))
+    p.setBrush(QBrush(g))
+    p.drawEllipse(QPointF(0, 0), core, core)
+
+
+_DOTS = 420
+_SPHERE = []                                                 # evenly spread points (golden spiral)
+for _i in range(_DOTS):
+    _y = 1 - (_i + 0.5) / _DOTS * 2
+    _a = _i * 2.399963
+    _SPHERE.append((math.cos(_a) * math.sqrt(1 - _y * _y), _y, math.sin(_a) * math.sqrt(1 - _y * _y)))
 
 
 def paint_nova(p: QPainter, r: float, t: float, level: float, thinking: bool) -> None:
+    """EV: a turning sphere of light points that ripples when it speaks."""
     main, light, _ = LOOKS["nova"]
-    _glow(p, 0, 0, r * 1.65, main, 0.34 + level * 0.15)
-    spin = t * (2.2 if thinking else 0.45)
-    for i, (tilt, col) in enumerate(((24, main), (-24, "#7ad7ff"))):     # two orbits with a travelling star
-        p.save()
-        p.rotate(tilt)
-        _line(p, col, r * 0.014, 0.75)
-        p.drawEllipse(QPointF(0, 0), r * 1.36, r * 0.46)
-        a = spin * (1 if i else -1) + i * 2
-        _glow(p, math.cos(a) * r * 1.36, math.sin(a) * r * 0.46, r * 0.16, "#ffffff", 0.95)
-        p.restore()
-    head = QPainterPath()
-    head.addRoundedRect(QRectF(-r * 0.82, -r * 0.8, r * 1.64, r * 1.6), r * 0.68, r * 0.62)
-    _plate(p, head, r, "nova")
-    _line(p, light, r * 0.018, 0.7)
-    p.drawArc(QRectF(-r * 0.66, -r * 0.66, r * 1.32, r * 1.1), 55 * 16, 70 * 16)
-    open_ = _blink(t + 1.7)
-    lx, ly = math.sin(t * 0.9) * r * 0.045, math.cos(t * 0.6) * r * 0.025
-    for side in (-1, 1):                                    # big round lens eyes
-        x, y = side * r * 0.34, -r * 0.08
-        _glow(p, x, y, r * 0.36, main, 0.55)
-        p.setPen(QPen(_c(light), r * 0.02))
-        p.setBrush(_c("#fdf2ff"))
-        p.drawEllipse(QPointF(x, y), r * 0.2, r * 0.23 * open_)
-        if open_ > 0.45:
-            p.setPen(Qt.PenStyle.NoPen)
-            p.setBrush(_c("#7a1fa0"))
-            p.drawEllipse(QPointF(x + lx, y + ly), r * 0.105, r * 0.125 * open_)
-            p.setBrush(_c("#ffffff"))
-            p.drawEllipse(QPointF(x + lx - r * 0.035, y + ly - r * 0.045), r * 0.036, r * 0.036)
-    for side in (-1, 1):
-        _glow(p, side * r * 0.55, r * 0.24, r * 0.16, "#ff7ab6", 0.5)
-    _mouth(p, r, r * 0.4, level, t, light)
-    star = QPainterPath()                                   # the little nova on her forehead
-    for i in range(9):
-        a = i / 8 * TAU - math.pi / 2
-        d = r * (0.035 if i % 2 else 0.11 + level * 0.04)
-        pt = QPointF(math.cos(a) * d, -r * 0.52 + math.sin(a) * d)
-        star.lineTo(pt) if i else star.moveTo(pt)
+    _glow(p, 0, 0, r * 1.75, main, 0.24 + level * 0.18)
+    _glow(p, 0, 0, r * (0.62 + level * 0.3), light, 0.5 + level * 0.35)
+    yaw, tilt = t * (1.1 if thinking else 0.32), 0.42
+    cy_, sy_, ct, st = math.cos(yaw), math.sin(yaw), math.cos(tilt), math.sin(tilt)
     p.setPen(Qt.PenStyle.NoPen)
-    p.setBrush(_c("#ffffff"))
-    p.drawPath(star)
+    cool, warm = QColor("#7ad7ff"), QColor(main)
+    for i, (x, y, z) in enumerate(_SPHERE):
+        swell = 1 + (0.02 + level * 0.2) * math.sin(y * 7 + t * 6) * math.sin(x * 5 - t * 3.5)
+        x, z = x * cy_ + z * sy_, -x * sy_ + z * cy_
+        y, z = y * ct - z * st, y * st + z * ct
+        depth = (z + 1) / 2
+        mix = (y + 1) / 2
+        colour = QColor(int(cool.red() + (warm.red() - cool.red()) * mix),
+                        int(cool.green() + (warm.green() - cool.green()) * mix),
+                        int(cool.blue() + (warm.blue() - cool.blue()) * mix))
+        colour.setAlphaF(0.18 + 0.8 * depth)
+        p.setBrush(colour)
+        size = r * (0.008 + 0.017 * depth)
+        p.drawEllipse(QPointF(x * r * swell, y * r * swell), size, size)
+    p.save()
+    p.rotate(-18)
+    _line(p, light, r * 0.007, 0.45)
+    p.drawEllipse(QPointF(0, 0), r * 1.34, r * 0.36)
+    a = t * (2.4 if thinking else 0.9)
+    _glow(p, math.cos(a) * r * 1.34, math.sin(a) * r * 0.36, r * 0.12, "#ffffff", 0.95)
+    p.restore()
 
 
 def paint(p: QPainter, style: str, cx: float, cy: float, r: float, level: float, thinking: bool) -> None:

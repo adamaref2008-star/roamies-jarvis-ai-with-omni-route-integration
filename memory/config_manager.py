@@ -147,7 +147,7 @@ def save_assistant_config(assistant_name: str, user_name: str) -> None:
 AVAILABLE_VOICES = ["Charon", "Puck", "Kore", "Fenrir", "Aoede",
                     # Deeper Live voices, used by Ultron (plugins/ultron_takeover).
                     "Algenib", "Orus", "Gacrux",
-                    # Nova and Friday (plugins/persona.py)
+                    # EV and Friday (plugins/persona.py)
                     "Leda"]
 DEFAULT_VOICE    = "Charon"
 

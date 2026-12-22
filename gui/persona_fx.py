@@ -1,4 +1,4 @@
-"""The handover scenes for Friday, Nova and JARVIS coming back from either. Original designs."""
+"""The handover scenes for Friday, EV and JARVIS coming back from either. Original designs."""
 from __future__ import annotations
 
 import math
@@ -103,7 +103,7 @@ class PersonaFX(QWidget):
                 p.drawText(QRectF(22, 14 + i * 22, 420, 22), Qt.AlignmentFlag.AlignLeft,
                            "› " + line[:int(len(line) * u)])
 
-    # ── Nova: dust falls together, ignites, and throws out rings of light ─────
+    # ── EV: dust falls together, ignites, and throws out rings of light ─────
     def _nova(self, p, t, w, h, cx, cy, r) -> None:
         g = QRadialGradient(cx, cy, max(w, h) * 0.75)
         g.setColorAt(0, _c("#3a0a52", _clamp(t / 0.5)))
@@ -138,7 +138,7 @@ class PersonaFX(QWidget):
             pop = _ease(grow) + 0.12 * math.sin(_clamp(grow) * math.pi)
             persona_scene.paint(p, "nova", cx, cy, r * 0.95 * pop, 0.3 + 0.4 * abs(math.sin(t * 8)), False)
         self._log(p, t, ["gathering signal", "waking up", "systems shining", "hi there!"], "#ffc9f6")
-        self._title(p, t, w, cy, r, "N O V A", "your lab partner is online", "#ffc9f6")
+        self._title(p, t, w, cy, r, "E V", "your lab partner is online", "#ffc9f6")
 
     # ── Friday: armour-plate tiles, a boot checklist and a target lock ────────
     def _friday(self, p, t, w, h, cx, cy, r) -> None:

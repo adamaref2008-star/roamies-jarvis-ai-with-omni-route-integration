@@ -1,5 +1,5 @@
-// Original drawn looks for the assistants: Nova (a violet face with round eyes), Friday (an amber
-// angular face), and two extra styles, Comet and Crystal. Same interface as jarvis.js.
+// Original drawn looks for the assistants: EV (a violet sphere of light points), Friday (an amber
+// voice ring), and two extra styles, Comet and Crystal. Same interface as jarvis.js.
 (() => {
   const R = window.Roamie, TAU = Math.PI * 2;
   R.people = R.people || {};
@@ -12,24 +12,23 @@
   const art = {
     nova(c, r, t, v) {
       glow(c, r * 1.45, '#e45cff');
-      c.save(); c.rotate(0.4); c.beginPath(); c.ellipse(0, 0, r * 1.25, r * 0.42, 0, 0, TAU); stroke(c, '#7ad7ff', r * 0.045); c.restore();
-      c.beginPath(); c.ellipse(0, 0, r * 0.86, r * 0.82, 0, 0, TAU); c.fillStyle = '#2a0b3a'; c.fill(); stroke(c, '#e45cff', r * 0.07);
-      const open = (t % 4.3) < 0.18 ? 0.15 : 1;
-      for (const s of [-1, 1]) {
-        c.beginPath(); c.ellipse(s * r * 0.33, -r * 0.08, r * 0.21, r * 0.25 * open, 0, 0, TAU); c.fillStyle = '#fdf2ff'; c.fill();
-        c.beginPath(); c.ellipse(s * r * 0.33, -r * 0.06, r * 0.11, r * 0.13 * open, 0, 0, TAU); c.fillStyle = '#7a1fa0'; c.fill();
+      for (let i = 0; i < 110; i++) {
+        const y = 1 - ((i + 0.5) / 110) * 2, q = Math.sqrt(1 - y * y), a = i * 2.399963 + t * 0.7;
+        const z = Math.sin(a) * q, s = 1 + v * 0.22 * Math.sin(y * 7 + t * 6);
+        c.globalAlpha = 0.25 + 0.75 * ((z + 1) / 2);
+        c.beginPath(); c.arc(Math.cos(a) * q * r * s, y * r * s, r * (0.025 + 0.035 * ((z + 1) / 2)), 0, TAU); c.fillStyle = y < 0 ? '#7ad7ff' : '#f08bff'; c.fill();
       }
-      c.beginPath(); c.moveTo(-r * 0.22, r * 0.34); c.quadraticCurveTo(0, r * (0.46 + v * 0.3), r * 0.22, r * 0.34); stroke(c, '#ffc9f6', r * 0.07);
-      star(c, r * 0.17, r * 0.05, 4, 0); c.save(); c.translate(0, -r * 0.55); star(c, r * 0.16, r * 0.05, 4, -Math.PI / 2); c.fillStyle = '#ffffff'; c.fill(); c.restore();
+      c.globalAlpha = 1; glow(c, r * (0.55 + v * 0.4), '#ffc9f6');
     },
     friday(c, r, t, v) {
       glow(c, r * 1.45, '#ff8a00');
-      poly(c, 6, r * 1.14, t * 0.4); stroke(c, '#ff9d2e', r * 0.04);
-      c.beginPath(); [[-0.52, -0.76], [0.52, -0.76], [0.8, -0.3], [0.68, 0.4], [0.26, 0.82], [-0.26, 0.82], [-0.68, 0.4], [-0.8, -0.3]].forEach(([x, y], i) => (i ? c.lineTo(x * r, y * r) : c.moveTo(x * r, y * r))); c.closePath();
-      c.fillStyle = '#2a1403'; c.fill(); stroke(c, '#ffb445', r * 0.07);
-      const open = (t % 3.9) < 0.18 ? 0.15 : 1;
-      for (const s of [-1, 1]) { c.beginPath(); c.moveTo(s * r * 0.12, -r * 0.08); c.lineTo(s * r * 0.58, -r * (0.08 + 0.2 * open)); c.lineTo(s * r * 0.5, -r * (0.08 - 0.1 * open)); c.lineTo(s * r * 0.2, -r * (0.08 - 0.12 * open)); c.closePath(); c.fillStyle = '#fff6e6'; c.fill(); }
-      c.beginPath(); for (let i = 0; i <= 16; i++) { const x = -r * 0.32 + (i / 16) * r * 0.64, y = r * 0.4 + Math.sin(i * 1.4 + t * 14) * v * r * 0.14; i ? c.lineTo(x, y) : c.moveTo(x, y); } stroke(c, '#ffd9a0', r * 0.06);
+      for (let i = 0; i < 40; i++) {
+        const a = (i / 40) * TAU, w = 0.5 + 0.5 * Math.sin(i * 1.3 + t * 6) * Math.sin(i * 0.4 - t * 2), len = r * (0.08 + w * (0.08 + v * 0.34));
+        c.beginPath(); c.moveTo(Math.cos(a) * r * 0.68, Math.sin(a) * r * 0.68); c.lineTo(Math.cos(a) * (r * 0.68 + len), Math.sin(a) * (r * 0.68 + len)); stroke(c, '#ffb445', r * 0.055);
+      }
+      for (const h of [0, Math.PI]) { c.beginPath(); c.arc(0, 0, r * 1.2, t * 0.8 + h, t * 0.8 + h + 1.6); stroke(c, '#ffd9a0', r * 0.06); }
+      c.beginPath(); c.arc(0, 0, r * (0.34 + v * 0.1), 0, TAU); c.fillStyle = '#ffc266'; c.fill();
+      c.beginPath(); c.arc(0, 0, r * 0.17, 0, TAU); c.fillStyle = '#fff6e6'; c.fill();
     },
     comet(c, r, t, v) {
       glow(c, r * 1.4, '#19c3ff');

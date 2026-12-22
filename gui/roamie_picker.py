@@ -37,7 +37,7 @@ class RoamiePicker(QDialog):
         self.buttons: dict[str, QToolButton] = {}
         for i, name in enumerate(DESIGNS):
             b = QToolButton()
-            b.setText(name.title())
+            b.setText("EV" if name == "nova" else name.title())
             b.setCheckable(True)
             b.setChecked(name == current)
             b.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextUnderIcon)

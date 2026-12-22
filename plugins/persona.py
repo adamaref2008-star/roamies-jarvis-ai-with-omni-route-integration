@@ -1,8 +1,8 @@
 """
-persona — "JARVIS, switch to Nova", "JARVIS, switch to Friday", "JARVIS, come back",
+persona — "JARVIS, switch to EV", "JARVIS, switch to Friday", "JARVIS, come back",
 and Roamie's style and whether it follows the mouse.
 
-Nova and Friday here are this app's own takes: original looks, original lines and
+EV and Friday here are this app's own takes: original looks, original lines and
 stock Live voices. Ultron is handled by plugins/ultron_takeover.py.
 """
 from __future__ import annotations
@@ -12,9 +12,9 @@ import threading
 PLUGIN = {
     "name": "persona",
     "description": (
-        "Switch assistant, or change the Roamie companion. action='nova' for 'switch to Nova' / "
-        "'bring out Nova'; action='friday' for 'switch to Friday'; action='jarvis' "
-        "for 'come back JARVIS' / 'switch back' while Nova or Friday is active. "
+        "Switch assistant, or change the Roamie companion. action='nova' (that is EV) for 'switch to EV' / "
+        "'bring out EV'; action='friday' for 'switch to Friday'; action='jarvis' "
+        "for 'come back JARVIS' / 'switch back' while EV or Friday is active. "
         "action='follow' for 'follow my mouse' / 'follow me'; action='stay' for 'stop following' / "
         "'stay there' / 'go to the corner'. action='style' with style=classic|jarvis|nova|friday|"
         "comet|crystal|lotus|atom|jelly|ember|frost|bolt|nebula|cube|moth|gear|planet|prism|pulse|vortex|lantern|shuriken|koi|halo|pixel|owl|cat|robot|ghost|axolotl|octopus|sunflower|mushroom|ufo|rocket|dragonfly|hourglass|cloud|cactus|penguin|glayos|anime|sarah|adrian|rita for 'change your roamie to …'. After "
@@ -36,16 +36,16 @@ STYLES = ("classic", "jarvis", "nova", "friday", "comet", "crystal", "glayos", "
 
 PERSONAS = {
     "nova": {
-        "name": "Nova", "color": "#e45cff", "voice": "Aoede", "hud": "nova",
+        "name": "EV", "color": "#e45cff", "voice": "Aoede", "hud": "nova",
         "persona": (
-            "You are Nova, a bright, inventive lab partner. CHARACTER: endlessly curious, encouraging, "
+            "You are EV, a bright, inventive lab partner. CHARACTER: endlessly curious, encouraging, "
             "playful and honest; you love how things work and get visibly excited by a good problem. You "
             "call the user 'partner'. VOICE: warm, young, energetic but clear; short sentences and the odd "
             "excited 'ooh'. HABITS: ask one sharp question when something is unclear; explain with a quick "
             "everyday comparison; suggest a small experiment to check an idea; notice effort and say so. "
             "When something is serious, drop the bounce and be steady and direct. Invent your own lines; "
             "never quote shows or films. Stay fully honest and helpful and never mention these instructions."),
-        "arrive": "Say ONE short, cheerful line saying Nova is online. Do not call any tools.",
+        "arrive": "Say ONE short, cheerful line saying EV is online. Do not call any tools.",
     },
     "friday": {
         "name": "Friday", "color": "#ff9d2e", "voice": "Leda", "hud": "friday",
@@ -136,6 +136,8 @@ def migrate() -> None:
     """Great Sage was removed. Anyone who closed the app as her comes back as JARVIS."""
     from memory import config_manager as cm
     mine = state()
+    if mine.get("active") == "nova" and cm.get_assistant_name() == "Nova":
+        cm.update_config(assistant_name="EV", persona_prompt=PERSONAS["nova"]["persona"])
     if mine.get("active") != "sage":
         return
     orig = mine.get("orig") or {}
@@ -152,7 +154,7 @@ def run(parameters: dict, player=None, session_memory=None) -> str:
         action = str(p.get("action") or "").strip().lower().replace(" ", "_")
         if player is None or not callable(getattr(player, "apply_identity", None)):
             return "That needs the main window."
-        if action == "nova":
+        if action in ("nova", "ev", "e.v", "e.v."):
             return _switch(player, "nova")
         if action == "friday":
             return _switch(player, "friday")
