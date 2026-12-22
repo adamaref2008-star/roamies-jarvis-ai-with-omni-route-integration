@@ -142,6 +142,10 @@ def pick(table: dict, speaker: str, about: str) -> str:
     return f"{comment} {_one(ROASTS, speaker, about)}".strip()
 
 
+def pick_roast(speaker: str, about: str) -> str:
+    return _one(ROASTS, speaker, about)
+
+
 def say_this(lines: str, fallback: str = "") -> str:
     if not lines:
         return fallback

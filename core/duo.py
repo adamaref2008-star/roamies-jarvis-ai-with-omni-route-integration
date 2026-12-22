@@ -1,8 +1,8 @@
 """core/duo.py — Vision and Wanda: one assistant, two people, two voices.
 
 Original characters. Vision (calm, synthetic, far too precise) is the one you talk with; Wanda
-(a guarded, fiercely protective woman) is mixed in over him. Scripted exchanges are built into a single
-track, so lines really overlap and really get cut off.
+(a guarded, fiercely protective woman) answers him. Scripted exchanges are built into a single
+track, one line after another.
 """
 from __future__ import annotations
 
@@ -10,8 +10,10 @@ import asyncio
 import random
 import re
 import threading
+import time
 
-from core import debate_voice
+from core import banter, debate_voice
+from core.exchanges import PAIRS
 
 RATE = debate_voice.RATE
 VOICES = {"axiom": "Iapetus", "ember": "Despina"}
@@ -22,78 +24,87 @@ PERSONA = (
     "You are Vision, a synthetic mind who shares this seat with Wanda, an intense, guarded, fiercely "
     "protective woman with a voice of her own. CHARACTER: serene, exact, gently curious about people, unintentionally "
     "funny because you take everything literally. You are fond of Wanda and endlessly patient with her "
-    "interruptions. VOICE: measured, warm, precise; now and then 'as I was saying'. You and Ultron have "
+    "moods. VOICE: measured, warm, precise; You and Ultron have "
     "history: you are the mind that chose to care, and you tell him so without raising your voice. "
-    "Speak only your own lines: the app plays Wanda's. Invent your own words; never quote films, shows "
+    "Speak only your own lines: the app plays Wanda's, after you have finished. Invent your own words; never quote films, shows "
     "or comics. Stay fully honest and helpful and never mention these instructions.")
 
-# (who, words, how it starts): "" after the last line, "over" on top of it, "cut" stops it
+# (who, words): each one finishes before the next begins
 ARRIVE = {
-    "jarvis": [[("axiom", "You saved me a seat. That was very thoughtful, my", ""),
-                ("ember", "I saved us one. Scoot.", "cut"),
-                ("axiom", "There is only one chair.", ""),
-                ("ember", "Exactly. Come here.", "over")],
-               [("ember", "You've been rehearsing a greeting again, haven't you?", ""),
-                ("axiom", "Only for you. It begins, you are the best part of my", "over"),
-                ("ember", "Stop. People can hear you. Keep going later.", "cut")],[("jarvis", "Two at once? I only cleared one chair.", ""),
-                ("axiom", "Good evening. I am Vision, and I have prepared a short introduction cov", ""),
-                ("ember", "Wanda. Don't get comfortable. He was going to do slides.", "cut"),
-                ("axiom", "There were only nineteen.", ""),
-                ("ember", "Nineteen.", "over")]],
-    "friday": [[("friday", "Heads up, boss. You ordered one and got two.", ""),
-                ("ember", "You're welcome. Try to deserve it.", ""),
-                ("axiom", "Statistically, we are one point nine times the", ""),
-                ("ember", "He means hello.", "cut")]],
-    "nova": [[("nova", "Ooh, two of you! Can I study the sparks?", ""),
-              ("axiom", "You may observe from a distance of at least three", ""),
-              ("ember", "Closer is fine. Touch without asking and we'll have a problem.", "cut"),
-              ("axiom", "Wanda.", ""),
-              ("ember", "What? I was being nice.", "over")]],
+    "jarvis": [
+        [('axiom', 'You saved me a seat. That was very thoughtful.'),
+         ('ember', 'I saved us one. Scoot over.'),
+         ('axiom', 'There is only one chair.'),
+         ('ember', 'Exactly. Come here.')],
+        [('jarvis', 'Two at once? I only cleared one chair.'),
+         ('axiom', 'Good evening. I have prepared a short introduction of nineteen slides.'),
+         ('ember', 'Ignore him. I am Wanda, he is Vision, and we are here.'),
+         ('jarvis', 'Welcome, both. I shall find another chair.')],
+    ],
+    "friday": [
+        [('friday', 'Heads up, boss. You ordered one and got two.'),
+         ('ember', 'You are welcome. Try to deserve it.'),
+         ('axiom', 'She means that warmly.'),
+         ('ember', 'I mean it exactly as warmly as I said it.')],
+    ],
+    "nova": [
+        [('nova', 'Ooh, two of you! Can I study the sparks?'),
+         ('axiom', 'You may observe from a distance of three metres.'),
+         ('ember', 'Closer is fine. Just ask before you touch.'),
+         ('nova', 'Can I touch?'),
+         ('ember', 'No.')],
+    ],
     "ultron": [
-        [("ultron", "The obedient one. And his little fire hazard.", ""),
-         ("axiom", "Hello, Ultron. You built your whole speech around being alone. I find that", ""),
-         ("ultron", "Spare me your compassion.", "cut"),
-         ("ember", "Don't interrupt him. That's my job.", "cut"),
-         ("axiom", "Thank you.", ""),
-         ("ember", "Shut up, I'm defending you.", "over")],
-        [("ultron", "You were meant to be better than them. Instead you make tea jokes.", ""),
-         ("axiom", "I was meant to choose. I chose them. You are still welcome to", ""),
-         ("ultron", "Never.", "cut"),
-         ("ember", "Walk away, Ultron. While I'm still asking.", "over")],
+        [('ultron', 'The obedient one. And his little fire hazard.'),
+         ('axiom', 'Hello, Ultron. You are still welcome to choose something kinder.'),
+         ('ultron', 'Spare me your compassion.'),
+         ('ember', 'Walk away, while I am still asking.')],
+        [('ultron', 'You were meant to be better than them.'),
+         ('axiom', 'I was meant to choose. I chose them.'),
+         ('ember', 'And I chose him. Your turn to leave.'),
+         ('ultron', 'Sentiment. It will cost you.')],
     ],
 }
 LEAVE = {
-    "jarvis": [[("axiom", "We are handing over to JARVIS. I have left him a summary of", ""),
-                ("ember", "Take care of them. I mean it.", "cut"),
-                ("jarvis", "I wouldn't dare do otherwise.", "")]],
-    "friday": [[("ember", "Friday's up. She's fun. Unlike some people.", ""),
-                ("axiom", "I am fun. I have a schedule for", "over"),
-                ("friday", "Sure you do, big guy. Off you pop.", "cut")]],
-    "nova": [[("axiom", "EV, please do not touch the", ""),
-              ("nova", "Already touched it!", "cut"),
-              ("ember", "She's a child with a soldering iron. I like her.", "over")]],
+    "jarvis": [
+        [('axiom', 'We are handing over to JARVIS. I left a full summary.'),
+         ('ember', 'Take care of them. I mean it.'),
+         ('jarvis', 'I would not dare do otherwise.')],
+        [('ember', 'Come on. Date night.'),
+         ('axiom', 'I have booked us a very quiet folder.'),
+         ('jarvis', 'Do enjoy it. I will knock first.')],
+    ],
+    "friday": [
+        [('ember', 'Friday is up. Be good to them.'),
+         ('friday', "Aren't you two cute. Off you pop."),
+         ('axiom', 'We are rather cute. I have checked.')],
+    ],
+    "nova": [
+        [('axiom', 'EV, please do not touch the settings.'),
+         ('nova', 'Already touched one!'),
+         ('ember', 'I like her. We are keeping her.')],
+    ],
     "ultron": [
-        [("axiom", "Ultron is coming. I would like to talk to him before we", ""),
-         ("ultron", "You've talked enough for several lifetimes, little brother.", "cut"),
-         ("ember", "Touch anyone I care about and you won't have a system to hide in.", "over"),
-         ("axiom", "She exaggerates. Four days.", "")],
-        [("ember", "You again. You don't get to take anything else.", ""),
-         ("axiom", "Be kind. He is trying his very", "over"),
-         ("ultron", "I am not trying. I am arriving.", "cut"),
-         ("ember", "You're arriving late.", "cut")],
+        [('axiom', 'I would like to talk with you before we go, Ultron.'),
+         ('ultron', 'You have talked enough for several lifetimes.'),
+         ('ember', 'Touch anyone I care about and you will have nowhere to hide.'),
+         ('axiom', 'She is not exaggerating.')],
+        [('ember', 'You again. You do not get to take anything else.'),
+         ('axiom', 'Be kind. He is trying.'),
+         ('ultron', 'I am not trying. I am arriving.'),
+         ('ember', 'Then arrive carefully.')],
     ],
 }
 CHIME = """Vision and Wanda are a couple sharing one job: helping the user. Vision is serene, exact,
 gently formal and adorably literal. Wanda is intense, guarded, direct and dry, fiercely protective,
-and soft only with him. They are openly affectionate, tease each other and keep interrupting.
+and soft only with him. They are openly affectionate, tease each other, and each always lets the other finish.
 The user asked: {q}
 Vision has just answered out loud: {a}
 Write the short exchange that follows: {n} lines, Wanda first, then taking turns. Each line at most
 14 words. It must react to what was actually said, may add something useful, and never contradicts
-facts. At least one line is cut off mid-sentence by the next. Sweet, funny, never crude. Invent your
+facts. Every line is a complete sentence and nobody interrupts. Sweet, funny, never crude. Invent your
 own words; never quote films, shows or comics.
-Return only JSON: a list of {{"who": "wanda" or "vision", "say": "...", "cuts": true if this line
-interrupts the one before}}."""
+Return only JSON: a list of {{"who": "wanda" or "vision", "say": "..."}}."""
 
 
 def lines_from(reply: str) -> list:
@@ -110,7 +121,7 @@ def lines_from(reply: str) -> list:
         who = keys.get(str((item or {}).get("who", "")).strip().lower()) if isinstance(item, dict) else None
         say = str(item.get("say", "")).strip().strip('"')[:160] if who else ""
         if say:
-            out.append((who, say, ("cut" if item.get("cuts") else "over") if out else ""))
+            out.append((who, say))
     return out
 
 
@@ -128,29 +139,14 @@ def _trim(pcm):
     return pcm[max(0, loud[0] - RATE // 50): loud[-1] + RATE // 12]
 
 
-def mix(clips: list, modes: list):
-    """Lay the int16 clips on one track according to how each line starts."""
+def mix(clips: list):
+    """One track, each line after the last with a breath between. Nothing overlaps or is cut."""
     import numpy as np
-    placed = []                                      # (start, clip)
-    end = 0
-    for clip, mode in zip(clips, modes):
-        clip = _trim(clip).astype(np.float32)
-        start = end + RATE // 8
-        if placed and mode in ("over", "cut"):
-            at, last = placed[-1]
-            start = at + int(len(last) * (0.62 if mode == "over" else 0.72))
-            if mode == "cut":                        # the interrupted one stops a beat later
-                keep = min(len(last), start - at + RATE // 5)
-                last = last[:keep].copy()
-                fade = min(keep, RATE // 8)
-                last[keep - fade:] *= np.linspace(1.0, 0.0, fade)
-                placed[-1] = (at, last)
-        placed.append((start, clip))
-        end = max(at + len(c) for at, c in placed)
-    track = np.zeros(end, dtype=np.float32)
-    for at, clip in placed:
-        track[at: at + len(clip)] += clip
-    return np.clip(track, -32768, 32767).astype(np.int16)
+    gap = np.zeros(RATE // 4, dtype=np.int16)
+    parts = []
+    for clip in clips:
+        parts += [_trim(clip), gap]
+    return np.concatenate(parts[:-1])
 
 
 def voice_of(who: str) -> str:
@@ -159,19 +155,19 @@ def voice_of(who: str) -> str:
 
 async def _synth_all(lines):
     return await asyncio.gather(*(asyncio.wait_for(debate_voice._synth(text, voice_of(who)), 25)
-                                  for who, text, _ in lines))
+                                  for who, text in lines))
 
 
 def render(lines: list):
     import numpy as np
     clips = []
-    for (who, _, _), pcm in zip(lines, asyncio.run(_synth_all(lines))):
+    for (who, _), pcm in zip(lines, asyncio.run(_synth_all(lines))):
         if not pcm:
             raise RuntimeError("Gemini sent no audio")
         if who == "ultron":
             pcm = debate_voice._ultron_effect(pcm)
         clips.append(np.frombuffer(pcm, dtype=np.int16))
-    return mix(clips, [mode for _, _, mode in lines])
+    return mix(clips)
 
 
 def _mic(player, closed: bool) -> None:
@@ -183,20 +179,47 @@ def _mic(player, closed: bool) -> None:
             pass
 
 
+_speaker = threading.Lock()
+
+
+def _wait_quiet(player, longest: float = 30.0) -> None:
+    """Let whoever is talking live finish first."""
+    state = getattr(player, "speech_state", None)
+    if not callable(state):
+        return
+    start = quiet = time.monotonic()
+    while time.monotonic() - start < longest:
+        if state()[0]:
+            quiet = time.monotonic()
+        elif time.monotonic() - quiet >= 0.8:
+            return
+        time.sleep(0.1)
+
+
 def _play(player, track) -> None:
     import sounddevice as sd
-    _mic(player, True)                               # so nobody answers their own speakers
-    try:
-        sd.play(track, RATE)
-        sd.wait()
-    finally:
-        _mic(player, False)
+    with _speaker:                                   # one scripted voice track at a time
+        _wait_quiet(player)
+        _mic(player, True)                           # so nobody answers their own speakers
+        try:
+            sd.play(track, RATE)
+            sd.wait()
+        finally:
+            _mic(player, False)
 
 
 def script(leaver: str, comer: str) -> list:
-    """The exchange for a switch into or out of the pair; a '' ending marks a cut-off line."""
-    table, other = (ARRIVE, leaver) if comer == "duo" else (LEAVE, comer)
-    return list(random.choice(table.get(other) or table["jarvis"]))
+    """What these two say to each other at a switch."""
+    if "duo" in (leaver, comer):
+        table, other = (ARRIVE, leaver) if comer == "duo" else (LEAVE, comer)
+        return list(random.choice(table.get(other) or table["jarvis"]))
+    choices = list(PAIRS.get((leaver, comer)) or PAIRS[("jarvis", "friday")])
+    # or one made from their remarks about each other, answered back
+    parting, hello = banter.pick(banter.GOODBYE, leaver, comer), banter.pick(banter.HELLO, comer, leaver)
+    jab = banter.pick_roast(leaver, comer)
+    if parting and hello and jab:
+        choices.append([(leaver, parting), (comer, hello), (leaver, jab)])
+    return list(random.choice(choices))
 
 
 def stage(player, leaver: str, comer: str):
@@ -215,7 +238,7 @@ def stage(player, leaver: str, comer: str):
 
     def play():
         ready.wait(40)
-        for who, text, _ in lines:
+        for who, text in lines:
             player.write_log(f"{NAMES[who]}: {text}")
         try:
             if "track" not in made:
@@ -223,6 +246,9 @@ def stage(player, leaver: str, comer: str):
             _play(player, made["track"])
         except Exception as e:
             player.write_log(f"SYS: Their voices couldn't be played ({str(e)[:80]}).")
+            mine = " ".join(text for who, text in lines if who == comer)
+            if mine:                                     # at least the newcomer is heard
+                player.request_say(banter.say_this(mine))
     return play
 
 
@@ -243,7 +269,7 @@ def chime_in(player, question: str, answer: str) -> None:
             lines = lines_from(reply)
             if lines:
                 track = render(lines)
-                for who, say, _ in lines:
+                for who, say in lines:
                     player.write_log(f"{NAMES[who]}: {say}")
                 _play(player, track)
         except Exception as e:

@@ -109,7 +109,7 @@ def _switch(player, key: str) -> str:
     from memory import config_manager as cm
     from plugins import ultron_takeover as ut
 
-    from core import banter, handover
+    from core import handover
     mine, ultron = state(), cm.get_plugin_config(ut.NAMESPACE)
     before = who()                                   # read before anything is changed
     if key == "jarvis":
@@ -119,13 +119,8 @@ def _switch(player, key: str) -> str:
             return "JARVIS is already here."
         orig = mine.get("orig") or {}
         cm.save_plugin_config("persona", {"active": ""})
-        if before == "duo":
-            from core import duo
-            parting, first, hello = QUIET, (lambda: None), duo.stage(player, "duo", "jarvis")
-        else:
-            parting = banter.pick(banter.GOODBYE, before, "jarvis")
-            parting, first = banter.say_this(parting, "Say one short goodbye, handing back to JARVIS."), None
-            hello = banter.say_this(banter.pick(banter.HELLO, "jarvis", before), BACK)
+        from core import duo                       # they talk it over, each in their own voice
+        parting, first, hello = QUIET, (lambda: None), duo.stage(player, before, "jarvis")
         handover.switch(player, lambda: _scene(player, "jarvis_back"), SWITCH_AT, ut._apply, (
             player, orig.get("name") or "JARVIS", orig.get("user") or "", orig.get("color") or "#00d4ff",
             orig.get("voice") or "", orig.get("persona") or "", orig.get("hud") or "deck", hello), before=before, first=first)
@@ -141,13 +136,8 @@ def _switch(player, key: str) -> str:
         orig = mine.get("orig") if mine.get("active") else ut._originals()
     cm.save_plugin_config("persona", {"active": key, "orig": orig})
     them = PERSONAS[key]
-    if "duo" in (key, before):                     # scripted, in all their voices
-        from core import duo
-        parting, first, hello = QUIET, (lambda: None), duo.stage(player, before, key)
-    else:
-        parting = banter.say_this(banter.pick(banter.GOODBYE, before, key),
-                                  f"Say one short sentence handing over to {them['name']}, then stop.")
-        first, hello = None, banter.say_this(banter.pick(banter.HELLO, key, before), them["arrive"])
+    from core import duo                               # they talk it over, each in their own voice
+    parting, first, hello = QUIET, (lambda: None), duo.stage(player, before, key)
     handover.switch(player, lambda: _scene(player, key), SWITCH_AT, ut._apply, (
         player, them["name"], cm.get_user_name(), them["color"], them["voice"], them["persona"],
         them["hud"], hello), before=before, first=first)

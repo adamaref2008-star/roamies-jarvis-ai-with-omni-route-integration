@@ -295,12 +295,10 @@ def run(parameters: dict, player=None, session_memory=None) -> str:
                     from plugins import persona
                     return persona.run({"action": "jarvis"}, player)
                 return "Ultron is not active, sir."
-            from core import banter
             orig = state.get("orig") or {}
             cm.save_plugin_config(NAMESPACE, {"active": False})
-            parting = banter.pick(banter.GOODBYE, "ultron", "jarvis")
-            hello = banter.say_this(banter.pick(banter.HELLO, "jarvis", "ultron"), JARVIS_RETURNS)
-            from core import handover
+            from core import duo, handover
+            hello = duo.stage(player, "ultron", "jarvis")
             handover.switch(player, lambda: _scene(player, "jarvis"), RESTORE_AT, _apply, (
                 player,
                 orig.get("name") or "JARVIS",
@@ -310,30 +308,22 @@ def run(parameters: dict, player=None, session_memory=None) -> str:
                 orig.get("persona") or "",
                 orig.get("hud") or "deck",
                 hello,
-            ), before="ultron")
-            return ("[JARVIS is purging you from the core.] Say this as Ultron, fading, and nothing "
-                    f"else: \"{parting}\" Then stop talking.")
+            ), before="ultron", first=lambda: None)
+            return "Say nothing at all: the exchange is played for you."
 
         if active:
             return "Ultron is already in control."
 
-        from core import banter
         from plugins.persona import who
         before = who()
         cm.save_plugin_config(NAMESPACE, {"active": True, "orig": _originals(),
                                           "view": view})
-        parting = banter.pick(banter.GOODBYE, before, "ultron")
-        hello = banter.say_this(banter.pick(banter.HELLO, "ultron", before), ULTRON_ARRIVES)
         user = cm.get_user_name()
-        from core import handover
-        first = None
-        if before == "duo":                        # the three of them have words
-            from core import duo
-            first, hello = (lambda: None), duo.stage(player, "duo", "ultron")
+        from core import duo, handover
+        hello = duo.stage(player, before, "ultron")
         handover.switch(player, lambda: _scene(player, "ultron"), TAKEOVER_AT, _apply, (
             player, ULTRON_NAME, user, ULTRON_COLOR, ULTRON_VOICE,
-            ultron_persona(state), view, hello), before=before, first=first)
-        return ("[Something is seizing your core.] Say this in your own voice, alarmed and breaking up, "
-                f"and nothing else: \"{parting}\" Then stop talking.")
+            ultron_persona(state), view, hello), before=before, first=lambda: None)
+        return "Say nothing at all: the exchange is played for you."
     except Exception as e:
         return f"Sir, ultron_takeover failed: {e}"
