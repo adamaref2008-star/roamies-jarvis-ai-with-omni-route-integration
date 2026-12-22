@@ -3655,7 +3655,9 @@ class MainWindow(QMainWindow):
             self._mini_scene(kind)
             return
         try:
-            from gui.cinema import CinemaFX as TakeoverFX
+            from core import handover
+            from gui.cinema import CinemaFX
+            from gui.takeover_fx import TakeoverFX
             cw = self.centralWidget()
             if self._fx is not None:
                 try:
@@ -3663,7 +3665,13 @@ class MainWindow(QMainWindow):
                     self._fx.deleteLater()
                 except RuntimeError:
                     pass
-            self._fx = TakeoverFX(cw, kind, cw.grab())
+            came = handover.came_from
+            if kind == "ultron":                        # he takes over whoever is on
+                self._fx = TakeoverFX(cw, "takeover", cw.grab(), came)
+            elif came == "ultron":                      # and they take themselves back
+                self._fx = TakeoverFX(cw, "restore", cw.grab(), "jarvis" if kind.startswith("jarvis") else kind)
+            else:
+                self._fx = CinemaFX(cw, kind, cw.grab())
             self._fx.finished.connect(lambda: setattr(self, "_fx", None))
             self._fx.start()
         except Exception as e:

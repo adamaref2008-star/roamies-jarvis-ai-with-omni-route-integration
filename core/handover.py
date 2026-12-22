@@ -61,10 +61,14 @@ def greet(player, words: str, before: int, clock=time.monotonic, sleep=time.slee
         pass
 
 
+came_from = ""          # who was on when the last switch began
+
+
 def switch(player, scene, delay: float, apply, args: tuple, before: str = "", first=None) -> None:
     """Goodbye, then scene(), then `delay` later apply(*args). Returns at once."""
-    global leaving
+    global leaving, came_from
     asked_at, leaving = time.monotonic(), before
+    came_from = before
 
     def run():
         global leaving
