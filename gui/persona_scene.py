@@ -34,17 +34,6 @@ def _line(p: QPainter, colour: str, width: float, a: float = 1.0) -> None:
     p.setPen(pen)
 
 
-def _plate(p: QPainter, path: QPainterPath, r: float, style: str) -> None:
-    main, light, dark = LOOKS[style]
-    g = QLinearGradient(0, -r, 0, r)
-    g.setColorAt(0, _c(main, 0.34))
-    g.setColorAt(0.45, _c(dark, 0.94))
-    g.setColorAt(1, _c(main, 0.22))
-    p.setBrush(QBrush(g))
-    p.setPen(QPen(_c(main), r * 0.022))
-    p.drawPath(path)
-
-
 def paint_friday(p: QPainter, r: float, t: float, level: float, thinking: bool) -> None:
     """A calm amber core inside a ring of voice bars and two slow arcs."""
     main, light, _ = LOOKS["friday"]

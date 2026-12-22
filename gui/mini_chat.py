@@ -10,7 +10,7 @@ import sys
 import time
 
 from PyQt6.QtCore import QEasingCurve, QPoint, QPointF, QRect, QRectF, Qt, QTimer, QVariantAnimation, pyqtSignal
-from PyQt6.QtGui import (QBrush, QColor, QConicalGradient, QCursor, QGuiApplication, QKeySequence, QLinearGradient, QPainter,
+from PyQt6.QtGui import (QBrush, QColor, QConicalGradient, QGuiApplication, QKeySequence, QLinearGradient, QPainter,
                          QPainterPath, QPen, QPixmap, QRadialGradient, QShortcut)
 from PyQt6.QtWidgets import (QGraphicsOpacityEffect, QGridLayout, QHBoxLayout, QLabel, QLineEdit, QPushButton,
                              QScrollArea, QVBoxLayout, QWidget)
@@ -119,7 +119,6 @@ class Card(QWidget):
     def __init__(self):
         super().__init__()
         self.color, self.busy = QColor("#3fd0ff"), False
-        self.pointer: QPoint | None = None            # a soft light follows the mouse
         self.ripples: list[tuple[float, QPointF]] = []
         self.party_until = 0.0
 
@@ -174,14 +173,6 @@ class Card(QWidget):
             fill.setAlpha(alpha)
             p.setBrush(fill)
             p.drawPath(wavepath)
-        if self.pointer is not None:
-            glow = QRadialGradient(QPointF(self.pointer), 110)
-            tint = QColor(self.color)
-            tint.setAlpha(60)
-            glow.setColorAt(0, tint)
-            tint.setAlpha(0)
-            glow.setColorAt(1, tint)
-            p.fillRect(self.rect(), glow)
         for born, at in self.ripples:
             u = (t - born) / 0.7
             if u < 1:
@@ -444,8 +435,6 @@ class MiniChat(QWidget):
         (self.bubble_orb if self.mode == "bubble" else self.orb).update()
         if self.mode != "bubble" and self._ghost is None:
             self.card.busy = busy
-            at = self.card.mapFromGlobal(QCursor.pos())
-            self.card.pointer = at if self.card.rect().contains(at) else None
             self.card.update()
             self.dots.setVisible(busy)
             self.dots.update()

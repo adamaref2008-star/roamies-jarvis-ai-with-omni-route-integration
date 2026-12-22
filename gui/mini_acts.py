@@ -13,7 +13,7 @@ from PyQt6.QtGui import QColor, QFont, QLinearGradient, QPainter, QPainterPath, 
 
 from gui import cinema
 from gui import cores
-from gui.cinema import _c, _clamp, _face, _glow, _heart, _out
+from gui.cinema import _c, _clamp, _face, _glow, _out
 
 NAMES = {k: v[0] for k, v in cinema.SHOWS.items()}
 
