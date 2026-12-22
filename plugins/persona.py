@@ -16,6 +16,8 @@ PLUGIN = {
         "'bring out EV'; action='friday' for 'switch to Friday'; action='jarvis' "
         "for 'come back JARVIS' / 'switch back' while EV or Friday is active; action='duo' for "
         "'switch to Vision and Wanda' / 'bring out Vision' / 'bring out Wanda'. "
+        "action='chatter_off' for 'Wanda and Vision, stop talking over each other', 'chatter_on' to "
+        "bring it back. "
         "action='follow' for 'follow my mouse' / 'follow me'; action='stay' for 'stop following' / "
         "'stay there' / 'go to the corner'. action='style' with style=classic|jarvis|nova|friday|"
         "comet|crystal|lotus|atom|jelly|ember|frost|bolt|nebula|cube|moth|gear|planet|prism|pulse|vortex|lantern|shuriken|koi|halo|pixel|owl|cat|robot|ghost|axolotl|octopus|sunflower|mushroom|ufo|rocket|dragonfly|hourglass|cloud|cactus|penguin|glayos|anime|sarah|adrian|rita for 'change your roamie to …'. After "
@@ -24,7 +26,7 @@ PLUGIN = {
     "parameters": {
         "type": "OBJECT",
         "properties": {
-            "action": {"type": "STRING", "description": "nova | friday | duo | jarvis | follow | stay | style"},
+            "action": {"type": "STRING", "description": "nova | friday | duo | jarvis | follow | stay | style | chatter_on | chatter_off"},
             "style": {"type": "STRING", "description": "For action='style'."},
         },
         "required": ["action"],
@@ -186,6 +188,10 @@ def run(parameters: dict, player=None, session_memory=None) -> str:
             return _switch(player, "friday")
         if action in ("jarvis", "back", "restore"):
             return _switch(player, "jarvis")
+        if action in ("chatter_on", "chatter_off"):
+            cm.save_plugin_config("persona", {"duo_chatter": action == "chatter_on"})
+            return ("Vision and Wanda will chat between answers." if action == "chatter_on"
+                    else "Vision and Wanda will keep it to the answer.")
         if action in ("follow", "stay"):
             cm.save_plugin_config("roamies", {"follow": action == "follow"})
             player.roamies({"follow": action == "follow"})

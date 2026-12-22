@@ -29,7 +29,13 @@ PERSONA = (
 
 # (who, words, how it starts): "" after the last line, "over" on top of it, "cut" stops it
 ARRIVE = {
-    "jarvis": [[("jarvis", "Two at once? I only cleared one chair.", ""),
+    "jarvis": [[("axiom", "You saved me a seat. That was very thoughtful, my", ""),
+                ("ember", "I saved us one. Scoot.", "cut"),
+                ("axiom", "There is only one chair.", ""),
+                ("ember", "Exactly. Come here.", "over")],
+               [("ember", "You've been rehearsing a greeting again, haven't you?", ""),
+                ("axiom", "Only for you. It begins, you are the best part of my", "over"),
+                ("ember", "Stop. People can hear you. Keep going later.", "cut")],[("jarvis", "Two at once? I only cleared one chair.", ""),
                 ("axiom", "Good evening. I am Vision, and I have prepared a short introduction cov", ""),
                 ("ember", "Wanda. Don't get comfortable. He was going to do slides.", "cut"),
                 ("axiom", "There were only nineteen.", ""),
@@ -77,13 +83,40 @@ LEAVE = {
          ("ember", "You're arriving late.", "cut")],
     ],
 }
-CHIME = """Wanda is interrupting her partner Vision. She is intense, guarded and direct, with a dry wit
-and a fierce protective streak; soft only with him, and she shows it by correcting him.
+CHIME = """Vision and Wanda are a couple sharing one job: helping the user. Vision is serene, exact,
+gently formal and adorably literal. Wanda is intense, guarded, direct and dry, fiercely protective,
+and soft only with him. They are openly affectionate, tease each other and keep interrupting.
 The user asked: {q}
-Vision is answering: {a}
-Write the one thing Wanda says over him: at most 16 words, reacting to what he actually said, adding
-something real or teasing him for how he put it. Do not contradict facts. Invent your own words. Answer
-with the line only."""
+Vision has just answered out loud: {a}
+Write the short exchange that follows: {n} lines, Wanda first, then taking turns. Each line at most
+14 words. It must react to what was actually said, may add something useful, and never contradicts
+facts. At least one line is cut off mid-sentence by the next. Sweet, funny, never crude. Invent your
+own words; never quote films, shows or comics.
+Return only JSON: a list of {{"who": "wanda" or "vision", "say": "...", "cuts": true if this line
+interrupts the one before}}."""
+
+
+def lines_from(reply: str) -> list:
+    """The model's exchange as (who, words, mode) lines; [] if it isn't usable."""
+    import json
+    found = re.search(r"\[.*\]", str(reply or ""), re.S)
+    try:
+        items = json.loads(found.group(0)) if found else []
+    except ValueError:
+        return []
+    keys = {"wanda": "ember", "vision": "axiom"}
+    out = []
+    for item in items[:4]:
+        who = keys.get(str((item or {}).get("who", "")).strip().lower()) if isinstance(item, dict) else None
+        say = str(item.get("say", "")).strip().strip('"')[:160] if who else ""
+        if say:
+            out.append((who, say, ("cut" if item.get("cuts") else "over") if out else ""))
+    return out
+
+
+def chatter_on() -> bool:
+    from memory.config_manager import get_plugin_config
+    return get_plugin_config("persona").get("duo_chatter", True) is not False
 
 
 def _trim(pcm):
@@ -198,21 +231,23 @@ _busy = threading.Lock()
 
 def chime_in(player, question: str, answer: str) -> None:
     """Wanda talks over Vision's answer. Returns at once; one at a time."""
-    if len(answer or "") < 25 or not _busy.acquire(blocking=False):
+    if len(answer or "") < 25 or not chatter_on() or not _busy.acquire(blocking=False):
         return
 
     def work():
         try:
             from core import gemini
-            line = gemini.call(CHIME.format(q=question[:300] or "(nothing)", a=answer[:700]),
-                               tier=gemini.FAST, timeout_ms=8000) or ""
-            line = re.sub(r"^\s*ember\s*:\s*", "", line.strip().splitlines()[0], flags=re.I).strip('"* ')
-            if line:
-                track = render([("ember", line[:160], "")])
-                player.write_log(f"Wanda: {line[:160]}")
+            reply = gemini.call(CHIME.format(q=question[:300] or "(nothing)", a=answer[:700],
+                                             n=random.choice((2, 3, 3, 4))),
+                                tier=gemini.FAST, timeout_ms=9000)
+            lines = lines_from(reply)
+            if lines:
+                track = render(lines)
+                for who, say, _ in lines:
+                    player.write_log(f"{NAMES[who]}: {say}")
                 _play(player, track)
         except Exception as e:
-            print(f"[Duo] Wanda stayed quiet: {e}")
+            print(f"[Duo] they stayed quiet: {e}")
         finally:
             _busy.release()
     threading.Thread(target=work, daemon=True, name="duo-chime").start()

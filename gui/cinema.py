@@ -1,7 +1,7 @@
-"""The arrival scenes: one cinematic engine, a different show for each assistant.
+"""The arrival scenes: every assistant has a show of its own.
 
-charge (the old screen shakes, light streaks pull inward, power builds) -> impact (flash,
-shockwaves, debris) -> reveal (their face slams in, the name lands letter by letter).
+JARVIS reboots from a blueprint, Ultron shatters the screen, Friday locks on, EV's lab goes off,
+and Vision and Wanda draw a heart together.
 """
 from __future__ import annotations
 
@@ -79,65 +79,6 @@ def _bolt(p, a: QPointF, b: QPointF, col: str, width: float, seed: int, jag: flo
         p.drawPolyline(line)
 
 
-def _backdrop(p, k, t, w, h, cx, cy, u, after):
-    """What is behind the hero, different for everyone."""
-    _, main, second, _, _ = SHOWS[k]
-    base = max(w, h)
-    if k == "jarvis":
-        size = min(w, h) / 13
-        for row in range(int(h / (size * 1.5)) + 2):
-            for col in range(int(w / (size * 1.732)) + 2):
-                x, y = col * size * 1.732 + (row % 2) * size * 0.866, row * size * 1.5
-                wave = math.sin(math.hypot(x - cx, y - cy) / size * 0.8 - t * 8)
-                if wave > 0.35:
-                    _pen(p, main, 1.2, (wave - 0.35) * 0.7 * max(u, after))
-                    p.drawPolygon(QPolygonF([QPointF(x + size * 0.9 * math.sin(i * TAU / 6),
-                                                     y + size * 0.9 * math.cos(i * TAU / 6)) for i in range(6)]))
-    elif k == "ultron":
-        for i, (a, b, c, d) in enumerate(BITS[:46]):
-            ang, dist = a * TAU, (0.12 + b * 0.55) * base * (1.25 - 0.5 * u + after * 0.25)
-            x, y, s = cx + math.cos(ang) * dist, cy + math.sin(ang) * dist, (8 + c * 34) * min(w, h) / 600
-            spin = t * (d - 0.5) * 5 + a * 9
-            p.setPen(Qt.PenStyle.NoPen)
-            p.setBrush(_c(main if i % 3 else "#53060d", 0.55 * max(u, after)))
-            p.drawPolygon(QPolygonF([QPointF(x + math.cos(spin + j * 2.2) * s * (1.6 if j == 0 else 0.5),
-                                             y + math.sin(spin + j * 2.2) * s * (1.6 if j == 0 else 0.5))
-                                     for j in range(3)]))
-        for i in range(0, int(h), 5):
-            p.fillRect(QRectF(0, i, w, 1.4), _c(main, 0.07))
-    elif k == "friday":
-        for i in range(28):
-            ang = i * TAU / 28 + t * 0.35
-            p.setPen(Qt.PenStyle.NoPen)
-            p.setBrush(_c(main if i % 2 else second, 0.13 * max(u, after)))
-            p.drawPolygon(QPolygonF([QPointF(cx, cy),
-                                     QPointF(cx + math.cos(ang - 0.05) * base, cy + math.sin(ang - 0.05) * base),
-                                     QPointF(cx + math.cos(ang + 0.05) * base, cy + math.sin(ang + 0.05) * base)]))
-        for i in range(1, 5):
-            _pen(p, main, 1.4, 0.3 * max(u, after))
-            p.drawEllipse(QPointF(cx, cy), i * min(w, h) * 0.13, i * min(w, h) * 0.13)
-    elif k == "nova":
-        for n in range(7):
-            path = QPainterPath(QPointF(-40, h * (0.1 + n * 0.14)))
-            for i in range(1, 25):
-                x = i * (w + 80) / 24 - 40
-                path.lineTo(x, h * (0.1 + n * 0.14) + math.sin(i * 0.55 + t * 4 + n) * h * 0.06)
-            _pen(p, main if n % 2 else second, 3 + n % 3, 0.28 * max(u, after))
-            p.drawPath(path)
-    else:                                   # duo: two helixes winding into each other
-        for side, col in ((0.0, main), (math.pi, second)):
-            path = QPainterPath()
-            for i in range(90):
-                f = i / 89
-                ang = side + f * 9 + t * 4
-                rad = (1 - f) * base * 0.62 * (1.1 - 0.45 * u) + min(w, h) * 0.12
-                q = QPointF(cx + math.cos(ang) * rad, cy + math.sin(ang) * rad * 0.62)
-                path.moveTo(q) if i == 0 else path.lineTo(q)
-            for width, al in ((12, 0.14), (3.5, 0.75)):
-                _pen(p, col, width, al * max(u, after * 0.6))
-                p.drawPath(path)
-
-
 def _hud_rings(p, col, col2, cx, cy, r, t, a):
     for i, (rad, span, speed, width) in enumerate(((1.0, 250, 80, 3), (1.18, 70, -140, 7), (1.34, 300, 40, 1.2),
                                                    (1.55, 40, 210, 4), (1.72, 120, -60, 1.5))):
@@ -145,37 +86,22 @@ def _hud_rings(p, col, col2, cx, cy, r, t, a):
         box = QRectF(cx - r * rad, cy - r * rad, r * rad * 2, r * rad * 2)
         for turn in (0, 180):
             p.drawArc(box, int((t * speed + turn) * 16), int(span / 2 * 16))
-    for i in range(60):
-        ang = i * TAU / 60 - t * 0.5
-        _pen(p, col2, 1.4, a * (0.9 if i % 5 == 0 else 0.35))
-        p.drawLine(QPointF(cx + math.cos(ang) * r * 1.42, cy + math.sin(ang) * r * 1.42),
-                   QPointF(cx + math.cos(ang) * r * (1.5 if i % 5 == 0 else 1.46),
-                           cy + math.sin(ang) * r * (1.5 if i % 5 == 0 else 1.46)))
 
 
-def _hero(p, k, t, cx, cy, r, face: QPixmap | None, slam: float):
-    if k == "duo":
-        from gui import duo_faces
-        gap = (1 - _out(slam)) * r * 5
-        bump = math.sin(_clamp((slam - 0.8) * 3) * math.pi) * r * 0.12
-        duo_faces.axiom(p, cx - r * 0.82 - gap + bump, cy, r * 0.74, t, 0.3 if int(t * 2.4) % 2 else 0.05)
-        duo_faces.ember(p, cx + r * 0.86 + gap - bump, cy + r * 0.14, r * 0.68, t, 0.05 if int(t * 2.4) % 2 else 0.6)
-        return
+def _face(p, face: QPixmap | None, cx, cy, side, alpha=1.0, sx=1.0, sy=1.0, tint=None):
+    p.save()
+    p.translate(cx, cy)
+    p.scale(sx, sy)
+    p.setOpacity(p.opacity() * _clamp(alpha))
     if face is None or face.isNull():
-        _glow(p, cx, cy, r * 1.1, SHOWS[k][1], 0.9)
-        return
-    side = r * 2.1
-    for dx, al in ((-9, 0.28), (9, 0.28)):               # the colour split as it lands
-        wob = dx * (1 - _out(slam)) * 6 + dx * 0.25
-        p.setOpacity(al * slam)
-        p.drawPixmap(QRectF(cx - side / 2 + wob, cy - side / 2, side, side), face, QRectF(face.rect()))
-    p.setOpacity(min(1.0, slam * 2))
-    bob = math.sin(t * 3) * r * 0.04
-    p.drawPixmap(QRectF(cx - side / 2, cy - side / 2 + bob, side, side), face, QRectF(face.rect()))
-    p.setOpacity(1.0)
+        _glow(p, 0, 0, side * 0.55, tint or "#ffffff", 0.9)
+    else:
+        p.drawPixmap(QRectF(-side / 2, -side / 2, side, side), face, QRectF(face.rect()))
+    p.restore()
 
 
-def _name(p, k, t, w, y, size, since):
+def _name(p, k, w, y, size, since, style):
+    """The name arrives the way its owner would: type, slam, slide, bounce or bloom."""
     name, main, second, _, tag = SHOWS[k]
     font = QFont("Arial")
     font.setPixelSize(int(size))
@@ -188,25 +114,40 @@ def _name(p, k, t, w, y, size, since):
         font.setPixelSize(max(8, int(size * shrink)))
         fm, spacing, total = QFontMetricsF(font), spacing * shrink, w * 0.92
     x = (w - total) / 2
+    cursor = None
     for i, ch in enumerate(name):
-        land = _clamp((since - 0.12 - i * 0.055) / 0.22)
+        land = _clamp((since - 0.12 - i * 0.055) / (0.5 if style == "bloom" else 0.22))
         if land > 0:
-            scale = 1 + (1 - _out(land)) * 2.6
+            dx = dy = 0.0
+            scale, alpha = 1.0, land
+            if style == "slam":
+                scale = 1 + (1 - _out(land)) * 2.6
+            elif style == "slide":
+                dx = (1 - _out(land)) * w * 0.5
+            elif style == "bounce":
+                dy = -abs(math.cos(land * math.pi * 1.5)) * (1 - land) * size * 2.2
+            elif style == "bloom":
+                dy = (1 - _out(land)) * size * 0.5 + math.sin(since * 2.4 + i * 0.6) * size * 0.04
+            else:                                        # typed: simply there, with a cursor
+                alpha = 1.0
+                cursor = x + fm.horizontalAdvance(ch) + spacing * 0.4
             path = QPainterPath()
             path.addText(QPointF(-fm.horizontalAdvance(ch) / 2, fm.ascent() / 2.6), font, ch)
             p.save()
-            p.translate(x + fm.horizontalAdvance(ch) / 2, y)
+            p.translate(x + fm.horizontalAdvance(ch) / 2 + dx, y + dy)
             p.scale(scale, scale)
-            _pen(p, main, size * 0.16, 0.45 * land)
+            _pen(p, main, size * 0.16, 0.45 * alpha)
             p.drawPath(path)
             g = QLinearGradient(0, -size / 2, 0, size / 2)
-            g.setColorAt(0, _c("#ffffff", land))
-            g.setColorAt(1, _c(second, land))
+            g.setColorAt(0, _c("#ffffff", alpha))
+            g.setColorAt(1, _c(second, alpha))
             p.setPen(Qt.PenStyle.NoPen)
             p.setBrush(g)
             p.drawPath(path)
             p.restore()
         x += fm.horizontalAdvance(ch) + spacing
+    if style == "type" and cursor is not None and int(since * 6) % 2 == 0:
+        p.fillRect(QRectF(cursor, y - size * 0.42, size * 0.14, size * 0.8), _c(main))
     wipe = _out((since - 0.55) / 0.5)
     if wipe > 0:
         p.fillRect(QRectF(w / 2 - total / 2 * wipe, y + size * 0.62, total * wipe, 2), _c(main))
@@ -218,100 +159,316 @@ def _name(p, k, t, w, y, size, since):
         p.drawText(QRectF(0, y + size * 0.74, w, size * 0.5), int(Qt.AlignmentFlag.AlignHCenter), tag)
 
 
+def _snap(p, snap, w, h, alpha, zoom=1.0, cy=None):
+    if snap is None or snap.isNull() or alpha <= 0:
+        return
+    cy = h / 2 if cy is None else cy
+    before = p.opacity()
+    p.setOpacity(before * _clamp(alpha))
+    p.drawPixmap(QRectF(w / 2 - w * zoom / 2, cy - cy * zoom, w * zoom, h * zoom), snap, QRectF(snap.rect()))
+    p.setOpacity(before)
+
+
+# ── JARVIS: a calm reboot. A scan line turns the old screen into blueprint, an iris assembles ──
+def _jarvis(p, t, since, u, w, h, cx, cy, r, snap, face, main, second):
+    line = _out(u / 0.55) * h
+    if since < 0:
+        p.save()
+        p.setClipRect(QRectF(0, line, w, h - line))
+        _snap(p, snap, w, h, 1.0)
+        p.restore()
+    step = min(w, h) / 14
+    for i in range(int(w / step) + 1):
+        p.fillRect(QRectF(i * step, 0, 1, line if since < 0 else h), _c(main, 0.16))
+    for i in range(int(h / step) + 1):
+        if since >= 0 or i * step < line:
+            p.fillRect(QRectF(0, i * step, w, 1), _c(main, 0.16))
+    if since < 0:
+        p.fillRect(QRectF(0, line - 3, w, 6), _c(second, 0.9))
+        _glow(p, cx, line, w * 0.5, main, 0.3)
+    blades = 12
+    for i in range(blades):                               # the iris, one blade at a time
+        k = _out((u - 0.25 - i * 0.045) / 0.25)
+        if k <= 0:
+            continue
+        rad = r * (1.45 + (1 - k) * 1.4) + (_out(since / 0.5) * r * 0.25 if since > 0 else 0)
+        _pen(p, main if i % 2 else second, r * 0.16, k * 0.9)
+        p.drawArc(QRectF(cx - rad, cy - rad, rad * 2, rad * 2), int((i * 360 / blades + t * 25) * 16),
+                  int(360 / blades * 0.7 * 16))
+    _glow(p, cx, cy, r * (0.4 + u * 1.1), main, 0.35 + 0.35 * u)
+    if since >= 0:
+        for i in range(3):
+            s = ((since * 0.6 + i / 3) % 1.0)
+            _pen(p, main, 2, (1 - s) * 0.5)
+            p.drawEllipse(QPointF(cx, cy), r * (1.4 + s * 3), r * (1.4 + s * 3))
+        _hud_rings(p, main, second, cx, cy, r * 1.2, t, 0.6 * _out(since / 0.6))
+        _face(p, face, cx, cy, r * 2.1, _out(since / 0.8), tint=main)
+        readout = ("CORE ......... ONLINE", "MEMORY ....... RESTORED", "VOICE ........ READY")
+        small = QFont("Courier New")
+        small.setPixelSize(max(9, int(min(w * 0.024, h * 0.022))))
+        p.setFont(small)
+        for i, text in enumerate(readout):
+            shown = text[:max(0, int((since - 0.3 - i * 0.25) * 60))]
+            p.setPen(_c(second, 0.85))
+            p.drawText(QPointF(w * 0.05, h * 0.14 + i * small.pixelSize() * 1.6), shown)
+
+
+# ── Ultron: the screen itself breaks. Cracks, falling shards, eyes in the dark, a slam ──
+def _ultron(p, t, since, u, w, h, cx, cy, r, snap, face, main, second):
+    fall = max(0.0, (u - 0.55) / 0.45) if since < 0 else 1.0
+    cols, rows = 7, 5
+    if since < 0:
+        rng = random.Random(3)
+        for row in range(rows):
+            for col in range(cols):
+                x0, y0, x1, y1 = col * w / cols, row * h / rows, (col + 1) * w / cols, (row + 1) * h / rows
+                for tri in (((x0, y0), (x1, y0), (x0, y1)), ((x1, y0), (x1, y1), (x0, y1))):
+                    mx, my = sum(q[0] for q in tri) / 3, sum(q[1] for q in tri) / 3
+                    late = rng.random() * 0.4
+                    k = _clamp((fall - late) / 0.6)
+                    p.save()
+                    p.translate(mx + (mx - cx) * k * 0.5, my + k * k * h * 0.9)
+                    p.rotate((rng.random() - 0.5) * 260 * k)
+                    p.translate(-mx, -my)
+                    path = QPainterPath()
+                    path.addPolygon(QPolygonF([QPointF(*q) for q in tri]))
+                    path.closeSubpath()
+                    p.setClipPath(path)
+                    _snap(p, snap, w, h, 1 - k * 0.8)
+                    p.restore()
+                    if u > 0.35:
+                        _pen(p, main, 1.2, (u - 0.35) * (1 - k))
+                        p.drawPath(path)
+        for i in range(int(u * 11)):
+            ang = i * 2.4
+            end = QPointF(cx + math.cos(ang) * w * 0.6 * u, cy + math.sin(ang) * h * 0.6 * u)
+            _bolt(p, QPointF(cx, cy), end, main, 1.8, i * 97 + 5, r * 0.35)
+        eyes = _out((u - 0.75) / 0.25)
+        for side in (-1, 1):
+            _glow(p, cx + side * r * 0.55, cy, r * 0.5 * eyes + 1, main, eyes)
+            p.fillRect(QRectF(cx + side * r * 0.55 - r * 0.28, cy - r * 0.06 * eyes, r * 0.56, r * 0.12 * eyes),
+                       _c("#ffffff", eyes))
+    else:
+        for i, (a, b, c, d) in enumerate(BITS[:70]):
+            y = h * 1.05 - ((b + since * (0.15 + c * 0.4)) % 1.0) * h * 1.1
+            _glow(p, a * w + math.sin(t * 3 + i) * 14, y, 3 + d * 7, main if i % 3 else second, 0.8)
+        for i in range(10):
+            ang = i * TAU / 10 + 0.3
+            _bolt(p, QPointF(cx + math.cos(ang) * r * 1.5, cy + math.sin(ang) * r * 1.5),
+                  QPointF(cx + math.cos(ang) * w, cy + math.sin(ang) * w), "#7a0a14", 2.4, i * 13, r * 0.5)
+        slam = _clamp(since / 0.4)
+        _glow(p, cx, cy, r * 2.8, main, 0.6)
+        _face(p, face, cx, cy, r * 2.3 * (1 + (1 - _out(slam)) * 2.2), slam * 2, tint=main)
+        flash = max(0.0, 1 - since / 0.5)
+        p.fillRect(QRectF(0, cy - 3 - flash * 14, w, 6 + flash * 28), _c(main, flash))
+        p.fillRect(QRectF(-30, -30, w + 60, h + 60), _c(main, max(0.0, 0.8 - since * 4)))
+    for i in range(0, int(h), 5):
+        p.fillRect(QRectF(0, i, w, 1.4), _c(main, 0.08))
+
+
+# ── Friday: mission control. A radar sweep, brackets that lock on, a skid to a stop ──
+def _friday(p, t, since, u, w, h, cx, cy, r, snap, face, main, second):
+    if since < 0:
+        _snap(p, snap, w, h, 1 - _out(u / 0.7))
+    reach = math.hypot(w, h)
+    for i in range(1, 6):
+        _pen(p, main, 1.3, 0.3 * u)
+        p.drawEllipse(QPointF(cx, cy), i * r * 0.75, i * r * 0.75)
+    sweep = t * 300
+    for i in range(30):
+        p.setPen(Qt.PenStyle.NoPen)
+        p.setBrush(_c(main, (1 - i / 30) * 0.28 * u))
+        p.drawPie(QRectF(cx - r * 3.6, cy - r * 3.6, r * 7.2, r * 7.2), int((-sweep + i * 3) * 16), 3 * 16)
+    for i, (a, b, _, _) in enumerate(BITS[:14]):
+        x, y = cx + (a - 0.5) * r * 6, cy + (b - 0.5) * r * 5
+        _glow(p, x, y, 9, second, u * abs(math.sin(t * 3 + i)))
+    if since < 0:                                          # four brackets close on the middle
+        gap = r * (1.3 + (1 - _out(u)) * 5)
+        _pen(p, second, 5, u)
+        for sx, sy in ((-1, -1), (1, -1), (1, 1), (-1, 1)):
+            p.drawPolyline(QPolygonF([QPointF(cx + sx * gap, cy + sy * (gap - r * 0.55)),
+                                      QPointF(cx + sx * gap, cy + sy * gap),
+                                      QPointF(cx + sx * (gap - r * 0.55), cy + sy * gap)]))
+        small = QFont("Arial")
+        small.setPixelSize(max(10, int(r * 0.2)))
+        small.setBold(True)
+        p.setFont(small)
+        p.setPen(_c(second, u))
+        p.drawText(QRectF(0, cy + r * 1.8, w, r * 0.4), int(Qt.AlignmentFlag.AlignHCenter),
+                   "LOCKED ON" if u > 0.85 else f"TRACKING {int(u * 100)}%")
+    else:
+        for i in range(9):                                 # diagonal speed stripes race past
+            k = (since * (0.8 + i * 0.07) + i * 0.13) % 1.4
+            x = -w * 0.4 + k * w * 1.6
+            p.setPen(Qt.PenStyle.NoPen)
+            p.setBrush(_c(main if i % 2 else second, 0.22 * max(0.0, 1 - since / 2.5)))
+            y, tall = i * h / 9, h / 16
+            p.drawPolygon(QPolygonF([QPointF(x, y), QPointF(x + w * 0.22, y), QPointF(x + w * 0.16, y + tall),
+                                     QPointF(x - w * 0.06, y + tall)]))
+        k = _clamp(since / 0.7)
+        skid = (1 - _out(k)) * -w * 0.7 + math.sin(k * math.pi * 2) * (1 - k) * r
+        for trail in (3, 2, 1):
+            _face(p, face, cx + skid - trail * (1 - k) * r * 0.7, cy, r * 2.2, 0.2 * (1 - k), tint=main)
+        _face(p, face, cx + skid, cy, r * 2.2, 1.0, 1 + (1 - k) * 0.25, 1 - (1 - k) * 0.12, tint=main)
+        _pen(p, second, 3, _out((since - 0.5) / 0.3))
+        p.drawEllipse(QPointF(cx, cy), r * 1.4, r * 1.4)
+
+
+# ── EV: the lab goes off. Bubbles fill up, a bang of paint, confetti, she drops in ──
+def _nova(p, t, since, u, w, h, cx, cy, r, snap, face, main, second):
+    colours = (main, second, "#ffe45c", "#5cffb0")
+    if since < 0:
+        _snap(p, snap, w, h, 1 - _out((u - 0.3) / 0.6), 1 + math.sin(t * 16) * 0.012 * u)
+        for i, (a, b, c, d) in enumerate(BITS[:80]):
+            rise = (b + t * (0.2 + c * 0.45)) % 1.0
+            x, y = a * w + math.sin(t * 4 + i) * 18, h * (1.08 - rise * 1.2)
+            rad = (5 + d * 30) * u * min(w, h) / 600 + 1
+            _pen(p, colours[i % 4], 2, u)
+            p.drawEllipse(QPointF(x, y), rad, rad)
+            _glow(p, x - rad * 0.3, y - rad * 0.3, rad * 0.4, "#ffffff", u * 0.8)
+        wob = math.sin(t * 22) * u * r * 0.08
+        _glow(p, cx, cy, r * (0.3 + u * 1.2), main, u)
+        p.setPen(Qt.PenStyle.NoPen)
+        p.setBrush(_c(second, u))
+        p.drawEllipse(QPointF(cx, cy), r * u * 0.6 + wob, r * u * 0.6 - wob)
+    else:
+        for i in range(16):                                # paint splats bloom
+            a, b, c, d = BITS[i * 5]
+            k = _out((since - d * 0.25) / 0.35)
+            x, y, rad = a * w, b * h, (0.04 + c * 0.09) * min(w, h) * k
+            p.setPen(Qt.PenStyle.NoPen)
+            p.setBrush(_c(colours[i % 4], 0.55))
+            p.drawEllipse(QPointF(x, y), rad, rad)
+            for j in range(7):
+                ang = j * TAU / 7 + i
+                p.drawEllipse(QPointF(x + math.cos(ang) * rad * 1.35, y + math.sin(ang) * rad * 1.35),
+                              rad * 0.2, rad * 0.2)
+        for i, (a, b, c, d) in enumerate(BITS[60:200]):     # confetti
+            y = ((b * 0.6 + since * (0.2 + c * 0.45)) % 1.1) * h - h * 0.05
+            p.save()
+            p.translate(a * w + math.sin(since * 3 + i) * 20, y)
+            p.rotate(since * 300 * (d - 0.5) + i * 40)
+            p.fillRect(QRectF(-6, -3, 12, 6 * abs(math.sin(since * 7 + i)) + 1), _c(colours[i % 4]))
+            p.restore()
+        k = _clamp(since / 0.9)
+        drop = -abs(math.cos(k * math.pi * 2.5)) * (1 - k) ** 1.5 * h * 0.7
+        squash = math.sin(min(1.0, since / 0.9) * math.pi * 5) * (1 - k) * 0.18
+        _glow(p, cx, cy, r * 2.2, main, 0.5)
+        _face(p, face, cx, cy + drop, r * 2.2, 1.0, 1 + squash, 1 - squash, tint=main)
+
+
+def _heart(cx, cy, size) -> QPainterPath:
+    path = QPainterPath(QPointF(cx, cy + size * 0.9))
+    path.cubicTo(cx - size * 1.5, cy - size * 0.05, cx - size * 0.75, cy - size * 1.15, cx, cy - size * 0.35)
+    path.cubicTo(cx + size * 0.75, cy - size * 1.15, cx + size * 1.5, cy - size * 0.05, cx, cy + size * 0.9)
+    return path
+
+
+def heart_point(a: float, cx: float, cy: float, size: float) -> QPointF:
+    x = 16 * math.sin(a) ** 3
+    y = 13 * math.cos(a) - 5 * math.cos(2 * a) - 2 * math.cos(3 * a) - math.cos(4 * a)
+    return QPointF(cx + x * size / 16, cy - y * size / 16)
+
+
+# ── Vision and Wanda: soft dusk. They drift in, draw a heart together and lean close ──
+def _duo(p, t, since, u, w, h, cx, cy, r, snap, face, main, second):
+    from gui import duo_faces
+    warm = _out(u / 0.8)
+    if since < 0:
+        _snap(p, snap, w, h, 1 - warm)
+    sky = QLinearGradient(0, 0, 0, h)
+    sky.setColorAt(0, _c("#1a0414", warm))
+    sky.setColorAt(0.6, _c("#4a0a22", warm))
+    sky.setColorAt(1, _c("#7a2a18", warm))
+    p.fillRect(QRectF(-30, -30, w + 60, h + 60), sky)
+    for i, (a, b, c, d) in enumerate(BITS[:60]):             # fireflies and little stars
+        _glow(p, a * w, b * h * 0.8, 2 + d * 5, "#ffe7a8", warm * abs(math.sin(t * (0.6 + c) + i)) * 0.8)
+    for i, (a, b, c, d) in enumerate(BITS[100:134]):         # hearts floating up
+        rise = (b + t * (0.07 + c * 0.11)) % 1.0
+        size = (5 + d * 13) * min(w, h) / 600 + 2
+        p.setPen(Qt.PenStyle.NoPen)
+        p.setBrush(_c(main if i % 3 else second, warm * (1 - rise) * 0.85))
+        p.drawPath(_heart(a * w + math.sin(t * 1.6 + i) * 22, h * (1.05 - rise * 1.15), size))
+    hr = r * 2.05
+    if since < 0:                                           # each draws half of one heart
+        k = _out(u)
+        for side, col in ((1, second), (-1, main)):
+            pts = [heart_point(math.pi - side * math.pi * j / 40 * k, cx, cy, hr) for j in range(41)]
+            for width, al in ((14, 0.18), (4, 0.95)):
+                _pen(p, col, width, al)
+                p.drawPolyline(QPolygonF(pts))
+        _glow(p, pts[-1].x(), pts[-1].y(), r * 0.3, "#ffffff", k)
+        duo_faces.axiom(p, cx - r * 0.8 - (1 - k) * w * 0.55, cy + math.sin(t * 2) * r * 0.2, r * 0.66, t, 0.05)
+        duo_faces.ember(p, cx + r * 0.84 + (1 - k) * w * 0.55, cy + r * 0.1 - math.sin(t * 2) * r * 0.2,
+                        r * 0.6, t, 0.05)
+        return
+    close = _out(since / 1.1)
+    beat = 1 + 0.035 * max(0.0, math.sin(since * 7)) ** 6
+    _glow(p, cx, cy, r * 3.2, main, 0.45)
+    p.setPen(Qt.PenStyle.NoPen)
+    p.setBrush(_c(main, 0.3 * _out(since / 0.6)))
+    p.drawPath(_heart(cx, cy, hr * 0.98 * beat))
+    for width, al, col in ((16, 0.2, main), (4, 0.95, second)):
+        _pen(p, col, width, al)
+        p.drawPolyline(QPolygonF([heart_point(TAU * j / 80, cx, cy, hr * beat) for j in range(81)]))
+    lean = r * (0.8 - 0.22 * close)
+    for x, angle, draw, size, dy, talk in ((cx - lean, 9 * close, duo_faces.axiom, 0.66, -0.02, 0.05),
+                                           (cx + lean, -11 * close, duo_faces.ember, 0.6, 0.12, 0.05)):
+        p.save()
+        p.translate(x, cy + r * dy)
+        p.rotate(angle)
+        draw(p, 0, 0, r * size, t, talk)
+        p.restore()
+    for side in (-1, 1):                                    # they blush
+        _glow(p, cx + side * r * 0.62, cy + r * 0.25, r * 0.2, "#ff5a7a", 0.7 * close)
+    pop = _clamp((since - 0.9) / 0.4)
+    if pop > 0:
+        size = r * 0.3 * (_out(pop) + math.sin(pop * math.pi) * 0.35)
+        p.setPen(QPen(_c("#ffffff", 0.9), 2))
+        p.setBrush(_c(main))
+        p.drawPath(_heart(cx, cy - r * 0.95, size))
+        for i in range(14):
+            s = _clamp((since - 0.95) / 1.2)
+            ang = i * TAU / 14
+            p.setPen(Qt.PenStyle.NoPen)
+            p.setBrush(_c(second if i % 2 else "#ff9ab0", 1 - s))
+            p.drawPath(_heart(cx + math.cos(ang) * r * (0.4 + s * 3), cy - r * 0.95 + math.sin(ang) * r * (0.4 + s * 3),
+                              r * 0.09))
+
+
+ACTS = {"jarvis": (_jarvis, "type", 0.0), "ultron": (_ultron, "slam", 1.0), "friday": (_friday, "slide", 0.45),
+        "nova": (_nova, "bounce", 0.6), "duo": (_duo, "bloom", 0.0)}      # act, how the name lands, shake
+
+
 def paint(p: QPainter, kind: str, t: float, w: float, h: float, switch_at: float, total: float,
           snap: QPixmap | None = None, face: QPixmap | None = None, line: str = "") -> None:
     k = kind_of(kind)
     _, main, second, void, _ = SHOWS[k]
+    act, lettering, rough = ACTS[k]
     p.setRenderHint(QPainter.RenderHint.Antialiasing)
     p.setRenderHint(QPainter.RenderHint.SmoothPixmapTransform)
     u = _clamp(t / switch_at)                        # the build-up
     since = t - switch_at
-    after = _out(since / 0.5) if since > 0 else 0.0
     cx, cy, r = w / 2, h * 0.43, min(w, h) * 0.17
     p.save()
     p.setOpacity(1.0 - _out((t - (total - 0.45)) / 0.45))
-    fade = p.opacity()
-    shake = (u ** 3 * 9 if since < 0 else max(0.0, 1 - since / 0.55) * 22) * min(1.0, min(w, h) / 600 + 0.3)
+    shake = rough * (u ** 3 * 9 if since < 0 else max(0.0, 1 - since / 0.55) * 24) * min(1.0, min(w, h) / 600 + 0.3)
     p.translate(math.sin(t * 91) * shake, math.cos(t * 77) * shake)
-
     p.fillRect(QRectF(-30, -30, w + 60, h + 60), _c(void))
-    if snap is not None and not snap.isNull() and since < 0:      # their screen is pulled in and torn
-        zoom = 1 + u ** 2 * 0.35
-        p.setOpacity(fade * (1 - _out((u - 0.25) / 0.7) * 0.92))
-        p.drawPixmap(QRectF(cx - w * zoom / 2, cy - cy * zoom, w * zoom, h * zoom), snap, QRectF(snap.rect()))
-        rng = random.Random(int(t * 18))
-        for _ in range(int(u * 9)):
-            y, tall, dx = rng.random() * h, 4 + rng.random() * 26, (rng.random() - 0.5) * 120 * u
-            sy = y / h * snap.height()
-            p.drawPixmap(QRectF(dx, y, w, tall), snap, QRectF(0, sy, snap.width(), tall / h * snap.height()))
-            p.fillRect(QRectF(dx, y, w, tall), _c(main, 0.18))
-        p.setOpacity(fade)
-    _glow(p, cx, cy, max(w, h) * 0.62, main, 0.18 + 0.2 * u)
-    _backdrop(p, k, t, w, h, cx, cy, u, after)
-
-    # streaks of light: sucked in before the impact, thrown out after it
-    far = math.hypot(w, h) * 0.62
-    for i, (a, b, c, d) in enumerate(BITS[:150]):
-        ang = a * TAU
-        if since < 0:
-            f = 1 - ((b + t * (0.4 + c) * (0.6 + u * 2)) % 1.0)
-            length, al = 0.04 + u * 0.16, u * (0.35 + d * 0.6)
-        else:
-            f = (b + since * (0.5 + c * 0.9)) % 1.0
-            length, al = 0.03 + 0.2 * max(0.0, 1 - since), (0.25 + d * 0.5) * (1 if since > 0.8 else 1.4)
-        r0, r1 = r * 0.7 + f * far, r * 0.7 + (f + length * f) * far
-        _pen(p, main if i % 3 else second, 0.8 + d * 2.4, al * _clamp(f * 2.5))
-        p.drawLine(QPointF(cx + math.cos(ang) * r0, cy + math.sin(ang) * r0),
-                   QPointF(cx + math.cos(ang) * r1, cy + math.sin(ang) * r1))
-
-    if since < 0:                                    # power gathering
-        _glow(p, cx, cy, r * (0.3 + u * 1.5 + math.sin(t * 30) * 0.06 * u), second, u)
-        _glow(p, cx, cy, r * (0.12 + u * 0.55), "#ffffff", u)
-        _hud_rings(p, main, second, cx, cy, r * (2.1 - 1.15 * _out(u)), t * (1 + u * 3), u)
-        for i in range(int(u * 8)):
-            ang = i * TAU / 8 + t * 2.3 + math.sin(t * 13 + i)
-            _bolt(p, QPointF(cx, cy), QPointF(cx + math.cos(ang) * r * (1.2 + u), cy + math.sin(ang) * r * (1.2 + u)),
-                  main if i % 2 else second, 1.6, int(t * 24) * 31 + i, r * 0.28)
-    else:                                            # impact and reveal
-        for i, delay in enumerate((0.0, 0.1, 0.24)):
-            s = _clamp((since - delay) / 0.8)
-            if 0 < s < 1:
-                rad = _out(s) * far
-                _pen(p, main if i != 1 else second, (1 - s) * 34 + 1, (1 - s) * 0.85)
-                p.drawEllipse(QPointF(cx, cy), rad, rad * (0.62 if i == 2 else 1))
-        for a, b, c, d in BITS[150:]:
-            s = since * (0.55 + b)
-            if s < 1.3:
-                ang, dist = a * TAU, _out(s / 1.3) * (0.2 + c * 0.6) * far
-                x, y = cx + math.cos(ang) * dist, cy + math.sin(ang) * dist + s * s * h * 0.14 * d
-                _glow(p, x, y, (2 + d * 7) * (1 - s / 1.3) + 1, second if d > 0.5 else main, 0.95)
-        slam = _clamp(since / 0.55)
-        _glow(p, cx, cy, r * 2.6, main, 0.55)
-        _hud_rings(p, main, second, cx, cy, r * (1.25 + (1 - _out(slam)) * 2), t, 0.85 * _out(slam))
-        p.save()
-        punch = 1 + (1 - _out(slam)) * 1.8
-        p.translate(cx, cy)
-        p.scale(punch, punch)
-        p.translate(-cx, -cy)
-        before = p.opacity()
-        _hero(p, k, t, cx, cy, r, face, slam)
-        p.setOpacity(before)
-        p.restore()
-        _name(p, k, t, w, cy + r * 2.0, min(w * 0.1, h * 0.085), since)
+    p.save()
+    act(p, t, since, u, w, h, cx, cy, r, snap, face, main, second)
+    p.restore()
+    if since >= 0:
+        _name(p, k, w, cy + r * (2.45 if k == "duo" else 2.0), min(w * 0.1, h * 0.085), since, lettering)
         if line and since > 0.9:
             small = QFont("Arial")
             small.setPixelSize(max(10, int(min(w * 0.035, h * 0.028))))
             small.setItalic(True)
             p.setFont(small)
             p.setPen(_c("#ffffff", _out((since - 0.9) / 0.4)))
-            p.drawText(QRectF(w * 0.08, h * 0.84, w * 0.84, h * 0.1),
+            p.drawText(QRectF(w * 0.08, h * 0.87, w * 0.84, h * 0.06),
                        int(Qt.AlignmentFlag.AlignHCenter) | int(Qt.TextFlag.TextWordWrap), line)
-        flare = max(0.0, 1 - since / 0.7)
-        if flare:
-            p.fillRect(QRectF(0, cy - 2 - flare * 8, w, 4 + flare * 16), _c(second, flare * 0.8))
-            _glow(p, cx, cy, far * 0.55 * flare + 1, "#ffffff", flare)
-            p.fillRect(QRectF(-30, -30, w + 60, h + 60), _c("#ffffff", max(0.0, 1 - since / 0.16)))
-    bar = h * 0.075 * _out(t / 0.4) * (1 - _out((t - (total - 0.5)) / 0.5))       # letterbox
+    bar = h * 0.06 * _out(t / 0.4) * (1 - _out((t - (total - 0.5)) / 0.5))       # letterbox
     p.fillRect(QRectF(-30, -30, w + 60, bar + 30), _c("#000000"))
     p.fillRect(QRectF(-30, h - bar, w + 60, bar + 30), _c("#000000"))
     p.restore()
