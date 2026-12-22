@@ -1,14 +1,12 @@
 """Ultron creeping over the screen: cables that grow in from the edges, with light running along
-them, and tiles of the picture being eaten. Used by the takeover scene and by his interface."""
+them, and tiles of the picture being eaten. Used by the takeover scene."""
 from __future__ import annotations
 
 import math
 import random
-import time
 
-from PyQt6.QtCore import QEvent, QPointF, QRectF, Qt, QTimer
-from PyQt6.QtGui import QColor, QFont, QPainter, QPainterPath, QPen, QPixmap
-from PyQt6.QtWidgets import QWidget
+from PyQt6.QtCore import QPointF, QRectF, Qt
+from PyQt6.QtGui import QColor, QFont, QPainter, QPainterPath, QPen
 
 RED = "#ff2438"
 
@@ -120,55 +118,3 @@ def consume(p: QPainter, w: float, h: float, amount: float, t: float) -> None:
                 p.drawText(QPointF(box.x() + size * 0.1, box.y() + size * (0.4 + line * 0.34)),
                            f"{(seed * 2654435761) % 0xFFFFF:05X}")
     p.restore()
-
-
-def shell_layer(w: int, h: int) -> QPixmap:
-    """The cables resting round the edges of his interface, drawn once per size."""
-    key = ("shell", w, h)
-    if key not in _cache:
-        pm = QPixmap(max(1, w), max(1, h))
-        pm.fill(Qt.GlobalColor.transparent)
-        q = QPainter(pm)
-        q.setRenderHint(QPainter.RenderHint.Antialiasing)
-        q.setClipRect(QRectF(0, 58, w, h - 142))         # the title and the bottom bar stay readable
-        cables(q, w, h, 0.24, 0.85)
-        q.end()
-        _cache[key] = pm
-    return _cache[key]
-
-
-class Overlay(QWidget):
-    """Lies over the whole window while he is in charge. Clicks pass straight through, and it is
-    drawn once per size: only the small lights along the edges move."""
-
-    def __init__(self, parent: QWidget):
-        super().__init__(parent)
-        self.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents)
-        self.setAttribute(Qt.WidgetAttribute.WA_NoSystemBackground)
-        parent.installEventFilter(self)
-        self._tmr = QTimer(self)
-        self._tmr.timeout.connect(self.update)
-
-    def set_on(self, on: bool) -> None:
-        if on:
-            self.setGeometry(self.parentWidget().rect())
-            self.show()
-            self.raise_()
-            self._tmr.start(90)
-        else:
-            self._tmr.stop()
-            self.hide()
-
-    def eventFilter(self, obj, event):
-        if event.type() == QEvent.Type.Resize and self.isVisible():
-            self.setGeometry(obj.rect())
-            self.raise_()
-        return False
-
-    def paintEvent(self, _):
-        p = QPainter(self)
-        p.setRenderHint(QPainter.RenderHint.Antialiasing)
-        w, h = self.width(), self.height()
-        p.drawPixmap(0, 0, shell_layer(w, h))
-        p.setClipRect(QRectF(0, 58, w, h - 142))
-        pulses(p, w, h, time.time(), 0.24, 0.8)

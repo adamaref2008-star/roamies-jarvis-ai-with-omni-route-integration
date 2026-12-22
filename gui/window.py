@@ -508,8 +508,6 @@ class MainWindow(QMainWindow):
         self._annot = None
         self._picker = None
         self._ushell = None                     # Ultron's own interface (gui/ultron_shell.py)
-        self._invasion = None                   # gui/invasion.Overlay
-        QTimer.singleShot(700, self._sync_invasion)     # he may already be in charge
         self._minimise_sig.connect(self.showMinimized)
         self._aura = None
         self._pilot_sig.connect(self._pilot_visual)
@@ -2872,26 +2870,12 @@ class MainWindow(QMainWindow):
         save_hud_style(style)
         self.hud.hud_style = style
         self.hud.update()
-        self._sync_invasion()
         try:
             self._refresh_hud_btn()
         except Exception:
             pass
         self._sync_dock()
         QTimer.singleShot(0, self._update_connectors)
-
-    def _sync_invasion(self) -> None:
-        """Ultron's cables lie over the whole window while his screen is up."""
-        try:
-            on = self.hud.hud_style in ("ublob", "uface")
-            if on and self._invasion is None:
-                from gui.invasion import Overlay
-                self._invasion = Overlay(self.centralWidget())
-            if self._invasion is not None:
-                self._invasion.set_on(on)
-                self._keep_fx_on_top()
-        except Exception as e:
-            print(f"[Invasion] {e}")
 
     # ── Ultron edition: dock actions ─────────────────────────────────────────
     def _run_tool_async(self, name: str, params: dict, speak: bool = False) -> None:

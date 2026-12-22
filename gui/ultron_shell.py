@@ -389,11 +389,6 @@ class UltronShell(QWidget):
             s.paint_blob(p, cx, cy, r)
             self._core_rect = QRectF(cx - r * 1.2, cy - r * 1.2, r * 2.4, r * 2.4)
 
-        from gui import invasion                       # he has not let go of the screen
-        p.setOpacity(0.9)
-        p.drawPixmap(0, 0, invasion.shell_layer(W, H))
-        invasion.pulses(p, W, H, time.time(), 0.5)
-        p.setOpacity(1.0)
         self._paint_header(p, W)
         self._paint_chips(p, W)
         self._paint_alarm(p, W, H)
