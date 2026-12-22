@@ -1449,6 +1449,7 @@ class JarvisLive:
     def _on_text_command(self, text: str):
         if self._shortcut(text):
             return
+        self.ui.debate(text)
         if not self._loop or not self.session:
             why = getattr(self, "_problem", "")
             self.ui.write_log("SYS: I'm not connected yet, so that wasn't sent. "
@@ -2554,7 +2555,8 @@ class JarvisLive:
                             if full_in:
                                 self._last_out_logged = ""   # new exchange
                                 self.ui.write_log(f"You: {full_in}")
-                                self._shortcut(full_in)
+                                if not self._shortcut(full_in):
+                                    self.ui.debate(full_in)
                                 # Drawing safety net: a request to draw that the model
                                 # answered in words only is drawn anyway (core/draw_router).
                                 try:

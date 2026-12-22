@@ -442,6 +442,13 @@ class JarvisUI:
         """Thread-safe: the reply's words as they are being spoken."""
         self._win._caption_sig.emit(str(kind), str(text))
 
+    def debate(self, question: str, forced: bool = False) -> None:
+        """Thread-safe: let the assistants weigh in on a question."""
+        self._win._debate_sig.emit(str(question), bool(forced))
+
+    def debate_changed(self) -> None:
+        self._win._debate_state_sig.emit()
+
     def mini(self, mode: str) -> None:
         """Thread-safe: full window, small chat box or bubble."""
         self._win._mini_sig.emit(str(mode))

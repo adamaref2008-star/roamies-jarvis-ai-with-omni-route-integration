@@ -130,6 +130,9 @@ class MainWindow(QMainWindow):
     _log_sig        = pyqtSignal(str)
     _mini_sig       = pyqtSignal(str)          # "full" | "small" | "bubble"
     _avoid_sig      = pyqtSignal(list)         # rectangles about to be drawn on
+    _debate_sig     = pyqtSignal(str, bool)    # question, asked for on purpose
+    _debate_done_sig = pyqtSignal(object, bool)
+    _debate_state_sig = pyqtSignal()
     _caption_sig    = pyqtSignal(str, str)     # spoken words for the companion
     _mini_opt_sig   = pyqtSignal(str, bool)    # tiny window: "speak" | "watch"
     _state_sig      = pyqtSignal(str)
@@ -534,6 +537,10 @@ class MainWindow(QMainWindow):
         self._mini_opt_sig.connect(self._set_mini_option)
         self._captioned = False
         self._caption_sig.connect(self._on_caption)
+        self._debate_view = None
+        self._debate_sig.connect(self._start_debate)
+        self._debate_done_sig.connect(self._show_debate)
+        self._debate_state_sig.connect(self._sync_debate_btn)
         self._setup_mini()
         self.centralWidget().installEventFilter(self)
         self._annot_sig.connect(self._on_annot)
@@ -2711,6 +2718,9 @@ class MainWindow(QMainWindow):
         self._view_btn = dock.add_button(DockButton("blob", "BLOB"))
         self._view_btn.setToolTip("Ultron's look: the neural blob or the burning face")
         self._view_btn.clicked.connect(self._toggle_ultron_view)
+        self._debate_btn = dock.add_button(DockButton("look", "ARGUE"))
+        self._debate_btn.clicked.connect(self._toggle_debate)
+        self._sync_debate_btn()
         b = dock.add_button(DockButton("look", "TODAY"))
         b.setToolTip("Where your time went today")
         b.clicked.connect(self._show_day)
@@ -3118,6 +3128,56 @@ class MainWindow(QMainWindow):
         if callable(self.on_text_command):
             threading.Thread(target=self.on_text_command, daemon=True, args=(
                 "My Roamie focus timer just finished. Tell me in one short cheerful sentence.",)).start()
+
+    # ── the assistants arguing ──
+    def _sync_debate_btn(self) -> None:
+        from core import debate
+        on = debate.enabled()
+        btn = getattr(self, "_debate_btn", None)
+        if btn is None:
+            return
+        btn.setToolTip(f"Arguing is {'ON' if on else 'OFF'}: click to turn it {'off' if on else 'on'}. "
+                       "When on, JARVIS, Ultron, Friday and EV pop up if they disagree.")
+        btn.setCheckable(True)
+        btn.setChecked(on)
+        if not on and getattr(self, "_debate_view", None) is not None:
+            self._debate_view.close_view()
+
+    def _toggle_debate(self) -> None:
+        from core import debate
+        debate.set_enabled(not debate.enabled())
+        self._log.append_log(f"SYS: Arguing is {'on' if debate.enabled() else 'off'}.")
+        self._sync_debate_btn()
+
+    def _start_debate(self, question: str, forced: bool) -> None:
+        from core import debate
+        if not forced and not (debate.enabled() and debate.worth_it(question)):
+            return
+        if not debate.may_start(forced):
+            return
+
+        def work():
+            try:
+                result = debate.run(question, debate.ask_model)
+            except Exception as e:
+                result = None
+                self._log_sig.emit(f"ERR: debate — {e}")
+            self._debate_done_sig.emit(result, forced)
+        threading.Thread(target=work, daemon=True, name="debate").start()
+
+    def _show_debate(self, result, forced: bool) -> None:
+        from core import debate
+        if not result:
+            if forced:
+                self._log.append_log("SYS: They couldn't be reached just now.")
+            return
+        if not forced and not (result["disagree"] and debate.enabled()):
+            return                                  # they agree: nothing to interrupt for
+        if self._debate_view is None:
+            from gui.debate_view import DebateView
+            self._debate_view = DebateView()
+            self._debate_view.turned_off.connect(lambda: debate.enabled() and self._toggle_debate())
+        self._debate_view.play(result)
 
     def _show_day(self) -> None:
         from core import insights
