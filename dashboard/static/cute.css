@@ -1,0 +1,66 @@
+/* The phone app's soft, bouncy look. Loaded after each page's own styles. */
+:root{--spring:cubic-bezier(.34,1.56,.64,1)}
+body[data-who="jarvis"]{--acc:#35c8ff;--acc2:#7b8cff}
+body[data-who="friday"]{--acc:#ffa22e;--acc2:#ff6f91}
+body[data-who="ev"]{--acc:#e45cff;--acc2:#7c8cff}
+body[data-who="ultron"]{--acc:#ff5468;--acc2:#ff9a62}
+body{font-family:ui-rounded,"SF Pro Rounded",-apple-system,system-ui,sans-serif}
+
+/* soft lights drifting behind everything, and a few twinkles */
+body::before{content:"";position:fixed;inset:-20%;z-index:-1;pointer-events:none;
+  background:radial-gradient(circle at 20% 25%,color-mix(in srgb,var(--acc) 30%,transparent),transparent 34%),
+             radial-gradient(circle at 82% 62%,color-mix(in srgb,var(--acc2,#7c8cff) 26%,transparent),transparent 36%),
+             radial-gradient(circle at 40% 92%,rgba(255,150,200,.16),transparent 30%);
+  animation:drift 16s ease-in-out infinite alternate}
+body::after{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;opacity:.5;
+  background-image:radial-gradient(1.6px 1.6px at 12% 18%,#fff,transparent),radial-gradient(1.4px 1.4px at 78% 12%,#ffd6ec,transparent),
+    radial-gradient(1.8px 1.8px at 62% 38%,#fff,transparent),radial-gradient(1.4px 1.4px at 28% 57%,#cfe9ff,transparent),
+    radial-gradient(1.6px 1.6px at 90% 74%,#fff,transparent),radial-gradient(1.4px 1.4px at 8% 82%,#ffd6ec,transparent);
+  animation:twinkle 3.6s ease-in-out infinite alternate}
+@keyframes drift{to{transform:translate3d(4%,-3%,0) rotate(5deg)}}
+@keyframes twinkle{to{opacity:.12}}
+
+/* the mascot */
+.orb.has-blob,#face.has-blob{background:none!important;box-shadow:none!important;border-radius:0;animation:none}
+.blob{width:100%;height:100%;overflow:visible;display:block;filter:drop-shadow(0 4px 10px color-mix(in srgb,var(--acc) 65%,transparent));animation:bounce 3s ease-in-out infinite;transform-origin:50% 100%}
+.blob .body,.blob .bulb{fill:var(--acc)} .blob .stem{stroke:var(--acc);stroke-width:4;stroke-linecap:round;fill:none}
+.blob .eye{animation:blink2 4.2s infinite;transform-box:fill-box;transform-origin:center}
+.blob .o{display:none} body.busy .blob .o{display:block} body.busy .blob .smile{display:none}
+body.busy .blob{animation:wiggle .7s ease-in-out infinite}
+.blob.poked{animation:jump .6s var(--spring)}
+@keyframes bounce{50%{transform:translateY(-3px) scale(1.03,.97)}}
+@keyframes wiggle{25%{transform:rotate(-7deg)}75%{transform:rotate(7deg)}}
+@keyframes jump{35%{transform:translateY(-14px) scale(.92,1.1)}70%{transform:translateY(0) scale(1.12,.86)}}
+@keyframes blink2{0%,93%,100%{transform:scaleY(1)}96%{transform:scaleY(.1)}}
+header .orb{width:44px;height:44px} .pair .orb{width:120px;height:120px}
+#face:not([style*="url"]){background:none}
+
+/* puffy panels, pills and buttons */
+header{border-radius:0 0 26px 26px}
+.card{border-radius:26px;box-shadow:0 10px 30px rgba(0,0,0,.28),inset 0 1px 0 rgba(255,255,255,.07);animation:pop .4s var(--spring) both}
+.card h3{color:color-mix(in srgb,var(--acc) 60%,#fff)}
+.card h3::before{content:"✦ "}
+button{border-radius:999px;transition:transform .25s var(--spring),background .2s}
+button:active{transform:scale(.9)}
+button.primary,button.go{background:linear-gradient(135deg,var(--acc),var(--acc2,#7c8cff));color:#fff;box-shadow:0 6px 18px color-mix(in srgb,var(--acc) 40%,transparent)}
+input,select,textarea{border-radius:22px}
+.sys div,.row.row>input{border-radius:20px}
+.bar{border-radius:32px;border:1.5px solid color-mix(in srgb,var(--acc) 45%,transparent)}
+.bar textarea{border-radius:20px}
+.chips button{border:1px solid color-mix(in srgb,var(--acc) 40%,transparent)}
+nav{border-radius:32px} nav button{border-radius:26px}
+nav button.on{box-shadow:0 4px 16px color-mix(in srgb,var(--acc) 35%,transparent)}
+nav button.on svg{animation:hop .55s var(--spring)}
+@keyframes hop{40%{transform:translateY(-7px) scale(1.18)}}
+#tools button,#install{border-radius:999px} #sheet{border-radius:32px 32px 0 0} .row{border-radius:20px}
+
+/* chat bubbles pop in */
+.msg,.m{border-radius:24px;animation:pop .42s var(--spring) both;box-shadow:0 4px 14px rgba(0,0,0,.25)}
+.msg.me{border-bottom-right-radius:8px;transform-origin:100% 100%}
+.msg.ultron{border-bottom-left-radius:8px;transform-origin:0 100%;border-color:color-mix(in srgb,var(--acc) 35%,transparent)}
+.m{transform-origin:0 100%;border-bottom-left-radius:8px}
+.m.me{transform-origin:100% 100%;border-bottom-left-radius:24px;border-bottom-right-radius:8px}
+@keyframes pop{from{opacity:0;transform:scale(.6) translateY(14px)}}
+.spark{position:fixed;pointer-events:none;z-index:40;font-size:16px;animation:fly .8s ease-out forwards}
+@keyframes fly{to{transform:translate(var(--dx),var(--dy)) scale(.3) rotate(160deg);opacity:0}}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}

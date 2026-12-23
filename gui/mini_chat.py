@@ -233,6 +233,7 @@ class MiniChat(QWidget):
     mode_wanted = pyqtSignal(str)                 # "full" | "small" | "bubble"
     speak_wanted = pyqtSignal(bool)
     watch_wanted = pyqtSignal(bool)
+    cheer_wanted = pyqtSignal(bool)               # say "enjoy watching" when a video starts
 
     def __init__(self):
         super().__init__(None, Qt.WindowType.Tool | Qt.WindowType.FramelessWindowHint
@@ -303,6 +304,13 @@ class MiniChat(QWidget):
             b.clicked.connect(lambda on, s=signal: s.emit(bool(on)))
             switches.addWidget(b)
         box.addLayout(switches)
+        self.cheer_btn = QPushButton()
+        self.cheer_btn.setObjectName("chip")
+        self.cheer_btn.setCheckable(True)
+        self.cheer_btn.setToolTip("When a video goes full screen: say something, or just disappear")
+        self.cheer_btn.clicked.connect(lambda on: self.cheer_wanted.emit(bool(on)))
+        box.addWidget(self.cheer_btn)
+        self.set_cheer(True)
 
         self.scroll = QScrollArea()
         self.scroll.setWidgetResizable(True)
@@ -494,6 +502,10 @@ class MiniChat(QWidget):
                     self.show_mode("bubble")
         scene.finished.connect(done)
         scene.start()
+
+    def set_cheer(self, on: bool) -> None:
+        self.cheer_btn.setChecked(on)
+        self.cheer_btn.setText("🍿  Videos: say enjoy watching" if on else "🤫  Videos: just disappear")
 
     def set_toggles(self, speak: bool, watch: bool) -> None:
         self.speak_btn.setChecked(speak)

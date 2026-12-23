@@ -498,6 +498,14 @@ def install(app, server, auth, valid) -> None:
     async def mini_page():
         return HTMLResponse((STATIC / "mini.html").read_text(encoding="utf-8"))
 
+    @app.get("/hive/cute.css")
+    async def cute_css():
+        return Response((STATIC / "cute.css").read_text(encoding="utf-8"), media_type="text/css")
+
+    @app.get("/hive/cute.js")
+    async def cute_js():
+        return Response((STATIC / "cute.js").read_text(encoding="utf-8"), media_type="application/javascript")
+
     @app.post("/api/hive/annotate")
     async def annotate(req: Request):
         if not auth(req):
@@ -549,10 +557,18 @@ def install(app, server, auth, valid) -> None:
     @app.get("/hive/icon.png")
     async def icon():
         from PIL import Image, ImageDraw
-        im = Image.new("RGB", (180, 180), (5, 7, 11))
-        d = ImageDraw.Draw(im)
-        d.ellipse((30, 30, 150, 150), outline=(255, 40, 60), width=8)
-        d.ellipse((70, 70, 110, 110), fill=(255, 60, 70))
+        ink = (44, 16, 36)
+        im = Image.new("RGB", (180, 180), (28, 16, 40))
+        d = ImageDraw.Draw(im)                                   # the phone app's little blob
+        d.line((90, 46, 90, 24), fill=(255, 170, 205), width=6)
+        d.ellipse((80, 12, 100, 32), fill=(255, 215, 120))
+        d.ellipse((28, 40, 152, 158), fill=(255, 122, 165))
+        for x in (64, 116):
+            d.ellipse((x - 11, 80, x + 11, 108), fill=ink)
+            d.ellipse((x - 3, 84, x + 6, 93), fill=(255, 255, 255))
+        for x in (46, 134):
+            d.ellipse((x - 10, 108, x + 10, 120), fill=(255, 84, 130))
+        d.arc((74, 100, 106, 130), 20, 160, fill=ink, width=6)
         buf = io.BytesIO()
         im.save(buf, "PNG")
         return Response(buf.getvalue(), media_type="image/png")

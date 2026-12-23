@@ -3334,13 +3334,18 @@ class MainWindow(QMainWindow):
 
     def _video_step(self, step: str) -> None:
         """Out of the way while a fullscreen video plays; back the moment it pauses."""
+        cheer = self._mini_prefs()["cheer"]          # off: get out of the way without a word
         if step == "start":
             self._video_before = "full" if (self._auto_mini or not self._in_mini) else self._mini.mode
             self._set_size_mode("bubble", keep_video=True)
+            if not cheer:
+                self._video_hide()
+                return
             self._video_say("Enjoy watching! 🍿 The moment you pause, I'll be right here.", hide_after=4000)
         elif step == "pause":
             self._set_size_mode("bubble", keep_video=True)
-            self._video_say("Paused. Need anything?")
+            if cheer:
+                self._video_say("Paused. Need anything?")
         elif step == "resume":
             self._video_hide()
         else:
@@ -3389,6 +3394,7 @@ class MainWindow(QMainWindow):
             self._mini.mode_wanted.connect(self._set_size_mode)
             self._mini.speak_wanted.connect(lambda on: self._set_mini_option("speak", on))
             self._mini.watch_wanted.connect(lambda on: self._set_mini_option("watch", on))
+            self._mini.cheer_wanted.connect(lambda on: self._set_mini_option("cheer", on))
             self._log_sig.connect(self._mini.feed)
         self._mini_identity = None
         self._refresh_mini_identity()
@@ -3451,11 +3457,18 @@ class MainWindow(QMainWindow):
     def _mini_prefs(self) -> dict:
         from memory.config_manager import get_plugin_config
         saved = get_plugin_config("mini")
-        return {"speak": bool(saved.get("speak", False)), "watch": bool(saved.get("watch", True))}
+        return {"speak": bool(saved.get("speak", False)), "watch": bool(saved.get("watch", True)),
+                "cheer": bool(saved.get("cheer", True))}
 
     def _set_mini_option(self, key: str, on: bool) -> None:
         from memory.config_manager import save_plugin_config
         save_plugin_config("mini", {key: bool(on)})
+        if key == "cheer":                        # only about videos: leave voice and screen alone
+            if not on and self._toast is not None:
+                self._toast.hide()
+            if self._mini is not None:
+                self._mini.set_cheer(bool(on))
+            return
         if self._in_mini:
             self._apply_mini_prefs()
 
@@ -3465,6 +3478,7 @@ class MainWindow(QMainWindow):
         self._apply_mini_watch(prefs["watch"])
         if self._mini is not None:
             self._mini.set_toggles(prefs["speak"], self._mini_watching)
+            self._mini.set_cheer(prefs["cheer"])
 
     def _apply_mini_watch(self, on: bool) -> None:
         if on == self._mini_watching:

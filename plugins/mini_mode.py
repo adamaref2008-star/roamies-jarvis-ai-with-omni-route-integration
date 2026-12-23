@@ -8,11 +8,12 @@ PLUGIN = {
         "(mode=bubble), 'come back', 'full size', 'go big' (mode=full). In the tiny window also: "
         "'talk out loud' (mode=speak_on), 'be quiet' / 'text only' (mode=speak_off), 'look at my "
         "screen' (mode=watch_on), 'stop looking' (mode=watch_off). While watching, never comment "
-        "on the screen unless the user asks."
+        "on the screen unless the user asks. For videos: 'stop saying stuff when I'm watching' or "
+        "'just disappear' (mode=cheer_off), 'say enjoy watching again' (mode=cheer_on)."
     ),
     "parameters": {
         "type": "OBJECT",
-        "properties": {"mode": {"type": "STRING", "description": "small | bubble | full | speak_on | speak_off | watch_on | watch_off"}},
+        "properties": {"mode": {"type": "STRING", "description": "small | bubble | full | speak_on | speak_off | watch_on | watch_off | cheer_on | cheer_off"}},
         "required": ["mode"],
     },
     "tier": "core",
@@ -23,7 +24,7 @@ PLUGIN = {
 def run(parameters: dict, player=None, session_memory=None) -> str:
     mode = str((parameters or {}).get("mode") or "small").strip().lower()
     mode = {"mini": "small", "chat": "small", "tiny": "bubble", "big": "full", "expand": "full"}.get(mode, mode)
-    if mode in ("speak_on", "speak_off", "watch_on", "watch_off"):
+    if mode in ("speak_on", "speak_off", "watch_on", "watch_off", "cheer_on", "cheer_off"):
         if player is None or not callable(getattr(player, "mini_option", None)):
             return "That needs the main window."
         key, state = mode.split("_")
