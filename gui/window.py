@@ -3285,7 +3285,7 @@ class MainWindow(QMainWindow):
         from core.videowatch import Manners
         self._video, self._toast = Manners(), None
         self._away_mode, self._away_roamie = None, False     # what stepped aside for full screen
-        self._hotkey_down = self._was_full = False
+        self._hotkey_down = False
         if sys.platform != "win32":
             sc = QShortcut(QKeySequence("Ctrl+Shift+M"), self)
             sc.activated.connect(lambda: self._set_size_mode("small"))
@@ -3316,20 +3316,21 @@ class MainWindow(QMainWindow):
             self._refresh_mini_identity()
         from core import videowatch
         from gui.mini_chat import fullscreen_app
-        self._screen_step(fullscreen_app(), videowatch.status())
+        full = fullscreen_app()
+        self._screen_step(full, videowatch.status(full))
 
     def _screen_step(self, full: bool | None, playback: str | None) -> None:
-        """Another program went full screen: everything of ours that floats disappears until it ends."""
+        """A full screen VIDEO started: everything of ours that floats disappears until it ends.
+        Other full screen programs, and ordinary use, leave it alone."""
         if full is None:                        # our own window is in front: nothing has changed
             return
-        if full and not self._was_full:
-            self._go_away()
         step = self._video.update(full, playback)
+        if step == "start":
+            self._go_away()
         if step:
             self._video_step(step)
-        if not full and self._was_full:
+        if step == "end":
             self._come_back()
-        self._was_full = full
 
     def _go_away(self) -> None:
         showing = self._in_mini and self._mini is not None and self._mini.isVisible()
@@ -3391,9 +3392,9 @@ class MainWindow(QMainWindow):
             self._mini.hide()
 
     def _set_size_mode(self, mode: str, keep_video: bool = False) -> None:
-        if not keep_video:                       # the user chose a size: stop managing the video
+        if not keep_video:                       # the user chose a size: leave it be for this video
             self._away_mode = None
-            self._video.state = "idle"
+            self._video.hold()
             if self._toast is not None:
                 self._toast.hide()
         if mode == "full":

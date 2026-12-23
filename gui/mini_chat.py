@@ -833,6 +833,8 @@ def fullscreen_app() -> bool | None:
         u.GetWindowRect(hwnd, ctypes.byref(rect))
         u.GetMonitorInfoW(wintypes.HANDLE(u.MonitorFromWindow(hwnd, 2)), ctypes.byref(info))
         m = info.monitor
+        if u.IsZoomed(hwnd) and u.GetWindowLongW(hwnd, -16) & 0x00C00000 == 0x00C00000:
+            return False                        # only maximised: it still has its title bar
         return rect.left <= m.left and rect.top <= m.top and rect.right >= m.right and rect.bottom >= m.bottom
     except Exception:
         return False

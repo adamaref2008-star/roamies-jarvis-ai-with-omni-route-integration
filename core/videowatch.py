@@ -11,25 +11,51 @@ import time
 
 _status: str | None = None          # "playing" | "paused" | None (nothing, or unknown)
 _started = False
+_unavailable = False                # Windows can't tell us what is playing on this PC
+
+# where films are watched: only used when Windows can't say whether something is playing
+PLAYERS = ("chrome.exe", "msedge.exe", "firefox.exe", "brave.exe", "opera.exe", "vivaldi.exe", "vlc.exe",
+           "mpc-hc64.exe", "mpv.exe", "potplayermini64.exe", "wmplayer.exe", "video.ui.exe",
+           "microsoft.media.player.exe", "netflix.exe")
 
 
-def status() -> str | None:
+def status(fullscreen: bool | None = False) -> str | None:
     """The latest answer. The first call starts a small background check."""
     global _started
     if not _started and sys.platform == "win32":
         _started = True
         threading.Thread(target=_poll, daemon=True, name="videowatch").start()
+    if _unavailable:                     # go by the program: a full screen browser or player
+        return "playing" if fullscreen and foreground_program() in PLAYERS else None
     return _status
 
 
+def foreground_program() -> str:
+    """The file name of the program in front, in lower case ("" if it can't be told)."""
+    try:
+        import ctypes
+        import os
+        from ctypes import wintypes
+
+        import psutil
+        u = ctypes.windll.user32
+        u.GetForegroundWindow.restype = wintypes.HWND
+        pid = wintypes.DWORD()
+        u.GetWindowThreadProcessId(u.GetForegroundWindow(), ctypes.byref(pid))
+        return os.path.basename(psutil.Process(pid.value).name()).lower()
+    except Exception:
+        return ""
+
+
 def _poll() -> None:
-    global _status
+    global _status, _unavailable
     try:
         import asyncio
 
         from winrt.windows.media.control import GlobalSystemMediaTransportControlsSessionManager as Manager
     except Exception as e:
         print(f"[Video] pause detection unavailable: {e}")
+        _unavailable = True
         return
 
     async def run():
@@ -56,7 +82,12 @@ class Manners:
     """What to do as a fullscreen video starts, pauses, resumes and ends."""
 
     def __init__(self):
-        self.state = "idle"                     # idle | watching | paused
+        self.state = "idle"                     # idle | watching | paused | held
+
+    def hold(self) -> None:
+        """The user brought the window back during a video: don't take it away again."""
+        if self.state != "idle":
+            self.state = "held"
 
     def update(self, fullscreen: bool, playback: str | None) -> str | None:
         """Returns "start", "pause", "resume", "end" or None."""
@@ -65,7 +96,9 @@ class Manners:
                 self.state = "watching"
                 return "start"
         elif not fullscreen:
-            self.state = "idle"
+            held, self.state = self.state == "held", "idle"
+            if held:
+                return None
             return "end"
         elif self.state == "watching" and playback == "paused":
             self.state = "paused"
