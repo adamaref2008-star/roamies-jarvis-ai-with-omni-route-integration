@@ -3279,11 +3279,12 @@ class MainWindow(QMainWindow):
 
     # ── mini mode ──
     def _setup_mini(self) -> None:
-        self._mini, self._mini_quiet, self._auto_mini = None, False, False
+        self._mini, self._mini_quiet = None, False
         self._in_mini, self._mini_watching = False, False
         self.on_mini_watch = None                  # main: start/stop the silent screen view
         from core.videowatch import Manners
-        self._video, self._video_before, self._toast = Manners(), "full", None
+        self._video, self._toast = Manners(), None
+        self._away_mode, self._away_roamie = None, False     # what stepped aside for full screen
         self._hotkey_down = self._was_full = False
         if sys.platform != "win32":
             sc = QShortcut(QKeySequence("Ctrl+Shift+M"), self)
@@ -3315,49 +3316,67 @@ class MainWindow(QMainWindow):
             self._refresh_mini_identity()
         from core import videowatch
         from gui.mini_chat import fullscreen_app
-        playback = videowatch.status()
-        full = fullscreen_app()
+        self._screen_step(fullscreen_app(), videowatch.status())
+
+    def _screen_step(self, full: bool | None, playback: str | None) -> None:
+        """Another program went full screen: everything of ours that floats disappears until it ends."""
         if full is None:                        # our own window is in front: nothing has changed
             return
+        if full and not self._was_full:
+            self._go_away()
         step = self._video.update(full, playback)
         if step:
             self._video_step(step)
-        if self._video.state != "idle":
-            self._was_full = full
-            return
-        if step != "end" and full and not self._was_full and not self._in_mini and self.isVisible():
-            self._set_size_mode("bubble")
-            self._auto_mini = True
-        elif step != "end" and not full and self._was_full and self._auto_mini:
-            self._set_size_mode("full")
+        if not full and self._was_full:
+            self._come_back()
         self._was_full = full
 
+    def _go_away(self) -> None:
+        showing = self._in_mini and self._mini is not None and self._mini.isVisible()
+        self._away_mode = self._mini.mode if showing else None
+        if self._mini is not None:
+            self._mini.hide()
+        if self._toast is not None:
+            self._toast.hide()
+        self._apply_mini_watch(False)            # no need to see a film frame by frame
+        self._away_roamie = self._roamies_on()
+        if self._away_roamie:
+            self._roamies.stop()
+
+    def _come_back(self) -> None:
+        if self._toast is not None:
+            self._toast.hide()
+        mode, self._away_mode = self._away_mode, None
+        if mode and not self.isVisible():        # unless the full window was opened meanwhile
+            self._set_size_mode(mode, keep_video=True)
+        elif mode is None and self._in_mini and self._mini is not None:
+            self._mini.hide()                    # it was only up for a pause
+        if self._away_roamie:
+            self._away_roamie = False
+            self._start_roamies()
+
     def _video_step(self, step: str) -> None:
-        """Out of the way while a fullscreen video plays; back the moment it pauses."""
-        cheer = self._mini_prefs()["cheer"]          # off: get out of the way without a word
+        """Only with "say enjoy watching" on: a word as the video starts, and the bubble while paused."""
+        if not self._mini_prefs()["cheer"]:
+            return
         if step == "start":
-            self._video_before = "full" if (self._auto_mini or not self._in_mini) else self._mini.mode
-            self._set_size_mode("bubble", keep_video=True)
-            if not cheer:
-                self._video_hide()
-                return
             self._video_say("Enjoy watching! 🍿 The moment you pause, I'll be right here.", hide_after=4000)
-        elif step == "pause":
+        elif step == "pause" and self._away_mode:
             self._set_size_mode("bubble", keep_video=True)
-            if cheer:
-                self._video_say("Paused. Need anything?")
+            self._video_say("Paused. Need anything?")
         elif step == "resume":
             self._video_hide()
-        else:
-            if self._toast is not None:
-                self._toast.hide()
-            self._set_size_mode(self._video_before, keep_video=True)
 
     def _video_say(self, text: str, hide_after: int = 0) -> None:
         from gui.mini_chat import Toast
         if self._toast is None:
             self._toast = Toast()
-        self._toast.say(text, self._mini.geometry(), self._mini.color)
+        if self._mini is not None:
+            beside, color = self._mini.geometry(), self._mini.color
+        else:                                        # never been small: the screen's corner
+            area = QApplication.primaryScreen().availableGeometry()
+            beside, color = QRect(area.right() - 110, area.bottom() - 100, 96, 96), "#3fd0ff"
+        self._toast.say(text, beside, color)
         if not self._mini_quiet and callable(self.on_text_command):
             threading.Thread(target=self.on_text_command, daemon=True,
                              args=(f"Say only this, then stop: {text}",)).start()
@@ -3365,15 +3384,15 @@ class MainWindow(QMainWindow):
             QTimer.singleShot(hide_after, lambda: self._video.state == "watching" and self._video_hide())
 
     def _video_hide(self) -> None:
-        self._apply_mini_watch(False)            # no need to see a film frame by frame
+        self._apply_mini_watch(False)
         if self._toast is not None:
             self._toast.hide()
         if self._mini is not None:
             self._mini.hide()
 
     def _set_size_mode(self, mode: str, keep_video: bool = False) -> None:
-        self._auto_mini = False
         if not keep_video:                       # the user chose a size: stop managing the video
+            self._away_mode = None
             self._video.state = "idle"
             if self._toast is not None:
                 self._toast.hide()
@@ -3458,7 +3477,7 @@ class MainWindow(QMainWindow):
         from memory.config_manager import get_plugin_config
         saved = get_plugin_config("mini")
         return {"speak": bool(saved.get("speak", False)), "watch": bool(saved.get("watch", True)),
-                "cheer": bool(saved.get("cheer", True))}
+                "cheer": bool(saved.get("cheer", False))}
 
     def _set_mini_option(self, key: str, on: bool) -> None:
         from memory.config_manager import save_plugin_config

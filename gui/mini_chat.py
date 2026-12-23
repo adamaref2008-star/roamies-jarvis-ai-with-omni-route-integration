@@ -307,10 +307,10 @@ class MiniChat(QWidget):
         self.cheer_btn = QPushButton()
         self.cheer_btn.setObjectName("chip")
         self.cheer_btn.setCheckable(True)
-        self.cheer_btn.setToolTip("When a video goes full screen: say something, or just disappear")
+        self.cheer_btn.setToolTip("When a video goes full screen: greet you first, or disappear fully")
         self.cheer_btn.clicked.connect(lambda on: self.cheer_wanted.emit(bool(on)))
         box.addWidget(self.cheer_btn)
-        self.set_cheer(True)
+        self.set_cheer(False)
 
         self.scroll = QScrollArea()
         self.scroll.setWidgetResizable(True)
@@ -505,7 +505,7 @@ class MiniChat(QWidget):
 
     def set_cheer(self, on: bool) -> None:
         self.cheer_btn.setChecked(on)
-        self.cheer_btn.setText("🍿  Videos: say enjoy watching" if on else "🤫  Videos: just disappear")
+        self.cheer_btn.setText("🍿  Videos: say enjoy watching" if on else "🤫  Videos: disappear fully")
 
     def set_toggles(self, speak: bool, watch: bool) -> None:
         self.speak_btn.setChecked(speak)
