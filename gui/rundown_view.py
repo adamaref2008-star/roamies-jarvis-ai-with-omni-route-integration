@@ -255,26 +255,9 @@ class RundownView(QWidget):
         if self.who == "jarvis":
             cores.jarvis_core(p, cx, cy, size * 0.86, clock)
         elif self.who == "ultron":
-            cores.ultron_core(p, cx, cy - size * 0.06, size * 0.80, clock, 1.0, 0.25 + 0.75 * level)
-        elif self.who == "friday":            # a sunburst: petals that open with the voice
-            p.save()
-            p.translate(cx, cy)
-            for ring, (n, reach, turn, a) in enumerate(((18, 1.0, 9, 0.85), (12, 0.72, -14, 0.7), (8, 0.46, 22, 0.9))):
-                for k in range(n):
-                    p.save()
-                    p.rotate(k * 360 / n + clock * turn)
-                    long = size * reach * (0.82 + 0.3 * level * abs(math.sin(clock * 6 + k * 1.3 + ring)))
-                    petal = QPainterPath(QPointF(size * 0.20, 0))
-                    petal.quadTo(long * 0.66, -size * 0.085, long, 0)
-                    petal.quadTo(long * 0.66, size * 0.085, size * 0.20, 0)
-                    p.setPen(QPen(_c(col, a), 1.4))
-                    p.setBrush(_c(col, 0.10 + 0.07 * ring))
-                    p.drawPath(petal)
-                    p.restore()
-            p.setPen(Qt.PenStyle.NoPen)
-            p.setBrush(_c(self.look["pale"]))
-            p.drawEllipse(QPointF(0, 0), size * 0.15 * (1 + level * 0.5), size * 0.15 * (1 + level * 0.5))
-            p.restore()
+            cores.ultron_core(p, cx, cy, size * 0.82, clock, 1.0, 0.25 + 0.75 * level)
+        elif self.who == "friday":
+            cores.friday_core(p, cx, cy, size * 0.82, clock, 1.0, level)
         else:                                 # EV: bubbles circling a soft heart of light
             heart = QRadialGradient(QPointF(cx - size * 0.1, cy - size * 0.12), size * 0.62)
             heart.setColorAt(0, _c("#ffffff"))

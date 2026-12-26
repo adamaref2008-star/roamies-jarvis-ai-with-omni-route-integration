@@ -4,8 +4,8 @@ from __future__ import annotations
 import math
 import time
 
-from PyQt6.QtCore import QPointF, QRectF, Qt
-from PyQt6.QtGui import QBrush, QColor, QPainter, QPen, QRadialGradient
+from PyQt6.QtCore import QPointF, Qt
+from PyQt6.QtGui import QColor, QPainter, QPen, QRadialGradient
 
 TAU = math.pi * 2
 LOOKS = {"friday": ("#ff9d2e", "#ffd9a0", "#1c0d02"), "nova": ("#e45cff", "#ffc9f6", "#14041d")}
@@ -35,34 +35,9 @@ def _line(p: QPainter, colour: str, width: float, a: float = 1.0) -> None:
 
 
 def paint_friday(p: QPainter, r: float, t: float, level: float, thinking: bool) -> None:
-    """A calm amber core inside a ring of voice bars and two slow arcs."""
-    main, light, _ = LOOKS["friday"]
-    spin = t * (110 if thinking else 24)
-    _glow(p, 0, 0, r * 1.7, main, 0.22 + level * 0.16)
-    bars = 120
-    for i in range(bars):                                    # the voice, all the way round
-        a = i / bars * TAU
-        wave = 0.5 + 0.5 * math.sin(i * 0.42 + t * 5.5) * math.sin(i * 0.13 - t * 2.1)
-        length = r * (0.025 + wave * (0.04 + level * 0.3))
-        _line(p, main if i % 3 else light, r * 0.012, 0.45 + wave * 0.5)
-        p.drawLine(QPointF(math.cos(a) * r * 0.78, math.sin(a) * r * 0.78),
-                   QPointF(math.cos(a) * (r * 0.78 + length), math.sin(a) * (r * 0.78 + length)))
-    for rr, speed, span, width, a in ((1.24, 1.0, 100, 0.022, 0.95), (1.36, -0.6, 62, 0.008, 0.6)):
-        _line(p, light if rr > 1.3 else main, r * width, a)
-        for half in (0, 180):
-            p.drawArc(QRectF(-r * rr, -r * rr, r * rr * 2, r * rr * 2), int((spin * speed + half) * 16), span * 16)
-    for rr, a in ((0.66, 0.55), (0.5, 0.25)):
-        _line(p, main, r * 0.008, a)
-        p.drawEllipse(QPointF(0, 0), r * rr, r * rr)
-    core = r * (0.3 + level * 0.09 + 0.012 * math.sin(t * 2))
-    _glow(p, 0, 0, core * 2.1, main, 0.9)
-    g = QRadialGradient(0, -core * 0.3, core * 1.3)
-    g.setColorAt(0, _c("#ffffff"))
-    g.setColorAt(0.45, _c(light))
-    g.setColorAt(1, _c(main, 0.9))
-    p.setPen(Qt.PenStyle.NoPen)
-    p.setBrush(QBrush(g))
-    p.drawEllipse(QPointF(0, 0), core, core)
+    """Her amber reactor; it spins up while she thinks."""
+    from gui import cores
+    cores.friday_core(p, 0, 0, r * 0.98, t * (3.0 if thinking else 1.0), 1.0, level)
 
 
 _DOTS = 420

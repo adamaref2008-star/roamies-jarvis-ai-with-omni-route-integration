@@ -1,11 +1,11 @@
-"""The two centrepieces of the switching scenes, drawn live: a holographic reactor for JARVIS and a
-great mechanical eye for Ultron. Both are this app's own designs."""
+"""The two centrepieces of the switching scenes, drawn live: reactors for JARVIS and Friday and a cloud
+of embers for Ultron. Both are this app's own designs."""
 from __future__ import annotations
 
 import math
 
-from PyQt6.QtCore import QPointF, Qt
-from PyQt6.QtGui import QBrush, QColor, QLinearGradient, QPainter, QPainterPath, QPen, QPolygonF, QRadialGradient
+from PyQt6.QtCore import QPointF, QRectF, Qt
+from PyQt6.QtGui import QBrush, QColor, QImage, QLinearGradient, QPainter, QPainterPath, QPen, QPolygonF, QRadialGradient
 
 TAU = math.pi * 2
 
@@ -130,77 +130,157 @@ def _metal(r, top, bottom, high="#5b6272", low="#0d0f15"):
     return QBrush(g)
 
 
-def ultron_core(p: QPainter, cx: float, cy: float, r: float, t: float, alpha: float = 1.0,
-                opening: float = 1.0) -> None:
-    """A war machine's face: a crown of blades, six eyes and a jaw with a furnace behind it."""
+# ── Friday: an amber reactor, a cousin of JARVIS's and not a twin ──────────────
+def friday_core(p: QPainter, cx: float, cy: float, r: float, t: float, alpha: float = 1.0,
+                level: float = 0.3) -> None:
+    """Three tilted rings of segments turning round a stack of hexagons and a six-sided crystal."""
     if alpha <= 0 or r <= 1:
         return
-    red, hot, ember = "#ff1f35", "#ffe3d6", "#ff6a1f"
-    opening = _clamp(opening)
-    roar = opening * (0.55 + 0.45 * abs(math.sin(t * 5.3) * math.sin(t * 2.1)))
+    amber, pale, coral = "#ffa22e", "#fff0d0", "#ff6f61"
+    level = _clamp(level)
     p.save()
     p.setOpacity(p.opacity() * _clamp(alpha))
-    p.translate(cx, cy + math.sin(t * 1.7) * r * 0.025)
-    _glow(p, 0, 0, r * 2.1, red, 0.5)
-    for i, (bx, by, tx, ty, wide) in enumerate(((0.16, -0.86, 0.22, -1.78, 0.13), (0.42, -0.78, 0.82, -1.62, 0.15),
-                                                (0.66, -0.56, 1.36, -1.22, 0.16), (0.8, -0.26, 1.62, -0.6, 0.15),
-                                                (0.82, 0.06, 1.46, 0.06, 0.12))):
-        lift = 1 + 0.05 * math.sin(t * 2.6 + i) - 0.35 * (1 - opening)       # the crown rises
-        tip = (tx * lift, ty * lift)
-        _poly(p, r, [(bx - wide, by + 0.04), (bx * 0.5 + tip[0] * 0.5 - wide * 0.55, by * 0.5 + tip[1] * 0.5),
-                     tip, (bx + wide, by + wide)], _metal(r, -1.7, 0.2, "#737b8e", "#171a23"))
-        p.setPen(QPen(_c(red, 0.9), max(1.0, r * 0.022)))
-        for side in (1, -1):
-            p.drawLine(QPointF(side * bx * r, by * r), QPointF(side * tip[0] * r * 0.93, tip[1] * r * 0.93))
-    # skull, brow, cheeks
-    _poly(p, r, [(0, -1.02), (0.5, -0.9), (0.86, -0.42), (0.9, 0.12), (0.66, 0.5), (0.36, 0.34), (0, 0.34)],
-          _metal(r, -1.0, 0.5))
-    _poly(p, r, [(0, -1.02), (0.13, -0.92), (0.09, -0.34), (0, -0.2)], _metal(r, -1.0, -0.2, "#9aa2b4", "#2a2f3b"))
-    _poly(p, r, [(0.04, -0.2), (0.3, -0.44), (0.9, -0.62), (0.82, -0.36), (0.26, -0.12)],
-          _metal(r, -0.62, -0.1, "#868ea0", "#20242f"))
-    _poly(p, r, [(0.13, -0.1), (0.8, -0.34), (0.74, 0.16), (0.4, 0.26), (0.17, 0.14)], "#07080c", "#39404e")
-    blink = 0.2 if (t % 4.3) < 0.09 else 1.0
-    for side in (1, -1):
-        for n, (ex, ey, size) in enumerate(((0.3, 0.01, 0.105), (0.52, -0.09, 0.082), (0.68, -0.19, 0.058))):
-            lit = _clamp(opening * 3 - n * 0.6) * (0.85 + 0.15 * math.sin(t * 9 + n * 2))
-            _glow(p, side * ex * r, ey * r, size * r * 3, red, lit)
-            p.save()
-            p.translate(side * ex * r, ey * r)
-            p.rotate(-22 * side)
+    p.translate(cx, cy)
+    _glow(p, 0, 0, r * 1.7, amber, 0.30 + 0.2 * level)
+
+    def spot(angle, far, tilt, lean):
+        """A point on a ring lying at a slant in space, seen from the front."""
+        x, y = math.cos(angle) * far, math.sin(angle) * far * tilt
+        return QPointF(x * math.cos(lean) - y * math.sin(lean), x * math.sin(lean) + y * math.cos(lean))
+
+    p.setBrush(Qt.BrushStyle.NoBrush)
+    for n, (far, tilt, lean, speed, parts, colour) in enumerate((
+            (1.14, 0.34, 0.5 + t * 0.16, 0.9, 9, amber), (1.02, 0.52, -0.75 - t * 0.11, -1.25, 7, coral),
+            (0.90, 0.80, 1.9 + t * 0.07, 0.6, 12, pale))):
+        width = max(1.0, r * (0.055 - n * 0.012))
+        for k in range(parts):
+            start = k * TAU / parts + t * speed
+            arc = QPainterPath(spot(start, far * r, tilt, lean))
+            for step in range(1, 8):
+                arc.lineTo(spot(start + step / 7 * TAU / parts * 0.66, far * r, tilt, lean))
+            front = 0.45 + 0.55 * (0.5 + 0.5 * math.sin(start))        # the near side is brighter
+            p.setPen(QPen(_c(colour, front), width, Qt.PenStyle.SolidLine, Qt.PenCapStyle.FlatCap))
+            p.drawPath(arc)
+        bead = spot(t * speed * 1.7 + n * 2.1, far * r, tilt, lean)     # one bright bead per ring
+        _glow(p, bead.x(), bead.y(), r * 0.12, pale, 0.9)
+
+    def hexagon(far, turn):
+        return QPolygonF([QPointF(math.cos(turn + k * TAU / 6) * far, math.sin(turn + k * TAU / 6) * far)
+                          for k in range(6)])
+    for k, (far, speed, a) in enumerate(((0.70, 0.25, 0.55), (0.55, -0.45, 0.75), (0.41, 0.8, 0.95))):
+        swell = far * r * (1 + level * 0.09 * math.sin(t * 8 - k * 1.4))
+        p.setBrush(Qt.BrushStyle.NoBrush)
+        p.setPen(QPen(_c(amber, a), max(1.0, r * 0.012)))
+        p.drawPolygon(hexagon(swell, t * speed))
+        for corner in hexagon(swell, t * speed):
             p.setPen(Qt.PenStyle.NoPen)
-            p.setBrush(_c(red, lit))
-            p.drawPolygon(QPolygonF([QPointF(-size * r * 1.3, 0), QPointF(0, -size * r * 0.55 * blink),
-                                     QPointF(size * r * 1.3, 0), QPointF(0, size * r * 0.55 * blink)]))
-            p.setBrush(_c(hot, lit))
-            p.drawEllipse(QPointF(0, 0), size * r * 0.55, size * r * 0.22 * blink)
-            p.restore()
-    _poly(p, r, [(0.07, -0.06), (0.17, 0.2), (0.1, 0.38), (0, 0.3), (0, -0.04)], _metal(r, -0.1, 0.4, "#7b8395", "#1b1f29"))
-    # the furnace behind the jaw
-    drop = 0.3 * roar
-    throat = QRadialGradient(0, (0.55 + drop * 0.4) * r, r * 0.6)
-    throat.setColorAt(0, _c("#fff3c4"))
-    throat.setColorAt(0.35, _c(ember))
-    throat.setColorAt(1, _c("#4a0006"))
-    _poly(p, r, [(0, 0.3), (0.36, 0.34), (0.6, 0.48), (0.4, 0.72 + drop), (0, 0.82 + drop)], QBrush(throat),
-          "#4a0006")
-    for k in range(5):                                                   # fangs, upper and lower
-        x = 0.06 + k * 0.095
-        _poly(p, r, [(x - 0.035, 0.33 + k * 0.012), (x + 0.035, 0.34 + k * 0.012), (x, 0.52 - k * 0.012)],
-              _metal(r, 0.3, 0.55, "#e6eaf2", "#6b7384"), "#20242f", 0.006)
-        low = 0.76 + drop - k * 0.045
-        _poly(p, r, [(x - 0.035, low), (x + 0.035, low - 0.02), (x + 0.005, low - 0.19)],
-              _metal(r, 0.6, 1.1, "#e6eaf2", "#6b7384"), "#20242f", 0.006)
-    _poly(p, r, [(0.64, 0.42), (0.84, 0.18), (0.8, 0.66), (0.44, 1.0 + drop), (0, 1.16 + drop),
-                 (0, 0.8 + drop), (0.4, 0.7 + drop)], _metal(r, 0.2, 1.4))
-    _poly(p, r, [(0, 0.92 + drop), (0.11, 0.98 + drop), (0, 1.3 + drop)], _metal(r, 0.9, 1.6, "#8d95a6", "#20242f"))
-    p.setPen(QPen(_c(red, 0.85), max(1.0, r * 0.018)))                   # seams that glow
-    for side in (1, -1):
-        for (x0, y0), (x1, y1) in (((0.78, -0.34), (0.66, 0.44)), ((0.13, -0.9), (0.5, -0.74)),
-                                   ((0.72, 0.5), (0.46, 0.86 + drop)), ((0.46, -0.66), (0.14, -0.4))):
-            p.drawLine(QPointF(side * x0 * r, y0 * r), QPointF(side * x1 * r, y1 * r))
-    pulse = 0.7 + 0.3 * math.sin(t * 6)
-    _glow(p, 0, -0.56 * r, r * 0.3, red, pulse * opening)
-    _poly(p, r, [(0, -0.72), (0.085, -0.56), (0, -0.4)], _c(hot, opening), red, 0.02)
+            p.setBrush(_c(pale, a))
+            p.drawEllipse(corner, r * 0.018, r * 0.018)
+
+    heart = r * (0.27 + 0.07 * level)
+    turn = -t * 0.5
+    shell = hexagon(heart, turn)
+    for k in range(6):                                                 # facets catch the light in turn
+        shine = 0.5 + 0.5 * math.sin(t * 1.9 + k * TAU / 6)
+        facet = QPolygonF([QPointF(0, 0), shell[k], shell[(k + 1) % 6]])
+        p.setPen(QPen(_c(pale, 0.9), max(1.0, r * 0.008)))
+        p.setBrush(_c(pale if shine > 0.66 else amber, 0.35 + 0.55 * shine))
+        p.drawPolygon(facet)
+    _glow(p, 0, 0, heart * 1.1, "#ffffff", 0.55 + 0.4 * level)
+
+    ticks = 48                                                          # the voice, round the outside
+    for k in range(ticks):
+        a = k / ticks * TAU - t * 0.05
+        long = r * (0.03 + level * 0.20 * abs(math.sin(t * 7 + k * 0.9)))
+        p.setPen(QPen(_c(amber if k % 4 else pale, 0.75), max(1.0, r * 0.022), Qt.PenStyle.SolidLine,
+                      Qt.PenCapStyle.RoundCap))
+        p.drawLine(QPointF(math.cos(a) * r * 1.27, math.sin(a) * r * 1.27),
+                   QPointF(math.cos(a) * (r * 1.27 + long), math.sin(a) * (r * 1.27 + long)))
+    p.restore()
+
+
+# ── Ultron: a living cloud of embers ──────────────────────────────────────────
+_EMBERS = 12000
+_cloud: list = []
+
+
+def _points():
+    """The same scatter every time: a shell, some depth inside it, and a few spike directions."""
+    if not _cloud:
+        import numpy as np
+        rng = np.random.default_rng(13)
+        v = rng.normal(size=(_EMBERS, 3))
+        v /= np.linalg.norm(v, axis=1, keepdims=True)
+        deep = 1.0 - rng.random(_EMBERS) ** 3 * 0.55          # most near the skin
+        spikes = rng.normal(size=(11, 3))
+        spikes /= np.linalg.norm(spikes, axis=1, keepdims=True)
+        sharp = np.clip(v @ spikes.T, 0, 1) ** 40             # how much each ember belongs to each spike
+        _cloud.extend((v, deep, sharp, rng.random(_EMBERS)))
+    return _cloud
+
+
+def ultron_core(p: QPainter, cx: float, cy: float, r: float, t: float, alpha: float = 1.0,
+                opening: float = 1.0) -> None:
+    """A churning mass of embers round a dark rift. It boils, and throws spikes out as he speaks
+    (opening: 0 quiet .. 1 loud)."""
+    if alpha <= 0 or r <= 1:
+        return
+    import numpy as np
+    v, deep, sharp, spark = _points()
+    loud = _clamp(opening)
+    x, y, z = v[:, 0], v[:, 1], v[:, 2]
+    # boiling: a few slow waves running over the surface, rougher when he is loud
+    boil = (np.sin(3.1 * x + t * 1.9) * np.sin(2.7 * y - t * 1.4) + 0.6 * np.sin(5.3 * z + t * 2.6) * np.sin(4.1 * x - t)
+            + 0.35 * np.sin(9.0 * y + 7.0 * z + t * 4.4))
+    jab = sharp @ (0.5 + 0.5 * np.sin(t * 3.3 + np.arange(sharp.shape[1]) * 2.17))
+    reach = deep * (0.86 + (0.09 + 0.15 * loud) * boil + (0.10 + 0.55 * loud) * jab)
+
+    def turn(a, b, angle):
+        c, s_ = math.cos(angle), math.sin(angle)
+        return a * c - b * s_, a * s_ + b * c
+    px, py, pz = x * reach, y * reach, z * reach
+    px, pz = turn(px, pz, t * 0.55)
+    py, pz = turn(py, pz, 0.42 * math.sin(t * 0.31))
+    px, py = turn(px, py, 0.25 * math.sin(t * 0.23))
+
+    size = int(max(64, min(256, r * 1.5)))                    # drawn small, scaled up: a soft glow
+    half, unit = size / 2, size / 2 / 1.75                    # the picture spans 1.75 radii each way
+    ix = (half + px * unit * (1 + 0.12 * pz)).astype(np.int32)
+    iy = (half + py * unit * (1 + 0.12 * pz)).astype(np.int32)
+    ok = (ix >= 0) & (ix < size - 1) & (iy >= 0) & (iy < size - 1)
+    heat = 0.35 + 0.65 * np.clip(0.5 + 0.42 * boil + 0.6 * jab, 0, 1)
+    weight = (heat * (0.6 + 0.4 * (pz + 1) / 2) * (0.75 + 0.25 * np.sin(t * 7 + spark * 40)))[ok]
+    flat = iy[ok] * size + ix[ok]
+    glow = np.bincount(flat, weights=weight, minlength=size * size).reshape(size, size)
+    soft = glow.copy()                                        # spread each ember a little
+    for axis in (0, 1):
+        soft += 0.6 * (np.roll(soft, 1, axis) + np.roll(soft, -1, axis))
+    density = _EMBERS / (size * size)
+    lit = 1.0 - np.exp(-(glow * 0.55 + soft * 0.16) / max(0.08, density * 1.5))
+    # the rift: a dark upright slit that widens as he speaks
+    yy, xx = np.mgrid[0:size, 0:size]
+    dx, dy = (xx - half) / unit, (yy - half) / unit
+    wide = 0.045 + 0.10 * loud * (0.7 + 0.3 * math.sin(t * 9))
+    rift = np.exp(-((dx + 0.05 * np.sin(dy * 9 + t * 3)) / wide) ** 2 - (dy / 0.5) ** 6)
+    rim = np.exp(-((np.abs(dx + 0.05 * np.sin(dy * 9 + t * 3)) - wide * 1.5) / (wide * 0.6)) ** 2 - (dy / 0.52) ** 6)
+    lit = np.clip(lit * (1 - 0.92 * rift) + 0.55 * rim * lit, 0, 1)
+    # black, blood red, orange, then white-hot
+    stops = (0.0, 0.25, 0.55, 0.8, 1.0)
+    rgba = np.empty((size, size, 4), np.uint8)
+    opacity = np.clip(lit * 1.35, 0, 1)
+    red = np.interp(lit, stops, (90, 170, 245, 255, 255))
+    green = np.interp(lit, stops, (0, 8, 36, 128, 236))
+    blue = np.interp(lit, stops, (8, 18, 22, 34, 190))
+    rgba[..., 0], rgba[..., 1], rgba[..., 2] = blue * opacity, green * opacity, red * opacity   # premultiplied
+    rgba[..., 3] = opacity * 255
+    picture = QImage(rgba.data, size, size, size * 4, QImage.Format.Format_ARGB32_Premultiplied)
+
+    p.save()
+    p.setOpacity(p.opacity() * _clamp(alpha))
+    p.setRenderHint(QPainter.RenderHint.SmoothPixmapTransform)
+    _glow(p, cx, cy, r * 2.0, "#ff1f35", 0.30 + 0.25 * loud)
+    span = r * 1.75
+    p.drawImage(QRectF(cx - span, cy - span, span * 2, span * 2), picture)
     p.restore()
 
 
