@@ -402,6 +402,11 @@ class JarvisUI:
         """Thread-safe: mic off while scripted voices play, then back as it was."""
         self._win._hold_mic_sig.emit(bool(closed))
 
+    def rundown(self, data) -> None:
+        """Thread-safe: show the update screen for this data (None closes it)."""
+        self._win._rundown_player = self
+        self._win._rundown_sig.emit(data)
+
     def takeover_fx(self, kind: str) -> None:
         """Thread-safe: play Ultron seizing JARVIS ('ultron') or JARVIS taking back ('jarvis')."""
         self._win._fx_sig.emit(str(kind))

@@ -177,6 +177,7 @@ class MainWindow(QMainWindow):
     _roamies_sig    = pyqtSignal(object)     # Roamies: {"draw": spec} | {"clear"} | {"look": ...} | {"show": bool}
     _minimise_sig   = pyqtSignal()           # step aside so the user's own window is in front
     _pilot_sig      = pyqtSignal(bool)       # the AI has the mouse: coloured cursor + aura
+    _rundown_sig    = pyqtSignal(object)     # "give me an update": the data, or None to close
     _fx_sig         = pyqtSignal(str)        # the takeover scene: "ultron" seizes / "jarvis" takes back
     _cc_sig         = pyqtSignal(str)        # open the Command Center at a section
     _update_sig     = pyqtSignal()           # the update screen
@@ -513,6 +514,8 @@ class MainWindow(QMainWindow):
         self._pilot_sig.connect(self._pilot_visual)
         self._fx = None
         self._fx_sig.connect(self._play_takeover_fx)
+        self._rundown_sig.connect(self._show_rundown)
+        self._rundown, self._rundown_player = None, None
         self._cc_sig.connect(self._open_command_center)
         self._holo_sig.connect(self._open_holo)
         self._update_sig.connect(self._open_update)
@@ -1395,6 +1398,8 @@ class MainWindow(QMainWindow):
         super().resizeEvent(event)
         self._fit_side_columns()
         cw = self.centralWidget()
+        if getattr(self, "_rundown", None) is not None:
+            self._rundown.setGeometry(cw.rect())
         for ov in self._popups():
             if ov.isVisible():
                 self._fit_popup(ov)
@@ -2742,6 +2747,8 @@ class MainWindow(QMainWindow):
             ("🔎  Explain my screen", off_bar("mark", "EXPLAIN", "Drag round something and it draws on it  [Ctrl+Shift+A]",
                                              self._pick_region)),
             ("📅  Today", off_bar("study", "TODAY", "Where your time went today", self._show_day)),
+            ("📡  Give me an update", off_bar("center", "UPDATE", "A spoken rundown on screen",
+                                             lambda _=False: self._ask_rundown())),
         ])
         dock.add_group(DockButton("fun", "PLAY"), [
             ("✋  Holo Lab", off_bar("holo", "HOLO", "Draw, build and play with holograms using your hands",
@@ -3682,6 +3689,29 @@ class MainWindow(QMainWindow):
                 return
             cb(text)
         return send
+
+    def _ask_rundown(self) -> None:
+        """The menu entry: gather off the screen's thread, then show."""
+        def work():
+            from core import rundown
+            self._rundown_sig.emit(rundown.gather())
+        threading.Thread(target=work, daemon=True, name="rundown").start()
+
+    def _show_rundown(self, data) -> None:
+        """The update screen over the whole window, in the colours of whoever is on."""
+        if self._rundown is not None:
+            self._rundown.close_view()
+        if data is None:
+            return
+        try:
+            from gui.rundown_view import RundownView
+            if self._in_mini or self.isMinimized() or not self.isVisible():
+                self._set_size_mode("full")
+            view = self._rundown = RundownView(self.centralWidget(), self._current_ai(), data, self._rundown_player)
+            view.act.connect(self._mini_ask)
+            view.closed.connect(lambda v=view: self._rundown is v and setattr(self, "_rundown", None))
+        except Exception as e:
+            self._log.append_log(f"ERR: Update screen — {e}")
 
     def _play_takeover_fx(self, kind: str) -> None:
         """Ultron seizing JARVIS (kind='ultron'), or JARVIS taking back (kind='jarvis')."""
