@@ -9,6 +9,7 @@ from PyQt6.QtCore import QLineF, QPointF, Qt
 from PyQt6.QtGui import QColor, QPen, QRadialGradient
 
 from holo.base import Button, Experience, glow, text
+from holo.spells import Spells
 from holo.fx import light, lightning, seal
 from holo.physics import REALMS, clean_realm
 
@@ -336,9 +337,7 @@ def mix_name(a: str, b: str) -> str:
 
 class Elements(Powered):
     name, category, order = "Elements", "Energy", -1
-    help = "pick an element · pinch or point where it should happen · open palm = stronger sweep"
-
-    casting: list = []
+    help = "pinch to charge, flick and let go to throw · open palm = spray · both hands together = merge"
 
     def __init__(self, lab=None):
         super().__init__(lab)
@@ -350,6 +349,7 @@ class Elements(Powered):
         self.arcs: list = []
         self.cool = 0
         self.rng = np.random.default_rng(6)
+        self.spells = Spells()
         for i, n in enumerate(ELEMENTS):
             self.buttons.append(Button(n, .055 if i < 5 else .945, .22 + (i % 5) * .12,
                                        lambda n=n: self.choose(n), w=.085, h=.08,
@@ -359,7 +359,7 @@ class Elements(Powered):
         self.buttons.append(Button("Add objects", .42, .945,
                                    lambda: [self.world.spawn(x=self.world.aspect * (.3 + i * .14), y=.25)
                                             for i in range(4)], w=.13))
-        self.buttons.append(Button("Clear", .58, .945, lambda: self.world.clear(), w=.1))
+        self.buttons.append(Button("Clear", .58, .945, lambda: (self.world.clear(), self.spells.clear()), w=.1))
 
     def toggle_mix(self):
         self.mixing, self.second = not self.mixing, None
@@ -466,28 +466,35 @@ class Elements(Powered):
                 w.spawn("ball", x, y, r=.025, colour=colour, vx=math.cos(a) * .02, vy=math.sin(a) * .02, life=110)
                 self.cool = 6
 
+    def _set_off(self, x, y, size, names):
+        """A thrown or released spell going off at (x, y)."""
+        w, kept = self.world, self.element
+        for name in names:
+            self.element, self.cool = name, 0
+            self.cast(x, y, wide=True)
+        self.element = kept
+        colour = ELEMENTS[names[0]][0]
+        breaking = size > 2.4 or bool(set(names) & {"Fire", "Storm", "Earth", "Plasma"}) and size > 1.6
+        if set(names) != {"Ice"}:
+            w.blast(x, y, .018 * size, .14 + .09 * size, colour, breaking=breaking)
+        ax = x / w.aspect
+        self.boom(ax, y, colour, min(1.8, .35 * size + .2))
+        for name in names:
+            self.sparks(ax, y, int(8 * size), ELEMENTS[name][0], speed=.008 + .004 * size, size=.011)
+
     def hands(self, hands, aspect, now):
         self.frame(hands, aspect, now)
         self.cool -= 1
         self.arcs = []
-        self.casting = []
-        active = False
-        for h in hands:
-            if h.pinch or h.gesture in ("point", "open"):
-                name = self.second or self.element
-                self.casting.append((h.x * aspect, h.y, ELEMENTS[self.element][0]))
-                if name == "Fire" and self.cool % 7 == 0:
-                    self.boom(h.x, h.y, ELEMENTS["Fire"][0], .25, sound=False)
-                elif name in ("Storm", "Plasma") and self.rng.random() < .12:
-                    self.bolt((h.x + self.rng.random() * .2 - .1, 0.0), (h.x, h.y), ELEMENTS[name][0], 2.0)
-                else:
-                    self.sparks(h.x, h.y, 2, ELEMENTS[name][0], speed=.007, size=.009, spread=.02)
-                if self.second:
-                    self.blend(h.x * aspect, h.y, h.gesture == "open")
-                else:
-                    self.cast(h.x * aspect, h.y, wide=h.gesture == "open")
-                active = True
-        if active and int(now * 6) != getattr(self, "_beat", None):
+        names = (self.element, self.second) if self.second else (self.element,)
+        bursts, sprays = self.spells.update(hands, aspect, now, names, self.world.bodies)
+        for burst in bursts:
+            self._set_off(*burst)
+        for x, y, dx, dy, name in sprays:            # the stream does the element's work at its tip
+            kept, self.element = self.element, name
+            self.cast(x + dx * .2, y + dy * .2)
+            self.element = kept
+        if (sprays or self.spells.merged) and int(now * 6) != getattr(self, "_beat", None):
             self._beat = int(now * 6)
             _c, midi, kind = ELEMENTS[self.element]
             self.play(midi, .25, kind)
@@ -497,6 +504,9 @@ class Elements(Powered):
             s[4] -= .035
         self.specks = [s for s in self.specks if s[4] > 0]
         self.world.step()
+
+    def close(self):
+        self.spells.clear()
 
     def paint(self, p, W, H_, main):
         world = self.world
@@ -509,8 +519,8 @@ class Elements(Powered):
             p.drawPoint(QPointF(x * H_, y * H_))
         for a, b, colour in self.arcs:
             lightning(p, self.rng, (a[0] * H_, a[1] * H_), (b[0] * H_, b[1] * H_), colour, 1.8)
-        for x, y, colour in self.casting:
-            seal(p, x * H_, y * H_, H_ * .075, colour, world.t * 3, .8)
+        names = (self.element, self.second) if self.second else (self.element,)
+        self.spells.paint(p, H_, names, {k: v[0] for k, v in ELEMENTS.items()})
         for b in self.buttons:
             b.paint(p, W, H_, main)
         title = f"{mix_name(self.element, self.second)}  ({self.element} + {self.second})" if self.second else self.element

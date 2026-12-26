@@ -319,27 +319,36 @@ class Bloom:
         self.slow = 0
 
     def begin(self, W: int, H: int) -> QPainter:
-        if self.layer is None or self.layer.width() != W or self.layer.height() != H:
-            self.layer = QImage(max(1, W), max(1, H), QImage.Format.Format_ARGB32_Premultiplied)
+        # On a big window the glowing things are drawn smaller and stretched: far fewer pixels to fill.
+        k = min(1.0, (1_100_000 / max(1, W * H)) ** 0.5)
+        w, h = max(1, round(W * k)), max(1, round(H * k))
+        if self.layer is None or self.layer.width() != w or self.layer.height() != h:
+            self.layer = QImage(w, h, QImage.Format.Format_ARGB32_Premultiplied)
+        self.full = (W, H)
         self.layer.fill(0)
         q = QPainter(self.layer)
         q.setRenderHint(QPainter.RenderHint.Antialiasing)
+        q.scale(w / max(1, W), h / max(1, H))
         return q
 
     def end(self, p: QPainter) -> None:
         W, H = self.layer.width(), self.layer.height()
-        p.drawImage(0, 0, self.layer)
         fast = Qt.TransformationMode.SmoothTransformation
         ignore = Qt.AspectRatioMode.IgnoreAspectRatio
         small = self.layer.scaled(max(1, W // 4), max(1, H // 4), ignore, fast)
         tiny = small.scaled(max(1, W // 12), max(1, H // 12), ignore, fast)
         tiny = tiny.scaled(small.width(), small.height(), ignore, fast)     # two steps: no blocks
+        # the glow is added on the small layer, so the window is filled once, not three times
+        q = QPainter(self.layer)
+        q.setRenderHint(QPainter.RenderHint.SmoothPixmapTransform)
+        q.setCompositionMode(QPainter.CompositionMode.CompositionMode_Plus)
+        for img, strength in ((small, .28), (tiny, .34)):
+            q.setOpacity(strength)
+            q.drawImage(QRectF(0, 0, W, H), img)
+        q.end()
         p.save()
         p.setRenderHint(QPainter.RenderHint.SmoothPixmapTransform)
-        p.setCompositionMode(QPainter.CompositionMode.CompositionMode_Plus)
-        for img, strength in ((small, .28), (tiny, .34)):
-            p.setOpacity(strength)
-            p.drawImage(QRectF(0, 0, W, H), img)
+        p.drawImage(QRectF(0, 0, *self.full), self.layer)
         p.restore()
 
     def timed(self, seconds: float) -> bool:

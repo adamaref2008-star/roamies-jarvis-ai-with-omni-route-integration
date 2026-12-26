@@ -235,6 +235,161 @@ def equaliser(p, r, t, lv, main, pale, other):
     _glow(p, 0, 0, r * (0.40 + 0.22 * lv), pale, 1.0)
 
 
+def plasma(p, r, t, lv, main, pale, other):
+    """A glass globe with arcs crawling to its wall."""
+    rng = random.Random(int(t * 14))
+    _pen(p, main, r * 0.025, 0.8)
+    p.drawEllipse(QPointF(0, 0), r * 1.25, r * 1.25)
+    for k in range(7 + int(5 * lv)):
+        a = k * TAU / 9 + math.sin(t * 0.8 + k) * 0.9
+        pts = [QPointF(0, 0)]
+        for i in range(1, 7):
+            far, wob = r * 1.25 * i / 6, (rng.random() - 0.5) * 0.5 * (i < 6)
+            pts.append(QPointF(math.cos(a + wob) * far, math.sin(a + wob) * far))
+        for width, colour, al in ((0.055, other, 0.35), (0.014, pale, 0.95)):
+            _pen(p, colour, r * width, al)
+            p.drawPolyline(QPolygonF(pts))
+        _glow(p, pts[-1].x(), pts[-1].y(), r * 0.16, main, 0.9)
+    _glow(p, 0, 0, r * (0.42 + 0.2 * lv), pale, 1.0)
+
+
+def supernova(p, r, t, lv, main, pale, other):
+    """A star that keeps bursting outwards."""
+    for k in range(3):
+        u = (t * 0.45 + k / 3) % 1.0
+        _pen(p, (main, other, pale)[k], r * 0.06 * (1 - u) + 1, 1 - u)
+        p.drawEllipse(QPointF(0, 0), r * (0.3 + 1.1 * u), r * (0.3 + 1.1 * u))
+    for k in range(48):
+        a = k * TAU / 48 + t * 0.12
+        u = (t * 0.7 + (k * 0.618) % 1.0) % 1.0
+        _pen(p, (pale, main)[k % 2], r * 0.018, 1 - u)
+        p.drawLine(QPointF(math.cos(a) * r * (0.3 + u), math.sin(a) * r * (0.3 + u)),
+                   QPointF(math.cos(a) * r * (0.45 + u * (1.05 + 0.3 * lv)),
+                           math.sin(a) * r * (0.45 + u * (1.05 + 0.3 * lv))))
+    _glow(p, 0, 0, r * (0.62 + 0.25 * lv + 0.04 * math.sin(t * 6)), pale, 1.0)
+
+
+def honeycomb(p, r, t, lv, main, pale, other):
+    """A wall of cells lighting in waves."""
+    size = r * 0.21
+    for q in range(-4, 5):
+        for s in range(-4, 5):
+            x, y = size * 1.75 * (q + s / 2), size * 1.52 * s
+            far = math.hypot(x, y)
+            if far > r * 1.32:
+                continue
+            wave = max(0.0, math.sin(far / r * 7 - t * 4)) ** 3
+            p.setPen(QPen(_c(main, 0.35 + 0.6 * wave), max(1.0, r * 0.012)))
+            p.setBrush(_c(pale if wave > 0.8 else (main if (q - s) % 3 else other), 0.06 + 0.6 * wave * (0.6 + lv)))
+            p.drawPolygon(QPolygonF(_poly(6, size * 0.9, math.pi / 6, x, y)))
+
+
+def orrery(p, r, t, lv, main, pale, other):
+    """Little worlds on tilted orbits round a sun."""
+    _glow(p, 0, 0, r * (0.42 + 0.2 * lv), pale, 1.0)
+    for n, far in enumerate((0.55, 0.8, 1.05, 1.3)):
+        _pen(p, main, r * 0.008, 0.45)
+        p.drawEllipse(QPointF(0, 0), r * far, r * far * 0.42)
+        a = t * (1.6 - n * 0.3) + n * 2.1
+        x, y = math.cos(a) * r * far, math.sin(a) * r * far * 0.42
+        size = r * (0.06 + 0.025 * (n % 3)) * (1 + 0.25 * math.sin(a))
+        _glow(p, x, y, size * 3, (main, other)[n % 2], 0.55)
+        _dot(p, x, y, size, (other, pale, main, other)[n])
+
+
+def dotglobe(p, r, t, lv, main, pale, other):
+    """A turning globe of points that swells with the voice."""
+    for k in range(380):
+        y = 1 - 2 * (k + 0.5) / 380
+        ring = math.sqrt(1 - y * y)
+        a = k * 2.399963
+        swell = 1 + lv * 0.28 * max(0.0, math.sin(y * 7 + t * 6))
+        x, yy, z = _turn3(math.cos(a) * ring, y, math.sin(a) * ring, t * 0.7, 0.4)
+        _dot(p, x * r * 1.15 * swell, yy * r * 1.15 * swell, r * (0.017 + 0.014 * (z + 1) / 2),
+             pale if z > 0.55 else main if z > -0.2 else other, 0.3 + 0.35 * (z + 1))
+    _glow(p, 0, 0, r * 0.5, main, 0.35 + 0.4 * lv)
+
+
+def waves(p, r, t, lv, main, pale, other):
+    """Ribbons of sound crossing each other."""
+    for n, colour in enumerate((other, main, pale)):
+        path = QPainterPath()
+        for k in range(81):
+            u = k / 80
+            x = (u - 0.5) * 2.7 * r
+            y = math.sin(u * TAU * (1.5 + n * 0.5) + t * (3 + n)) * r * (0.22 + 0.6 * lv) * math.sin(math.pi * u)
+            path.moveTo(x, y) if k == 0 else path.lineTo(x, y)
+        for width, al in ((0.11, 0.20), (0.028, 0.95)):
+            _pen(p, colour, r * width, al)
+            p.drawPath(path)
+    _pen(p, main, r * 0.012, 0.45)
+    p.drawEllipse(QPointF(0, 0), r * 1.38, r * 1.38)
+
+
+def runes(p, r, t, lv, main, pale, other):
+    """A casting circle: rings of marks turning against each other."""
+    for far, turn, n, colour in ((1.3, 0.22, 24, main), (0.98, -0.34, 16, other), (0.64, 0.55, 10, pale)):
+        _pen(p, colour, r * 0.014, 0.85)
+        p.drawEllipse(QPointF(0, 0), r * far, r * far)
+        p.drawEllipse(QPointF(0, 0), r * (far - 0.17), r * (far - 0.17))
+        rng = random.Random(n)
+        for k in range(n):
+            a = k * TAU / n + t * turn
+            c, s = math.cos(a), math.sin(a)
+            pts = [QPointF(c * r * (far - 0.14 + rng.random() * 0.11) - s * r * (rng.random() - 0.5) * 0.11,
+                           s * r * (far - 0.14 + rng.random() * 0.11) + c * r * (rng.random() - 0.5) * 0.11)
+                   for _ in range(4)]
+            _pen(p, pale, r * 0.012, 0.55 + 0.45 * max(0.0, math.sin(t * 3 + k)))
+            p.drawPolyline(QPolygonF(pts))
+    for k in range(2):
+        p.setPen(QPen(_c(main, 0.9), max(1.0, r * 0.016)))
+        p.setBrush(_c(main, 0.06 + 0.12 * lv))
+        p.drawPolygon(QPolygonF(_poly(3, r * 0.47, t * 0.6 + k * math.pi / 3)))
+    _glow(p, 0, 0, r * (0.28 + 0.2 * lv), pale, 1.0)
+
+
+def snowflake(p, r, t, lv, main, pale, other):
+    """A six-armed crystal that grows branches as the voice rises."""
+    _glow(p, 0, 0, r * 0.9, main, 0.35)
+    for k in range(6):
+        a = k * TAU / 6 + t * 0.2
+        c, s = math.cos(a), math.sin(a)
+        _pen(p, pale, r * 0.04)
+        p.drawLine(QPointF(0, 0), QPointF(c * r * 1.3, s * r * 1.3))
+        for i, at in enumerate((0.4, 0.68, 0.96)):
+            long = r * (0.34 - i * 0.07) * (0.7 + lv + 0.15 * math.sin(t * 3 + i))
+            for side in (-1, 1):
+                b = a + side * math.pi / 3
+                _pen(p, (main, other, main)[i], r * 0.025)
+                p.drawLine(QPointF(c * r * at, s * r * at),
+                           QPointF(c * r * at + math.cos(b) * long, s * r * at + math.sin(b) * long))
+        _dot(p, c * r * 1.3, s * r * 1.3, r * 0.05, pale)
+    p.setPen(QPen(_c(pale), 1.4))
+    p.setBrush(_c(main, 0.7))
+    p.drawPolygon(QPolygonF(_poly(6, r * 0.24, -t * 0.5)))
+
+
+def phoenix(p, r, t, lv, main, pale, other):
+    """Two wings of fire beating round a heart."""
+    beat = math.sin(t * 3.2) * (0.16 + 0.2 * lv)
+    for side in (-1, 1):
+        for k in range(9):
+            u = k / 8
+            a = -1.15 + u * 1.75 - beat * (1 - u)
+            long = r * (1.45 - 0.75 * u)
+            tip = QPointF(side * math.cos(a) * long, math.sin(a) * long)
+            path = QPainterPath(QPointF(0, r * 0.1))
+            path.quadTo(QPointF(tip.x() * 0.45, tip.y() * 0.45 - r * 0.3), tip)
+            path.quadTo(QPointF(tip.x() * 0.55, tip.y() * 0.55 + r * 0.12), QPointF(0, r * 0.1))
+            p.setPen(QPen(_c(pale, 0.55), max(0.8, r * 0.008)))
+            p.setBrush(_c((main, other)[k % 2], 0.42))
+            p.drawPath(path)
+    for k in range(22):
+        u = (t * 0.8 + k * 0.618) % 1.0
+        _dot(p, math.sin(k * 9 + t) * r * 0.3 * u, r * (0.2 + u * 1.1), r * 0.045 * (1 - u), other, 1 - u)
+    _glow(p, 0, 0, r * (0.45 + 0.2 * lv), pale, 1.0)
+
+
 def _classic(fn, takes_level):
     """The four original centrepieces, wearable by anyone (they keep their own colours)."""
     def draw(p, r, t, lv, *_):
@@ -252,7 +407,11 @@ DESIGNS = {"crystal": ("Crystal Reactor", _classic(cores.jarvis_core, False)),
            "gyro": ("Gyroscope", gyro), "helix": ("Helix", helix), "vortex": ("Vortex", vortex),
            "galaxy": ("Galaxy", galaxy), "radar": ("Radar", radar), "liquid": ("Liquid Light", liquid),
            "tesseract": ("Tesseract", tesseract), "bloom": ("Bloom", bloom), "shards": ("Shards", shards),
-           "equaliser": ("Equaliser", equaliser)}
+           "equaliser": ("Equaliser", equaliser), "plasma": ("Plasma Globe", plasma),
+           "supernova": ("Supernova", supernova), "honeycomb": ("Honeycomb", honeycomb),
+           "orrery": ("Orrery", orrery), "dotglobe": ("Dot Globe", dotglobe), "waves": ("Sound Ribbons", waves),
+           "runes": ("Casting Circle", runes), "snowflake": ("Snowflake", snowflake),
+           "phoenix": ("Phoenix", phoenix)}
 ORIGINAL = {"jarvis": "crystal", "friday": "amber", "nova": "jewel", "ultron": "embers"}
 
 

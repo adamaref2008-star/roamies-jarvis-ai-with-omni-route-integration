@@ -5,7 +5,8 @@ import time
 
 from PyQt6.QtCore import QRectF, Qt, QTimer, pyqtSignal
 from PyQt6.QtGui import QColor, QPainter, QPen
-from PyQt6.QtWidgets import QGridLayout, QHBoxLayout, QLabel, QPushButton, QVBoxLayout, QWidget
+from PyQt6.QtWidgets import (QGridLayout, QHBoxLayout, QLabel, QPushButton, QScrollArea, QVBoxLayout,
+                             QWidget)
 
 from gui import reactors
 
@@ -17,7 +18,7 @@ class Tile(QWidget):
         super().__init__()
         self.design, self.label = design, label
         self.who, self.on = "jarvis", False
-        self.setMinimumSize(150, 168)
+        self.setMinimumSize(132, 146)
         self.setCursor(Qt.CursorShape.PointingHandCursor)
 
     def mousePressEvent(self, _):
@@ -64,7 +65,8 @@ class ReactorPicker(QWidget):
         self.setStyleSheet("QWidget{background:#070b14;color:#e9eefb;} QPushButton{background:#111829;"
                            "border:1px solid #27324c;border-radius:14px;padding:7px 18px;}"
                            "QPushButton:checked{background:#24345c;border-color:#6ea8ff;font-weight:700;}")
-        self.resize(860, 640)
+        self.resize(900, 700)
+        self._frame = 0
         self.who = who if who in reactors.PALETTES else "jarvis"
         box = QVBoxLayout(self)
         head = QHBoxLayout()
@@ -83,8 +85,14 @@ class ReactorPicker(QWidget):
         self.tiles = [Tile("", "As it was")] + [Tile(k, v[0]) for k, v in reactors.DESIGNS.items()]
         for i, tile in enumerate(self.tiles):
             tile.picked.connect(self.pick)
-            grid.addWidget(tile, i // 5, i % 5)
-        box.addLayout(grid, 1)
+            grid.addWidget(tile, i // 6, i % 6)
+        inner = QWidget()
+        inner.setLayout(grid)
+        scroll = QScrollArea()                     # still usable on a small laptop screen
+        scroll.setWidgetResizable(True)
+        scroll.setFrameShape(QScrollArea.Shape.NoFrame)
+        scroll.setWidget(inner)
+        box.addWidget(scroll, 1)
         self._tmr = QTimer(self)
         self._tmr.timeout.connect(self._animate)
         self.show_for(self.who)
@@ -103,11 +111,16 @@ class ReactorPicker(QWidget):
         self.changed.emit(self.who, design)
 
     def _animate(self) -> None:
-        for tile in self.tiles:
-            tile.update()
+        # a third of them each time (the chosen and pointed-at ones every time), so it stays smooth
+        self._frame += 1
+        for i, tile in enumerate(self.tiles):
+            if tile.visibleRegion().isEmpty():
+                continue
+            if tile.on or tile.underMouse() or i % 3 == self._frame % 3:
+                tile.update()
 
     def showEvent(self, e):
-        self._tmr.start(90)
+        self._tmr.start(50)
         super().showEvent(e)
 
     def hideEvent(self, e):

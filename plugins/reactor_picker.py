@@ -6,7 +6,7 @@ PLUGIN = {
         "The reactor in the middle of the screen. Call for 'change your reactor', 'show me the reactor designs', "
         "'pick a new reactor' (action=open), or 'use the galaxy reactor' (action=set, design=galaxy). "
         "Designs: crystal, amber, jewel, embers, gyro, helix, vortex, galaxy, radar, liquid, tesseract, bloom, "
-        "shards, equaliser; design=original puts the usual screen back."
+        "shards, equaliser, plasma, supernova, honeycomb, orrery, dotglobe, waves, runes, snowflake, phoenix; design=original puts the usual screen back."
     ),
     "parameters": {"type": "OBJECT",
                    "properties": {"action": {"type": "STRING", "description": "open (default) | set"},

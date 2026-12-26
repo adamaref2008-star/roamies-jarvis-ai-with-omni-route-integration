@@ -81,19 +81,22 @@ class Ambience:
         t = time.monotonic()
         vx = W * (0.5 - (self.look[0] - 0.5) * 0.22)          # the vanishing point leans away from you
         vy = H * (0.52 - (self.look[1] - 0.5) * 0.12)
+        smooth = p.testRenderHint(QPainter.RenderHint.Antialiasing)
+        p.setRenderHint(QPainter.RenderHint.Antialiasing, False)    # hairlines: a third of the cost
         for edge, strength in ((H, 1.0), (0, 0.45)):          # floor, then a fainter ceiling
-            gap = (edge - vy) * 0.16
-            fade = QLinearGradient(0, vy + gap, 0, edge)
-            fade.setColorAt(0, _a(main, 0))
-            fade.setColorAt(1, _a(main, 165 * strength))
-            p.setPen(QPen(fade, 1.2))
-            p.drawLines([QLineF(vx + (W * (i / 8 - 1.0)) * 0.16, vy + gap, vx + W * (i / 8 - 1.0) * 1.25, edge)
-                         for i in range(17)])
+            for near, alpha in ((0.16, 26), (0.5, 62), (1.0, 0)):     # spokes, brighter as they come closer
+                if alpha:
+                    far = near + (0.34 if near < 0.3 else 0.5)
+                    p.setPen(QPen(_a(main, alpha * strength * 1.6), 1))
+                    p.drawLines([QLineF(vx + W * (i / 8 - 1.0) * near * 1.25, vy + (edge - vy) * near,
+                                        vx + W * (i / 8 - 1.0) * far * 1.25, vy + (edge - vy) * far)
+                                 for i in range(17)])
             for k in range(9):                                # rungs gliding towards you
                 u = ((k + t * 0.45) % 9) / 9
                 y = vy + (edge - vy) * (0.16 + 0.84 * u * u)
-                p.setPen(QPen(_a(main, (20 + 110 * u) * strength), 1.2))
+                p.setPen(QPen(_a(main, (20 + 110 * u) * strength), 1))
                 p.drawLine(QLineF(0, y, W, y))
+        p.setRenderHint(QPainter.RenderHint.Antialiasing, smooth)
         p.setBrush(Qt.BrushStyle.NoBrush)
         floor = QPointF(W / 2 + (vx - W / 2) * 0.4, H * 0.86)  # the turning platform
         for n, (size, speed) in enumerate(((0.36, 22), (0.27, -34), (0.17, 55))):
