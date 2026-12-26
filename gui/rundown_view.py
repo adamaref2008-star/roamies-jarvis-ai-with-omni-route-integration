@@ -15,7 +15,7 @@ from PyQt6.QtGui import QColor, QFont, QFontMetrics, QLinearGradient, QPainter, 
 from PyQt6.QtWidgets import QWidget
 
 from core import rundown
-from gui import cores
+from gui import cores, morph, reactors
 from gui.style import px_font
 
 LOOKS = {"jarvis": {"name": "JARVIS", "accent": "#35c8ff", "pale": "#d8f4ff", "back": "#04121f", "warn": "#ffb020", "card": "cut"},
@@ -204,7 +204,14 @@ class RundownView(QWidget):
         cx, cy = split * 0.52, h * 0.41
         r = min(split * 0.30, h * 0.20) * (0.55 + 0.45 * _ease(clock / 0.9))
         level = self._level(t) if started else 0.05
-        self._core(p, cx, cy, r, clock, level, col)
+        if started and beat["kind"] != "hello":
+            # the centre breaks up and rebuilds itself as whatever is being talked about
+            before = self.beats[i - 1]["kind"] if i > 1 else "ring"
+            self._halo(p, cx, cy, r, level, col)
+            morph.paint(p, before, beat["kind"], into, cx, cy, r * 1.15, clock, level, col, self.look["pale"])
+            self._bars(p, cx, cy, r, clock, level, col)
+        else:
+            self._core(p, cx, cy, r, clock, level, col)
 
         # the headline for what is being said, and the words themselves
         u = _ease(into / 0.45) if started else 0.0
@@ -244,15 +251,21 @@ class RundownView(QWidget):
         p.drawRoundedRect(close, 16, 16)
         self._text(p, close, "✕  Close", 12, _c(self.look["pale"]))
 
-    def _core(self, p, cx, cy, r, clock, level, col):
+    def _halo(self, p, cx, cy, r, level, col):
         halo = QRadialGradient(QPointF(cx, cy), r * 2.0)
         halo.setColorAt(0, _c(col, 0.28 + 0.3 * level))
         halo.setColorAt(1, _c(col, 0))
         p.setPen(Qt.PenStyle.NoPen)
         p.setBrush(halo)
         p.drawEllipse(QPointF(cx, cy), r * 2.0, r * 2.0)
+
+    def _core(self, p, cx, cy, r, clock, level, col):
+        self._halo(p, cx, cy, r, level, col)
         size = r * (1.0 + 0.10 * level)
-        if self.who == "jarvis":
+        design = reactors.chosen(self.who)
+        if design:
+            reactors.paint(p, design, self.who, cx, cy, size * 0.82, clock, level)
+        elif self.who == "jarvis":
             cores.jarvis_core(p, cx, cy, size * 0.86, clock)
         elif self.who == "ultron":
             cores.ultron_core(p, cx, cy, size * 0.82, clock, 1.0, 0.25 + 0.75 * level)
@@ -260,6 +273,9 @@ class RundownView(QWidget):
             cores.friday_core(p, cx, cy, size * 0.82, clock, 1.0, level)
         else:
             cores.ev_core(p, cx, cy, size * 0.82, clock, 1.0, level)
+        self._bars(p, cx, cy, r, clock, level, col)
+
+    def _bars(self, p, cx, cy, r, clock, level, col):
         bars = 41                             # the voice, drawn under the core
         wide = r * 2.6
         p.setPen(QPen(_c(col, 0.85), 3, Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap))

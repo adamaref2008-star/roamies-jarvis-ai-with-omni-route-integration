@@ -24,6 +24,7 @@ from core import holo
 import holo as lab_modules
 from holo.fx import Bloom, Effects
 from holo.base import CATEGORIES, Button, Looper
+from gui.holo_ambience import Ambience
 from gui.theme import C
 
 _BONES = ((0, 1, 2, 3, 4), (0, 5, 6, 7, 8), (5, 9, 10, 11, 12), (9, 13, 14, 15, 16), (13, 17, 18, 19, 20), (0, 17))
@@ -175,10 +176,12 @@ class HoloLab(QWidget):
         self.experiences = [cls(self) for cls in lab_modules.load()]
         self.current = self.experiences[0]
         self.hands: list[holo.Hand] = []
+        self.all_hands: list[holo.Hand] = []
         self.tab_down: set = set()
         self.world = None                # shared physics, made when first needed
         self.live = False                # on screen and reading the camera
         self.fx = Effects()
+        self.room = Ambience()
         self.bloom = Bloom()
         self.gestures_on = True
         self.capture = False             # hands are driving the PC: ignore tabs and gestures
@@ -244,6 +247,7 @@ class HoloLab(QWidget):
         self.current = experience
         self.current._down = set(self.tab_down)
         self.message = experience.help
+        self.room.switch(experience.name)
         self._build_tabs()
 
     def pick_category(self, category: str) -> None:
@@ -307,7 +311,7 @@ class HoloLab(QWidget):
                 self._calibration(feed.found, now)
         else:
             self.hands = []
-        hands = list(self.hands)
+        hands = self.all_hands = list(self.hands)     # the mouse hand joins these
         if self._mouse:
             x, y, down, tool = self._mouse
             if down or not hands:
@@ -457,24 +461,14 @@ class HoloLab(QWidget):
             img = QImage(rgb.data, fw, fh, fw * 3, QImage.Format.Format_RGB888).mirrored(True, False)
             p.drawImage(QRectF(0, 0, W, H), img)         # stretched, so hands line up with the picture
             p.fillRect(self.rect(), QColor(2, 6, 12, 150))
-        grid = QColor(main)
-        grid.setAlpha(26)
-        p.setPen(QPen(grid, 1))
-        for i in range(1, 16):
-            p.drawLine(QLineF(W * i / 16, 0, W * i / 16, H))
-        for j in range(1, 9):
-            p.drawLine(QLineF(0, H * j / 9, W, H * j / 9))
-        t = time.monotonic()
-        ring = QColor(main)
-        ring.setAlpha(45)
-        p.setPen(QPen(ring, 2))
-        for r, speed, span in ((.46, 14, 70), (.5, -9, 40)):              # slow scanner arcs
-            box = QRectF(W / 2 - r * H, H * .54 - r * H, 2 * r * H, 2 * r * H)
-            for k in range(3):
-                p.drawArc(box, int((t * speed + k * 120) * 16), span * 16)
+        if not self.capture:
+            self.room.step(self.all_hands)
+            self.room.back(p, W, H, main)
         self._content(p, W, H, main)
         for b in ([] if self.capture else self.tabs):
             b.paint(p, W, H, main)
+        if not self.capture:
+            self.room.front(p, W, H, main, hot, self.all_hands)
         self._paint_hands(p, W, H, main, hot)
         note = (feed.problem if feed is not None else "") or self.message or self.current.help
         lab_modules.base.text(p, W / 2, H - 14, note, hot if self.message else main, 9, W - 20)

@@ -997,6 +997,20 @@ class HudCanvas(QWidget):
                     break
                 d -= ln
 
+    def _paint_chosen_reactor(self, p: QPainter, W: int, H: int) -> bool:
+        """A design picked in Reactors takes the middle of the screen; False = draw as usual."""
+        from gui import reactors
+        who = ("ultron" if self.hud_style in ULTRON_STYLES else
+               self.hud_style if self.hud_style in ("nova", "friday") else "jarvis")
+        design = reactors.chosen(who)
+        if not design:
+            return False
+        gx, gy, r = self.core_geometry()
+        level = 0.45 + 0.4 * abs(math.sin(time.time() * 9)) if self.speaking else 0.08
+        t = time.time() * (2.4 if self.state in ("THINKING", "PROCESSING") else 1.0)
+        reactors.paint(p, design, who, gx, gy, r * 0.82, t, level)
+        return True
+
     def paintEvent(self, _):
         p = QPainter(self)
         if not p.isActive():      # device not ready (e.g. 0-size during layout) — skip cleanly
@@ -1017,7 +1031,9 @@ class HudCanvas(QWidget):
             self._paint_atmosphere(p, W, H)
         fw = min(W, H)
 
-        if self.hud_style in ULTRON_STYLES and self._ultron is not None:
+        if self._paint_chosen_reactor(p, W, H):
+            pass
+        elif self.hud_style in ULTRON_STYLES and self._ultron is not None:
             self._paint_ultron(p, W, H)
         elif self.hud_style in ("nova", "friday"):
             from gui import persona_scene

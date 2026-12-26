@@ -402,6 +402,10 @@ class JarvisUI:
         """Thread-safe: mic off while scripted voices play, then back as it was."""
         self._win._hold_mic_sig.emit(bool(closed))
 
+    def reactor_picker(self) -> None:
+        """Thread-safe: show the reactor designs."""
+        self._win._reactors_sig.emit()
+
     def rundown(self, data) -> None:
         """Thread-safe: show the update screen for this data (None closes it)."""
         self._win._rundown_player = self

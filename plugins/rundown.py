@@ -4,7 +4,7 @@ PLUGIN = {
     "name": "rundown",
     "description": (
         "Show the animated update screen and read it aloud. Call for 'give me an update', 'give me a "
-        "rundown', 'status report', 'brief me', 'what's going on', 'catch me up'. NOT for updating the "
+        "rundown', 'status report', 'brief me', 'give me my briefing', 'what's going on', 'catch me up'. NOT for updating the "
         "app itself ('install the update', 'check for updates': that is evolution). action=close shuts it."
     ),
     "parameters": {"type": "OBJECT",

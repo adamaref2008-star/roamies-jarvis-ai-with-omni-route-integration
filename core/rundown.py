@@ -94,6 +94,11 @@ def beats(who: str, data: dict) -> list[dict]:
                          f"Running right now: {', '.join(names[:3])}.", sub="at work",
                          rows=[f"{a['name']}: {a['state']}" for a in active[:4]]))
 
+    news = data.get("news") or []
+    if news:
+        out.append(_beat("news", "News", str(len(news)), f"In the news: {news[0].rstrip('.')}.",
+                         sub="headlines", rows=news[:4]))
+
     # the one thing that matters most comes last: it is the one with buttons
     order = {"action": 0, "info": 1, "warn": 2}
     problems = sorted(overview.get("alerts") or [], key=lambda a: order.get(a.get("level"), 3))
@@ -109,6 +114,20 @@ def beats(who: str, data: dict) -> list[dict]:
     else:
         out.append(_beat("calm", "All clear", "✓", CALM.get(who, CALM["jarvis"]), sub="all clear"))
     return out
+
+
+def headlines(text: str) -> list[str]:
+    """The headline lines out of a block of news results, without bullets or links."""
+    import re
+    if not text or text.startswith(("No news found", "Search failed", "Please provide")):
+        return []
+    out = []
+    for line in str(text).splitlines():
+        line = re.sub(r"https?://\S+", "", line)
+        line = re.sub(r"^\s*(?:[-•*▸]|\d+[.)])\s*", "", line).replace("**", "").strip(" -—|")
+        if 25 <= len(line) and not line.endswith(":") and not line.lower().startswith(("source", "news", "latest")):
+            out.append(line[:150])
+    return out[:5]
 
 
 def seconds_for(text: str) -> float:

@@ -2840,6 +2840,29 @@ class JarvisLive:
         if not self.session:
             return
 
+        # The briefing is the update screen, read aloud by whoever is on. Its lines are
+        # English, so another remembered language keeps the spoken briefing below.
+        if lang.lower() in ("", "en", "english") and callable(getattr(self.ui, "rundown", None)):
+            try:
+                from core import rundown
+                data = await asyncio.to_thread(rundown.gather)
+                if news_future:
+                    try:
+                        data["news"] = rundown.headlines(await asyncio.wait_for(news_future, timeout=8.0))
+                    except Exception as e:
+                        self.ui.write_log(f"SYS: News fetch timed out/failed: {e!r}")
+                self.ui.rundown(data)
+                if extra and self.session:
+                    await self.session.send_client_content(
+                        turns={"role": "user", "parts": [{"text": (
+                            "[BRIEFING] The update screen is reading the briefing aloud right now. Wait for "
+                            f"the user, but also do this, which they asked to be part of it: {extra}")}]},
+                        turn_complete=True,
+                    )
+                return
+            except Exception as e:
+                self.ui.write_log(f"SYS: Briefing screen unavailable: {e}")
+
         # ── Phase 1: instant greeting ─────────────────────────────────────────
         # The briefing fires before the user has said anything, so the
         # remembered language is the only signal there is. It is a starting

@@ -177,6 +177,7 @@ class MainWindow(QMainWindow):
     _roamies_sig    = pyqtSignal(object)     # Roamies: {"draw": spec} | {"clear"} | {"look": ...} | {"show": bool}
     _minimise_sig   = pyqtSignal()           # step aside so the user's own window is in front
     _pilot_sig      = pyqtSignal(bool)       # the AI has the mouse: coloured cursor + aura
+    _reactors_sig   = pyqtSignal()           # open the reactor designs
     _rundown_sig    = pyqtSignal(object)     # "give me an update": the data, or None to close
     _fx_sig         = pyqtSignal(str)        # the takeover scene: "ultron" seizes / "jarvis" takes back
     _cc_sig         = pyqtSignal(str)        # open the Command Center at a section
@@ -515,6 +516,8 @@ class MainWindow(QMainWindow):
         self._fx = None
         self._fx_sig.connect(self._play_takeover_fx)
         self._rundown_sig.connect(self._show_rundown)
+        self._reactors_sig.connect(self._open_reactors)
+        self._reactors = None
         self._rundown, self._rundown_player = None, None
         self._cc_sig.connect(self._open_command_center)
         self._holo_sig.connect(self._open_holo)
@@ -2760,6 +2763,8 @@ class MainWindow(QMainWindow):
             ("🧊  3D from camera", off_bar("cube", "3D", "Make a 3-D model from your camera", self._ask_camera_model)),
         ])
         dock.add_group(DockButton("tools", "TOOLS"), [
+            ("⚛  Reactors", off_bar("look", "REACTOR", "Pick each assistant's reactor design",
+                                    lambda _=False: self._open_reactors())),
             ("🎨  Appearance", off_bar("look", "LOOK", "Colour, centre, panels, motion", self._open_appearance)),
             ("🧠  Memory", off_bar("chip", "MEMORY", "What the assistant remembers", self._open_memory_panel)),
             ("🔌  Plugins", off_bar("plug", "PLUGINS", "Plugins", self._open_plugin_manager)),
@@ -3689,6 +3694,15 @@ class MainWindow(QMainWindow):
                 return
             cb(text)
         return send
+
+    def _open_reactors(self) -> None:
+        from gui.reactor_picker import ReactorPicker
+        if self._reactors is None:
+            self._reactors = ReactorPicker(self._current_ai())
+        else:
+            self._reactors.show_for(self._current_ai())
+        self._reactors.show()
+        self._reactors.raise_()
 
     def _ask_rundown(self) -> None:
         """The menu entry: gather off the screen's thread, then show."""

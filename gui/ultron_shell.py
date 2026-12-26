@@ -374,7 +374,9 @@ class UltronShell(QWidget):
         self._card_hits = []
         self._anchors = {}
         # the scene
-        if self.view == "uface":
+        from gui import reactors
+        design = reactors.chosen("ultron")
+        if self.view == "uface" and not design:
             r = max(40.0, min(W * 0.16, (H - 150) / 3.2))
             cy = 70 + 1.25 * r
             s.paint_face_scene(p, W, H, W / 2, cy, r)
@@ -386,7 +388,11 @@ class UltronShell(QWidget):
             cx, cy = W / 2, H * 0.42
             self._paint_grid(p, W, H)
             self._paint_bearing(p, cx, cy, r)
-            s.paint_blob(p, cx, cy, r)
+            if design:
+                level = 0.45 + 0.4 * abs(math.sin(time.time() * 9)) if getattr(self.hud, "speaking", False) else 0.1
+                reactors.paint(p, design, "ultron", cx, cy, r * 0.95, time.time(), level)
+            else:
+                s.paint_blob(p, cx, cy, r)
             self._core_rect = QRectF(cx - r * 1.2, cy - r * 1.2, r * 2.4, r * 2.4)
 
         self._paint_header(p, W)
