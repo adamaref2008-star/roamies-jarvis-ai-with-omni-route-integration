@@ -32,6 +32,8 @@ async def _synth(text: str, voice: str) -> bytes:
     from google.genai import types
 
     from core import gemini
+    from core import spoken
+    text = spoken.names(text)
     client = genai.Client(api_key=gemini.api_key(), http_options={"api_version": "v1beta"})
     config = types.LiveConnectConfig(
         response_modalities=["AUDIO"], system_instruction=_READER,

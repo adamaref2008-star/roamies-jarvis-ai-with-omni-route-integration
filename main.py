@@ -62,6 +62,7 @@ from memory.memory_manager import (
 # Only tools that are tied to live-session state stay inline in this file
 # (screen_process, close_camera, save_memory, manage_monitor, shutdown_jarvis,
 # system_status).
+from core import spoken
 from core import inputlock, outcome
 from core.action_loader import strip_meta
 from actions.screen_processor  import _capture_camera, _capture_screen
@@ -1662,8 +1663,9 @@ class JarvisLive:
                       'speaking in this sentence.')
         identity_ctx = (
             f"[IDENTITY]\n"
-            f"Your name is {self._asst_name}. "
-            f"Always refer to yourself as {self._asst_name}.\n"
+            f"Your name is {spoken.names(self._asst_name)}. "
+            + (f"{spoken.HOW_TO_SAY_IT} " if spoken.names(self._asst_name) == "Jarvis" else "") +
+            f"Always refer to yourself as {spoken.names(self._asst_name)}.\n"
             f"{_addr}\n\n"
         )
         # A personality a plugin has switched on (plugins/ultron_takeover.py).
@@ -1741,7 +1743,7 @@ class JarvisLive:
         _names = {(d.get("name") if isinstance(d, dict) else getattr(d, "name", ""))
                   for d in _all_decls}
         sys_prompt = _render_prompt(sys_prompt, {
-            "assistant_name": self._asst_name,
+            "assistant_name": spoken.names(self._asst_name),
             "platform": f"{_platform.system()} {_platform.release()}".strip(),
             "capabilities": _describe_tools(_all_decls),
             "limits": _describe_limits(

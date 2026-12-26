@@ -1,4 +1,4 @@
-"""The two centrepieces of the switching scenes, drawn live: reactors for JARVIS and Friday and a cloud
+"""The two centrepieces of the switching scenes, drawn live: reactors for JARVIS, Friday and EV and a cloud
 of embers for Ultron. Both are this app's own designs."""
 from __future__ import annotations
 
@@ -196,6 +196,72 @@ def friday_core(p: QPainter, cx: float, cy: float, r: float, t: float, alpha: fl
                       Qt.PenCapStyle.RoundCap))
         p.drawLine(QPointF(math.cos(a) * r * 1.27, math.sin(a) * r * 1.27),
                    QPointF(math.cos(a) * (r * 1.27 + long), math.sin(a) * (r * 1.27 + long)))
+    p.restore()
+
+
+# ── EV: the youngest of the family, violet ────────────────────────────────────
+def ev_core(p: QPainter, cx: float, cy: float, r: float, t: float, alpha: float = 1.0,
+            level: float = 0.3) -> None:
+    """Three orbits of light beads, nested pentagons and a bright cut jewel that bounces as she talks."""
+    if alpha <= 0 or r <= 1:
+        return
+    violet, pale, sky = "#e45cff", "#f8deff", "#7ad7ff"
+    level = _clamp(level)
+    p.save()
+    p.setOpacity(p.opacity() * _clamp(alpha))
+    p.translate(cx, cy)
+    _glow(p, 0, 0, r * 1.7, violet, 0.30 + 0.22 * level)
+
+    for n, (lean, speed, colour) in enumerate(((0.0, 1.3, violet), (TAU / 6, -1.05, sky), (-TAU / 6, 0.85, pale))):
+        lean += t * 0.12
+        c, s_ = math.cos(lean), math.sin(lean)
+        def spot(a, c=c, s_=s_):
+            x, y = math.cos(a) * r * 1.12, math.sin(a) * r * 0.40
+            return QPointF(x * c - y * s_, x * s_ + y * c)
+        p.setPen(Qt.PenStyle.NoPen)
+        for k in range(44):                                           # the orbit, as a string of beads
+            a = k / 44 * TAU
+            p.setBrush(_c(colour, 0.25 + 0.45 * (0.5 + 0.5 * math.sin(a))))
+            p.drawEllipse(spot(a), r * 0.012, r * 0.012)
+        lead = t * speed * 2 + n * 2.1
+        for k in range(9):                                            # a little comet running round it
+            dot = spot(lead - k * 0.09 * (1 if speed > 0 else -1))
+            p.setBrush(_c(colour, 0.95 - k * 0.1))
+            p.drawEllipse(dot, r * (0.042 - k * 0.0035), r * (0.042 - k * 0.0035))
+        head = spot(lead)
+        _glow(p, head.x(), head.y(), r * 0.14, pale, 0.9)
+
+    def pentagon(far, turn):
+        return [QPointF(math.cos(turn + k * TAU / 5) * far, math.sin(turn + k * TAU / 5) * far) for k in range(5)]
+    for far, speed, a in ((0.72, 0.35, 0.5), (0.55, -0.6, 0.8)):
+        corners = pentagon(far * r * (1 + level * 0.08 * math.sin(t * 9 + far * 9)), t * speed)
+        p.setBrush(Qt.BrushStyle.NoBrush)
+        p.setPen(QPen(_c(violet, a), max(1.0, r * 0.012)))
+        p.drawPolygon(QPolygonF(corners))
+        for k in range(5):                                            # a star woven inside
+            p.setPen(QPen(_c(sky, a * 0.45), max(1.0, r * 0.006)))
+            p.drawLine(corners[k], corners[(k + 2) % 5])
+
+    hop = -abs(math.sin(t * 6)) * r * 0.07 * level
+    heart = r * (0.29 + 0.07 * level)
+    table = [QPointF(q.x(), q.y() + hop) for q in pentagon(heart * 0.52, -TAU / 4 + 0.18 * math.sin(t))]
+    rim = [QPointF(q.x(), q.y() + hop) for q in pentagon(heart, -TAU / 4 + 0.18 * math.sin(t))]
+    for k in range(5):                                                # the jewel's side facets
+        shine = 0.5 + 0.5 * math.sin(t * 2.2 + k * TAU / 5)
+        p.setPen(QPen(_c(pale, 0.9), max(1.0, r * 0.008)))
+        p.setBrush(_c(pale if shine > 0.7 else violet, 0.4 + 0.5 * shine))
+        p.drawPolygon(QPolygonF([rim[k], rim[(k + 1) % 5], table[(k + 1) % 5], table[k]]))
+    p.setBrush(_c("#ffffff", 0.85))
+    p.drawPolygon(QPolygonF(table))
+    _glow(p, 0, hop, heart * 1.15, "#ffffff", 0.45 + 0.4 * level)
+
+    ticks = 40                                                        # the voice, as bouncing dots
+    p.setPen(Qt.PenStyle.NoPen)
+    for k in range(ticks):
+        a = k / ticks * TAU + t * 0.08
+        far = r * (1.30 + level * 0.22 * abs(math.sin(t * 7 + k * 0.8)))
+        p.setBrush(_c(sky if k % 4 == 0 else violet, 0.85))
+        p.drawEllipse(QPointF(math.cos(a) * far, math.sin(a) * far), r * 0.022, r * 0.022)
     p.restore()
 
 

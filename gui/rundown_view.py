@@ -258,22 +258,8 @@ class RundownView(QWidget):
             cores.ultron_core(p, cx, cy, size * 0.82, clock, 1.0, 0.25 + 0.75 * level)
         elif self.who == "friday":
             cores.friday_core(p, cx, cy, size * 0.82, clock, 1.0, level)
-        else:                                 # EV: bubbles circling a soft heart of light
-            heart = QRadialGradient(QPointF(cx - size * 0.1, cy - size * 0.12), size * 0.62)
-            heart.setColorAt(0, _c("#ffffff"))
-            heart.setColorAt(0.45, _c(col, 0.95))
-            heart.setColorAt(1, _c(col, 0.08))
-            p.setBrush(heart)
-            wobble = 1 + 0.12 * level
-            p.drawEllipse(QPointF(cx, cy), size * 0.55 * wobble, size * 0.55 * (2 - wobble))
-            for k in range(14):
-                a = k * 2.4 + clock * (0.5 + (k % 3) * 0.22) * (1 if k % 2 else -1)
-                far = size * (0.74 + (k % 4) * 0.13 + 0.12 * level * math.sin(clock * 7 + k))
-                pos = QPointF(cx + math.cos(a) * far, cy + math.sin(a) * far * 0.78)
-                rad = size * (0.04 + (k % 5) * 0.018)
-                p.setPen(QPen(_c(self.look["pale"], 0.8), 1.2))
-                p.setBrush(_c(col, 0.30))
-                p.drawEllipse(pos, rad, rad)
+        else:
+            cores.ev_core(p, cx, cy, size * 0.82, clock, 1.0, level)
         bars = 41                             # the voice, drawn under the core
         wide = r * 2.6
         p.setPen(QPen(_c(col, 0.85), 3, Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap))
