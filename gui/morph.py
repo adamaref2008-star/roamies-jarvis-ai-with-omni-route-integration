@@ -102,15 +102,17 @@ def points(kind: str) -> np.ndarray:
 def paint(p: QPainter, before: str, kind: str, into: float, cx: float, cy: float, r: float,
           clock: float, level: float, colour: str, pale: str) -> None:
     """The cloud part-way (into seconds) from one shape to the next."""
-    u = max(0.0, min(1.0, into / 1.1))
-    u = u * u * (3 - 2 * u)
     a, b = points(before), points(kind)
-    pos = a + (b - a) * u
     idx = np.arange(N, dtype=np.float32)
-    burst = math.sin(math.pi * u)                        # apart in the middle of the change
-    if burst > 0.001:
-        angle = idx * 2.399 + u * 3.0
-        far = burst * (0.18 + 0.55 * ((idx * 0.6180339) % 1.0))
+    seed = (idx * 0.6180339) % 1.0
+    # every point sets off a little after the last, so the change flows instead of snapping
+    u = np.clip((into / 1.4 - seed * 0.35) / 0.65, 0.0, 1.0)
+    u = u * u * u * (u * (u * 6 - 15) + 10)
+    pos = a + (b - a) * u[:, None]
+    burst = np.sin(math.pi * u)                          # apart in the middle of the change
+    if burst.any():
+        angle = idx * 2.399 + u * 2.2
+        far = burst * (0.10 + 0.34 * seed)
         pos = pos + np.stack([np.cos(angle) * far, np.sin(angle) * far], 1)
     pos = pos + 0.012 * (1 + 3 * level) * np.stack([np.sin(clock * 3 + idx), np.cos(clock * 2.3 + idx * 1.7)], 1)
     yaw = math.sin(clock * 0.8) * 0.45                   # a slow turn, with a little depth

@@ -33,13 +33,12 @@ def _c(h: str, a: float = 1.0) -> QColor:
 
 def _ease(u: float) -> float:
     u = max(0.0, min(1.0, u))
-    return u * u * (3 - 2 * u)
+    return u * u * u * (u * (u * 6 - 15) + 10)       # starts and stops without a jerk
 
 
 class RundownView(QWidget):
     act = pyqtSignal(str)                     # a button's sentence, for the assistant
     closed = pyqtSignal()
-    _ready = pyqtSignal(object)               # voices made: [clips] or None
 
     def __init__(self, parent: QWidget, who: str, data: dict, player=None, voiced: bool = True):
         super().__init__(parent)
@@ -48,7 +47,13 @@ class RundownView(QWidget):
         self.beats = rundown.beats(self.who, data)
         self.player = player
         self.lengths = [rundown.seconds_for(b["say"]) for b in self.beats]
-        self.track = None                     # the voice, all beats in one
+        self.clips: list = [None] * len(self.beats)       # each line's audio, as it arrives
+        self._made = [threading.Event() for _ in self.beats]
+        self._clip = None                     # the one playing now
+        self._pos = None                      # (beat, when it started)
+        self._done_at = None                  # when the last line ended
+        self._smooth = 0.08
+        self._live_silent = False             # the live voice did not answer: stop waiting for it
         self.note = "getting my voice ready…"
         self.fixed_t = None                   # tests pin the clock
         self._born = time.monotonic()
@@ -62,7 +67,6 @@ class RundownView(QWidget):
         self.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
         self.setMouseTracking(True)
         self.setCursor(Qt.CursorShape.ArrowCursor)
-        self._ready.connect(self._voices)
         if self.inline:
             parent.briefing = True            # the screen leaves its centre to us
         self._tmr = QTimer(self)
@@ -71,95 +75,157 @@ class RundownView(QWidget):
         self.show()
         self.raise_()
         self.setFocus()
-        self._tmr.start(33)
+        self._tmr.setTimerType(Qt.TimerType.PreciseTimer)
+        self._tmr.start(16)
         if voiced:
             threading.Thread(target=self._make_voices, daemon=True, name="rundown-voice").start()
         else:
-            self._voices(None)
+            for made in self._made:
+                made.set()
+        threading.Thread(target=self._speak, daemon=True, name="rundown-say").start()
 
     # ── voice ────────────────────────────────────────────────────────────────
+    # One line at a time: asking for them all at once gets refused on a free key, and then
+    # nothing speaks. A line whose clip can't be made is said by the live voice instead.
     def _make_voices(self) -> None:
-        try:
-            import asyncio
+        import asyncio
 
-            import numpy as np
-
-            from core import debate_voice, switch_talk
-            lines = [(self.who, b["say"]) for b in self.beats]
-            clips = []
-            for pcm in asyncio.run(switch_talk._synth_all(lines)):
-                if not pcm:
-                    raise RuntimeError("no audio")
-                if self.who == "ultron":
-                    pcm = debate_voice._ultron_effect(pcm)
-                clips.append(switch_talk._trim(np.frombuffer(pcm, dtype=np.int16)))
-        except Exception as e:
-            print(f"[Update] voice unavailable: {e}")
-            clips = None
-        if not self._stop.is_set():
-            try:
-                self._ready.emit(clips)
-            except RuntimeError:
-                pass                          # closed meanwhile
-
-    def _voices(self, clips) -> None:
-        if clips is None:
-            self.note = "no voice right now: reading it on screen"
-            self._go = time.monotonic()
-            return
         import numpy as np
 
-        from core import switch_talk
-        rate = switch_talk.RATE
-        lead = np.zeros(rate // 5, dtype=np.int16)
-        self.lengths = [len(c) / rate + GAP for c in clips]
-        self.track = np.concatenate([lead] + [np.concatenate([c, np.zeros(int(rate * GAP), dtype=np.int16)])
-                                              for c in clips])
-        self.note = ""
-        threading.Thread(target=self._play, daemon=True, name="rundown-play").start()
+        from core import debate_voice, switch_talk
+        failed = 0
+        for i, beat in enumerate(self.beats):
+            clip = None
+            for attempt in (1, 2):
+                if self._stop.is_set() or failed >= 2:        # no point asking again and again
+                    break
+                try:
+                    pcm = asyncio.run(asyncio.wait_for(
+                        debate_voice._synth(beat["say"], switch_talk.voice_of(self.who)), 14))
+                    if not pcm:
+                        raise RuntimeError("no audio")
+                    if self.who == "ultron":
+                        pcm = debate_voice._ultron_effect(pcm)
+                    clip = switch_talk._trim(np.frombuffer(pcm, dtype=np.int16))
+                    failed = 0
+                    break
+                except Exception as e:
+                    print(f"[Update] voice for line {i + 1}, try {attempt}: {e}")
+                    if attempt == 2:
+                        failed += 1
+                        self._log(f"SYS: Update voice — using the live voice ({str(e)[:70]}).")
+                    else:
+                        self._stop.wait(1.0)
+            self.clips[i] = clip
+            self._made[i].set()
 
-    def _play(self) -> None:
-        from core import switch_talk
+    def _log(self, text: str) -> None:
+        write = getattr(self.player, "write_log", None)
+        if callable(write):
+            write(text)
+
+    def _start_beat(self, i: int, length: float, clip=None) -> None:
+        self.lengths[i] = length
+        self._clip = clip
+        self._pos = (i, time.monotonic())
+        self._go = self._go or self._pos[1]
+        self.note = ""
+
+    def _speak(self) -> None:
+        """Say the lines in order, moving the screen along with whoever is saying them."""
+        from core import banter, switch_talk
         try:
-            import sounddevice as sd
             with switch_talk._speaker:
                 switch_talk._wait_quiet(self.player, 8.0)
-                if self._stop.is_set():
-                    return
-                switch_talk._mic(self.player, True)
-                switch_talk._voice(self.player, True)
-                try:
-                    self._go = time.monotonic()
-                    sd.play(self.track, switch_talk.RATE)
-                    end = self._go + len(self.track) / switch_talk.RATE + 0.3
-                    while time.monotonic() < end and not self._stop.is_set():
-                        time.sleep(0.05)
+                for i, beat in enumerate(self.beats):
+                    if not self._made[i].wait(timeout=16.0 if i == 0 else 12.0):
+                        self._made[i].set()                   # too slow: the live voice has it
                     if self._stop.is_set():
-                        sd.stop()
-                finally:
-                    switch_talk._voice(self.player, False)
-                    switch_talk._mic(self.player, False)
+                        return
+                    clip = self.clips[i]
+                    if clip is not None and self._play_clip(i, clip):
+                        continue
+                    if self._say_live(i, banter.say_this(beat["say"])):
+                        continue
+                    self._start_beat(i, rundown.seconds_for(beat["say"]))
+                    self.note = "no voice right now: reading it on screen"
+                    self._stop.wait(self.lengths[i])
+        except Exception as e:
+            print(f"[Update] speaking stopped: {e}")
+        finally:
+            self._done_at = time.monotonic()
+
+    def _play_clip(self, i: int, clip) -> bool:
+        from core import switch_talk
+        try:
+            import numpy as np
+            import sounddevice as sd
+            tail = np.zeros(int(switch_talk.RATE * GAP), dtype=np.int16)
+            lead = np.zeros(switch_talk.RATE // 8, dtype=np.int16)
+            sound = np.concatenate([lead, clip, tail])
+            switch_talk._mic(self.player, True)
+            switch_talk._voice(self.player, True)
+            try:
+                sd.play(sound, switch_talk.RATE)
+                self._start_beat(i, len(sound) / switch_talk.RATE, sound)
+                if self._stop.wait(self.lengths[i]):
+                    sd.stop()
+            finally:
+                switch_talk._voice(self.player, False)
+                switch_talk._mic(self.player, False)
+            return True
         except Exception as e:
             print(f"[Update] could not play: {e}")
-            self._go = self._go or time.monotonic()
+            self._log(f"SYS: Update voice — speakers refused the clip ({str(e)[:70]}).")
+            return False
 
-    def _level(self, t: float) -> float:
-        """How loud the voice is right now, 0..1 (a gentle ripple when there is none)."""
-        if self.track is None:
-            return 0.25 + 0.2 * abs(math.sin(t * 5.1)) * abs(math.sin(t * 1.7)) if self._go else 0.08
-        import numpy as np
-        i = int(t * 24000)
-        bit = self.track[max(0, i - 600): i + 600]
-        return min(1.0, float(np.abs(bit.astype(np.int32)).mean()) / 5000) if len(bit) else 0.0
+    def _say_live(self, i: int, words: str) -> bool:
+        """The assistant that is already connected says it. False if it never starts."""
+        say = getattr(self.player, "request_say", None)
+        state = getattr(self.player, "speech_state", None)
+        if self._live_silent or not callable(say) or not callable(state):
+            return False
+        say(words)
+        asked = time.monotonic()
+        while not state()[0]:
+            if self._stop.wait(0.05) or time.monotonic() - asked > 6.0:
+                self._live_silent = not self._stop.is_set()
+                return self._stop.is_set()
+        self._start_beat(i, rundown.seconds_for(self.beats[i]["say"]))
+        quiet = None
+        while not self._stop.wait(0.05) and time.monotonic() - self._pos[1] < 30.0:
+            if state()[0]:
+                quiet = None
+            elif quiet is None:
+                quiet = time.monotonic()
+            elif time.monotonic() - quiet > 0.7:
+                break
+        return True
+
+    def _level(self, i: int, into: float) -> float:
+        """How loud the voice is right now, 0..1, eased so nothing jumps."""
+        raw = 0.08
+        if self._clip is not None:
+            import numpy as np
+            k = int(into * 24000)
+            bit = self._clip[max(0, k - 900): k + 900]
+            raw = min(1.0, float(np.abs(bit.astype(np.int32)).mean()) / 5000) if len(bit) else 0.08
+        elif self._pos is not None and into < self.lengths[i]:
+            raw = 0.25 + 0.2 * abs(math.sin(into * 5.1)) * abs(math.sin(into * 1.7))
+        self._smooth += (raw - self._smooth) * 0.22
+        return self._smooth
 
     # ── time ─────────────────────────────────────────────────────────────────
-    def elapsed(self) -> float:
+    def at_now(self) -> tuple[int, float]:
+        """Which beat is being said and how far into it."""
         if self.fixed_t is not None:
-            return self.fixed_t
-        return 0.0 if self._go is None else time.monotonic() - self._go
+            return self.at(self.fixed_t)
+        if self._pos is None:
+            return 0, 0.0
+        return self._pos[0], time.monotonic() - self._pos[1]
 
     def at(self, t: float) -> tuple[int, float]:
-        """Which beat is being said and how far into it (the last one stays)."""
+        """The beat at a time on the planned timeline (tests)."""
         start = 0.0
         for i, length in enumerate(self.lengths):
             if t < start + length:
@@ -175,9 +241,9 @@ class RundownView(QWidget):
                 if time.monotonic() - self._leaving > 0.6:
                     self._finish()
                     return
-            elif self._go is not None and self.fixed_t is None:
+            elif self._done_at is not None and self.fixed_t is None:
                 stay = 15.0 if self.beats[-1]["actions"] else 3.0      # time to press a button
-                if self.elapsed() > sum(self.lengths) + stay:
+                if time.monotonic() - self._done_at > stay:
                     self.close_view()
         self.update()
 
@@ -225,10 +291,10 @@ class RundownView(QWidget):
             self._paint_inline(p)
             return
         w, h = self.width(), self.height()
-        t, clock = self.elapsed(), time.monotonic() - self._born
-        i, into = self.at(t)
+        clock = time.monotonic() - self._born
+        i, into = self.at_now()
         beat = self.beats[i]
-        started = self._go is not None or self.fixed_t is not None
+        started = self._pos is not None or self.fixed_t is not None
         warn = beat["kind"] == "attention" and started
         col = self.look["warn"] if warn else self.look["accent"]
         self._hot = []
@@ -238,7 +304,7 @@ class RundownView(QWidget):
         split = w * 0.47
         cx, cy = split * 0.52, h * 0.41
         r = min(split * 0.30, h * 0.20) * (0.55 + 0.45 * _ease(clock / 0.9))
-        level = self._level(t) if started else 0.05
+        level = self._level(i, into) if started else 0.05
         if started and beat["kind"] != "hello":
             # the centre breaks up and rebuilds itself as whatever is being talked about
             before = self.beats[i - 1]["kind"] if i > 1 else "ring"
@@ -264,13 +330,13 @@ class RundownView(QWidget):
     def _paint_inline(self, p):
         """The cutscene, on the main screen's own centre."""
         w, h = self.width(), self.height()
-        t, clock = self.elapsed(), time.monotonic() - self._born
-        i, into = self.at(t)
+        clock = time.monotonic() - self._born
+        i, into = self.at_now()
         beat = self.beats[i]
-        started = self._go is not None or self.fixed_t is not None
+        started = self._pos is not None or self.fixed_t is not None
         col = self.look["warn"] if beat["kind"] == "attention" and started else self.look["accent"]
         away = 0.0 if self._leaving is None else _ease((time.monotonic() - self._leaving) / 0.6)
-        inn = _ease((clock if self.fixed_t is None else 9.0) / 0.9) * (1.0 - away)   # 0 = the screen as usual
+        inn = _ease((clock if self.fixed_t is None else 9.0) / 1.2) * (1.0 - away)   # 0 = the screen as usual
         self._hot = []
 
         # the reactor glides from where it sits to its place in the scene
@@ -278,13 +344,18 @@ class RundownView(QWidget):
         x1, y1, r1 = w / 2, h * 0.25, min(w * 0.17, h * 0.15)
         cx, cy = x0 + (x1 - x0) * inn, y0 + (y1 - y0) * inn
         r = r0 * 0.82 + (r1 - r0 * 0.82) * inn
-        level = self._level(t) if started else 0.05
+        level = self._level(i, into) if started else 0.05
 
         self._rings(p, cx, cy, r, clock, col, self.fixed_t is None, into if started else 9.0, away)
         if started and beat["kind"] != "hello" and self._leaving is None:
             before = self.beats[i - 1]["kind"] if i > 1 else "ring"
             self._halo(p, cx, cy, r, level, col)
+            if i == 1 and into < 0.6:                       # the reactor melts into the first cloud
+                p.setOpacity(1.0 - _ease(into / 0.6))
+                self._core(p, cx, cy, r, clock, level, col, halo=False)
+                p.setOpacity(_ease(into / 0.6))
             morph.paint(p, before, beat["kind"], into, cx, cy, r * 1.15, clock, level, col, self.look["pale"])
+            p.setOpacity(1.0)
             self._bars(p, cx, cy, r, clock, level, col)
         else:
             self._core(p, cx, cy, r, clock, level, col)
@@ -307,9 +378,15 @@ class RundownView(QWidget):
                        QFont.Weight.DemiBold, spacing=3)
         elif started:
             box = QRectF(w * 0.07, top, w * 0.86, max(96.0, min(230.0, h - 88 - top)))
-            box.translate(0, (1 - _ease(into / 0.4)) * 30)
-            p.setOpacity(inn * _ease(into / 0.35))
-            self._card(p, box, beat, into, col)
+            if i > 1 and into < 0.3:                        # the last card drifts up and away
+                u = _ease(into / 0.3)
+                p.setOpacity(inn * (1 - u))
+                self._card(p, box.translated(0, -22 * u), self.beats[i - 1], 9.0, col)
+                hot = len(self._hot)
+                del self._hot[hot:]
+            u = _ease((into - 0.12) / 0.45)
+            p.setOpacity(inn * u)
+            self._card(p, box.translated(0, (1 - u) * 26), beat, into, col)
             p.setOpacity(inn)
         self._caption(p, QRectF(w * 0.04, h - 80, w * 0.92, 66), beat["say"] if started else "Give me an update.",
                       into / max(0.1, self.lengths[i] - GAP) if started else 1.0, col)
@@ -385,8 +462,9 @@ class RundownView(QWidget):
         p.setBrush(halo)
         p.drawEllipse(QPointF(cx, cy), r * 2.0, r * 2.0)
 
-    def _core(self, p, cx, cy, r, clock, level, col):
-        self._halo(p, cx, cy, r, level, col)
+    def _core(self, p, cx, cy, r, clock, level, col, halo=True):
+        if halo:
+            self._halo(p, cx, cy, r, level, col)
         size = r * (1.0 + 0.10 * level)
         design = reactors.chosen(self.who)
         if design:
@@ -399,7 +477,8 @@ class RundownView(QWidget):
             cores.friday_core(p, cx, cy, size * 0.82, clock, 1.0, level)
         else:
             cores.ev_core(p, cx, cy, size * 0.82, clock, 1.0, level)
-        self._bars(p, cx, cy, r, clock, level, col)
+        if halo:
+            self._bars(p, cx, cy, r, clock, level, col)
 
     def _bars(self, p, cx, cy, r, clock, level, col):
         bars = 41                             # the voice, drawn under the core
@@ -547,7 +626,8 @@ class RundownView(QWidget):
             x = box.center().x() - fm.horizontalAdvance(" ".join(row)) / 2
             for word in row:
                 number = any(ch.isdigit() for ch in word)
-                p.setPen(_c(col if number else self.look["pale"], 1.0 if k < said else 0.25))
+                lit = max(0.0, min(1.0, said - k))
+                p.setPen(_c(col if number else self.look["pale"], 0.25 + 0.75 * lit))
                 p.drawText(QPointF(x, y), word)
                 x += fm.horizontalAdvance(word + " ")
                 k += 1
