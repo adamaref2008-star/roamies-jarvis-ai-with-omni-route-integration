@@ -997,6 +997,8 @@ class HudCanvas(QWidget):
                     break
                 d -= ln
 
+    briefing = False
+
     def _paint_chosen_reactor(self, p: QPainter, W: int, H: int) -> bool:
         """A design picked in Reactors takes the middle of the screen; False = draw as usual."""
         from gui import reactors
@@ -1029,6 +1031,9 @@ class HudCanvas(QWidget):
             p.drawPixmap(0, 0, self._grid_cache)
         else:
             self._paint_atmosphere(p, W, H)
+        if self.briefing:                 # an update is playing here (gui/rundown_view)
+            p.end()
+            return
         fw = min(W, H)
 
         if self._paint_chosen_reactor(p, W, H):

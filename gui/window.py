@@ -1402,7 +1402,7 @@ class MainWindow(QMainWindow):
         self._fit_side_columns()
         cw = self.centralWidget()
         if getattr(self, "_rundown", None) is not None:
-            self._rundown.setGeometry(cw.rect())
+            self._rundown.setGeometry(self._rundown.parentWidget().rect())
         for ov in self._popups():
             if ov.isVisible():
                 self._fit_popup(ov)
@@ -3714,14 +3714,21 @@ class MainWindow(QMainWindow):
     def _show_rundown(self, data) -> None:
         """The update screen over the whole window, in the colours of whoever is on."""
         if self._rundown is not None:
-            self._rundown.close_view()
+            self._rundown.close_view(now=data is not None)     # a new one replaces it at once
         if data is None:
             return
         try:
             from gui.rundown_view import RundownView
             if self._in_mini or self.isMinimized() or not self.isVisible():
                 self._set_size_mode("full")
-            view = self._rundown = RundownView(self.centralWidget(), self._current_ai(), data, self._rundown_player)
+            # inside the main screen's centre; only Ultron's old full-screen layout needs its own page
+            shell = self._ushell
+            if shell is not None and shell.isVisible():
+                stage = shell
+            else:
+                stage = self.hud
+                self._hud_cam_stack.setCurrentWidget(self.hud)
+            view = self._rundown = RundownView(stage, self._current_ai(), data, self._rundown_player)
             view.act.connect(self._mini_ask)
             view.closed.connect(lambda v=view: self._rundown is v and setattr(self, "_rundown", None))
         except Exception as e:

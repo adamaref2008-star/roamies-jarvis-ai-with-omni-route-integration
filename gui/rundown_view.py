@@ -54,13 +54,19 @@ class RundownView(QWidget):
         self._born = time.monotonic()
         self._go = None                       # when the reading started
         self._hot: list = []                  # (rect, sentence) for the buttons on screen
+        # On the main screen's own centre it plays as a cutscene there: no page of its own,
+        # the reactor moves up, becomes each topic, and goes back where it was.
+        self.inline = callable(getattr(parent, "core_geometry", None))
+        self._leaving = None                  # when the glide back began
         self._stop = threading.Event()
         self.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
         self.setMouseTracking(True)
         self.setCursor(Qt.CursorShape.ArrowCursor)
         self._ready.connect(self._voices)
+        if self.inline:
+            parent.briefing = True            # the screen leaves its centre to us
         self._tmr = QTimer(self)
-        self._tmr.timeout.connect(self.update)
+        self._tmr.timeout.connect(self._tick)
         self.setGeometry(parent.rect())
         self.show()
         self.raise_()
@@ -161,10 +167,36 @@ class RundownView(QWidget):
             start += length
         return len(self.beats) - 1, self.lengths[-1]
 
-    def close_view(self) -> None:
+    def _tick(self) -> None:
+        if self.inline:
+            if self.geometry() != self.parentWidget().rect():
+                self.setGeometry(self.parentWidget().rect())
+            if self._leaving is not None:
+                if time.monotonic() - self._leaving > 0.6:
+                    self._finish()
+                    return
+            elif self._go is not None and self.fixed_t is None:
+                stay = 15.0 if self.beats[-1]["actions"] else 3.0      # time to press a button
+                if self.elapsed() > sum(self.lengths) + stay:
+                    self.close_view()
+        self.update()
+
+    def close_view(self, now: bool = False) -> None:
         self._stop.set()
+        if self.inline and not now and self._leaving is None and self.isVisible():
+            self._leaving = time.monotonic()      # glide back first
+            self._hot = []
+            return
+        self._finish()
+
+    def _finish(self) -> None:
+        if not self._tmr.isActive() and self.isHidden():
+            return
         self._tmr.stop()
         self.hide()
+        if self.inline:
+            self.parentWidget().briefing = False
+            self.parentWidget().update()
         self.closed.emit()
         self.deleteLater()
 
@@ -189,6 +221,9 @@ class RundownView(QWidget):
     def paintEvent(self, _):
         p = QPainter(self)
         p.setRenderHint(QPainter.RenderHint.Antialiasing)
+        if self.inline:
+            self._paint_inline(p)
+            return
         w, h = self.width(), self.height()
         t, clock = self.elapsed(), time.monotonic() - self._born
         i, into = self.at(t)
@@ -225,6 +260,97 @@ class RundownView(QWidget):
         if started and self.note:
             self._text(p, QRectF(0, h - 30, w, 18), self.note, 10, _c(self.look["pale"], 0.5))
         self._agenda(p, QRectF(split + 10, 78, w - split - 34, h - 208), i if started else -1, into, col)
+
+    def _paint_inline(self, p):
+        """The cutscene, on the main screen's own centre."""
+        w, h = self.width(), self.height()
+        t, clock = self.elapsed(), time.monotonic() - self._born
+        i, into = self.at(t)
+        beat = self.beats[i]
+        started = self._go is not None or self.fixed_t is not None
+        col = self.look["warn"] if beat["kind"] == "attention" and started else self.look["accent"]
+        away = 0.0 if self._leaving is None else _ease((time.monotonic() - self._leaving) / 0.6)
+        inn = _ease((clock if self.fixed_t is None else 9.0) / 0.9) * (1.0 - away)   # 0 = the screen as usual
+        self._hot = []
+
+        # the reactor glides from where it sits to its place in the scene
+        x0, y0, r0 = self.parentWidget().core_geometry()
+        x1, y1, r1 = w / 2, h * 0.25, min(w * 0.17, h * 0.15)
+        cx, cy = x0 + (x1 - x0) * inn, y0 + (y1 - y0) * inn
+        r = r0 * 0.82 + (r1 - r0 * 0.82) * inn
+        level = self._level(t) if started else 0.05
+
+        self._rings(p, cx, cy, r, clock, col, self.fixed_t is None, into if started else 9.0, away)
+        if started and beat["kind"] != "hello" and self._leaving is None:
+            before = self.beats[i - 1]["kind"] if i > 1 else "ring"
+            self._halo(p, cx, cy, r, level, col)
+            morph.paint(p, before, beat["kind"], into, cx, cy, r * 1.15, clock, level, col, self.look["pale"])
+            self._bars(p, cx, cy, r, clock, level, col)
+        else:
+            self._core(p, cx, cy, r, clock, level, col)
+
+        p.setOpacity(inn)
+        self._text(p, QRectF(14, 8, 300, 20), f"{self.look['name']}  ·  YOUR UPDATE", 10, _c(col),
+                   QFont.Weight.Bold, Qt.AlignmentFlag.AlignLeft, spacing=3)
+        close = QRectF(w - 92, 6, 80, 26)
+        if self._leaving is None:
+            self._hot.append((close, ""))
+        p.setPen(QPen(_c(col, 0.7), 1.2))
+        p.setBrush(_c(col, 0.10))
+        p.drawRoundedRect(close, 13, 13)
+        self._text(p, close, "✕  Close", 11, _c(self.look["pale"]))
+
+        top = y1 + r1 * 1.5
+        if started and beat["kind"] == "hello":
+            self._text(p, QRectF(0, top + 6, w, 50), beat["big"], 40, _c(self.look["pale"]), QFont.Weight.Bold)
+            self._text(p, QRectF(0, top + 56, w, 20), str(beat.get("sub", "")).upper(), 11, _c(col),
+                       QFont.Weight.DemiBold, spacing=3)
+        elif started:
+            box = QRectF(w * 0.07, top, w * 0.86, max(96.0, min(230.0, h - 88 - top)))
+            box.translate(0, (1 - _ease(into / 0.4)) * 30)
+            p.setOpacity(inn * _ease(into / 0.35))
+            self._card(p, box, beat, into, col)
+            p.setOpacity(inn)
+        self._caption(p, QRectF(w * 0.04, h - 80, w * 0.92, 66), beat["say"] if started else "Give me an update.",
+                      into / max(0.1, self.lengths[i] - GAP) if started else 1.0, col)
+        if started and self.note:
+            self._text(p, QRectF(0, h - 16, w, 14), self.note, 9, _c(self.look["pale"], 0.45))
+        p.setOpacity(1.0)
+
+    def _rings(self, p, cx, cy, r, clock, col, live, into, away):
+        """Shockwaves as the scene starts, as each topic arrives and as it leaves."""
+        waves = []
+        if live and clock < 1.2:
+            waves += [(clock - k * 0.18) / 0.9 for k in range(3)]
+        if into < 0.8:
+            waves.append(into / 0.8)
+        if away > 0:
+            waves.append(1.0 - away)
+        p.setBrush(Qt.BrushStyle.NoBrush)
+        for u in waves:
+            if 0 < u < 1:
+                p.setPen(QPen(_c(col, 0.8 * (1 - u)), 1 + 4 * (1 - u)))
+                q = r * (1.0 + 2.4 * _ease(u))
+                p.drawEllipse(QPointF(cx, cy), q, q)
+
+    def _card(self, p, box, beat, into, col):
+        g = QLinearGradient(box.topLeft(), box.bottomRight())
+        g.setColorAt(0, _c(col, 0.24))
+        g.setColorAt(1, _c(col, 0.06))
+        shape = self._shape(box)
+        p.fillPath(shape, _c(self.look["back"], 0.82))
+        p.fillPath(shape, g)
+        p.setPen(QPen(_c(col, 0.95), 1.5))
+        p.setBrush(Qt.BrushStyle.NoBrush)
+        p.drawPath(shape)
+        self._text(p, QRectF(box.left() + 18, box.top() + 10, box.width() - 130, 22), beat["title"].upper(), 12,
+                   _c(self.look["pale"]), QFont.Weight.Bold, Qt.AlignmentFlag.AlignLeft, spacing=2)
+        self._text(p, QRectF(box.right() - 120, box.top() + 8, 102, 26), beat["big"], 18, _c(col),
+                   QFont.Weight.Bold, Qt.AlignmentFlag.AlignRight)
+        p.save()
+        p.setClipPath(shape)
+        self._picture(p, QRectF(box.left() + 18, box.top() + 40, box.width() - 36, box.height() - 48), beat, into, col)
+        p.restore()
 
     def _backdrop(self, p, w, h, clock, col):
         p.fillRect(self.rect(), _c(self.look["back"], 0.985))
@@ -376,7 +502,7 @@ class RundownView(QWidget):
         else:
             rows = beat.get("rows") or []
             actions = beat.get("actions") or []
-            room = box.height() - (46 if actions else 0)
+            room = box.height() - (40 if actions else 0)
             y = box.top()
             fm = QFontMetrics(px_font(12))
             for k, row in enumerate(rows):
