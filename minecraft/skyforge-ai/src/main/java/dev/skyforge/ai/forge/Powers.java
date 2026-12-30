@@ -344,6 +344,9 @@ public final class Powers {
       }
 
       private void effect(String e) {
+         if (dev.skyforge.ai.gear.Running.start(p, e, n, power.seconds(), power.radius(), targets)) {
+            return;
+         }
          switch (e) {
             case "shockwave" -> {
                each(t -> {
@@ -540,7 +543,7 @@ public final class Powers {
             BlockState s = level.getBlockState(at);
             float hard = s.getDestroySpeed(level, at);
             if (!s.isAir() && hard >= 0 && hard <= 5 + n * 5 && !s.hasBlockEntity() && p.mayInteract(level, at)) {
-               p.gameMode.destroyBlock(at.immutable());
+               dev.skyforge.ai.gear.Running.breakBlock(p, at.immutable());
             }
          }
          sound(ModContent.BOOM.get(), 0.7F, 1.3F);

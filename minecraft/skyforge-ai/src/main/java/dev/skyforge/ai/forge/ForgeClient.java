@@ -32,7 +32,7 @@ import net.neoforged.neoforge.network.PacketDistributor;
 
 /** The forge on the player's own screen: keys, the power list, icon colours and answers coming back. */
 public final class ForgeClient {
-   private static final KeyMapping[] USE = {key("suit_power1", 91), key("suit_power2", 93), key("suit_power3", 92)};
+   private static final KeyMapping[] USE = {key("suit_power1", 91), key("suit_power2", 93), key("suit_power3", 92), key("suit_power4", 321), key("suit_power5", 322), key("suit_power6", 323)};
    private static final KeyMapping OPEN = key("forge", 77);
    private static final Map<String, long[]> WAIT = new HashMap<>();
    /** Hears every answer the forge gives, with the number the question went out under. */
@@ -146,12 +146,12 @@ public final class ForgeClient {
       if (all.isEmpty()) {
          return;
       }
-      int colour = colour(p), shown = Math.min(3, all.size()), y = g.guiHeight() - 14 - 13 * Math.min(3, all.size());
+      int colour = colour(p), shown = Math.min(USE.length, all.size()), y = g.guiHeight() - 14 - 13 * shown;
       for (int i = 0; i < shown; i++) {
          Power power = all.get(i);
          long[] w = WAIT.get(power.name());
          float left = w == null || w[1] == 0 ? 0 : Math.clamp((w[0] + w[1] - now()) / (float)w[1], 0, 1);
-         String key = USE[i].getTranslatedKeyMessage().getString().toUpperCase();
+         String key = USE[i].getTranslatedKeyMessage().getString().toUpperCase().replace("KEYPAD ", "N");
          int wide = Math.min(mc.font.width(power.name()) + 24, g.guiWidth() / 2 - 104), x = 6;
          g.fill(x, y, x + wide, y + 12, 0x90080C14);
          g.fill(x, y + 11, x + Math.round(wide * (1 - left)), y + 12, 0xFF000000 | colour);

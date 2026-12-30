@@ -1,0 +1,332 @@
+package dev.skyforge.ai.gear;
+
+import dev.skyforge.net.BeamPayload;
+import dev.skyforge.power.PowerSystem;
+import dev.skyforge.power.SuitData;
+import dev.skyforge.registry.ModContent;
+import dev.skyforge.suit.Suit;
+import dev.skyforge.suit.SuitHelper;
+import dev.skyforge.weapon.Weapons;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.particles.ParticleTypes;
+import net.minecraft.network.protocol.game.ClientboundSetEntityMotionPacket;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.sounds.SoundSource;
+import net.minecraft.util.Mth;
+import net.minecraft.world.effect.MobEffectInstance;
+import net.minecraft.world.effect.MobEffects;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.Mob;
+import net.minecraft.world.entity.ai.attributes.Attribute;
+import net.minecraft.world.entity.ai.attributes.AttributeInstance;
+import net.minecraft.world.entity.ai.attributes.AttributeModifier;
+import net.minecraft.world.entity.ai.attributes.Attributes;
+import net.minecraft.world.entity.projectile.ProjectileUtil;
+import net.minecraft.world.level.ClipContext;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.EntityHitResult;
+import net.minecraft.world.phys.HitResult;
+import net.minecraft.world.phys.Vec3;
+import net.neoforged.neoforge.common.CommonHooks;
+import net.neoforged.neoforge.common.NeoForge;
+import net.neoforged.neoforge.event.entity.player.PlayerEvent;
+import net.neoforged.neoforge.event.tick.PlayerTickEvent;
+
+/** The modules whose work takes more than a moment: the cable, the fire, the cutting beam and the cloak. */
+public final class Running {
+   private static final ResourceLocation MARK = ResourceLocation.fromNamespaceAndPath("skyforge", "module_disc");
+   private static final int CABLE = 0xC8D2DC, CUT = 0xFF3A2A;
+   private static final Map<UUID, List<Job>> JOBS = new HashMap<>();
+
+   private static final class Job {
+      final String what;
+      final int strength;
+      int left;
+      Vec3 at;
+      LivingEntity foe;
+      BlockPos block;
+      float done;
+
+      Job(String what, int strength, int left) {
+         this.what = what;
+         this.strength = strength;
+         this.left = left;
+      }
+   }
+
+   private Running() {
+   }
+
+   static void listen() {
+      NeoForge.EVENT_BUS.addListener((PlayerTickEvent.Post e) -> {
+         if (e.getEntity() instanceof ServerPlayer p) {
+            tick(p);
+         }
+      });
+      NeoForge.EVENT_BUS.addListener((PlayerEvent.PlayerLoggedOutEvent e) -> JOBS.remove(e.getEntity().getUUID()));
+   }
+
+   static HitResult look(ServerPlayer p, double range) {
+      Vec3 from = p.getEyePosition(), to = from.add(p.getViewVector(1).scale(range));
+      BlockHitResult block = p.serverLevel().clip(new ClipContext(from, to, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, p));
+      Vec3 end = block.getLocation();
+      EntityHitResult e = ProjectileUtil.getEntityHitResult(p.serverLevel(), p, from, end, new AABB(from, end).inflate(1), k -> Weapons.isTarget(p, k), 0.3F);
+      return e != null ? e : block;
+   }
+
+   private static void add(ServerPlayer p, Job j) {
+      List<Job> all = JOBS.computeIfAbsent(p.getUUID(), k -> new ArrayList<>());
+      all.removeIf(k -> k.what.equals(j.what));
+      all.add(j);
+   }
+
+   /** Called when a module's power is used. True: it was one of ours. */
+   public static boolean start(ServerPlayer p, String what, int strength, int seconds, int radius, List<LivingEntity> targets) {
+      ServerLevel level = p.serverLevel();
+      int ticks = seconds * 20;
+      switch (what) {
+         case "tether" -> {
+            HitResult hit = look(p, 48);
+            if (hit.getType() == HitResult.Type.MISS) {
+               PowerSystem.message(p, "Nothing in reach of the cable");
+               return true;
+            }
+            Job j = new Job(what, strength, 45);
+            j.at = hit.getLocation();
+            if (hit instanceof EntityHitResult e && e.getEntity() instanceof LivingEntity foe) {
+               j.foe = foe;
+            } else if (PowerSystem.data(p).flying) {
+               PowerSystem.setFlying(p, false);
+            }
+            add(p, j);
+            PowerSystem.sound(p, SoundEvents.CROSSBOW_SHOOT, 0.9F, 0.8F);
+         }
+         case "torch", "cutter", "veil" -> {
+            Job j = new Job(what, strength, ticks);
+            j.done = radius;
+            add(p, j);
+            if (what.equals("veil")) {
+               p.addEffect(new MobEffectInstance(MobEffects.INVISIBILITY, ticks, 0, true, false, true));
+               PowerSystem.sound(p, SoundEvents.ILLUSIONER_PREPARE_MIRROR, 0.7F, 1.5F);
+            } else {
+               PowerSystem.sound(p, what.equals("torch") ? SoundEvents.FIRECHARGE_USE : ModContent.BEAM.get(), 0.9F, what.equals("torch") ? 0.8F : 1.4F);
+            }
+         }
+         case "blackout" -> {
+            for (LivingEntity t : targets) {
+               t.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, ticks, 9), p);
+               t.addEffect(new MobEffectInstance(MobEffects.WEAKNESS, ticks, 3), p);
+               if (t instanceof Mob m) {
+                  m.setTarget(null);
+                  m.getNavigation().stop();
+               }
+               boolean machine = net.minecraft.core.registries.BuiltInRegistries.ENTITY_TYPE.getKey(t.getType()).getNamespace().equals("skyforge")
+                  || t instanceof net.minecraft.world.entity.animal.IronGolem;
+               t.invulnerableTime = 0;
+               t.hurt(p.damageSources().playerAttack(p), machine ? 6 + strength * 2 : 2);
+               level.sendParticles(ParticleTypes.ELECTRIC_SPARK, t.getX(), t.getY() + t.getBbHeight() / 2, t.getZ(), 24, 0.4, 0.6, 0.4, 0.25);
+               Suit suit = SuitHelper.active(t);
+               if (t instanceof ServerPlayer other && suit != null) {
+                  SuitData d = PowerSystem.data(other);
+                  int cap = SuitHelper.capacity(other, suit);
+                  d.setEnergy(suit, d.energy(suit, cap) - cap * 0.3F, cap);
+                  PowerSystem.setFlying(other, false);
+                  PowerSystem.message(other, "Systems stalled by a pulse");
+               }
+            }
+            level.sendParticles(ParticleTypes.ELECTRIC_SPARK, p.getX(), p.getY() + 1, p.getZ(), 120, radius * 0.4, 0.8, radius * 0.4, 0.4);
+            PowerSystem.sound(p, ModContent.SHUTDOWN.get(), 1, 1.3F);
+         }
+         case "hush" -> {
+            for (LivingEntity t : targets) {
+               t.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, ticks, 4), p);
+               t.addEffect(new MobEffectInstance(MobEffects.WEAKNESS, ticks, 1), p);
+               t.addEffect(new MobEffectInstance(MobEffects.CONFUSION, ticks, 0), p);
+               Vec3 away = t.position().subtract(p.position()).multiply(1, 0, 1).normalize();
+               t.knockback(0.9, -away.x, -away.z);
+               t.hurtMarked = true;
+            }
+            Vec3 way = p.getViewVector(1);
+            for (int i = 1; i <= 3; i++) {
+               Vec3 at = p.getEyePosition().add(way.scale(i * 1.6));
+               level.sendParticles(ParticleTypes.SONIC_BOOM, at.x, at.y - 0.3, at.z, 1, 0, 0, 0, 0);
+            }
+            PowerSystem.sound(p, SoundEvents.WARDEN_SONIC_BOOM, 0.7F, 1.5F);
+         }
+         case "flares" -> {
+            for (int i = 0; i < 26; i++) {
+               double a = Math.PI * 2 * i / 26, up = 0.25 + (i % 3) * 0.18;
+               for (int k = 0; k < 3; k++) {
+                  double v = 0.35 + k * 0.12;
+                  level.sendParticles(k == 0 ? ParticleTypes.FIREWORK : ParticleTypes.FLAME, p.getX(), p.getY() + 1.3, p.getZ(), 0, Math.cos(a) * v, up, Math.sin(a) * v, 1);
+               }
+            }
+            level.sendParticles(ParticleTypes.FLASH, p.getX(), p.getY() + 1.4, p.getZ(), 1, 0, 0, 0, 0);
+            for (LivingEntity t : targets) {
+               t.addEffect(new MobEffectInstance(MobEffects.BLINDNESS, ticks, 0), p);
+               t.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, ticks, 6), p);
+               if (t instanceof Mob m) {
+                  m.setTarget(null);
+               }
+            }
+            PowerSystem.sound(p, SoundEvents.FIREWORK_ROCKET_BLAST, 1, 1.2F);
+         }
+         default -> {
+            return false;
+         }
+      }
+      return true;
+   }
+
+   private static void tick(ServerPlayer p) {
+      if (p.tickCount % 10 == 0) {
+         float force = Gear.force(p), guard = Gear.guard(p);
+         mark(p, Attributes.ATTACK_DAMAGE, force * 3);
+         mark(p, Attributes.ARMOR, guard * 4);
+         mark(p, Attributes.ARMOR_TOUGHNESS, guard * 2);
+      }
+      List<Job> all = JOBS.get(p.getUUID());
+      if (all == null) {
+         return;
+      }
+      boolean dead = !p.isAlive() || p.isSpectator() || !SuitHelper.powered(p);
+      for (Job j : List.copyOf(all)) {
+         if (dead || j.left-- <= 0 || !step(p, j)) {
+            all.remove(j);
+            if (j.what.equals("veil")) {
+               p.removeEffect(MobEffects.INVISIBILITY);
+            }
+            if (j.block != null) {
+               p.serverLevel().destroyBlockProgress(-p.getId() - 7, j.block, -1);
+            }
+         }
+      }
+      if (all.isEmpty()) {
+         JOBS.remove(p.getUUID());
+      }
+   }
+
+   private static void mark(ServerPlayer p, net.minecraft.core.Holder<Attribute> what, float amount) {
+      AttributeInstance in = p.getAttribute(what);
+      if (in == null) {
+         return;
+      }
+      if (amount == 0) {
+         in.removeModifier(MARK);
+      } else if (in.getModifier(MARK) == null || in.getModifier(MARK).amount() != amount) {
+         in.addOrUpdateTransientModifier(new AttributeModifier(MARK, amount, AttributeModifier.Operation.ADD_VALUE));
+      }
+   }
+
+   private static Vec3 palm(ServerPlayer p, int side) {
+      return p.getEyePosition().add(p.getViewVector(1).scale(0.7)).add(Vec3.directionFromRotation(0, p.getYRot() + 90).scale(0.32 * side)).add(0, -0.35, 0);
+   }
+
+   private static boolean step(ServerPlayer p, Job j) {
+      ServerLevel level = p.serverLevel();
+      Vec3 look = p.getViewVector(1);
+      switch (j.what) {
+         case "tether" -> {
+            if (p.isShiftKeyDown() || j.foe != null && !j.foe.isAlive()) {
+               return false;
+            }
+            Vec3 at = j.foe == null ? j.at : j.foe.getBoundingBox().getCenter();
+            PowerSystem.broadcast(p, new BeamPayload(palm(p, 1), at, CABLE, 0.03F, false));
+            if (j.foe != null) {
+               Vec3 way = p.position().add(look.multiply(1, 0, 1).normalize().scale(1.8)).subtract(j.foe.position());
+               if (way.length() < 1.6) {
+                  return false;
+               }
+               double keep = 1 - Mth.clamp(j.foe.getAttributeValue(Attributes.KNOCKBACK_RESISTANCE), 0, 1);
+               j.foe.setDeltaMovement(way.normalize().scale(Math.min(1.1, way.length() * 0.4) * keep).add(0, 0.05, 0));
+               j.foe.hurtMarked = true;
+               return keep > 0;
+            }
+            Vec3 way = at.subtract(p.getEyePosition());
+            p.fallDistance = 0;
+            boolean there = way.length() < 1.9;
+            p.setDeltaMovement(there ? new Vec3(look.x * 0.25, way.y > -1 ? 0.55 : 0.1, look.z * 0.25) : way.normalize().scale(Math.min(1.5, 0.5 + way.length() * 0.12)));
+            p.connection.send(new ClientboundSetEntityMotionPacket(p));
+            return !there;
+         }
+         case "torch" -> {
+            for (int side = -1; side <= 1; side += 2) {
+               Vec3 from = palm(p, side);
+               for (int i = 0; i < 5; i++) {
+                  Vec3 way = look.add((level.random.nextDouble() - 0.5) * 0.28, (level.random.nextDouble() - 0.5) * 0.28, (level.random.nextDouble() - 0.5) * 0.28);
+                  level.sendParticles(i == 4 ? ParticleTypes.SMOKE : ParticleTypes.FLAME, from.x, from.y, from.z, 0, way.x, way.y, way.z, 0.5 + level.random.nextDouble() * 0.25);
+               }
+            }
+            if (j.left % 8 == 0) {
+               for (LivingEntity t : level.getEntitiesOfClass(LivingEntity.class, p.getBoundingBox().inflate(j.done), k -> Weapons.isTarget(p, k) && p.hasLineOfSight(k))) {
+                  Vec3 to = t.getBoundingBox().getCenter().subtract(p.getEyePosition());
+                  if (to.length() <= j.done && to.normalize().dot(look) > 0.82) {
+                     t.igniteForSeconds(5);
+                     t.invulnerableTime = 0;
+                     t.hurt(p.damageSources().playerAttack(p), 1 + j.strength * 0.4F);
+                  }
+               }
+               level.playSound(null, p.blockPosition(), SoundEvents.BLAZE_SHOOT, SoundSource.PLAYERS, 0.4F, 0.7F);
+            }
+         }
+         case "cutter" -> {
+            HitResult hit = look(p, 14);
+            Vec3 end = hit.getLocation();
+            PowerSystem.broadcast(p, new BeamPayload(palm(p, 1), end, CUT, 0.05F, false));
+            BlockPos was = j.block;
+            j.block = hit instanceof BlockHitResult b && b.getType() == HitResult.Type.BLOCK ? b.getBlockPos() : null;
+            if (was != null && !was.equals(j.block)) {
+               level.destroyBlockProgress(-p.getId() - 7, was, -1);
+               j.done = 0;
+            }
+            if (hit instanceof EntityHitResult e && j.left % 10 == 0) {
+               e.getEntity().hurt(p.damageSources().playerAttack(p), 3);
+            }
+            if (j.block != null) {
+               BlockState s = level.getBlockState(j.block);
+               float hard = s.getDestroySpeed(level, j.block);
+               if (hard < 0 || hard > 60 || !p.mayInteract(level, j.block) || !p.mayBuild()) {
+                  return true;
+               }
+               if (was == null) {
+                  j.done = 0;
+               }
+               j.done += 0.55F / Math.max(0.4F, hard);
+               level.sendParticles(ParticleTypes.LAVA, end.x, end.y, end.z, 1, 0.05, 0.05, 0.05, 0);
+               level.destroyBlockProgress(-p.getId() - 7, j.block, (int)Math.min(9, j.done * 10));
+               if (j.done >= 1) {
+                  level.destroyBlockProgress(-p.getId() - 7, j.block, -1);
+                  breakBlock(p, j.block);
+                  j.block = null;
+                  j.done = 0;
+               }
+            }
+         }
+         case "veil" -> {
+            if (j.left % 10 == 0) {
+               level.getEntitiesOfClass(Mob.class, p.getBoundingBox().inflate(j.done), m -> m.getTarget() == p).forEach(m -> m.setTarget(null));
+            }
+         }
+         default -> {
+         }
+      }
+      return true;
+   }
+
+   /** Breaks and drops a block whatever is in the hand, unless a claim or the game rules say no. */
+   public static boolean breakBlock(ServerPlayer p, BlockPos at) {
+      ServerLevel level = p.serverLevel();
+      BlockState s = level.getBlockState(at);
+      return !CommonHooks.fireBlockBreak(level, p.gameMode.getGameModeForPlayer(), p, at, s).isCanceled() && level.destroyBlock(at, !p.getAbilities().instabuild, p);
+   }
+}

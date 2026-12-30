@@ -59,6 +59,9 @@ public abstract class SuitPiece extends ArmorItem {
             lines.add(ai$line(p));
          }
       }
+      for (var m : dev.skyforge.ai.gear.Gear.in(stack)) {
+         lines.add(Component.literal(m.name()).withStyle(ChatFormatting.LIGHT_PURPLE));
+      }
       var core = Forge.core(stack);
       if (core != null) {
          lines.add(Component.literal("Seated: " + core.name).withStyle(ChatFormatting.GOLD));

@@ -108,6 +108,79 @@ craft("courier_case", ["LSL", "PBP", "LPL"], {"L": "minecraft:leather", "S": "se
 craft("incomplete_flux_core", ["GSG"], {"G": "minecraft:gold_block", "S": "scrap_core"})
 craft("flux_core", ["D", "H", "D"], {"D": "minecraft:diamond", "H": "incomplete_flux_core"})
 
+# modules, discs, metals, chips and tools: drawn here, 16x16, one shape per family
+def gear(name, label, base, mark, glow, recipe=None, cook=None):
+    img = Image.new("RGBA", (16, 16)); put = lambda x, y, c: img.putpixel((x, y), tuple(max(0, min(255, int(v))) for v in c) + (255,))
+    for y in range(16):
+        for x in range(16):
+            dx, dy = x - 7.5, y - 7.5; r = math.hypot(dx, dy); lit = 1.25 - (x + y) / 40
+            if base == "module" and 2 <= x <= 13 and 1 <= y <= 14 and not (x in (2, 13) and y in (1, 14)):
+                edge = x in (2, 13) or y in (1, 14)
+                c = (24, 28, 36) if edge else (62 * lit, 70 * lit, 84 * lit)
+                if y == 13 and not edge: c = (214, 176, 92) if x % 2 else (40, 44, 54)     # contacts
+                if 4 <= x <= 11 and 3 <= y <= 11: c = (14, 18, 26) if x in (4, 11) or y in (3, 11) else (22, 28, 40)
+                put(x, y, c)
+            elif base == "disc" and r <= 7:
+                c = (24, 28, 36) if r > 6.2 else tuple(v * lit for v in glow) if 4.6 < r <= 5.6 else (78 * lit, 86 * lit, 100 * lit)
+                put(x, y, (14, 18, 26) if r < 1.3 else c)
+            elif base == "chip" and 3 <= x <= 12 and 3 <= y <= 12:
+                put(x, y, (18, 40, 38) if x in (3, 12) or y in (3, 12) else tuple(v * .35 * lit for v in glow))
+            elif base == "chip" and (x in (1, 2, 13, 14) and 4 <= y <= 11 and y % 2 or y in (1, 2, 13, 14) and 4 <= x <= 11 and x % 2):
+                put(x, y, (206, 172, 96))
+            elif base == "ingot" and 4 <= y <= 11 and 1 + (11 - y) // 2 <= x <= 14 - (0 if y > 6 else 7 - y):
+                put(x, y, tuple(v * (1.25 if y < 6 else .95 if y < 11 else .55) * lit for v in glow))
+            elif base == "blend" and r < 5.8 - ((x * 5 + y * 3) % 4) * .35 and y > 4:
+                put(x, y, tuple(v * (.6 + ((x * 7 + y * 11) % 5) * .13) for v in glow))
+            elif base == "weave" and 2 <= x <= 13 and 2 <= y <= 13:
+                over = (x // 2 + y // 2) % 2; put(x, y, tuple(v * (1.1 if over else .6) * lit for v in glow))
+            elif base == "cell" and 4 <= x <= 11 and 2 <= y <= 14:
+                c = (24, 28, 36) if x in (4, 11) or y in (2, 14) else (92 * lit, 100 * lit, 112 * lit) if y in (3, 4, 12, 13) else tuple(v * (1.15 - abs(dx) * .14) for v in glow)
+                put(x, y, c)
+            elif base == "cuff" and 4.2 < r < 7.2:
+                put(x, y, (24, 28, 36) if r > 6.4 or r < 4.8 else (96 * lit, 104 * lit, 118 * lit))
+            elif base == "cuff" and r < 2.6:
+                put(x, y, glow if r > 1.2 else (240, 252, 255))
+            elif base == "key" and (abs(x - y) <= 1 and 5 <= x <= 13 or 1.6 < math.hypot(x - 4, y - 4) < 3.6 or (x, y) in ((13, 10), (14, 11), (11, 8), (12, 9))):
+                put(x, y, tuple(v * lit for v in glow))
+    for y, row in enumerate(mark):
+        for x, ch in enumerate(row):
+            if ch != ".": put(5 + x, 4 + y, glow if ch == "#" else tuple(v * .55 for v in glow))
+    files[A + f"textures/item/{name}.png"] = png(img)
+    files[A + f"models/item/{name}.json"] = json.dumps({"parent": "minecraft:item/generated", "textures": {"layer0": "skyforge:item/" + name}}).encode()
+    lang["item.skyforge." + name] = label
+    if recipe: craft(name, *recipe)
+    if cook:
+        for kind, time in (("smelting", 200), ("blasting", 100)):
+            files[f"data/skyforge/recipe/{name}_{kind}.json"] = json.dumps({"type": "minecraft:" + kind, "category": "misc", "ingredient": {"item": "skyforge:" + cook},
+                "result": {"id": "skyforge:" + name}, "experience": .7, "cookingtime": time}).encode()
+
+
+M = "minecraft:"
+gear("hardsteel_blend", "Hardsteel Blend", "blend", [], (150, 156, 170), (["ICI", "CPC", "ICI"], {"I": M + "iron_ingot", "C": M + "coal", "P": "alloy_plate"}, 4))
+gear("hardsteel_ingot", "Hardsteel Ingot", "ingot", [], (150, 164, 186), cook="hardsteel_blend")
+gear("carbon_weave", "Carbon Weave", "weave", [], (74, 82, 98), (["CSC", "SCS", "CSC"], {"C": M + "charcoal", "S": M + "string"}, 4))
+gear("control_chip", "Control Chip", "chip", [], (70, 220, 190), (["GRG", "CIC", "GRG"], {"G": M + "gold_nugget", "R": M + "redstone", "C": M + "copper_ingot", "I": M + "iron_ingot"}, 2))
+gear("advanced_chip", "Advanced Chip", "chip", [], (170, 130, 255), (["QAQ", "CDC", "QAQ"], {"Q": M + "quartz", "A": M + "amethyst_shard", "C": "control_chip", "D": M + "diamond"}, 2))
+for name, label, colour, art, heart, chip in (
+    ("tether", "Tether", (200, 214, 226), ["#..#..", ".##...", ".##...", "...#..", "....#.", ".....#"], "tripwire_hook", "control_chip"),
+    ("blackout", "Blackout", (120, 235, 255), ["...##.", "..##..", ".####.", "..##..", ".##...", ".#...."], "lightning_rod", "advanced_chip"),
+    ("rime", "Rime Charge", (170, 232, 255), ["#.##.#", ".#..#.", "#.##.#", "#.##.#", ".#..#.", "#.##.#"], "blue_ice", "control_chip"),
+    ("torch", "Torch", (255, 150, 60), ["..#...", "..##..", ".####.", "######", "##oo##", ".#oo#."], "blaze_rod", "control_chip"),
+    ("hush", "Hush", (200, 160, 255), ["#..#..", "#.#..#", "#.#.#.", "#.#.#.", "#.#..#", "#..#.."], "note_block", "control_chip"),
+    ("shade", "Shade", (140, 130, 220), [".####.", "######", "#o##o#", "######", "#.##.#", "......"], "phantom_membrane", "advanced_chip"),
+    ("lodestone", "Lodestone", (255, 96, 110), ["##..##", "##..##", "oo..oo", "##..##", "######", ".####."], "lodestone", "control_chip"),
+    ("cutter", "Cutter", (255, 70, 50), ["....##", "...##.", "o.##..", ".##...", "##o...", "#..o.."], "diamond_pickaxe", "advanced_chip"),
+    ("dazzle", "Dazzle", (255, 236, 150), ["#.#..#", ".#.##.", "#.##..", "..##.#", ".##.#.", "#..#.#"], "firework_star", "control_chip"),
+    ("hornet", "Hornet Rack", (255, 200, 70), ["#.#.#.", "#.#.#.", "o.o.o.", ".#.#.#", ".#.#.#", ".o.o.o"], None, "advanced_chip")):
+    gear(name + "_module", label + " Module", "module", art, colour, (["HWH", "XCX", "HEH"], {"H": "hardsteel_ingot", "W": "carbon_weave", "X": M + heart if heart else "micro_missile", "C": chip, "E": "pulse_emitter"}))
+for name, colour, heart in (("force", (255, 110, 80), "blaze_powder"), ("swift", (110, 230, 255), "sugar"), ("guard", (130, 230, 140), "shield")):
+    gear(name + "_disc", name.title() + " Disc", "disc", [], colour, ([" H ", "XCX", " H "], {"H": "hardsteel_ingot", "X": M + heart, "C": "advanced_chip"}))
+gear("field_cell", "Field Cell", "cell", [], (110, 236, 255), (["HGH", "RCR", "HGH"], {"H": "alloy_plate", "G": M + "glowstone_dust", "R": M + "redstone_block", "C": "control_chip"}, 2))
+gear("wrist_emitter", "Wrist Emitter", "cuff", [], (110, 230, 255), (["PEP", "LCL"], {"P": "hardsteel_ingot", "E": "pulse_emitter", "L": M + "leather", "C": "control_chip"}))
+gear("service_key", "Service Key", "key", [], (214, 190, 120), (["H ", "SH"], {"H": "hardsteel_ingot", "S": "servo_motor"}))
+lang.update({f"key.skyforge.suit_power{i}": f"Suit power {i}" for i in range(4, 7)})
+files[A + "lang/en_us.json"] = json.dumps(lang, indent=1).encode()
+
 # the Suit Printer
 for n in ("assets/skyforge/blockstates/%s.json", "assets/skyforge/models/block/%s.json", "assets/skyforge/models/item/%s.json", "data/skyforge/loot_table/blocks/%s.json"):
     files[n % "suit_printer"] = files[n % "assembly_cradle"].replace(b"assembly_cradle", b"suit_printer")

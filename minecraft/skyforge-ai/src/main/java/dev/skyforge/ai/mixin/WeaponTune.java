@@ -27,5 +27,9 @@ public abstract class WeaponTune {
       if (b != null) {
          cir.setReturnValue(cir.getReturnValue() * b.damageScale());
       }
+      float force = dev.skyforge.ai.gear.Gear.force(p);
+      if (force > 0) {
+         cir.setReturnValue(cir.getReturnValue() * (1 + 0.15F * force));
+      }
    }
 }

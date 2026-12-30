@@ -109,6 +109,7 @@ public final class Forge {
       PARTS.register(bus);
       BLOCKS.register(bus);
       MACHINES.register(bus);
+      dev.skyforge.ai.gear.Gear.register(bus);
       container.registerConfig(ModConfig.Type.COMMON, SPEC, "skyforge-forge.toml");
       bus.addListener((RegisterPayloadHandlersEvent e) -> e.registrar("1").playBidirectional(Note.TYPE, Note.CODEC, (note, ctx) -> {
          JsonObject o = parse(note.json());
@@ -139,6 +140,7 @@ public final class Forge {
             e.remove(new ItemStack(ModContent.NOVA_SEED.get()), net.minecraft.world.item.CreativeModeTab.TabVisibility.PARENT_AND_SEARCH_TABS);
             e.accept(PRINTER_ITEM.get());
             e.accept(NANO_CORE.get());
+            dev.skyforge.ai.gear.Gear.items().forEach(e::accept);
          }
          for (Suit s : Suit.values()) {
             if (slot(s) >= 0) {
@@ -233,6 +235,7 @@ public final class Forge {
       if (c != null) {
          out.addAll(c.powers);
       }
+      dev.skyforge.ai.gear.Gear.in(socket).stream().filter(m -> m.power() != null).forEach(m -> out.add(m.power()));
       return out;
    }
 
