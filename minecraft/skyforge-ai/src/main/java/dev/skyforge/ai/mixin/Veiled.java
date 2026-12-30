@@ -1,8 +1,7 @@
 package dev.skyforge.ai.mixin;
 
 import com.mojang.blaze3d.vertex.PoseStack;
-import dev.skyforge.ai.gear.Gear;
-import dev.skyforge.suit.SuitHelper;
+import dev.skyforge.ai.forge.Forge;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.entity.layers.HumanoidArmorLayer;
 import net.minecraft.world.entity.LivingEntity;
@@ -16,7 +15,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 public abstract class Veiled {
    @Inject(method = "render(Lcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/MultiBufferSource;ILnet/minecraft/world/entity/LivingEntity;FFFFFF)V", at = @At("HEAD"), cancellable = true)
    private void ai$veiled(PoseStack pose, MultiBufferSource buffers, int light, LivingEntity e, float a, float b, float c, float d, float f, float g, CallbackInfo ci) {
-      if (e.isInvisible() && Gear.in(SuitHelper.socket(e)).stream().anyMatch(m -> m.id().equals("shade_module"))) {
+      if (e.isInvisible() && Forge.powers(e).stream().anyMatch(p -> p.effects().contains("veil"))) {
          ci.cancel();
       }
    }

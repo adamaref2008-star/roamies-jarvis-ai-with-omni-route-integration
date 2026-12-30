@@ -23,6 +23,8 @@ import net.minecraft.sounds.SoundSource;
 import net.minecraft.util.Mth;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
+import net.minecraft.world.entity.Display;
+import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.ai.attributes.Attribute;
@@ -56,6 +58,8 @@ public final class Running {
       LivingEntity foe;
       BlockPos block;
       float done;
+      final List<Display.ItemDisplay> pieces = new ArrayList<>();
+      final List<LivingEntity> hit = new ArrayList<>();
 
       Job(String what, int strength, int left) {
          this.what = what;
@@ -73,7 +77,12 @@ public final class Running {
             tick(p);
          }
       });
-      NeoForge.EVENT_BUS.addListener((PlayerEvent.PlayerLoggedOutEvent e) -> JOBS.remove(e.getEntity().getUUID()));
+      NeoForge.EVENT_BUS.addListener((PlayerEvent.PlayerLoggedOutEvent e) -> {
+         List<Job> all = JOBS.remove(e.getEntity().getUUID());
+         if (all != null) {
+            all.forEach(j -> j.pieces.forEach(Display::discard));
+         }
+      });
    }
 
    static HitResult look(ServerPlayer p, double range) {
@@ -111,6 +120,21 @@ public final class Running {
             add(p, j);
             PowerSystem.sound(p, SoundEvents.CROSSBOW_SHOOT, 0.9F, 0.8F);
          }
+         case "hurl" -> {
+            // a giant looks over most heads, so it is whoever stands in front that counts, not the crosshair
+            Vec3 ahead = p.getViewVector(1).multiply(1, 0, 1).normalize();
+            LivingEntity foe = level.getEntitiesOfClass(LivingEntity.class, p.getBoundingBox().inflate(6), k -> Weapons.isTarget(p, k) && p.hasLineOfSight(k)
+               && k.getAttributeValue(Attributes.KNOCKBACK_RESISTANCE) < 1 && k.position().subtract(p.position()).multiply(1, 0, 1).normalize().dot(ahead) > 0.7)
+               .stream().min(java.util.Comparator.comparingDouble(p::distanceToSqr)).orElse(null);
+            if (foe != null) {
+               Job j = new Job(what, strength, 26);
+               j.foe = foe;
+               add(p, j);
+               PowerSystem.sound(p, ModContent.SERVO.get(), 1, 0.6F);
+            } else {
+               PowerSystem.message(p, "Nothing close enough to grab");
+            }
+         }
          case "torch", "cutter", "veil" -> {
             Job j = new Job(what, strength, ticks);
             j.done = radius;
@@ -121,6 +145,27 @@ public final class Running {
             } else {
                PowerSystem.sound(p, what.equals("torch") ? SoundEvents.FIRECHARGE_USE : ModContent.BEAM.get(), 0.9F, what.equals("torch") ? 0.8F : 1.4F);
             }
+         }
+         case "scatter" -> {
+            Job j = new Job(what, strength, 24);
+            j.at = look(p, 22).getLocation();
+            JOBS.getOrDefault(p.getUUID(), List.of()).stream().filter(k -> k.what.equals(what)).forEach(k -> k.pieces.forEach(Display::discard));
+            for (var slot : SuitHelper.ARMOR) {
+               Display.ItemDisplay d = EntityType.ITEM_DISPLAY.create(level);
+               if (d == null || p.getItemBySlot(slot).isEmpty()) {
+                  continue;
+               }
+               d.setPos(p.getX(), p.getY() + 1.1, p.getZ());
+               var tag = d.saveWithoutId(new net.minecraft.nbt.CompoundTag());
+               tag.put("item", new net.minecraft.world.item.ItemStack(p.getItemBySlot(slot).getItem()).save(level.registryAccess()));
+               tag.putInt("teleport_duration", 2);
+               tag.putString("billboard", "center");
+               d.load(tag);
+               level.addFreshEntity(d);
+               j.pieces.add(d);
+            }
+            add(p, j);
+            PowerSystem.sound(p, ModContent.SERVO.get(), 1, 1.5F);
          }
          case "blackout" -> {
             for (LivingEntity t : targets) {
@@ -203,6 +248,7 @@ public final class Running {
       for (Job j : List.copyOf(all)) {
          if (dead || j.left-- <= 0 || !step(p, j)) {
             all.remove(j);
+            j.pieces.forEach(Display::discard);
             if (j.what.equals("veil")) {
                p.removeEffect(MobEffects.INVISIBILITY);
             }
@@ -259,6 +305,22 @@ public final class Running {
             p.connection.send(new ClientboundSetEntityMotionPacket(p));
             return !there;
          }
+         case "hurl" -> {
+            if (!j.foe.isAlive() || j.foe.level() != level || j.foe.distanceToSqr(p) > 400) {
+               return false;
+            }
+            j.foe.fallDistance = 0;
+            if (j.left > 0) {
+               Vec3 to = p.position().add(look.multiply(1, 0, 1).normalize().scale(1.2)).add(0, p.getBbHeight() * 0.9, 0).subtract(j.foe.position());
+               j.foe.setDeltaMovement(to.scale(0.45));
+            } else {
+               j.foe.invulnerableTime = 0;
+               j.foe.hurt(p.damageSources().playerAttack(p), 2 + j.strength * 0.6F);
+               j.foe.setDeltaMovement(look.scale(1 + j.strength * 0.12).add(0, 0.35, 0));
+               PowerSystem.sound(p, ModContent.BOOM.get(), 0.6F, 1.5F);
+            }
+            j.foe.hurtMarked = true;
+         }
          case "torch" -> {
             for (int side = -1; side <= 1; side += 2) {
                Vec3 from = palm(p, side);
@@ -277,6 +339,25 @@ public final class Running {
                   }
                }
                level.playSound(null, p.blockPosition(), SoundEvents.BLAZE_SHOOT, SoundSource.PLAYERS, 0.4F, 0.7F);
+            }
+         }
+         case "scatter" -> {
+            // out for twelve ticks on four different curves, then home again
+            float t = (24 - j.left) / 12F, way = t <= 1 ? t : 2 - t;
+            Vec3 home = p.position().add(0, 1.1, 0), right = Vec3.directionFromRotation(0, p.getYRot() + 90);
+            for (int i = 0; i < j.pieces.size(); i++) {
+               double bend = Math.sin(Math.min(1, way) * Math.PI) * 1.8;
+               Vec3 at = home.lerp(j.at, way).add(right.scale((i % 2 == 0 ? 1 : -1) * bend)).add(0, (i < 2 ? 0.7 : -0.3) * bend, 0);
+               j.pieces.get(i).setPos(at);
+               level.sendParticles(ParticleTypes.ELECTRIC_SPARK, at.x, at.y, at.z, 1, 0.05, 0.05, 0.05, 0);
+               for (LivingEntity foe : level.getEntitiesOfClass(LivingEntity.class, AABB.ofSize(at, 1.8, 1.8, 1.8), k -> Weapons.isTarget(p, k) && !j.hit.contains(k))) {
+                  j.hit.add(foe);
+                  foe.invulnerableTime = 0;
+                  foe.hurt(p.damageSources().playerAttack(p), 4 + j.strength);
+                  Vec3 off = foe.position().subtract(p.position()).normalize();
+                  foe.knockback(0.8, -off.x, -off.z);
+                  level.playSound(null, foe.blockPosition(), SoundEvents.ANVIL_LAND, SoundSource.PLAYERS, 0.4F, 1.6F);
+               }
             }
          }
          case "cutter" -> {

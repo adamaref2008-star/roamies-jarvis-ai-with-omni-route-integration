@@ -30,6 +30,8 @@ public final class Blueprint {
    public final float damage, punch, size, run, jump;
    public final List<Power> powers;
    private final double power, recharge, speed, agility, armour;
+   /** Leaves a line of its own colour behind it at speed. */
+   public final boolean trail;
    private final boolean homing, lance, warm;
    private final DeployStyle style;
    private final List<Weapon> weapons;
@@ -68,6 +70,7 @@ public final class Blueprint {
       homing = s.flag("homing");
       lance = s.flag("lance");
       warm = s.flag("ice_proof");
+      trail = s.flag("trail");
       DeployStyle st = base.style;
       try {
          st = DeployStyle.valueOf(s.word("arrival", st.name()).toUpperCase(Locale.ROOT));
@@ -137,6 +140,7 @@ public final class Blueprint {
       o.addProperty("homing", homing);
       o.addProperty("lance", lance);
       o.addProperty("ice_proof", warm);
+      o.addProperty("trail", trail);
       o.addProperty("arrival", style.name().toLowerCase(Locale.ROOT));
       JsonArray a = new JsonArray();
       weapons.forEach(w -> a.add(w.name().toLowerCase(Locale.ROOT)));

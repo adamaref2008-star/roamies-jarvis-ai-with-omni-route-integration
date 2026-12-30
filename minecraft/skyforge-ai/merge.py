@@ -181,6 +181,18 @@ gear("service_key", "Service Key", "key", [], (214, 190, 120), (["H ", "SH"], {"
 lang.update({f"key.skyforge.suit_power{i}": f"Suit power {i}" for i in range(4, 7)})
 files[A + "lang/en_us.json"] = json.dumps(lang, indent=1).encode()
 
+# the suits that come with the mod: names on their pieces, and a crafting-table recipe for each
+presets = json.loads(files["skyforge_suits/builtin.json"])
+for i, (suit, mark) in enumerate(zip(presets, ("echo_shard", "blast_furnace", "feather", "ender_eye", "amethyst_block", "crying_obsidian"))):
+    slot = f"forge{SLOTS - len(presets) + i + 1:02d}"
+    base = {"P": "hardsteel_ingot", "X": M + mark}
+    for piece, rows, more, times in (("helmet", ["PXP", "P P"], {}, 11), ("chestplate", ["P P", "CXC", "PEP"], {"C": "advanced_chip", "E": "pulse_emitter"}, 16),
+                                     ("leggings", ["PXP", "S S", "P P"], {"S": "servo_motor"}, 15), ("boots", ["PXP", "T T"], {"T": "thruster_unit"}, 13)):
+        craft(f"{slot}_{piece}", rows, {**base, **more})
+        path = f"data/skyforge/recipe/{slot}_{piece}.json"; r = json.loads(files[path])
+        r["result"]["components"] = {"minecraft:max_damage": times * int(15 + suit["armour"] * 8)}
+        files[path] = json.dumps(r).encode()
+
 # the Suit Printer
 for n in ("assets/skyforge/blockstates/%s.json", "assets/skyforge/models/block/%s.json", "assets/skyforge/models/item/%s.json", "data/skyforge/loot_table/blocks/%s.json"):
     files[n % "suit_printer"] = files[n % "assembly_cradle"].replace(b"assembly_cradle", b"suit_printer")

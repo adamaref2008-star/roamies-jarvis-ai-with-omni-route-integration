@@ -22,6 +22,7 @@ public final class MotionClient {
    }
 
    public static void start(IEventBus bus) {
+      net.neoforged.neoforge.common.NeoForge.EVENT_BUS.addListener((net.neoforged.neoforge.client.event.ClientTickEvent.Post e) -> Trail.tick());
       // last, so ours is the one that stays
       bus.addListener(EventPriority.LOWEST, (EntityRenderersEvent.RegisterRenderers e) -> e.registerEntityRenderer(ModContent.MISSILE_ENTITY.get(), MissileRenderer::new));
       bus.addListener(EventPriority.LOWEST, MotionClient::layers);

@@ -69,6 +69,9 @@ public final class Forge {
    public static final String NANO = "nano";
    private static final int STOCK = Suit.values().length - Slots.COUNT, MOST = 48;
    private static final Blueprint[] SUITS = new Blueprint[Slots.COUNT];
+   /** The suits that come with the mod sit in the last slots, unless this world already keeps a design of its own there. */
+   private static final List<JsonObject> BUILT_IN = builtIn();
+   private static final int FIRST = Slots.COUNT - BUILT_IN.size();
    private static final Map<String, CoreSpec> CORES = new ConcurrentSkipListMap<>();
    private static final Map<String, Power> MECHANICS = new ConcurrentSkipListMap<>();
    private static final DeferredRegister.Items ITEMS = DeferredRegister.createItems(ID);
@@ -145,6 +148,12 @@ public final class Forge {
          for (Suit s : Suit.values()) {
             if (slot(s) >= 0) {
                ModContent.ARMOR.get(s).values().forEach(i -> e.remove(new ItemStack(i.get()), net.minecraft.world.item.CreativeModeTab.TabVisibility.PARENT_AND_SEARCH_TABS));
+               if (slot(s) >= FIRST && e.getTab() == ModContent.TAB.get()) {
+                  Map<EquipmentSlot, ItemStack> set = pieces(s);
+                  for (EquipmentSlot k : SuitHelper.ARMOR) {
+                     e.accept(set.get(k));
+                  }
+               }
             }
          }
       });
@@ -282,6 +291,21 @@ public final class Forge {
       }
    }
 
+   private static List<JsonObject> builtIn() {
+      List<JsonObject> out = new ArrayList<>();
+      try (var in = Forge.class.getResourceAsStream("/skyforge_suits/builtin.json")) {
+         JsonParser.parseReader(new java.io.InputStreamReader(in, java.nio.charset.StandardCharsets.UTF_8)).getAsJsonArray().forEach(e -> out.add(e.getAsJsonObject()));
+      } catch (java.io.IOException | RuntimeException e) {
+         LogUtils.getLogger().error("[Skyforge] the built-in suits could not be read", e);
+      }
+      return out;
+   }
+
+   /** Still exactly as it came with the mod. */
+   private static boolean untouched(int slot) {
+      return slot >= FIRST && SUITS[slot] != null && SUITS[slot].write().equals(new Blueprint(BUILT_IN.get(slot - FIRST)).write());
+   }
+
    private static CoreSpec nanoCore() {
       return new CoreSpec(parse("""
          {"name": "Nano Core", "story": "Grown from nanoweave round a caught spark. The cage never stops rebuilding itself.", "tier": 3, "colour": "#2F74FF",
@@ -291,7 +315,8 @@ public final class Forge {
          """));
    }
 
-   private static void put(int slot, Blueprint b) {
+   private static void put(int slot, Blueprint given) {
+      Blueprint b = given == null && slot >= FIRST ? new Blueprint(BUILT_IN.get(slot - FIRST)) : given;
       SUITS[slot] = b;
       if (b == null) {
          Blueprint.blank(suit(slot), slot);
@@ -748,10 +773,13 @@ public final class Forge {
    private static String remove(ServerPlayer p, String name) {
       for (int i = 0; i < SUITS.length; i++) {
          if (SUITS[i] != null && same(SUITS[i].name, name)) {
+            if (untouched(i)) {
+               return SUITS[i].name + " comes with Skyforge and stays.";
+            }
             put(i, null);
             changed(p);
             refit(p.server, suit(i));
-            return name + " has been removed. Any pieces of it are now blank frames.";
+            return name + " has been removed. " + (i >= FIRST ? SUITS[i].name + " is back as it first was." : "Any pieces of it are now blank frames.");
          }
       }
       String core = find(CORES, c -> c.name, name), m = find(MECHANICS, Power::name, name);
