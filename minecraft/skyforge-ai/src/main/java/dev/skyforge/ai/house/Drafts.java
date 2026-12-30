@@ -538,7 +538,7 @@ public final class Drafts extends Screen {
       clearWidgets();
       for (int i = 0; i < ROWS && first + i < files.size(); i++) {
          Path f = files.get(first + i);
-         addRenderableWidget(Sleek.of(font.plainSubstrByWidth(f.getFileName().toString(), LEFT - 24), 6, 22 + i * 15, LEFT - 8, 14, b -> load(f, w -> fill())).on(() -> plan != null && plan.name.equals(f.getFileName().toString().replaceAll("\\.[^.]+$", ""))).left());
+         addRenderableWidget(Sleek.of(font.plainSubstrByWidth(f.getFileName().toString(), LEFT - 24), 6, 22 + i * 15, LEFT - 13, 14, b -> load(f, w -> fill())).on(() -> plan != null && plan.name.equals(f.getFileName().toString().replaceAll("\\.[^.]+$", ""))).left());
       }
       if (plan == null) {
          return;
@@ -634,6 +634,7 @@ public final class Drafts extends Screen {
    public void renderBackground(GuiGraphics g, int mx, int my, float partial) {
       Sleek.tint = 0xFF63D8FF;
       Sleek.panel(g, 2, 2, LEFT - 2, height - 4, Sleek.tint);
+      Sleek.scroll(g, LEFT - 5, 22, ROWS * 15 - 1, first, ROWS, files.size());
       if (plan != null) {
          Sleek.panel(g, LEFT + 4, height - 26, 196, 24, Sleek.tint);
          Sleek.panel(g, width - 82, height - 62, 80, 60, Sleek.tint);
@@ -654,8 +655,10 @@ public final class Drafts extends Screen {
       if (plan == null) {
          return;
       }
-      g.drawString(font, font.plainSubstrByWidth(plan.name, 180), LEFT + 8, 8, 0xFFFFFFFF);
-      g.drawString(font, plan.w + " x " + plan.d + ", " + plan.h + " high, " + plan.blocks() + " blocks", LEFT + 8, 19, 0xFFB8D8E8);
+      String about = plan.w + " x " + plan.d + ", " + plan.h + " high, " + plan.blocks() + " blocks";
+      Sleek.panel(g, LEFT + 4, 2, 14 + Math.max(font.width(about), font.width(font.plainSubstrByWidth(plan.name, 160))), 29, Sleek.tint);
+      g.drawString(font, font.plainSubstrByWidth(plan.name, 160), LEFT + 11, 8, 0xFFFFFFFF);
+      g.drawString(font, about, LEFT + 11, 19, 0xFFB8D8E8);
       g.drawString(font, "NEEDS", width - 98, 8, 0xFF63D8FF);
       for (int i = 0; i < Math.min(10, list.size()); i++) {
          Item it = list.get(i).getKey();

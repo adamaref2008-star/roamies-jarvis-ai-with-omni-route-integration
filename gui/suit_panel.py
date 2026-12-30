@@ -6,6 +6,7 @@ import time
 
 from PyQt6.QtCore import QPointF, QRectF, Qt, QTimer, pyqtSignal
 from PyQt6.QtGui import QColor, QFont, QPainter, QPen, QPixmap
+from gui.style import TICK_CSS
 from PyQt6.QtWidgets import QCheckBox, QFileDialog, QHBoxLayout, QLabel, QLineEdit, QPushButton, QVBoxLayout, QWidget
 
 from core import suitlink
@@ -225,7 +226,7 @@ class SuitPanel(QWidget):
             "QLineEdit{background:#111829;border:1px solid #27324c;border-radius:10px;padding:8px 10px;}"
             "QPushButton:disabled{color:#5a6480;}"
             f"QCheckBox::indicator{{width:16px;height:16px;border-radius:5px;border:1px solid {main};}}"
-            f"QCheckBox::indicator:checked{{background:{main};}}")
+            f"QCheckBox::indicator:checked{{background:{main};}}" + TICK_CSS)
         self._tick()
 
     def showEvent(self, e):

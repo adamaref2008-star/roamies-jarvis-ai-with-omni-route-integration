@@ -5,6 +5,7 @@ from pathlib import Path
 
 from PyQt6.QtCore import QSize, Qt
 from PyQt6.QtGui import QIcon
+from gui.style import TICK_CSS
 from PyQt6.QtWidgets import (QCheckBox, QDialog, QGridLayout, QLabel, QPushButton, QScrollArea, QTabWidget,
                              QToolButton, QVBoxLayout, QWidget)
 
@@ -41,8 +42,17 @@ class RoamiePicker(QDialog):
             "QTabBar::tab:selected{background:#24406e;color:#ffffff;} "
             "QToolButton,QPushButton{background:#131a27;color:#e8eefc;border:1px solid #26324a;border-radius:10px;"
             "padding:8px;} QToolButton:hover,QPushButton:hover{border-color:#5aa9ff;} "
-            "QToolButton:checked,QPushButton:checked{border:2px solid #5aa9ff;background:#1a2740;}")
+            "QToolButton:checked,QPushButton:checked{border:2px solid #5aa9ff;background:#1a2740;} "
+            "QScrollArea{border:none;} QScrollBar:vertical{background:transparent;width:8px;margin:2px 0;} "
+            "QScrollBar::handle:vertical{background:#34476b;border-radius:4px;min-height:28px;} "
+            "QScrollBar::handle:vertical:hover{background:#5aa9ff;} "
+            "QScrollBar::add-line:vertical,QScrollBar::sub-line:vertical{height:0;} "
+            "QScrollBar::add-page:vertical,QScrollBar::sub-page:vertical{background:transparent;} "
+            "QCheckBox::indicator{width:15px;height:15px;border-radius:5px;border:1px solid #3a4f78;background:#131a27;} "
+            "QCheckBox::indicator:checked{background:#5aa9ff;border-color:#5aa9ff;} " + TICK_CSS)
         box = QVBoxLayout(self)
+        box.setContentsMargins(16, 14, 16, 16)
+        box.setSpacing(10)
         head = QLabel("Make your Roamie yours.")
         head.setStyleSheet("font-size:17px;font-weight:700;")
         box.addWidget(head)

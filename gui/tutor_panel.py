@@ -7,6 +7,7 @@ from PyQt6.QtCore import Qt, pyqtSignal
 from PyQt6.QtWidgets import (QComboBox, QHBoxLayout, QLabel, QLineEdit, QPushButton, QScrollArea,
                              QVBoxLayout, QWidget)
 
+from gui.style import ARROW_CSS
 from core import debate_voice, tutor
 from core.study import recall
 
@@ -34,11 +35,17 @@ class TutorPanel(QWidget):
             "QWidget{background:#0b101c;color:#e9eefb;font-size:14px;} "
             "QPushButton{background:#17213a;border:1px solid #2d3c60;border-radius:10px;padding:8px 14px;} "
             "QPushButton:hover{border-color:#8fe3ff;} QPushButton:disabled{color:#5d6885;} "
-            "QComboBox,QLineEdit{background:#121a2b;border:1px solid #2d3c60;border-radius:10px;padding:8px;}")
+            "QComboBox,QLineEdit{background:#121a2b;border:1px solid #2d3c60;border-radius:10px;padding:8px;} "
+            "QLineEdit:focus,QComboBox:focus{border-color:#8fe3ff;} QComboBox::drop-down{border:none;width:26px;} "
+            "QScrollBar:vertical{background:transparent;width:8px;} QScrollBar::handle:vertical{background:#2d3c60;border-radius:4px;min-height:28px;} "
+            "QScrollBar::add-line:vertical,QScrollBar::sub-line:vertical{height:0;} "
+            "QScrollBar::add-page:vertical,QScrollBar::sub-page:vertical{background:transparent;} " + ARROW_CSS)
         self._busy = False
         self.card: dict | None = None
         self.done.connect(lambda finish: finish())
         box = QVBoxLayout(self)
+        box.setContentsMargins(16, 16, 16, 16)
+        box.setSpacing(12)
         top = QHBoxLayout()
         self.language = QComboBox()
         self.language.setEditable(True)            # any language: type it

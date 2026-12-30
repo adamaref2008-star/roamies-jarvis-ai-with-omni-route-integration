@@ -7,7 +7,7 @@ import math
 import time
 
 from PyQt6.QtCore import QPointF, QRectF, Qt, QTimer
-from PyQt6.QtGui import QBrush, QColor, QFont, QLinearGradient, QPainter, QPainterPath, QPen, QRadialGradient
+from PyQt6.QtGui import QFontMetricsF, QBrush, QColor, QFont, QLinearGradient, QPainter, QPainterPath, QPen, QRadialGradient
 from PyQt6.QtWidgets import QWidget
 
 from gui.style import px_font
@@ -28,6 +28,13 @@ def _text(p, rect, text, px, colour, weight=QFont.Weight.Normal, align=Qt.Alignm
     p.setPen(colour)
     shown = p.fontMetrics().elidedText(str(text), Qt.TextElideMode.ElideRight, int(rect.width()))
     p.drawText(rect, int(align | Qt.AlignmentFlag.AlignVCenter), shown)
+
+
+def _fitting(text, px, least, room, weight) -> int:
+    """The largest size, down to `least`, at which the words are not cut off."""
+    while px > least and QFontMetricsF(px_font(px, weight)).horizontalAdvance(str(text)) > room:
+        px -= 1
+    return px
 
 
 class _Animated(QWidget):
@@ -120,7 +127,7 @@ class Systems(_Animated):
             top = box.y() + (28 if roomy else 52)
             _text(p, QRectF(left, top, room, 20), s["name"].upper(), 11 if roomy else 10, _c(C.TEXT_MED),
                   QFont.Weight.DemiBold, spacing=1.5 if roomy else 0.5)
-            _text(p, QRectF(left, top + 22, room, 26), s["state"], 18 if roomy else 14, _c(C.WHITE),
+            _text(p, QRectF(left, top + 22, room, 26), s["state"], _fitting(s["state"], 18 if roomy else 14, 10, room, QFont.Weight.Bold), _c(C.WHITE),
                   QFont.Weight.Bold)
             _text(p, QRectF(box.x() + 14, box.y() + 100, box.width() - 24, 22), s["detail"], 12, _c(C.TEXT_DIM))
         m = max(1, len(self.stats))

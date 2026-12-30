@@ -201,7 +201,8 @@ class HoloLab(QWidget):
                             on=lambda c=c: self.current.category == c) for i, c in enumerate(cats)]
         mine = [e for e in self.experiences if e.category == self.current.category]
         if len(mine) > 1:
-            self.tabs += [Button(e.name, .72 + (i % 3) * .105, .035 + (i // 3) * .057,
+            wide = 2 if len(mine) in (2, 4) else 3        # a full block, never one left over on its own
+            self.tabs += [Button(e.name, .72 + (3 - wide + i % wide) * .105, .035 + (i // wide) * .057,
                                  lambda e=e: self.pick(e), w=.1, h=.05, colour="#ffd166",
                                  on=lambda e=e: self.current is e) for i, e in enumerate(mine)]
         if self.current.category == "Music":

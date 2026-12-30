@@ -97,6 +97,15 @@ public class Sleek extends Button {
       }
    }
 
+   /** A thin bar beside a list that goes on; nothing when all of it shows. */
+   public static void scroll(GuiGraphics g, int x, int y, int h, int first, int shown, int all) {
+      if (all > shown) {
+         int long_ = Math.max(12, h * shown / all), at = y + (h - long_) * first / (all - shown);
+         g.fill(x, y, x + 2, y + h, 0x30FFFFFF);
+         g.fill(x, at, x + 2, at + long_, tint | 0xFF000000);
+      }
+   }
+
    /** A line to type in, drawn by {@link #entry}. */
    public static EditBox box(int x, int y, int w, int h, String about) {
       EditBox e = new EditBox(Minecraft.getInstance().font, x + 5, y + (h - 8) / 2, w - 10, 9, Component.literal(about));

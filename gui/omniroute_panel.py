@@ -12,7 +12,7 @@ from PyQt6.QtCore import Qt, pyqtSignal
 from PyQt6.QtWidgets import (QCheckBox, QComboBox, QDialog, QFormLayout, QHBoxLayout,
                              QLabel, QLineEdit, QPushButton, QVBoxLayout)
 
-from gui.style import btn_css
+from gui.style import btn_css, form_css
 from gui.theme import C
 
 
@@ -31,14 +31,11 @@ class OmniRoutePanel(QDialog):
         self.setStyleSheet(f"""
             QDialog {{ background: {C.BG}; border: 1px solid {C.PRI_DIM}; }}
             QLabel {{ color: {C.TEXT}; }}
-            QLineEdit, QComboBox {{ background: {C.PANEL2}; color: {C.WHITE};
-                border: 1px solid {C.BORDER_A}; padding: 4px 6px; min-height: 22px; }}
-            QComboBox QAbstractItemView {{ background: {C.PANEL}; color: {C.WHITE};
-                selection-background-color: {C.PRI_GHO}; }}
-            QCheckBox {{ color: {C.TEXT}; }}
-        """)
+        """ + form_css())
         s = om.settings()
         lay = QVBoxLayout(self)
+        lay.setContentsMargins(18, 16, 18, 16)
+        lay.setSpacing(10)
         head = QLabel("<b>OMNIROUTE</b> — one local gateway, many models. A <i>combo</i> "
                       "is a named pool with fallback: send its name as the model.")
         head.setWordWrap(True)

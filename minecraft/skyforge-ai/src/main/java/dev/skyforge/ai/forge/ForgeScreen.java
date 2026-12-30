@@ -221,6 +221,7 @@ public class ForgeScreen extends Screen {
       int tint = 0xFF000000 | (b != null ? b.glow : c != null ? c.colour : 0x4FE8FF);
       Sleek.tint = tint;
       Sleek.panel(g, x, y, WIDE, TALL, tint);
+      Sleek.scroll(g, x + 126, y + 40, ROWS * 15 - 1, first, ROWS, names().size());
       Sleek.entry(g, ask, x + 7, y + TALL - 22, WIDE - 74, 16);
       g.drawString(font, "THE FORGE", x + 7, y + 6, tint);
       g.fillGradient(x + 130, y + 40, x + 250, y + TALL - 28, 0x08FFFFFF, Ink.fade(tint, 0.16F));

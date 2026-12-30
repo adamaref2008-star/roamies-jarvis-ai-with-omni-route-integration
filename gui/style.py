@@ -16,6 +16,8 @@ palette at paint time, so it re-themes for free.
 """
 from __future__ import annotations
 
+from pathlib import Path
+
 from PyQt6.QtCore import QPointF, QRectF
 from PyQt6.QtGui import QColor, QFont, QPolygonF
 
@@ -136,6 +138,26 @@ def btn_css(kind: str = "dim", align: str = "left") -> str:
         QPushButton:hover {{ color: {C.PRI}; border-color: {C.BORDER_B};
             border-left: 3px solid {C.PRI_DIM}; }}
         QPushButton:disabled {{ color: {C.TEXT_DIM}; border-color: {C.BORDER}; }}"""
+
+
+_UI = Path(__file__).resolve().parent.parent / "assets" / "ui"
+ARROW_CSS = f'QComboBox::down-arrow {{ image: url("{(_UI / "arrow.png").as_posix()}"); width: 12px; height: 12px; }}'
+TICK_CSS = f'QCheckBox::indicator:checked {{ image: url("{(_UI / "tick.png").as_posix()}"); }}'
+
+
+def form_css() -> str:
+    """Boxes to type in, lists to choose from and ticks, in the app's own look."""
+    return f"""
+        QLineEdit, QComboBox {{ background: {C.PANEL2}; color: {C.WHITE}; border: 1px solid {C.BORDER_A};
+            border-radius: 8px; padding: 5px 10px; min-height: 22px; }}
+        QLineEdit:focus, QComboBox:focus, QComboBox:hover {{ border-color: {C.PRI}; }}
+        QComboBox::drop-down {{ border: none; width: 26px; }}
+        QComboBox QAbstractItemView {{ background: {C.PANEL}; color: {C.WHITE}; border: 1px solid {C.BORDER_A};
+            selection-background-color: {C.PRI_GHO}; outline: none; }}
+        QCheckBox {{ color: {C.TEXT}; spacing: 9px; }}
+        QCheckBox::indicator {{ width: 15px; height: 15px; border-radius: 5px; border: 1px solid {C.PRI_DIM};
+            background: {C.PANEL2}; }}
+        QCheckBox::indicator:checked {{ background: {C.PRI}; border-color: {C.PRI}; }}""" + ARROW_CSS + TICK_CSS
 
 
 def scroll_css() -> str:
