@@ -17,11 +17,13 @@ import shutil
 import socket
 import threading
 import time
+import zipfile
 from pathlib import Path
 
 JAR = Path(__file__).resolve().parent.parent / "assets" / "minecraft" / "suitlink-1.0.0.jar"
 FILE = Path.home() / ".suitlink" / "link.json"
 PING = 4.0
+INSIDE = "skyforge_ai.mixins.json"            # in a Skyforge that has all of this built in
 _URGENT = ("power is getting low", "reserve", "too hot", "ice on", "failing", "hurt")
 _lock = threading.RLock()
 _server: "_Server | None" = None
@@ -159,8 +161,28 @@ def mod_folders() -> list[Path]:
     return out
 
 
+def _whole(jar: Path) -> bool:
+    """Is this the Skyforge with the assistant already inside?"""
+    try:
+        with zipfile.ZipFile(jar) as z:
+            return INSIDE in z.namelist()
+    except (OSError, zipfile.BadZipFile):
+        return False
+
+
+def _downloaded() -> Path | None:
+    """The newest full Skyforge in the user's Downloads, if they saved it there."""
+    found = []
+    for d in (Path.home() / "Downloads", Path.home() / "OneDrive" / "Downloads"):
+        try:
+            found += [f for f in d.glob("skyforge-*.jar") if _whole(f)]
+        except OSError:
+            pass
+    return max(found, key=lambda f: f.stat().st_mtime, default=None)
+
+
 def install(folder: str = "") -> str:
-    """Copy Suit Link next to Skyforge. Says what happened, in words for the user."""
+    """Get the mod in place next to the user's others. Says what happened, in words for the user."""
     if folder:
         if not any(Path(folder).glob("skyforge-*.jar")):
             return "Skyforge isn't in that folder. Pick the mods folder it is in."
@@ -168,10 +190,26 @@ def install(folder: str = "") -> str:
     folders = mod_folders()
     if not folders:
         return "I couldn't find Skyforge. Choose the mods folder it is in."
-    added = 0
+    fresh, added, swapped = _downloaded(), 0, False
     for f in folders:
-        new = f / JAR.name
         try:
+            have = list(f.glob("skyforge-*.jar"))
+            whole = [j for j in have if _whole(j)]
+            if fresh and not any(j.stat().st_size == fresh.stat().st_size for j in whole):
+                part = f / (fresh.name + ".part")
+                shutil.copyfile(fresh, part)
+                try:
+                    for j in have:                    # two Skyforges stop the game from starting; keep the old one aside
+                        os.replace(j, j.with_name(j.name + ".old"))
+                    os.replace(part, f / "skyforge-1.0.0.jar" if "(" in fresh.name else f / fresh.name)
+                finally:
+                    part.unlink(missing_ok=True)
+                whole, swapped = [fresh], True
+            if whole:
+                for old in f.glob("suitlink-*.jar"):  # it is built in now, and two would both answer
+                    old.unlink()
+                continue
+            new = f / JAR.name
             if new.exists() and new.stat().st_size == JAR.stat().st_size:
                 continue
             for old in f.glob("suitlink-*.jar"):
@@ -180,6 +218,8 @@ def install(folder: str = "") -> str:
             added += 1
         except OSError:
             return "Windows wouldn't let me update the mod. Close Minecraft, then connect again."
+    if swapped:
+        return "The new Skyforge is in place. Start Minecraft (or restart it if it is open)."
     return ("Suit Link is now next to Skyforge. Start Minecraft (or restart it if it is open)." if added
             else "Waiting for Minecraft…")
 
@@ -189,6 +229,7 @@ class _Server:
     def __init__(self):
         self.state: dict = {}
         self.client: socket.socket | None = None
+        self.forge = False                            # can this game make new suits?
         self.closed = threading.Event()
         self._send_lock = threading.Lock()
         self._next = 0
@@ -275,6 +316,7 @@ class _Server:
                 return                                # not our mod
             s.sendall((json.dumps({"t": "welcome", "name": _name()}) + "\n").encode())
             s.settimeout(None)
+            self.forge = bool(hello.get("forge"))
             old, self.client, mine = self.client, s, True
             self._hang_up(old)
             self.state = {}
@@ -438,6 +480,67 @@ def order(action: str, what: str = "", amount: float = 0, x=None, z=None) -> str
     if said is None:
         return "Minecraft didn't answer. It may be frozen or loading."
     return said + (" The game is paused, so it happens once they unpause." if s.state.get("paused") else "")
+
+
+def forge(ask: dict, wait: float = 10.0) -> str:
+    """Something for the in-game forge: build, change, remove, use a power…"""
+    s = _server
+    if s is None or s.client is None:
+        return order("forge")                         # says what is missing
+    if not s.forge:
+        return ("The Skyforge in this game can't make new things yet. They need the newer Skyforge file: save it in Downloads, "
+                "close Minecraft, turn SUIT off and on, then start the game.")
+    if not s.state.get("world"):
+        return "They aren't in a world yet."
+    s.quiet = time.monotonic()
+    said = s.order({"action": "forge", "forge": ask}, wait)
+    s.quiet = 0.0 if said is None else s.quiet - 5
+    if said is None:
+        return ("The game is paused. Unpause and ask again." if s.state.get("paused") else "Minecraft didn't answer. It may be frozen or loading.")
+    return said
+
+
+def _kind(words: str) -> str:
+    w = words.lower()
+    return ("core" if re.search(r"\bcores?\b|reactor", w) else
+            "mechanic" if re.search(r"mechanic|power|abilit|module|gadget", w) else "suit")
+
+
+def design(what: str, request: str) -> str:
+    """Invent a suit, core or mechanic from the user's words and build it in the game."""
+    from core import suit_designer
+    kind = what.strip().lower() if what.strip().lower() in ("suit", "core", "mechanic") else _kind(what or request)
+    request = request.strip() or what.strip() or f"surprise me with a {kind}"
+    names = forge({"op": "list"})                     # also finds out, before the wait, that the game can do this
+    if not names.startswith("Designed suits"):
+        return names
+    s = _server
+    if s:
+        s.send({"t": "say", "text": f"Designing your {kind}…", "lines": [f"Designing your {kind}..."]})
+    spec = suit_designer.design(kind, request, taken=names)
+    if spec is None:
+        return "The design model didn't answer, so nothing was made. Try again in a moment."
+    said = forge({"op": kind, "spec": spec})
+    return f"{said} {suit_designer.summary(kind, spec)}" if said.startswith("Designed ") else said
+
+
+def change(name: str, request: str) -> str:
+    """Rework something that was designed before; every copy of it changes with it."""
+    from core import suit_designer
+    if not request.strip():
+        return "What should change about it?"
+    found = forge({"op": "describe", "name": name.strip()})
+    try:
+        old = json.loads(found)
+        kind, spec = old["kind"], old["spec"]
+    except (ValueError, KeyError, TypeError):
+        return found
+    new = suit_designer.design(kind, request, old=spec)
+    if new is None:
+        return "The design model didn't answer, so nothing was changed. Try again in a moment."
+    said = forge({"op": kind, "name": spec["name"], "spec": new})
+    changed = ", ".join(k for k in new if new[k] != spec.get(k))
+    return f"{said} Changed: {changed or 'nothing'}."
 
 
 def _world() -> str:

@@ -1,0 +1,652 @@
+package dev.skyforge.ai.forge;
+
+import com.google.gson.JsonObject;
+import com.google.gson.JsonParser;
+import com.mojang.logging.LogUtils;
+import com.mojang.serialization.Codec;
+import dev.skyforge.deploy.StoredSuit;
+import dev.skyforge.power.PowerSystem;
+import dev.skyforge.power.SuitData;
+import dev.skyforge.registry.ModContent;
+import dev.skyforge.suit.Suit;
+import dev.skyforge.suit.SuitArmorItem;
+import dev.skyforge.suit.SuitHelper;
+import dev.skyforge.workshop.Blueprints;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.concurrent.ConcurrentSkipListMap;
+import java.util.function.Consumer;
+import java.util.function.Supplier;
+import net.minecraft.core.HolderLookup;
+import net.minecraft.core.component.DataComponentType;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.network.codec.ByteBufCodecs;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.entity.EquipmentSlotGroup;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.ai.attributes.AttributeModifier;
+import net.minecraft.world.entity.ai.attributes.Attributes;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.saveddata.SavedData;
+import net.neoforged.bus.api.IEventBus;
+import net.neoforged.fml.ModContainer;
+import net.neoforged.fml.common.Mod;
+import net.neoforged.fml.config.ModConfig;
+import net.neoforged.neoforge.common.ModConfigSpec;
+import net.neoforged.neoforge.common.NeoForge;
+import net.neoforged.neoforge.event.BuildCreativeModeTabContentsEvent;
+import net.neoforged.neoforge.event.ItemAttributeModifierEvent;
+import net.neoforged.neoforge.event.entity.player.PlayerEvent;
+import net.neoforged.neoforge.event.server.ServerStartedEvent;
+import net.neoforged.neoforge.event.server.ServerStoppedEvent;
+import net.neoforged.neoforge.network.PacketDistributor;
+import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
+import net.neoforged.neoforge.registries.DeferredItem;
+import net.neoforged.neoforge.registries.DeferredRegister;
+
+/** Suits, cores and mechanics made while the game runs. The server owns the list; it is saved with the world. */
+@Mod("skyforge")
+public final class Forge {
+   private static final String ID = "skyforge";
+   private static final int STOCK = Suit.values().length - Slots.COUNT, MOST = 48;
+   private static final Blueprint[] SUITS = new Blueprint[Slots.COUNT];
+   private static final Map<String, CoreSpec> CORES = new ConcurrentSkipListMap<>();
+   private static final Map<String, Power> MECHANICS = new ConcurrentSkipListMap<>();
+   private static final DeferredRegister.Items ITEMS = DeferredRegister.createItems(ID);
+   private static final DeferredRegister<DataComponentType<?>> PARTS = DeferredRegister.create(Registries.DATA_COMPONENT_TYPE, ID);
+   public static final Supplier<DataComponentType<String>> CORE_ID = PARTS.register("forged_core",
+      () -> DataComponentType.<String>builder().persistent(Codec.STRING).networkSynchronized(ByteBufCodecs.STRING_UTF8).build());
+   public static final Supplier<DataComponentType<List<String>>> FITTED = PARTS.register("fitted_mechanics",
+      () -> DataComponentType.<List<String>>builder().persistent(Codec.STRING.listOf()).networkSynchronized(ByteBufCodecs.STRING_UTF8.apply(ByteBufCodecs.list())).build());
+   private static final Supplier<DataComponentType<Integer>> EDIT = PARTS.register("forged_edit",
+      () -> DataComponentType.<Integer>builder().persistent(Codec.INT).networkSynchronized(ByteBufCodecs.VAR_INT).build());
+   public static final List<DeferredItem<Item>> CORE_ITEMS = new ArrayList<>();
+   private static final ModConfigSpec SPEC;
+   private static final ModConfigSpec.BooleanValue MATERIALS, ANYONE;
+   /** Set by the game's own side: what to do with a message from the server. */
+   public static Consumer<JsonObject> client = o -> { };
+
+   static {
+      for (int t = 1; t <= 4; t++) {
+         int tier = t;
+         CORE_ITEMS.add(ITEMS.register("forged_core_" + t, () -> new ForgedCoreItem(tier, new Item.Properties().stacksTo(16).fireResistant())));
+      }
+      ModConfigSpec.Builder b = new ModConfigSpec.Builder();
+      MATERIALS = b.comment("In survival, building a designed suit uses up the same parts as the stock suit its body comes from.").define("suitsCostMaterials", false);
+      ANYONE = b.comment("On a server, let every player design suits. Off: operators only.").define("anyoneMayDesign", false);
+      SPEC = b.build();
+   }
+
+   public Forge(IEventBus bus, ModContainer container) {
+      ITEMS.register(bus);
+      PARTS.register(bus);
+      container.registerConfig(ModConfig.Type.COMMON, SPEC, "skyforge-forge.toml");
+      bus.addListener((RegisterPayloadHandlersEvent e) -> e.registrar("1").playBidirectional(Note.TYPE, Note.CODEC, (note, ctx) -> {
+         JsonObject o = parse(note.json());
+         if (o == null) {
+            return;
+         }
+         if (ctx.player() instanceof ServerPlayer p) {
+            asked(p, o);
+         } else {
+            heard(o);
+         }
+      }));
+      bus.addListener((BuildCreativeModeTabContentsEvent e) -> {
+         for (Suit s : Suit.values()) {
+            if (slot(s) >= 0) {
+               ModContent.ARMOR.get(s).values().forEach(i -> e.remove(new ItemStack(i.get()), net.minecraft.world.item.CreativeModeTab.TabVisibility.PARENT_AND_SEARCH_TABS));
+            }
+         }
+      });
+      NeoForge.EVENT_BUS.addListener((ServerStartedEvent e) -> Save.load(e.getServer()));
+      NeoForge.EVENT_BUS.addListener((ServerStoppedEvent e) -> clear());
+      NeoForge.EVENT_BUS.addListener((PlayerEvent.PlayerLoggedInEvent e) -> {
+         if (e.getEntity() instanceof ServerPlayer p) {
+            PacketDistributor.sendToPlayer(p, Note.of(everything()));
+         }
+      });
+      NeoForge.EVENT_BUS.addListener(Forge::armour);
+      Powers.listen();
+   }
+
+   // ---- what there is ----
+
+   public static int slot(Suit suit) {
+      return suit == null ? -1 : Math.max(-1, suit.ordinal() - STOCK);
+   }
+
+   public static Blueprint of(Suit suit) {
+      int i = slot(suit);
+      return i < 0 ? null : SUITS[i];
+   }
+
+   public static Suit suit(int slot) {
+      return Suit.values()[STOCK + slot];
+   }
+
+   /** The stock suit a design takes its body from; a stock suit is its own. */
+   public static Suit base(Suit suit) {
+      if (slot(suit) < 0) {
+         return suit;
+      }
+      Blueprint b = of(suit);
+      return b == null ? Suit.VANGUARD : b.base;
+   }
+
+   public static List<Suit> made() {
+      List<Suit> out = new ArrayList<>();
+      for (int i = 0; i < SUITS.length; i++) {
+         if (SUITS[i] != null) {
+            out.add(suit(i));
+         }
+      }
+      return out;
+   }
+
+   public static Map<String, CoreSpec> cores() {
+      return CORES;
+   }
+
+   public static Map<String, Power> mechanics() {
+      return MECHANICS;
+   }
+
+   public static CoreSpec core(ItemStack stack) {
+      String id = stack.get(CORE_ID.get());
+      return id == null ? null : CORES.get(id);
+   }
+
+   public static CoreSpec coreIn(LivingEntity e) {
+      return core(SuitHelper.socket(e));
+   }
+
+   /** Everything the worn suit can do beyond a stock one: its own powers, its core's, and what was fitted to it. */
+   public static List<Power> powers(LivingEntity e) {
+      Suit suit = SuitHelper.active(e);
+      if (suit == null || !SuitHelper.powered(e)) {
+         return List.of();
+      }
+      List<Power> out = new ArrayList<>();
+      Blueprint b = of(suit);
+      if (b != null && SuitHelper.fullSet(e, suit)) {
+         out.addAll(b.powers);
+      }
+      ItemStack socket = SuitHelper.socket(e);
+      for (String id : socket.getOrDefault(FITTED.get(), List.<String>of())) {
+         Power p = MECHANICS.get(id);
+         if (p != null) {
+            out.add(p);
+         }
+      }
+      CoreSpec c = core(socket);
+      if (c != null) {
+         out.addAll(c.powers);
+      }
+      return out;
+   }
+
+   public static List<Power> keyed(LivingEntity e) {
+      return powers(e).stream().filter(p -> p.trigger().equals("key")).toList();
+   }
+
+   private static JsonObject everything() {
+      JsonObject o = new JsonObject();
+      o.addProperty("t", "all");
+      JsonObject suits = new JsonObject(), cores = new JsonObject(), mechanics = new JsonObject();
+      for (int i = 0; i < SUITS.length; i++) {
+         if (SUITS[i] != null) {
+            suits.add(String.valueOf(i), SUITS[i].write());
+         }
+      }
+      CORES.forEach((k, v) -> cores.add(k, v.write()));
+      MECHANICS.forEach((k, v) -> mechanics.add(k, v.write()));
+      o.add("suits", suits);
+      o.add("cores", cores);
+      o.add("mechanics", mechanics);
+      return o;
+   }
+
+   private static void fill(JsonObject o) {
+      JsonObject suits = o.has("suits") ? o.getAsJsonObject("suits") : new JsonObject();
+      for (int i = 0; i < SUITS.length; i++) {
+         String k = String.valueOf(i);
+         put(i, suits.has(k) ? new Blueprint(suits.getAsJsonObject(k)) : null);
+      }
+      CORES.clear();
+      MECHANICS.clear();
+      if (o.has("cores")) {
+         o.getAsJsonObject("cores").entrySet().forEach(e -> CORES.put(e.getKey(), new CoreSpec(e.getValue().getAsJsonObject())));
+      }
+      if (o.has("mechanics")) {
+         o.getAsJsonObject("mechanics").entrySet().forEach(e -> {
+            Power p = Power.read(e.getValue().getAsJsonObject());
+            if (p != null) {
+               MECHANICS.put(e.getKey(), p);
+            }
+         });
+      }
+   }
+
+   private static void put(int slot, Blueprint b) {
+      SUITS[slot] = b;
+      if (b == null) {
+         Blueprint.blank(suit(slot), slot);
+      } else {
+         b.apply(suit(slot));
+      }
+   }
+
+   public static void clear() {
+      fill(new JsonObject());
+   }
+
+   private static void heard(JsonObject o) {
+      // in single player the server is this same program and has already filled everything in
+      if (word(o, "t").equals("all") && net.neoforged.neoforge.server.ServerLifecycleHooks.getCurrentServer() == null) {
+         fill(o);
+      }
+      client.accept(o);
+   }
+
+   private static JsonObject parse(String json) {
+      try {
+         return JsonParser.parseString(json).getAsJsonObject();
+      } catch (RuntimeException e) {
+         return null;
+      }
+   }
+
+   private static String word(JsonObject o, String key) {
+      return o.has(key) && o.get(key).isJsonPrimitive() ? o.get(key).getAsString().strip() : "";
+   }
+
+   // ---- what is asked for ----
+
+   private static void asked(ServerPlayer p, JsonObject o) {
+      String said;
+      try {
+         said = word(o, "op").equals("power") ? Powers.press(p, word(o, "name"))
+            : allowed(p) ? make(p, o) : "On this server only operators can design suits. They can change that in skyforge-forge.toml.";
+      } catch (RuntimeException e) {
+         LogUtils.getLogger().warn("[Skyforge] a design could not be made", e);
+         said = "The forge could not make sense of that design.";
+      }
+      JsonObject back = new JsonObject();
+      back.addProperty("t", "answer");
+      back.addProperty("id", o.has("id") ? o.get("id").getAsInt() : 0);
+      back.addProperty("text", said);
+      PacketDistributor.sendToPlayer(p, Note.of(back));
+   }
+
+   private static boolean allowed(ServerPlayer p) {
+      return p.server.isSingleplayerOwner(p.getGameProfile()) || p.hasPermissions(2) || ANYONE.get();
+   }
+
+   private static String make(ServerPlayer p, JsonObject o) {
+      String name = word(o, "name");
+      JsonObject spec = o.has("spec") && o.get("spec").isJsonObject() ? o.getAsJsonObject("spec") : new JsonObject();
+      return switch (word(o, "op")) {
+         case "suit" -> suit(p, name, spec, !o.has("build") || o.get("build").getAsBoolean());
+         case "core" -> newCore(p, name, spec, !o.has("build") || o.get("build").getAsBoolean());
+         case "mechanic" -> mechanic(p, name, spec, !o.has("build") || o.get("build").getAsBoolean());
+         case "list" -> list();
+         case "describe" -> describe(name);
+         case "build" -> build(p, name);
+         case "unfit" -> unfit(p, name);
+         case "remove" -> remove(p, name);
+         default -> "The forge does not know how to do that.";
+      };
+   }
+
+   /** One design in full, so the designer can rework it. */
+   private static String describe(String name) {
+      int i = findSuit(name);
+      String core = find(CORES, c -> c.name, name), m = find(MECHANICS, Power::name, name);
+      JsonObject o = new JsonObject();
+      if (i >= 0 && (same(SUITS[i].name, name) || core == null && m == null)) {
+         o.addProperty("kind", "suit");
+         o.add("spec", SUITS[i].write());
+      } else if (core != null) {
+         o.addProperty("kind", "core");
+         o.add("spec", CORES.get(core).write());
+      } else if (m != null) {
+         o.addProperty("kind", "mechanic");
+         o.add("spec", MECHANICS.get(m).write());
+      } else {
+         return "Nothing designed is called " + name + ". Stock suits can't be changed, only designed ones. " + list();
+      }
+      return o.toString();
+   }
+
+   private static JsonObject merged(JsonObject old, JsonObject change) {
+      JsonObject o = old.deepCopy();
+      change.entrySet().forEach(e -> o.add(e.getKey(), e.getValue()));
+      return o;
+   }
+
+   private static boolean same(String a, String b) {
+      return a.strip().equalsIgnoreCase(b.strip());
+   }
+
+   private static int findSuit(String name) {
+      int near = -1;
+      for (int i = 0; i < SUITS.length; i++) {
+         if (SUITS[i] != null && !name.isEmpty()) {
+            if (same(SUITS[i].name, name)) {
+               return i;
+            }
+            near = near < 0 && SUITS[i].name.toLowerCase(Locale.ROOT).contains(name.toLowerCase(Locale.ROOT)) ? i : near;
+         }
+      }
+      return near;
+   }
+
+   private static <T> String find(Map<String, T> all, java.util.function.Function<T, String> named, String name) {
+      String near = null;
+      for (Map.Entry<String, T> e : all.entrySet()) {
+         String n = named.apply(e.getValue());
+         if (same(n, name)) {
+            return e.getKey();
+         }
+         if (near == null && !name.isEmpty() && n.toLowerCase(Locale.ROOT).contains(name.toLowerCase(Locale.ROOT))) {
+            near = e.getKey();
+         }
+      }
+      return near;
+   }
+
+   private static String fresh(Map<String, ?> all) {
+      int n = 1;
+      while (all.containsKey(String.format("d%03d", n))) {
+         n++;
+      }
+      return String.format("d%03d", n);
+   }
+
+   private static void changed(ServerPlayer p) {
+      Save.touch(p.server);
+      PacketDistributor.sendToAllPlayers(Note.of(everything()));
+   }
+
+   private static String suit(ServerPlayer p, String change, JsonObject spec, boolean build) {
+      int i = change.isEmpty() ? -1 : findSuit(change);
+      if (!change.isEmpty() && i < 0) {
+         return "There is no designed suit called " + change + ". " + list();
+      }
+      boolean edit = i >= 0;
+      Blueprint b = new Blueprint(edit ? merged(SUITS[i].write(), spec) : spec);
+      if (edit && !same(b.name, SUITS[i].name) && findSuit(b.name) >= 0 && same(SUITS[findSuit(b.name)].name, b.name)) {
+         return "There is already a suit called " + b.name + ".";
+      }
+      if (!edit) {
+         for (int k = 0; k < SUITS.length && i < 0; k++) {
+            i = SUITS[k] == null ? k : -1;
+            if (SUITS[k] != null && same(SUITS[k].name, b.name)) {
+               return "There is already a suit called " + b.name + ". Change that one, or pick another name.";
+            }
+         }
+         if (i < 0) {
+            return "All " + SUITS.length + " design slots are full. Remove one first. " + list();
+         }
+      }
+      put(i, b);
+      changed(p);
+      if (edit) {
+         refit(p.server, suit(i));
+         return b.name + " has been changed, and every copy of it with it.";
+      }
+      return "Designed " + b.name + ". " + (build ? build(p, b.name) : "It is in the forge, ready to build.");
+   }
+
+   /** Worn pieces only notice new armour numbers when the piece itself changes. */
+   private static void refit(MinecraftServer server, Suit suit) {
+      for (ServerPlayer p : server.getPlayerList().getPlayers()) {
+         for (EquipmentSlot s : SuitHelper.ARMOR) {
+            if (SuitHelper.worn(p, s) == suit) {
+               ItemStack old = p.getItemBySlot(s), now = old.copy();
+               now.set(EDIT.get(), old.getOrDefault(EDIT.get(), 0) + 1);
+               p.setItemSlot(s, now);
+            }
+         }
+         SuitData d = PowerSystem.data(p);
+         d.missiles = Math.min(d.missiles, suit.missiles);
+         d.weaponIndex = 0;
+      }
+   }
+
+   private static String newCore(ServerPlayer p, String change, JsonObject spec, boolean build) {
+      String id = change.isEmpty() ? null : find(CORES, c -> c.name, change);
+      if (!change.isEmpty() && id == null) {
+         return "There is no designed core called " + change + ". " + list();
+      }
+      if (id != null) {
+         JsonObject was = CORES.get(id).write();
+         JsonObject o = merged(was, spec);
+         o.add("tier", was.get("tier"));          // the item in people's pockets is made for its tier
+         CORES.put(id, new CoreSpec(o));
+         changed(p);
+         return CORES.get(id).name + " has been changed.";
+      }
+      CoreSpec c = new CoreSpec(spec);
+      if (CORES.size() >= MOST) {
+         return "The core shelf is full. Remove one first. " + list();
+      }
+      if (CORES.values().stream().anyMatch(k -> same(k.name, c.name))) {
+         return "There is already a core called " + c.name + ". Change that one, or pick another name.";
+      }
+      CORES.put(fresh(CORES), c);
+      changed(p);
+      return "Designed " + c.name + ". " + (build ? build(p, c.name) : "It is in the forge, ready to build.");
+   }
+
+   private static String mechanic(ServerPlayer p, String change, JsonObject spec, boolean build) {
+      String id = change.isEmpty() ? null : find(MECHANICS, Power::name, change);
+      if (!change.isEmpty() && id == null) {
+         return "There is no mechanic called " + change + ". " + list();
+      }
+      Power m = Power.read(id == null ? spec : merged(MECHANICS.get(id).write(), spec));
+      if (m == null) {
+         return "That mechanic has no effect the suits understand.";
+      }
+      if (id == null && MECHANICS.size() >= MOST) {
+         return "The mechanics shelf is full. Remove one first. " + list();
+      }
+      if (id == null && MECHANICS.values().stream().anyMatch(k -> same(k.name(), m.name()))) {
+         return "There is already a mechanic called " + m.name() + ". Change that one, or pick another name.";
+      }
+      MECHANICS.put(id == null ? fresh(MECHANICS) : id, m);
+      changed(p);
+      return id != null ? m.name() + " has been changed." : "Designed " + m.name() + ". " + (build ? build(p, m.name()) : "It is in the forge, ready to fit.");
+   }
+
+   private static String build(ServerPlayer p, String name) {
+      int i = findSuit(name);
+      if (i >= 0 && (same(SUITS[i].name, name) || find(CORES, c -> c.name, name) == null)) {
+         return assemble(p, i);
+      }
+      String core = find(CORES, c -> c.name, name);
+      if (core != null) {
+         CoreSpec c = CORES.get(core);
+         ItemStack stack = new ItemStack(CORE_ITEMS.get(c.tier - 1).get());
+         stack.set(CORE_ID.get(), core);
+         if (SuitHelper.active(p) != null && !SuitHelper.socket(p).isEmpty() && CoreFit.install(p, stack)) {
+            return c.name + " is fitted to the " + SuitHelper.active(p).displayName + ".";
+         }
+         give(p, stack);
+         return c.name + " is in the inventory.";
+      }
+      String m = find(MECHANICS, Power::name, name);
+      if (m != null) {
+         ItemStack socket = SuitHelper.socket(p);
+         if (socket.isEmpty()) {
+            return MECHANICS.get(m).name() + " is saved. Put a suit on and it can be fitted.";
+         }
+         List<String> now = new ArrayList<>(socket.getOrDefault(FITTED.get(), List.<String>of()));
+         now.removeIf(k -> !MECHANICS.containsKey(k));
+         if (now.contains(m)) {
+            return MECHANICS.get(m).name() + " is already fitted to this suit.";
+         }
+         if (now.size() >= 4) {
+            return "This suit already has four fitted mechanics. Take one off first.";
+         }
+         now.add(m);
+         socket.set(FITTED.get(), List.copyOf(now));
+         PowerSystem.sound(p, ModContent.SERVO.get(), 1, 1.2F);
+         Power power = MECHANICS.get(m);
+         return power.name() + " is fitted to the " + SuitHelper.active(p).displayName + ". It works " + power.when() + ".";
+      }
+      return "Nothing designed is called " + name + ". " + list();
+   }
+
+   private static String assemble(ServerPlayer p, int slot) {
+      Suit suit = suit(slot);
+      Blueprint b = SUITS[slot];
+      SuitData d = PowerSystem.data(p);
+      if (d.deploying != null) {
+         return "A suit is already on its way. Try again in a moment.";
+      }
+      if (MATERIALS.get() && !p.getAbilities().instabuild) {
+         List<Blueprints.Cost> costs = Blueprints.assemble(b.base);
+         for (Blueprints.Cost c : costs) {
+            if (p.getInventory().countItem(c.item()) < c.count()) {
+               return b.name + " needs " + c.count() + " " + new ItemStack(c.item()).getHoverName().getString() + " to build.";
+            }
+         }
+         for (Blueprints.Cost c : costs) {
+            p.getInventory().clearOrCountMatchingItems(s -> s.is(c.item()), c.count(), p.inventoryMenu.getCraftSlots());
+         }
+      }
+      PowerSystem.setFlying(p, false);
+      StoredSuit kit = new StoredSuit(suit);
+      ModContent.ARMOR.get(suit).forEach((type, item) -> {
+         ItemStack s = new ItemStack(item.get());
+         s.set(DataComponents.MAX_DAMAGE, type.getDurability(suit.durability));
+         if (type.getSlot() == EquipmentSlot.CHEST) {
+            s.set(ModContent.CORE.get(), b.core);
+         }
+         kit.pieces.put(type.getSlot(), s);
+      });
+      d.setEnergy(suit, 1000000, suit.capacity);
+      d.deploying = kit;                          // Skyforge flies the pieces in and puts them on
+      d.deployTick = 0;
+      d.onCradle = false;
+      PowerSystem.sound(p, ModContent.SERVO.get(), 1, 1);
+      PowerSystem.sound(p, SoundEvents.BEACON_ACTIVATE, 0.8F, 1.4F);
+      return b.name + " is assembling around them now, with a core fitted.";
+   }
+
+   private static String unfit(ServerPlayer p, String name) {
+      ItemStack socket = SuitHelper.socket(p);
+      List<String> now = new ArrayList<>(socket.getOrDefault(FITTED.get(), List.<String>of()));
+      String m = find(MECHANICS, Power::name, name);
+      if (now.isEmpty() || (!name.isEmpty() && !now.remove(m))) {
+         return "This suit has no fitted mechanic" + (name.isEmpty() ? "s." : " called " + name + ".");
+      }
+      if (name.isEmpty()) {
+         now.clear();
+      }
+      socket.set(FITTED.get(), List.copyOf(now));
+      return "Taken off the suit.";
+   }
+
+   private static String remove(ServerPlayer p, String name) {
+      for (int i = 0; i < SUITS.length; i++) {
+         if (SUITS[i] != null && same(SUITS[i].name, name)) {
+            put(i, null);
+            changed(p);
+            refit(p.server, suit(i));
+            return name + " has been removed. Any pieces of it are now blank frames.";
+         }
+      }
+      String core = find(CORES, c -> c.name, name), m = find(MECHANICS, Power::name, name);
+      if (core != null && same(CORES.get(core).name, name)) {
+         CORES.remove(core);
+      } else if (m != null && same(MECHANICS.get(m).name(), name)) {
+         MECHANICS.remove(m);
+      } else {
+         return "To remove a design I need its exact name. " + list();
+      }
+      changed(p);
+      return name + " has been removed.";
+   }
+
+   public static String list() {
+      List<String> suits = made().stream().map(s -> s.displayName).toList();
+      return "Designed suits: " + (suits.isEmpty() ? "none" : String.join(", ", suits))
+         + ". Cores: " + (CORES.isEmpty() ? "none" : String.join(", ", CORES.values().stream().map(c -> c.name).toList()))
+         + ". Mechanics: " + (MECHANICS.isEmpty() ? "none" : String.join(", ", MECHANICS.values().stream().map(Power::name).toList())) + ".";
+   }
+
+   static void give(ServerPlayer p, ItemStack stack) {
+      if (!stack.isEmpty() && !p.getInventory().add(stack)) {
+         p.drop(stack, false);
+      }
+   }
+
+   private static void armour(ItemAttributeModifierEvent e) {
+      if (e.getItemStack().getItem() instanceof SuitArmorItem a && slot(a.suit) >= 0) {
+         Suit s = a.suit;
+         int points = switch (a.getType()) {
+            case HELMET -> s.helmet;
+            case CHESTPLATE -> s.chest;
+            case LEGGINGS -> s.legs;
+            default -> s.boots;
+         };
+         ResourceLocation id = ResourceLocation.withDefaultNamespace("armor." + a.getType().getName());
+         EquipmentSlotGroup g = EquipmentSlotGroup.bySlot(a.getEquipmentSlot());
+         e.replaceModifier(Attributes.ARMOR, new AttributeModifier(id, points, AttributeModifier.Operation.ADD_VALUE), g);
+         e.replaceModifier(Attributes.ARMOR_TOUGHNESS, new AttributeModifier(id, s.toughness, AttributeModifier.Operation.ADD_VALUE), g);
+         e.replaceModifier(Attributes.KNOCKBACK_RESISTANCE, new AttributeModifier(id, s.knockback, AttributeModifier.Operation.ADD_VALUE), g);
+      }
+   }
+
+   /** The designs, kept in the world's own save. */
+   static final class Save extends SavedData {
+      private static final Factory<Save> KIND = new Factory<>(Save::new, (tag, r) -> {
+         JsonObject o = parse(new String(tag.getByteArray("json"), java.nio.charset.StandardCharsets.UTF_8));
+         if (o != null) {
+            fill(o);
+         }
+         Save s = new Save();
+         s.json = o == null ? s.json : o.toString();
+         return s;
+      });
+      /** Its own copy: the live list is emptied when a world is left, and the last save comes after that. */
+      private String json = "{}";
+
+      static void load(MinecraftServer server) {
+         clear();
+         try {
+            server.overworld().getDataStorage().computeIfAbsent(KIND, "skyforge_designs");
+         } catch (RuntimeException e) {
+            LogUtils.getLogger().error("[Skyforge] this world's saved designs could not be read", e);
+         }
+      }
+
+      static void touch(MinecraftServer server) {
+         server.overworld().getDataStorage().computeIfAbsent(KIND, "skyforge_designs").keep(everything().toString());
+      }
+
+      private void keep(String now) {
+         json = now;
+         setDirty();
+      }
+
+      @Override
+      public CompoundTag save(CompoundTag tag, HolderLookup.Provider registries) {
+         // NBT text stops at 64 KB, so it goes in as bytes
+         tag.putByteArray("json", json.getBytes(java.nio.charset.StandardCharsets.UTF_8));
+         return tag;
+      }
+   }
+}

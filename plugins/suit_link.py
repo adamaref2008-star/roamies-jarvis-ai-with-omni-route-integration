@@ -15,6 +15,11 @@ PLUGIN = {
         "nano (nano suit on or off) | visor (what=open/close) | night_vision (what=on/off) | scan (what=on/off) | "
         "lock (target what they look at) | fire (amount=seconds) | missile | lance | weapon (what=pulse, beam, flame, rotary) | "
         "form (what=blade, shield, cannon, maul, pods, standard) | roll (what=left/right) | navigate (what=planet, from orbit). "
+        "You can also make new gear while they play. design (what=suit, core or mechanic; request=everything they asked for, in their words): "
+        "invents it and builds it straight away | change (what=name of a designed one, request=what to change) | "
+        "build (what=name: put a designed suit on them, or fit a core or mechanic) | unfit (what=mechanic) | "
+        "remove (what=exact name) | designs (what has been made) | power (what=name of a suit power to use) | forge (open the in-game forge screen). "
+        "Before design or change say one short line like 'Designing it now', because it takes a few seconds. "
         "Fire weapons only when the user asks. Reply in one short sentence: they are mid-flight."
     ),
     "parameters": {
@@ -23,13 +28,14 @@ PLUGIN = {
             "action": {"type": "STRING", "description": "one of the actions above"},
             "what": {"type": "STRING", "description": "on/off, a name, a weapon, a side"},
             "amount": {"type": "NUMBER", "description": "blocks or seconds"},
+            "request": {"type": "STRING", "description": "for design and change: everything the user asked for"},
             "x": {"type": "NUMBER", "description": "for go"},
             "z": {"type": "NUMBER", "description": "for go"},
         },
         "required": ["action"],
     },
     "tier": "core",
-    "brief": "Run the user's Minecraft armour suit: status, flight, weapons.",
+    "brief": "Run the user's Minecraft armour suit: status, flight, weapons, and designing new suits, cores and mechanics.",
 }
 
 
@@ -68,8 +74,16 @@ def run(parameters: dict, player=None, session_memory=None) -> str:
             return "Saved places here: " + (", ".join(suitlink.places()) or "none") + "."
         if action == "go":
             return suitlink.go(what, _number(p.get("x")), _number(p.get("z")))
+        if action in ("design", "create", "make"):
+            return suitlink.design(what, str(p.get("request") or ""))
+        if action in ("change", "edit"):
+            return suitlink.change(what, str(p.get("request") or ""))
+        if action in ("build", "unfit", "remove", "power"):
+            return suitlink.forge({"op": action, "name": what})
+        if action in ("designs", "forge"):
+            return suitlink.forge({"op": "open" if action == "forge" else "list"})
         if action not in ORDERS:
-            return "The suit can do: status, mark, places, " + ", ".join(ORDERS) + "."
+            return "The suit can do: status, mark, places, design, change, build, unfit, remove, designs, power, forge, " + ", ".join(ORDERS) + "."
         return suitlink.order(action, what, _number(p.get("amount")) or 0)
     except Exception as e:
         return f"The suit link had a problem: {e}"

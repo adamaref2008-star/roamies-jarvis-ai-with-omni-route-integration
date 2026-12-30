@@ -1,0 +1,14 @@
+// Adds the assistant and the in-game forge to Skyforge, as one jar.
+// Put skyforge-0.9.0.jar in libs/, then: gradle fullJar   ->  build/full/skyforge-1.0.0.jar
+plugins { id 'java-library'; id 'net.neoforged.moddev' version '2.0.152' }
+version = '1.0.0'
+group = 'dev.skyforge'
+base { archivesName = 'skyforge-ai-parts' }
+java.toolchain.languageVersion = JavaLanguageVersion.of(21)
+neoForge { version = '21.1.269' }
+dependencies { compileOnly fileTree('libs') { include 'skyforge-0*.jar' } }
+tasks.withType(JavaCompile).configureEach { options.encoding = 'UTF-8' }
+tasks.register('fullJar', Exec) {
+    dependsOn 'jar'
+    commandLine 'python3', 'merge.py', fileTree('libs') { include 'skyforge-0*.jar' }.singleFile, tasks.jar.archiveFile.get().asFile, "build/full/skyforge-${version}.jar", version
+}

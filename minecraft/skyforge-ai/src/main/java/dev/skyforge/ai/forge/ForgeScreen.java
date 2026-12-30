@@ -1,0 +1,221 @@
+package dev.skyforge.ai.forge;
+
+import dev.skyforge.ai.Link;
+import dev.skyforge.ai.SuitLink;
+import dev.skyforge.registry.ModContent;
+import dev.skyforge.suit.Suit;
+import java.util.ArrayList;
+import java.util.List;
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.components.Button;
+import net.minecraft.client.gui.components.EditBox;
+import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.gui.screens.inventory.InventoryScreen;
+import net.minecraft.network.chat.Component;
+import net.minecraft.util.FormattedCharSequence;
+import net.minecraft.util.Mth;
+import net.minecraft.world.entity.decoration.ArmorStand;
+import net.minecraft.world.item.ItemStack;
+
+/** Everything that has been designed in this world, and a line to ask for something new. */
+public class ForgeScreen extends Screen {
+   private static final int WIDE = 380, TALL = 232, ROWS = 10;
+   private static final String[] TABS = {"Suits", "Cores", "Mechanics"};
+   private static int tab;
+   private static String picked = "", asked = "";
+   private final List<Button> rows = new ArrayList<>();
+   private int first, x, y;
+   private String said = "";
+   private boolean sure;
+   private ArmorStand stand;
+   private EditBox ask;
+   private Button build, remove;
+
+   public ForgeScreen() {
+      super(Component.literal("The Forge"));
+   }
+
+   @Override
+   protected void init() {
+      x = (width - WIDE) / 2;
+      y = (height - TALL) / 2;
+      for (int i = 0; i < TABS.length; i++) {
+         int k = i;
+         addRenderableWidget(Button.builder(Component.literal(TABS[i]), b -> {
+            tab = k;
+            first = 0;
+            pick("");
+            refresh();
+         }).bounds(x + 6 + i * 62, y + 18, 60, 16).build());
+      }
+      ask = new EditBox(font, x + 7, y + TALL - 22, WIDE - 74, 16, Component.literal("Ask"));
+      ask.setMaxLength(240);
+      ask.setHint(Component.literal(Link.up() ? "Tell " + Link.name + " what to make..." : "Press SUIT in the assistant's window to design new ones"));
+      ask.setValue(asked);
+      ask.setResponder(s -> asked = s);
+      addRenderableWidget(ask);
+      addRenderableWidget(Button.builder(Component.literal("Make it"), b -> send()).bounds(x + WIDE - 62, y + TALL - 22, 56, 16).build());
+      build = addRenderableWidget(Button.builder(Component.literal("Build"), b -> {
+         ForgeClient.ask(0, "build", picked);
+         if (tab == 0) {
+            onClose();
+         }
+      }).bounds(x + 256, y + TALL - 44, 72, 16).build());
+      remove = addRenderableWidget(Button.builder(Component.literal("Delete"), b -> {
+         if (sure) {
+            ForgeClient.ask(0, "remove", picked);
+         }
+         sure = !sure;
+         refresh();
+      }).bounds(x + 330, y + TALL - 44, 44, 16).build());
+      refresh();
+   }
+
+   private void send() {
+      String text = ask.getValue().strip();
+      if (text.isEmpty()) {
+         return;
+      }
+      SuitLink.typed(text);
+      ask.setValue("");
+      said = Link.up() ? Link.name + " is on it..." : "The assistant is not connected.";
+   }
+
+   @Override
+   public boolean keyPressed(int key, int scan, int mods) {
+      if ((key == 257 || key == 335) && ask.isFocused()) {
+         send();
+         return true;
+      }
+      return super.keyPressed(key, scan, mods);
+   }
+
+   @Override
+   public boolean mouseScrolled(double mx, double my, double sx, double sy) {
+      first = Mth.clamp(first - (int)Math.signum(sy), 0, Math.max(0, names().size() - ROWS));
+      refresh();
+      return true;
+   }
+
+   private static List<String> names() {
+      return switch (tab) {
+         case 0 -> Forge.made().stream().map(s -> s.displayName).toList();
+         case 1 -> Forge.cores().values().stream().map(c -> c.name).toList();
+         default -> Forge.mechanics().values().stream().map(Power::name).toList();
+      };
+   }
+
+   void told(String text) {
+      said = text;
+   }
+
+   private void pick(String name) {
+      picked = name;
+      sure = false;
+      stand = null;
+   }
+
+   void refresh() {
+      List<String> all = names();
+      if (!all.contains(picked)) {
+         pick(all.isEmpty() ? "" : all.get(0));
+      }
+      rows.forEach(this::removeWidget);
+      rows.clear();
+      for (int i = first; i < Math.min(all.size(), first + ROWS); i++) {
+         String n = all.get(i);
+         Button b = Button.builder(Component.literal(n.equals(picked) ? "> " + n : n), k -> {
+            pick(n);
+            refresh();
+         }).bounds(x + 6, y + 40 + (i - first) * 15, 118, 14).build();
+         rows.add(addRenderableWidget(b));
+      }
+      build.active = remove.active = !picked.isEmpty();
+      build.setMessage(Component.literal(tab == 0 ? "Build + wear" : tab == 1 ? "Make core" : "Fit to suit"));
+      remove.setMessage(Component.literal(sure ? "Sure?" : "Delete"));
+      Suit suit = tab == 0 ? Forge.made().stream().filter(s -> s.displayName.equals(picked)).findFirst().orElse(null) : null;
+      stand = null;
+      if (suit != null && minecraft != null && minecraft.level != null) {
+         stand = new ArmorStand(minecraft.level, 0, 0, 0);
+         stand.setShowArms(true);
+         stand.setNoBasePlate(true);
+         ModContent.ARMOR.get(suit).forEach((type, item) -> stand.setItemSlot(type.getSlot(), new ItemStack(item.get())));
+      }
+   }
+
+   @Override
+   public void renderBackground(GuiGraphics g, int mx, int my, float partial) {
+      super.renderBackground(g, mx, my, partial);
+      Blueprint b = tab == 0 ? Forge.made().stream().map(Forge::of).filter(k -> k != null && k.name.equals(picked)).findFirst().orElse(null) : null;
+      CoreSpec c = tab == 1 ? Forge.cores().values().stream().filter(k -> k.name.equals(picked)).findFirst().orElse(null) : null;
+      Power m = tab == 2 ? Forge.mechanics().values().stream().filter(k -> k.name().equals(picked)).findFirst().orElse(null) : null;
+      int tint = 0xFF000000 | (b != null ? b.glow : c != null ? c.colour : 0x4FE8FF);
+      g.fill(x, y, x + WIDE, y + TALL, 0xEE0A0E15);
+      g.fill(x, y, x + WIDE, y + 1, tint);
+      g.fill(x, y + TALL - 1, x + WIDE, y + TALL, tint);
+      g.drawString(font, "THE FORGE", x + 7, y + 6, tint);
+      g.fill(x + 130, y + 40, x + 250, y + TALL - 28, 0x18FFFFFF);
+      if (stand != null) {
+         float turn = (System.currentTimeMillis() % 8000) / 8000F * Mth.TWO_PI;
+         int cx = x + 190, cy = y + 118;
+         InventoryScreen.renderEntityInInventoryFollowsMouse(g, x + 130, y + 42, x + 250, y + TALL - 30, b != null && b.size > 1.2F ? 56 : 62, 0.0625F,
+            cx + Mth.sin(turn) * 90, cy - 20, stand);
+      } else if (c != null) {
+         g.pose().pushPose();
+         g.pose().translate(x + 190 - 32, y + 90, 0);
+         g.pose().scale(4, 4, 1);
+         ItemStack s = new ItemStack(Forge.CORE_ITEMS.get(c.tier - 1).get());
+         Forge.cores().forEach((id, v) -> {
+            if (v == c) {
+               s.set(Forge.CORE_ID.get(), id);
+            }
+         });
+         g.renderItem(s, 0, 0);
+         g.pose().popPose();
+      } else if (m != null) {
+         g.drawCenteredString(font, m.when().toUpperCase(), x + 190, y + 100, tint);
+         g.drawCenteredString(font, String.join(" + ", m.effects()).replace('_', ' '), x + 190, y + 114, 0xFFE8F2FA);
+      } else {
+         g.drawCenteredString(font, "Nothing here yet", x + 190, y + 106, 0xFF7C8796);
+      }
+      int line = y + 22, left = x + 256;
+      g.drawString(font, font.plainSubstrByWidth(picked, 118), left, line, 0xFFFFFFFF);
+      line += 14;
+      String story = b != null ? b.story : c != null ? c.story : "";
+      if (!story.isEmpty()) {
+         line = text(g, story, left, line, 0xFF93A1B0, 4) + 3;
+      }
+      for (String f : b != null ? b.facts() : c != null ? c.facts() : m != null ? facts(m) : List.<String>of()) {
+         line = text(g, f, left, line, 0xFFD5E0EA, 2);
+      }
+      line += 3;
+      for (Power p : b != null ? b.powers : c != null ? c.powers : List.<Power>of()) {
+         if (line < y + TALL - 66) {
+            line = text(g, p.name() + " - " + p.when(), left, line, tint, 2);
+         }
+      }
+      if (!said.isEmpty()) {
+         g.drawString(font, font.plainSubstrByWidth(said, 175), x + 200, y + 6, 0xFFFFD27A);
+      }
+   }
+
+   private static List<String> facts(Power m) {
+      return List.of("Strength " + m.strength(), "Reach " + m.radius(), "Lasts " + m.seconds() + " s", "Cooldown " + m.cooldown() + " s", "Power use " + m.energy());
+   }
+
+   private int text(GuiGraphics g, String s, int left, int line, int colour, int most) {
+      int n = 0;
+      for (FormattedCharSequence part : font.split(Component.literal(s), 118)) {
+         if (n++ < most) {
+            g.drawString(font, part, left, line, colour);
+            line += 10;
+         }
+      }
+      return line;
+   }
+
+   @Override
+   public boolean isPauseScreen() {
+      return false;
+   }
+}

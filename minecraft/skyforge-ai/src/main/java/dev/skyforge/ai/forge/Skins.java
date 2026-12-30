@@ -1,0 +1,182 @@
+package dev.skyforge.ai.forge;
+
+import com.mojang.blaze3d.platform.NativeImage;
+import com.mojang.logging.LogUtils;
+import dev.skyforge.suit.Suit;
+import java.io.InputStream;
+import java.util.HashMap;
+import java.util.Map;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.renderer.texture.DynamicTexture;
+import net.minecraft.resources.ResourceLocation;
+
+/** Paints a designed suit: takes the stock texture its body was drawn with and swaps every material for the new colours. */
+public final class Skins {
+   private static final Pattern OURS = Pattern.compile("forge(\\d\\d)(.*)");
+   private static final Map<String, Blueprint> PAINTED = new HashMap<>();
+
+   private Skins() {
+   }
+
+   /** Where a suit texture lives; null means it is not one of ours. */
+   public static ResourceLocation file(String name) {
+      Matcher m = OURS.matcher(name);
+      if (!m.matches()) {
+         return null;
+      }
+      Suit suit = Forge.suit(Integer.parseInt(m.group(1)) - 1);
+      Blueprint b = Forge.of(suit);
+      String base = Forge.base(suit).id, end = m.group(2);
+      if (end.matches("_stealth|_arctic|_ember|_steel")) {
+         end = "";
+      }
+      if (b == null || !end.matches("(_reveal\\d)?(_glow)?")) {
+         return stock(base + end);
+      }
+      ResourceLocation at = ResourceLocation.fromNamespaceAndPath("skyforge", "forged/" + m.group(1) + end);
+      if (PAINTED.get(m.group(1) + end) != b) {
+         try {
+            Minecraft.getInstance().getTextureManager().register(at, new DynamicTexture(paint(b, base, end)));
+         } catch (Exception e) {
+            LogUtils.getLogger().warn("[Skyforge] could not paint {}", b.name, e);
+            return stock(base + end);
+         }
+         PAINTED.put(m.group(1) + end, b);
+      }
+      return at;
+   }
+
+   private static ResourceLocation stock(String name) {
+      return ResourceLocation.fromNamespaceAndPath("skyforge", "textures/suit/" + name + ".png");
+   }
+
+   private static NativeImage read(String name) throws Exception {
+      try (InputStream in = Minecraft.getInstance().getResourceManager().open(stock(name))) {
+         return NativeImage.read(in);
+      }
+   }
+
+   private static NativeImage paint(Blueprint b, String base, String end) throws Exception {
+      float[][] from = new float[5][];
+      try (NativeImage main = read(base)) {
+         int u = main.getWidth() / 128;            // the sheet is laid out on a 128 grid with a swatch of each material
+         for (int i = 0; i < 4; i++) {
+            from[i] = average(main, i * 32 * u, 32 * u, 32 * u, 16 * u);
+         }
+         from[4] = average(main, 0, 48 * u, 32 * u, 16 * u);
+      }
+      int[] to = {b.primary, b.secondary, b.accent, b.dark, b.glow};
+      boolean light = end.endsWith("_glow");
+      NativeImage img = read(base + end);
+      int u = Math.max(1, img.getWidth() / 128);
+      for (int y = 0; y < img.getHeight(); y++) {
+         for (int x = 0; x < img.getWidth(); x++) {
+            int c = img.getPixelRGBA(x, y);
+            if (c >>> 24 == 0) {
+               continue;
+            }
+            float r = c & 255, g = c >> 8 & 255, bl = c >> 16 & 255;
+            int gx = x / u, gy = y / u, pick;
+            if (light) {
+               pick = 4;
+            } else if (gy >= 32 && gy < 48) {
+               pick = Math.min(3, gx / 32);
+            } else if (gy >= 48 && gx < 32) {
+               pick = 4;
+            } else {
+               pick = nearest(from, r, g, bl);
+            }
+            float shade = shade(from[pick], r, g, bl);
+            int want = to[pick];
+            if (pick == 0) {
+               want = pattern(b, x * 128F / img.getWidth(), y * 128F / img.getHeight());
+            }
+            img.setPixelRGBA(x, y, c & 0xFF000000 | lit(want, shade));
+         }
+      }
+      return img;
+   }
+
+   private static float[] average(NativeImage img, int x0, int y0, int w, int h) {
+      float[] sum = {0, 0, 0};
+      int n = 0;
+      for (int y = y0; y < y0 + h; y += 3) {
+         for (int x = x0; x < x0 + w; x += 3) {
+            int c = img.getPixelRGBA(x, y);
+            if (c >>> 24 != 0) {
+               sum[0] += c & 255;
+               sum[1] += c >> 8 & 255;
+               sum[2] += c >> 16 & 255;
+               n++;
+            }
+         }
+      }
+      for (int i = 0; i < 3; i++) {
+         sum[i] = n == 0 ? 128 : sum[i] / n;
+      }
+      return sum;
+   }
+
+   private static float shade(float[] s, float r, float g, float b) {
+      float k = (r * s[0] + g * s[1] + b * s[2]) / Math.max(60, s[0] * s[0] + s[1] * s[1] + s[2] * s[2]);
+      return Math.max(0.25F, Math.min(2, k));
+   }
+
+   private static int nearest(float[][] all, float r, float g, float b) {
+      int best = 0;
+      float least = Float.MAX_VALUE;
+      for (int i = 0; i < all.length; i++) {
+         float[] s = all[i];
+         float k = shade(s, r, g, b), dr = r - k * s[0], dg = g - k * s[1], db = b - k * s[2];
+         float off = dr * dr + dg * dg + db * db + 900 * Math.abs((float)Math.log(k));
+         if (off < least) {
+            least = off;
+            best = i;
+         }
+      }
+      return best;
+   }
+
+   /** Colour times light, with bright spots running to white the way metal does. Returned in the image's own order. */
+   private static int lit(int rgb, float k) {
+      float over = Math.max(0, k - 1) * 0.45F, down = Math.min(1, k);
+      int r = part(rgb >> 16 & 255, down, over), g = part(rgb >> 8 & 255, down, over), b = part(rgb & 255, down, over);
+      return b << 16 | g << 8 | r;
+   }
+
+   private static int part(int v, float down, float over) {
+      float f = v * down;
+      return Math.max(0, Math.min(255, Math.round(f + (255 - f) * over)));
+   }
+
+   private static int pattern(Blueprint b, float x, float y) {
+      int p = b.primary, s = b.secondary, d = b.dark;
+      return switch (b.pattern) {
+         case "stripes" -> Math.floorMod((int)((x + y) * 1.0F), 6) < 2 ? s : p;
+         case "panels" -> Math.floorMod((int)x / 4 + (int)y / 4, 2) == 0 ? p : mix(p, d, 0.35F);
+         case "camo" -> {
+            double n = Math.sin(x * 0.9 + Math.sin(y * 0.7) * 2) + Math.sin(y * 1.1 + Math.sin(x * 0.5) * 2.4);
+            yield n > 0.7 ? mix(p, s, 0.6F) : n < -0.7 ? mix(p, d, 0.6F) : p;
+         }
+         case "circuit" -> {
+            boolean line = Math.floorMod((int)(y * 2), 9) == 0 && Math.floorMod((int)x / 5, 3) != 0 || Math.floorMod((int)(x * 2), 13) == 0 && Math.floorMod((int)y / 4, 2) == 0;
+            yield line ? mix(p, b.glow, 0.75F) : p;
+         }
+         case "scales" -> {
+            float cy = y % 3 / 3, cx = ((x + ((int)(y / 3) % 2 == 0 ? 0 : 1.5F)) % 3) / 3 - 0.5F;
+            yield mix(p, d, cx * cx * 4 + cy > 1 ? 0.5F : 0);
+         }
+         case "fade" -> mix(p, s, Math.max(0, Math.min(1, (y % 16) / 16)));
+         default -> p;
+      };
+   }
+
+   static int mix(int a, int b, float t) {
+      int r = Math.round((a >> 16 & 255) * (1 - t) + (b >> 16 & 255) * t);
+      int g = Math.round((a >> 8 & 255) * (1 - t) + (b >> 8 & 255) * t);
+      int l = Math.round((a & 255) * (1 - t) + (b & 255) * t);
+      return r << 16 | g << 8 | l;
+   }
+}

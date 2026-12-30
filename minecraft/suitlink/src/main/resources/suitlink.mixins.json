@@ -1,7 +1,0 @@
-{
-  "required": false,
-  "package": "suitlink.mixin",
-  "compatibilityLevel": "JAVA_21",
-  "client": ["FlightGear", "HudName", "WrenLines", "WrenQueue"],
-  "injectors": {"defaultRequire": 0}
-}
