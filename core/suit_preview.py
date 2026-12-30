@@ -8,6 +8,7 @@ import math
 
 PAINT = {"p": "primary", "s": "secondary", "a": "accent", "d": "dark", "g": "glow", "1": "colour1", "2": "colour2", "3": "colour3"}
 # where each limb hangs, with the mod's own offsets
+HALF, TOP = 14, 18                                   # how far a drawing reaches to each side and above the shoulders
 LIMBS = {"right_arm": (-6, 0, 1), "left_arm": (6, 0, -1), "right_leg": (-1.9, 12, 1), "left_leg": (1.9, 12, -1)}
 
 
@@ -76,6 +77,7 @@ def _solids(spec):
                     w, h = 8 / len(row), high / len(rows)
                     x, y = (-4 + k * w) * flip, y0 + i * h
                     out.append(([(x, y, z), (x + w * flip, y, z), (x + w * flip, y + h, z), (x, y + h, z)], (0, 0, -flip), colours[c.lower()]))
+    out += _painted(spec, colours, grow, thin)
     for p in spec.get("parts") or []:
         b = _numbers(p.get("box"), 6) if isinstance(p, dict) else None
         if not b:
@@ -90,6 +92,49 @@ def _solids(spec):
         for dx, dy, side in spots:
             out += _faces((mid[0] * side + dx, mid[1] + dy, mid[2]), size, (t[0], t[1] * side, t[2] * side), c)
     return out
+
+
+def _painted(spec, colours, grow, thin):
+    """The skin that was read from a picture, laid on the front, back and flanks of every part."""
+    skin, out = spec.get("skin") if isinstance(spec.get("skin"), dict) else {}, []
+    places = [("head", 0, -8, 8, 8, 4, .55, 1), ("body", 0, 0, 8, 12, 2, .2 + grow, 1)]
+    for side in (-1, 1):
+        places += [("arm", 6 * side, 0, 4, 12, 2, .2 + thin, -side), ("leg", 1.9 * side, 12, 4, 12, 2, .36 + thin, -side)]
+    for part, x, y, w, h, deep, g, way in places:
+        g += .06
+        for face in ("front", "back", "side"):
+            rows = [str(r) for r in skin.get(f"{part}_{face}") or [] if r]
+            for i, row in enumerate(rows):
+                y0, y1 = y - g + (h + 2 * g) * i / len(rows), y - g + (h + 2 * g) * (i + 1) / len(rows)
+                k = 0
+                while k < len(row):
+                    n = k
+                    while n < len(row) and row[n] == row[k]:
+                        n += 1
+                    c, a, b = colours.get(row[k]), k / len(row), n / len(row)
+                    k = n
+                    if not c:
+                        continue
+                    if face == "side":
+                        for s in (-1, 1):
+                            z0, z1, at = (deep + g) * (2 * a - 1), (deep + g) * (2 * b - 1), x + s * (w / 2 + g)
+                            out.append(([(at, y0, z0), (at, y0, z1), (at, y1, z1), (at, y1, z0)], (s, 0, 0), c))
+                    else:
+                        near = -1 if face == "front" else 1
+                        s = way * -near                  # the left limbs are the right ones mirrored
+                        x0, x1, at = x + s * (w + 2 * g) * (a - .5), x + s * (w + 2 * g) * (b - .5), near * (deep + g)
+                        out.append(([(x0, y0, at), (x1, y0, at), (x1, y1, at), (x0, y1, at)], (0, 0, near), c))
+    return out
+
+
+def front(spec: dict, k: int = 8):
+    """The front in plain colours without any shading, k picture pixels to a Minecraft one."""
+    from PIL import Image, ImageDraw
+    img = Image.new("RGB", (2 * HALF * k, (TOP + 26) * k), "#8a8f98")
+    draw = ImageDraw.Draw(img)
+    for pts, _, c in sorted((f for f in _solids(spec) if f[1][2] < -.01), key=lambda f: -sum(p[2] for p in f[0])):
+        draw.polygon([((x + HALF) * k, (y + TOP) * k) for x, y, _ in pts], fill=c)
+    return img
 
 
 def sheet(spec: dict, tall: int = 620):

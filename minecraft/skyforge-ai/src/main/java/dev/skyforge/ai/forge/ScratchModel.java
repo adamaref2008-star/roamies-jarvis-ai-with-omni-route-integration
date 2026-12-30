@@ -66,6 +66,9 @@ public final class ScratchModel {
 
    private static SuitModel build(Shape s, EquipmentSlot slot, HardSurface.Lights lights) {
       SuitModel m = SuitModel.create(Suit.VANGUARD, slot);
+      if (s.square) {
+         return square(s, slot, m);
+      }
       for (ModelPart p : new ModelPart[]{m.head, m.body, m.rightArm, m.leftArm, m.rightLeg, m.leftLeg}) {
          strip(p);
       }
@@ -90,6 +93,48 @@ public final class ScratchModel {
             }
          }
       }
+      wings(s, slot, m);
+      dress(m, slot, s.plates, lights);
+      return m;
+   }
+
+   /** The same body in straight boxes: what the designer's own preview shows, and what a picture was painted for. */
+   private static SuitModel square(Shape s, EquipmentSlot slot, SuitModel m) {
+      for (ModelPart p : new ModelPart[]{m.head, m.body, m.rightArm, m.leftArm, m.rightLeg, m.leftLeg}) {
+         strip(p);
+      }
+      float g = s.bulk, thin = Math.min(g, 0.6F);
+      switch (slot) {
+         case HEAD -> {
+            flat(m.head, box(0, 0, -4, -8, -4, 8, 8, 8, 0.55F));
+            flat(m.head.getChild("visor"), box(0, 16, -4, 0, -0.62F, 8, 7, 1, 0.1F));
+         }
+         case CHEST -> {
+            flat(m.body, box(32, 0, -4, 0, -2, 8, 12, 4, 0.2F + g));
+            flat(m.rightArm, box(56, 0, -3, -2, -2, 4, 12, 4, 0.2F + thin));
+            flat(m.leftArm, CubeListBuilder.create().texOffs(56, 0).mirror().addBox(-1, -2, -2, 4, 12, 4, new CubeDeformation(0.2F + thin)));
+         }
+         case LEGS -> {
+            flat(m.body, box(104, 0, -4, 9, -2, 8, 3, 4, 0.28F + g));
+            flat(m.rightLeg, box(72, 0, -2, 0, -2, 4, 12, 4, 0.16F + thin * 0.8F));
+            flat(m.leftLeg, CubeListBuilder.create().texOffs(72, 0).mirror().addBox(-2, 0, -2, 4, 12, 4, new CubeDeformation(0.16F + thin * 0.8F)));
+         }
+         default -> {
+            flat(m.rightLeg, box(88, 0, -2, 6, -2, 4, 6, 4, 0.36F + thin));
+            flat(m.leftLeg, CubeListBuilder.create().texOffs(88, 0).mirror().addBox(-2, 6, -2, 4, 6, 4, new CubeDeformation(0.36F + thin)));
+         }
+      }
+      wings(s, slot, m);
+      dress(m, slot, s.plates, null);
+      return m;
+   }
+
+   private static void flat(ModelPart to, CubeListBuilder cubes) {
+      ((ModelPartAccessor)(Object)to).skyforge$setCubes(new ArrayList<>(((ModelPartAccessor)(Object)bake(cubes, PartPose.ZERO)).skyforge$cubes()));
+   }
+
+   private static void wings(Shape s, EquipmentSlot slot, SuitModel m) {
+      float g = s.bulk;
       if (slot == EquipmentSlot.CHEST && s.plates.stream().anyMatch(p -> p.on().startsWith("wing"))) {
          for (int side = 1; side >= -1; side -= 2) {
             ModelPart wing = new ModelPart(new ArrayList<>(), new HashMap<>()), tip = new ModelPart(new ArrayList<>(), new HashMap<>());
@@ -99,8 +144,6 @@ public final class ScratchModel {
             ((ModelPartAccessor)(Object)m.body).skyforge$children().put("wing" + side, wing);
          }
       }
-      dress(m, slot, s.plates, lights);
-      return m;
    }
 
    /** Puts the plates that belong to this piece on a body. */

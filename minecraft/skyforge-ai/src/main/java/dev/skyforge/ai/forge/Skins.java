@@ -5,6 +5,7 @@ import com.mojang.logging.LogUtils;
 import dev.skyforge.suit.Suit;
 import java.io.InputStream;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -128,6 +129,11 @@ public final class Skins {
                      if (gx < u || gx >= u + 2 * (w + d) || gy < v || gy >= v + d + h || (int)a[2] == 0 && a[0].equals("head") && gy >= 16) {
                         continue;
                      }
+                     char art = art(s, (String)a[0], v == 16, gx - u, gy - v, w, h, d);
+                     if (art != '.') {
+                        paint = art;             // the picture has its own light and shade
+                        break;
+                     }
                      paint = s.shell((String)a[0]);
                      float fx = (gx - u - d) / w, bx = (gx - u - 2 * d - w) / w, fy = (gy - v - d) / h;
                      if (fy >= 0) {
@@ -154,6 +160,7 @@ public final class Skins {
                }
                int c = metal.getPixelRGBA(Math.floorMod(x * m / k, 32 * m), 32 * m + Math.floorMod(y * m / k, 16 * m));
                float grain = shade(mean, c & 255, c >> 8 & 255, c >> 16 & 255);
+               grain = s.square ? 1 + (grain - 1) * 0.35F : grain;
                int want = switch (paint) {
                   case 's' -> b.secondary;
                   case 'a' -> b.accent;
@@ -170,6 +177,30 @@ public final class Skins {
       }
       SHINING.put(id, on);
       return out;
+   }
+
+   /** What a suit read from a picture has at this spot of a box's unfolded sides, or '.'. */
+   private static char art(Shape s, String shell, boolean visor, float x, float y, int w, int h, int d) {
+      String part = switch (shell) {
+         case "arms" -> "arm";
+         case "legs", "boots" -> "leg";
+         case "waist" -> "body";
+         default -> shell;
+      };
+      if (!s.skin.containsKey(part + "_front")) {
+         return '.';
+      }
+      float from = visor ? 0.1F : shell.equals("boots") ? 0.5F : shell.equals("waist") ? 0.75F : 0, to = visor ? 0.975F : 1;
+      if (y < d) {                                 // the lid and the underside carry on from the front's edge
+         return Shape.at(s.skin.get(part + "_front"), x < d + w ? (x - d) / w : (x - d - w) / w, x < d + w ? from : 0.999F);
+      }
+      float v = from + (to - from) * (y - d) / h;
+      if (x >= d && x < d + w) {
+         return Shape.at(s.skin.get(part + "_front"), (x - d) / w, v);
+      }
+      boolean behind = x >= 2 * d + w;
+      List<String> grid = s.skin.getOrDefault(part + (behind ? "_back" : "_side"), List.of());
+      return Shape.at(grid, behind ? (x - 2 * d - w) / w : visor ? 0 : x < d ? 1 - x / d : (x - d - w) / d, v);
    }
 
    private static NativeImage paint(Blueprint b, String base, String end) throws Exception {

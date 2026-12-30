@@ -50,7 +50,7 @@ _SCRATCH = """
 This suit is made FROM SCRATCH: "body" is "scratch", and you model its shape yourself with these extra fields:
 "frame": "slim" | "standard" | "heavy" (how thick the shell under everything is),
 "shell": {"head","body","waist","arms","legs","boots": a paint each} (the plain under-layer),
-"parts": [30 to 90 plates], each {"on": place, "box": [x, y, z, width, height, depth], "paint": paint, "turn": [rx, ry, rz] degrees (leave out if 0), "mirror": true},
+"parts": [16 to 44 plates], each {"on": place, "box": [x, y, z, width, height, depth], "paint": paint, "turn": [rx, ry, rz] degrees (leave out if 0), "mirror": true},
 "colour1", "colour2", "colour3": three more colours of your own, for whatever the five main ones can't show,
 "face": 14 strings of 16 letters (the mask from the front: eyes in g), "chest": 24 strings of 16 letters, "back": 24 strings of 16 letters.
 A paint is primary, secondary, accent, dark, glow, 1, 2 or 3; in the letter paintings p, s, a, d, g, 1, 2, 3, and "." keeps the shell.
@@ -62,7 +62,7 @@ box x,y,z is the plate's smallest corner; "turn" spins it about its own centre. 
 - on "legs": x -2 (outer side) to 2, y 0 (hip) to 12 (sole), z -2..2, copied the same way.
 - "right_arm", "left_arm", "right_leg", "left_leg" are for something on one side only.
 "mirror": true on a head or body plate copies it to the other side (give it at positive x, never in the middle).
-A plate must stick out 0.3 to 3 past its shell to be seen, and overlap it so nothing floats. Big fins and wings may reach 12 out.
+A plate must stick out 0.5 to 2 past its shell to be seen, and overlap it so nothing floats. Blocks stay straight; only thin fins and slopes turn, by 10 to 35. Big fins and wings may reach 12 out.
 Work from large to small: helmet shape, chest plates, shoulders, backpack or wings, forearms, belt and skirts, thighs, knees, shins,
 boots, then trims and lights. Layer plates of different paints so edges read clearly, and use turned plates for slopes and swept shapes.
 Example plates: {"on":"body","box":[0.4,1,-4,4,3.8,1.4],"paint":"secondary","turn":[0,14,0],"mirror":true} a sloped chest plate pair;
@@ -83,16 +83,18 @@ def _words(table: dict) -> str:
     return ", ".join(f"{k} ({v})" if v else k for k, v in table.items())
 
 
-def prompt(kind: str, request: str, old: dict | None = None, taken: str = "", scratch: bool = False, seen: bool = False) -> str:
+def prompt(kind: str, request: str, old: dict | None = None, taken: str = "", scratch: bool = False, seen: bool = False, read: bool = False) -> str:
     task = (f"Change this {kind}: {json.dumps(old)}\nReply with a JSON object holding only the fields that change. "
             "If powers change, give the whole new list of powers." if old else
             f"Design one {kind}. Reply with one JSON object of this shape.")
     return (f"You design powered armour for a Minecraft mod.\n{task}\n\n{_SHAPES[kind]}\n\n"
-            f"{_SCRATCH if scratch else ''}{_PICTURE if seen else ''}\n\nBODIES: {_words(BODIES)}\nTRIGGERS: {_words(TRIGGERS)}\nEFFECTS: {_words(EFFECTS)}\n"
+            f"{_PLATES if read else (_SCRATCH if scratch else '') + (_PICTURE if seen else '')}\n\nBODIES: {_words(BODIES)}\nTRIGGERS: {_words(TRIGGERS)}\nEFFECTS: {_words(EFFECTS)}\n"
             f"Already used names: {taken or 'none'}\n\n"
             "Follow what the player asked for exactly where they were specific, and be inventive where they weren't. "
-            "Make it an original design with its own name and colours, not one from a film, comic or game; if they name one, "
-            "keep the feel of it (fast, heavy, stealthy) and invent the rest. If they gave a name of their own, use it.\n\n"
+            + ("Give it its own name, not one from a film, comic or game. " if read else
+               "Make it an original design with its own name and colours, not one from a film, comic or game; if they name one, "
+               "keep the feel of it (fast, heavy, stealthy) and invent the rest. ")
+            + "If they gave a name of their own, use it.\n\n"
             f"The player asked: {request}\n\nJSON only.")
 
 
@@ -130,16 +132,29 @@ def colours(picture, most: int = 9) -> list[tuple[str, int]]:
     return [("#%02X%02X%02X" % c, max(1, round(100 * n / total))) for c, n in seen[:most]]
 
 
-_STUDY = """Look at this picture as a sculptor who has to rebuild it as a suit of armour out of boxes. Reply with one JSON object:
-{"figure": [left, top, right, bottom] of the suit or main object, 0 to 1000 across the picture,
-"head": [left, top, right, bottom] of its helmet, head or top end, 0 to 1000,
-"turned": "front" | "three-quarter" | "side" | "back", "build": "slim" | "standard" | "heavy",
-"heads_wide": shoulder width measured in head widths (a plain person is 2),
-"helmet", "mask", "chest", "back", "shoulders", "arms", "waist", "legs", "boots": one or two exact sentences each: shapes, how many, how big
-compared with the head, which way they point, and the colour of every area,
-"outside": what sticks out of the outline (fins, wings, horns, tanks), with size and side,
-"lights": where it glows and in what colour, "marks": stripes, numbers, seams and patterns worth keeping}
-JSON only."""
+_PLATES = """
+The suit in the attached picture has ALREADY been measured and painted onto the body from the picture itself: mask, chest, arms, legs, every colour and marking.
+Your job is only the solid things that stand out from that body, plus its name, story, numbers and powers.
+"body" is "scratch". Give "parts": [6 to 36 plates], each {"on": place, "box": [x, y, z, width, height, depth], "paint": letter, "turn": [rx, ry, rz], "mirror": true}.
+Do NOT give "face", "chest", "back", "shell", "pattern" or colours; they are done. Do not add anything the picture doesn't have.
+Units are Minecraft pixels. y points DOWN, the front is NEGATIVE z, x runs left to right as you look at it from the front, 0 is the middle.
+box x, y, z is the plate's smallest corner. The body it sits on, already there:
+- "head": x -4..4, y -8 (top) to 0 (neck), z -4..4. Never cover the mask (the front between y -6.5 and -2).
+- "body": x -4..4, y 0 (shoulders) to 12 (hips), z -2..2.
+- "arms": x -2 (outer side) to 2 (body side), y 0 (shoulder top) to 12 (hand), z -2..2, copied to the other arm.
+- "legs": x -2 (outer side) to 2, y 0 (hip) to 12 (sole), z -2..2, copied to the other leg.
+- "right_arm", "left_arm", "right_leg", "left_leg" for something on one side only.
+"mirror": true copies a head or body plate to the other side; give that plate at positive x.
+How to keep it looking right:
+- One plate for one thing you can see: a shoulder pad, a crest, a knee pad, a belt, a backpack, a fin. Not a pile of slabs.
+- Every plate overlaps the body and stands 0.5 to 2 out of it. Only fins, horns, wings and cannons reach further.
+- Leave "turn" out unless the thing clearly leans in the picture, then one angle of 10 to 35. Blocks stay straight.
+- Sizes come from the picture: the head is 8 wide, so a shoulder half as wide as the head is 4 wide.
+- Both sides the same when the picture is.
+Example: {"on":"arms","box":[-2.75,-0.75,-2.75,5,3,5.5],"paint":"s"} shoulder pads; {"on":"legs","box":[-1.5,4.5,-3.25,3,2,1],"paint":"a"} knees;
+{"on":"head","box":[-0.5,-10,-3,1,2.5,7],"paint":"a"} a crest; {"on":"body","box":[-3,1,2,6,8,2],"paint":"d"} a backpack.
+If the player asked for a colour the picture doesn't have, give "recolour": {letter: "#RRGGBB"}, only then."""
+
 
 _LOOK = """You built this suit from the first picture. The second picture is your suit so far, drawn from the front, the side and the back.
 Compare them like a strict art teacher: outline first, then the size of each part beside the head, then where each colour sits, then the mask.
@@ -152,13 +167,13 @@ The player also asked: %s
 Reply with one JSON object holding only corrections:
 {"remove": [plate numbers], "change": {"plate number": {only the fields that change}}, "add": [new plates], and any of
 "primary","secondary","accent","dark","glow","colour1","colour2","colour3","frame","shell","face","chest","back","pattern" that should change}.
-At most 90 plates in the end. Plates must touch the shell or another plate. If it already matches well, reply {}. JSON only."""
+At most 48 plates in the end, fewer is better. Plates must touch the shell or another plate. If it already matches well, reply {}. JSON only."""
 
 
 def _crop(picture, box, room: float = .12):
     """The part of a picture a model pointed at, enlarged; None if that makes no sense."""
     try:
-        x0, y0, x1, y1 = (float(v) / 1000 for v in box)
+        y0, x0, y1, x1 = (float(v) / 1000 for v in box)
     except (TypeError, ValueError):
         return None
     if not (0 <= x0 < x1 <= 1.001 and 0 <= y0 < y1 <= 1.001) or (x1 - x0) * (y1 - y0) < .002:
@@ -178,11 +193,13 @@ def corrected(spec: dict, fix: dict) -> dict:
     gone = {int(k) for k in fix.get("remove") or [] if str(k).isdigit()} if isinstance(fix.get("remove"), list) else set()
     parts = [p for i, p in enumerate(parts) if i not in gone]
     parts += [p for p in fix.get("add") or [] if isinstance(p, dict)] if isinstance(fix.get("add"), list) else []
-    if len(parts) < 6:
+    if len(parts) < (1 if spec.get("skin") else 6):
         return spec
     fields = ("primary", "secondary", "accent", "dark", "glow", "colour1", "colour2", "colour3", "frame", "face", "chest", "back", "pattern")
+    if spec.get("skin"):                              # what was read from the picture stays
+        fields = ()
     out = {**spec, **{k: fix[k] for k in fields if fix.get(k)}, "parts": parts[:96]}
-    if isinstance(fix.get("shell"), dict):
+    if isinstance(fix.get("shell"), dict) and not spec.get("skin"):
         out["shell"] = {**(spec.get("shell") if isinstance(spec.get("shell"), dict) else {}), **fix["shell"]}
     return out
 
@@ -194,17 +211,41 @@ def design(kind: str, request: str, old: dict | None = None, taken: str = "", pi
     from core import gemini
     say = tell or (lambda text: None)
     scratch = kind == "suit" and (scratch or picture is not None or (old or {}).get("body") == "scratch")
-    ask, look = prompt(kind, request, old, taken, scratch, picture is not None), []
+    look, seen, notes = [], None, {}
     if picture is not None:
+        from core import suit_reader
         look = [picture]
-        notes = gemini.as_json([_STUDY, picture], tier=gemini.SMART, timeout_ms=45000)
-        notes = notes if isinstance(notes, dict) else {}
-        head, whole = _crop(picture, notes.pop("head", None)), _crop(picture, notes.pop("figure", None), .04)
-        look = [whole or picture] + ([head] if head else [])
-        ask += ("\n\nThe picture's own colours, biggest first: " + ", ".join(f"{c} {n}%" for c, n in colours(whole or picture))
-                + ". Use these exact values wherever they fit."
-                + (f"\nWhat a careful look at it found: {json.dumps(notes)}" if notes else "")
-                + ("\nThe second picture is its head enlarged: copy the mask from that." if head else ""))
+        for _ in range(2):                            # a slip in pointing is usually gone the second time
+            notes = gemini.as_json([suit_reader.STUDY, picture], tier=gemini.SMART, timeout_ms=60000)
+            notes = notes if isinstance(notes, dict) else {}
+            known = str(notes.get("known") or "").strip().lower() not in ("", "none", "no", "unknown", "empty", "null")
+            if known:
+                break
+            try:
+                seen = suit_reader.read(picture, notes)
+            except Exception as e:                    # an odd picture; the slower way still works
+                print(f"[Suit] couldn't measure the picture: {e}")
+            if seen:
+                break
+        view = next((v for v in notes.get("views") or [] if isinstance(v, dict)), {}) if isinstance(notes.get("views"), list) else {}
+        head = _crop(picture, view.get("head"))
+        look = [picture] + ([head] if head and not seen else [])
+    skin = (old or {}).get("skin") or {}
+    if skin:                                          # shown the short way; what comes back is put into the skin below
+        old = {k: v for k, v in old.items() if k != "skin"}
+        old.update(face=skin.get("head_front", [])[2:], chest=skin.get("body_front"), back=skin.get("body_back"))
+    ask = prompt(kind, request, old, taken, scratch, picture is not None, bool(seen))
+    if skin and picture is None:
+        ask += ("\n\nThis suit's paint was copied from a picture. To change a colour, change the colour itself (primary, secondary...), "
+                "not the paintings. The arms and legs have paintings too, which you can't see here.")
+    if seen:
+        ask += (f"\n\nThe paints, by letter: {json.dumps(seen['palette'])}. What stands out from the body in the picture: "
+                f"{json.dumps(notes.get('sticks_out') or [])[:3000]} {str(notes.get('note') or '')[:300]}")
+        say("I've copied the paint straight from your picture. Now the parts that stick out…")
+    elif picture is not None:
+        ask += ("\n\nThe picture's own colours, biggest first: " + ", ".join(f"{c} {n}%" for c, n in colours(picture))
+                + (f"\nWhat a careful look at it found: {json.dumps(notes)[:4000]}" if notes else "")
+                + ("\nThe second picture is its head enlarged." if len(look) > 1 else ""))
         say("I can see how it is built. Modelling the plates now…")
     for tier in (gemini.SMART, gemini.FAST):
         got = gemini.as_json([ask, *look] if look else ask, tier=tier, timeout_ms=100000 if scratch else 25000)
@@ -215,28 +256,88 @@ def design(kind: str, request: str, old: dict | None = None, taken: str = "", pi
         if isinstance(got, dict) and (old or got.get("name")):
             if kind == "mechanic" and not old and not got.get("effects"):
                 continue
-            if scratch and not old:
+            if scratch and not old and not seen:
                 if not isinstance(got.get("parts"), list) or len(got["parts"]) < 6:
                     continue                          # a bare shell is not a suit
             if scratch and (not old or picture is not None):
-                got["body"] = "scratch"
+                got["body"], got["square"], got["skin"] = "scratch", True, {}
+            elif skin:
+                got = _repainted(got, skin)
+            if seen:
+                got = _dressed(got, seen)
+            if scratch and isinstance(got.get("parts"), list) and (not old or picture is not None or old.get("square")):
+                from core import suit_reader
+                probe = seen["probe"] if seen else None
+                got = suit_reader.tidy({**got, "frame": got.get("frame") or (old or {}).get("frame")}, probe=probe)
+                if not got["frame"]:
+                    del got["frame"]
             if look and isinstance(got.get("parts"), list):
                 say("Comparing it with your picture…")
-                got = _checked(got, look[0], request)
+                got = _checked(got, look[0], request, seen["probe"] if seen else None)
             return got
     return None
 
 
-def _checked(spec: dict, picture, request: str) -> dict:
+def _repainted(got: dict, skin: dict) -> dict:
+    """New paintings in a change belong in the skin, which is what a suit made from a picture shows."""
+    new = dict(skin)
+    for field, side, rows in (("face", "head_front", 14), ("chest", "body_front", 24), ("back", "body_back", 24)):
+        grid = got.get(field)
+        if isinstance(grid, list) and len(grid) == rows and all(isinstance(g, str) and len(g) == 16 for g in grid) and side in skin:
+            new[side] = skin[side][:len(skin[side]) - rows] + grid
+    return {**got, "skin": new} if new != skin else got
+
+
+def _deep(colour: str) -> str:
+    """Lights are drawn on top of themselves in the game, which turns a pale colour white; this one still reads as itself."""
+    import colorsys
+    h, l, sat = colorsys.rgb_to_hls(*(int(colour[i:i + 2], 16) / 255 for i in (1, 3, 5)))
+    if sat < .25:                                     # white lights are white
+        return colour
+    return "#%02X%02X%02X" % tuple(round(255 * k) for k in colorsys.hls_to_rgb(h, min(l, .42), max(sat, .85)))
+
+
+def _dressed(got: dict, seen: dict) -> dict:
+    """A design wearing what was read from the picture."""
+    from core import suit_reader
+    names = {"p": "primary", "s": "secondary", "a": "accent", "d": "dark", "g": "glow", "1": "colour1", "2": "colour2", "3": "colour3"}
+    tones = dict(seen["palette"])
+    new = got.pop("recolour", None)
+    for k, v in new.items() if isinstance(new, dict) else ():
+        if k in names and str(v).startswith("#"):
+            tones[k] = str(v)
+    skin = seen["skin"]
+    out = {**got, **{names[k]: tones.get(k) or tones["p"] for k in names if k != "g"}, "skin": skin, "frame": seen["frame"], "pattern": "plain"}
+    out["glow"] = _deep(tones["g"]) if "g" in tones else got.get("glow") or "#DDEEFF"
+    # for a Skyforge that doesn't know skins yet, and for limbs the picture doesn't show
+    out.update(face=skin["head_front"][2:16], chest=skin["body_front"], back=skin["body_back"])
+    whole = {k: suit_reader.common("".join(v)) for k, v in skin.items()}
+    body = whole["body_front"]
+    out["shell"] = {"head": whole["head_side"], "body": body, "waist": suit_reader.common("".join(skin["body_front"][18:])),
+                    "arms": whole.get("arm_front", body), "legs": whole.get("leg_front", body),
+                    "boots": suit_reader.common("".join(skin["leg_front"][12:])) if "leg_front" in skin else body}
+    out["parts"] = got.get("parts") if isinstance(got.get("parts"), list) else []
+    return out
+
+
+def _checked(spec: dict, picture, request: str, probe=None) -> dict:
     """Let the designer see what it made beside the picture, once, and put right what is off."""
-    from core import gemini, suit_preview
+    from core import gemini, suit_preview, suit_reader
     try:
         drawn = suit_preview.sheet(spec)
         parts = {str(i): p for i, p in enumerate(spec["parts"])}
-        rest = {k: spec[k] for k in ("primary", "secondary", "accent", "dark", "glow", "colour1", "colour2", "colour3", "frame", "shell", "face", "chest", "back") if k in spec}
-        rules = _SCRATCH[_SCRATCH.index("A paint is"):_SCRATCH.index("Work from large")]
+        if spec.get("skin"):
+            rest, rules = {}, (_PLATES[_PLATES.index("Units are"):_PLATES.index("If the player asked")]
+                               + "\nThe paint on the body itself was copied from the picture and is right; correct only the plates.")
+        else:
+            rest = {k: spec[k] for k in ("primary", "secondary", "accent", "dark", "glow", "colour1", "colour2", "colour3", "frame", "shell", "face", "chest", "back") if k in spec}
+            rules = _SCRATCH[_SCRATCH.index("A paint is"):_SCRATCH.index("Work from large")]
         fix = gemini.as_json([_LOOK % (json.dumps({**rest, "parts": parts}), rules, request), picture, drawn], tier=gemini.SMART, timeout_ms=70000)
-        return corrected(spec, fix) if isinstance(fix, dict) else spec
+        if not isinstance(fix, dict):
+            return spec
+        new = suit_reader.tidy(corrected(spec, fix), probe=probe)
+        # a correction that moves it away from the picture is not one
+        return new if not spec.get("skin") or suit_reader.likeness(new) >= suit_reader.likeness(spec) - .02 else spec
     except Exception as e:                            # the first version is still a suit
         print(f"[Suit] couldn't check the design: {e}")
         return spec

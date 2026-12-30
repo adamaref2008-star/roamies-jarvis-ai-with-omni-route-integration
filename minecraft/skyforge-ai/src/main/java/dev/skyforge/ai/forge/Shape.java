@@ -17,6 +17,10 @@ public final class Shape {
    public final List<Plate> plates = new ArrayList<>();
    public final float bulk;
    public final List<String> face, chest, back;
+   /** Paint for every side of every part ("arm_front", "leg_side"...), read from a picture. Flanks start at the front edge. */
+   public final java.util.Map<String, List<String>> skin = new java.util.HashMap<>();
+   /** Straight Minecraft boxes instead of a body with curves. */
+   public final boolean square;
    private final JsonObject shell = new JsonObject();
    private final String frame;
 
@@ -33,6 +37,17 @@ public final class Shape {
       face = grid(in, "face");
       chest = grid(in, "chest");
       back = grid(in, "back");
+      square = s.flag("square");
+      if (in.has("skin") && in.get("skin").isJsonObject()) {
+         for (String part : new String[]{"head", "body", "arm", "leg"}) {
+            for (String side : new String[]{"_front", "_side", "_back"}) {
+               List<String> g = grid(in.getAsJsonObject("skin"), part + side);
+               if (!g.isEmpty()) {
+                  skin.put(part + side, g);
+               }
+            }
+         }
+      }
       if (in.has("shell") && in.get("shell").isJsonObject()) {
          in.getAsJsonObject("shell").entrySet().forEach(e -> {
             if (SHELLS.contains(e.getKey()) && e.getValue().isJsonPrimitive()) {
@@ -138,6 +153,10 @@ public final class Shape {
       o.add("face", lines(face));
       o.add("chest", lines(chest));
       o.add("back", lines(back));
+      o.addProperty("square", square);
+      JsonObject k = new JsonObject();
+      skin.forEach((name, g) -> k.add(name, lines(g)));
+      o.add("skin", k);
    }
 
    private static JsonArray list(float... v) {
