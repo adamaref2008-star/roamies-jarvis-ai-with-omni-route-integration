@@ -124,7 +124,7 @@ public final class Link {
    }
 
    /** Show the assistant's words in the helmet without hearing them back. Client thread only. */
-   static void show(String text) {
+   public static void show(String text) {
       quietly(() -> dev.skyforge.client.Wren.say(text));
    }
 

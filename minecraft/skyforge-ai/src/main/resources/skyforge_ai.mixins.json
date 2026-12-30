@@ -2,7 +2,7 @@
   "required": true,
   "package": "dev.skyforge.ai.mixin",
   "compatibilityLevel": "JAVA_21",
-  "mixins": ["CorePower", "CoreSwap", "PartsList", "ShotsSeen", "SuitFields", "SuitPiece", "SuitSlots", "WeaponTune"],
-  "client": ["ArmPose", "ChestLight", "FlightBody", "FlightCrash", "FlightGear", "HudName", "OwnHands", "Scanning", "Shake", "ShieldHand", "SkinFiles", "SuitLook", "SuitShape", "WorkshopList", "WrenLines", "WrenQueue"],
+  "mixins": ["Assembly", "CorePower", "CoreSwap", "NoCreate", "PartsList", "ShotsSeen", "SuitFields", "SuitPiece", "SuitSlots", "WeaponTune"],
+  "client": ["ArmPose", "ChestLight", "Flames", "FlightBody", "FlightCrash", "FlightGear", "HudName", "HudParts", "HudView", "MapKey", "NoRegrow", "OwnHands", "PieceHidden", "Scanning", "Shake", "ShieldHand", "SkinFiles", "SuitLook", "SuitShape", "WorkshopList", "WrenLines", "WrenQueue"],
   "injectors": {"defaultRequire": 1}
 }

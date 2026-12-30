@@ -65,6 +65,8 @@ import net.neoforged.neoforge.registries.DeferredRegister;
 @Mod("skyforge")
 public final class Forge {
    private static final String ID = "skyforge";
+   /** The one core that is always there. It can't be changed or thrown away. */
+   public static final String NANO = "nano";
    private static final int STOCK = Suit.values().length - Slots.COUNT, MOST = 48;
    private static final Blueprint[] SUITS = new Blueprint[Slots.COUNT];
    private static final Map<String, CoreSpec> CORES = new ConcurrentSkipListMap<>();
@@ -78,6 +80,7 @@ public final class Forge {
    private static final Supplier<DataComponentType<Integer>> EDIT = PARTS.register("forged_edit",
       () -> DataComponentType.<Integer>builder().persistent(Codec.INT).networkSynchronized(ByteBufCodecs.VAR_INT).build());
    public static final List<DeferredItem<Item>> CORE_ITEMS = new ArrayList<>();
+   public static final DeferredItem<Item> NANO_CORE = ITEMS.register("nano_core", () -> new ForgedCoreItem(3, new Item.Properties().stacksTo(16).fireResistant().component(CORE_ID.get(), NANO)));
    private static final DeferredRegister.Blocks BLOCKS = DeferredRegister.createBlocks(ID);
    private static final DeferredRegister<BlockEntityType<?>> MACHINES = DeferredRegister.create(Registries.BLOCK_ENTITY_TYPE, ID);
    public static final DeferredBlock<PrinterBlock> PRINTER = BLOCKS.register("suit_printer", () -> new PrinterBlock(
@@ -135,6 +138,7 @@ public final class Forge {
             });
             e.remove(new ItemStack(ModContent.NOVA_SEED.get()), net.minecraft.world.item.CreativeModeTab.TabVisibility.PARENT_AND_SEARCH_TABS);
             e.accept(PRINTER_ITEM.get());
+            e.accept(NANO_CORE.get());
          }
          for (Suit s : Suit.values()) {
             if (slot(s) >= 0) {
@@ -144,6 +148,7 @@ public final class Forge {
       });
       NeoForge.EVENT_BUS.addListener((ServerStartedEvent e) -> Save.load(e.getServer()));
       NeoForge.EVENT_BUS.addListener((ServerStoppedEvent e) -> clear());
+      dev.skyforge.ai.house.Builder.listen();
       NeoForge.EVENT_BUS.addListener((PlayerEvent.PlayerLoggedInEvent e) -> {
          if (e.getEntity() instanceof ServerPlayer p) {
             PacketDistributor.sendToPlayer(p, Note.of(everything()));
@@ -151,6 +156,8 @@ public final class Forge {
       });
       NeoForge.EVENT_BUS.addListener(Forge::armour);
       Powers.listen();
+      dev.skyforge.ai.space.Voyage.listen();
+      clear();
    }
 
    // ---- what there is ----
@@ -261,6 +268,7 @@ public final class Forge {
       if (o.has("cores")) {
          o.getAsJsonObject("cores").entrySet().forEach(e -> CORES.put(e.getKey(), new CoreSpec(e.getValue().getAsJsonObject())));
       }
+      CORES.put(NANO, nanoCore());
       if (o.has("mechanics")) {
          o.getAsJsonObject("mechanics").entrySet().forEach(e -> {
             Power p = Power.read(e.getValue().getAsJsonObject());
@@ -269,6 +277,15 @@ public final class Forge {
             }
          });
       }
+   }
+
+   private static CoreSpec nanoCore() {
+      return new CoreSpec(parse("""
+         {"name": "Nano Core", "story": "Grown from nanoweave round a caught spark. The cage never stops rebuilding itself.", "tier": 3, "colour": "#2F74FF",
+          "capacity": 1.6, "recharge": 2.2, "cooling": 1.5, "powers": [
+          {"name": "Knitting plates", "trigger": "always", "where": "self", "effects": ["repair"], "strength": 3, "energy": 2},
+          {"name": "Nanite cocoon", "trigger": "low_health", "where": "self", "effects": ["shield", "regeneration"], "strength": 6, "seconds": 8, "cooldown": 45, "energy": 120}]}
+         """));
    }
 
    private static void put(int slot, Blueprint b) {
@@ -310,6 +327,9 @@ public final class Forge {
       String said;
       try {
          said = word(o, "op").equals("power") ? Powers.press(p, word(o, "name"))
+            : word(o, "op").equals("voyage") ? dev.skyforge.ai.space.Voyage.asked(p, word(o, "stage"), word(o, "name"))
+            : word(o, "op").equals("house") ? dev.skyforge.ai.house.Builder.asked(p, word(o, "name"), word(o, "size"), word(o, "material"), o.has("count") ? o.get("count").getAsInt() : 1)
+            : word(o, "op").equals("schematic") ? dev.skyforge.ai.house.Builder.drawn(p, o)
             : allowed(p) ? make(p, o) : "On this server only operators can design suits. They can change that in skyforge-forge.toml.";
       } catch (RuntimeException e) {
          LogUtils.getLogger().warn("[Skyforge] a design could not be made", e);
@@ -320,6 +340,10 @@ public final class Forge {
       back.addProperty("id", o.has("id") ? o.get("id").getAsInt() : 0);
       back.addProperty("text", said);
       PacketDistributor.sendToPlayer(p, Note.of(back));
+   }
+
+   public static void send(ServerPlayer p, JsonObject o) {
+      PacketDistributor.sendToPlayer(p, Note.of(o));
    }
 
    private static boolean allowed(ServerPlayer p) {
@@ -464,6 +488,9 @@ public final class Forge {
       if (!change.isEmpty() && id == null) {
          return "There is no designed core called " + change + ". " + list();
       }
+      if (NANO.equals(id)) {
+         return "The Nano Core can't be changed, but I can design another one like it.";
+      }
       if (id != null) {
          JsonObject was = CORES.get(id).write();
          JsonObject o = merged(was, spec);
@@ -512,8 +539,10 @@ public final class Forge {
       String core = find(CORES, c -> c.name, name);
       if (core != null) {
          CoreSpec c = CORES.get(core);
-         ItemStack stack = new ItemStack(CORE_ITEMS.get(c.tier - 1).get());
-         stack.set(CORE_ID.get(), core);
+         if (core.equals(NANO) && !p.getAbilities().instabuild) {
+            return "In survival the Nano Core is crafted: four nanoweave round a star core.";
+         }
+         ItemStack stack = coreItem(core, c.tier);
          if (SuitHelper.active(p) != null && !SuitHelper.socket(p).isEmpty() && CoreFit.install(p, stack)) {
             return c.name + " is fitted to the " + SuitHelper.active(p).displayName + ".";
          }
@@ -560,6 +589,12 @@ public final class Forge {
       return null;
    }
 
+   static ItemStack coreItem(String id, int tier) {
+      ItemStack s = new ItemStack(id.equals(NANO) ? NANO_CORE.get() : CORE_ITEMS.get(Math.clamp(tier, 1, 4) - 1).get());
+      s.set(CORE_ID.get(), id);
+      return s;
+   }
+
    static Map<EquipmentSlot, ItemStack> pieces(Suit suit) {
       Map<EquipmentSlot, ItemStack> out = new java.util.EnumMap<>(EquipmentSlot.class);
       Blueprint b = of(suit);
@@ -576,10 +611,11 @@ public final class Forge {
 
    /** Send a finished suit onto the player. False when one is already on its way. */
    static boolean wear(ServerPlayer p, int slot) {
-      return wear(p, suit(slot));
+      return wear(p, suit(slot), false);
    }
 
-   private static boolean wear(ServerPlayer p, Suit suit) {
+   /** {@code inside}: they are standing in the machine, which puts it on them plate by plate. */
+   static boolean wear(ServerPlayer p, Suit suit, boolean inside) {
       SuitData d = PowerSystem.data(p);
       if (d.deploying != null) {
          return false;
@@ -590,7 +626,7 @@ public final class Forge {
       d.setEnergy(suit, 1000000, suit.capacity);
       d.deploying = kit;                          // Skyforge flies the pieces in and puts them on
       d.deployTick = 0;
-      d.onCradle = false;
+      d.onCradle = inside;
       PowerSystem.sound(p, ModContent.SERVO.get(), 1, 1);
       PowerSystem.sound(p, SoundEvents.BEACON_ACTIVATE, 0.8F, 1.4F);
       return true;
@@ -689,7 +725,7 @@ public final class Forge {
       if (!p.getAbilities().instabuild) {
          return s.displayName + " is made at the Workshop in survival. In creative I can put it on them straight away.";
       }
-      return wear(p, s) ? s.displayName + " is on its way." : "A suit is already on its way. Try again in a moment.";
+      return wear(p, s, false) ? s.displayName + " is on its way." : "A suit is already on its way. Try again in a moment.";
    }
 
    private static String unfit(ServerPlayer p, String name) {
@@ -716,6 +752,9 @@ public final class Forge {
          }
       }
       String core = find(CORES, c -> c.name, name), m = find(MECHANICS, Power::name, name);
+      if (NANO.equals(core)) {
+         return "The Nano Core is part of the suits and stays.";
+      }
       if (core != null && same(CORES.get(core).name, name)) {
          CORES.remove(core);
       } else if (m != null && same(MECHANICS.get(m).name(), name)) {

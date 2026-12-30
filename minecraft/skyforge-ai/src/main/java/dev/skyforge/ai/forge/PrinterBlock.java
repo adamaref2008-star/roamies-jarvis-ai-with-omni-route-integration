@@ -36,7 +36,7 @@ import net.neoforged.neoforge.network.PacketDistributor;
 public class PrinterBlock extends BaseEntityBlock {
    private static final MapCodec<PrinterBlock> CODEC = simpleCodec(PrinterBlock::new);
    private static final VoxelShape PAD = box(0, 0, 0, 16, 3, 16), FULL = box(0, 0, 0, 16, 16, 16);
-   public static final int TIME = 240;
+   public static final int TIME = 260;
    /** Opens the forge screen; set by the game's own side. */
    public static Runnable open = () -> { };
 
@@ -56,7 +56,7 @@ public class PrinterBlock extends BaseEntityBlock {
 
    @Override
    protected VoxelShape getShape(BlockState s, BlockGetter l, BlockPos p, CollisionContext c) {
-      return l.getBlockEntity(p) instanceof Machine m && m.slot >= 0 ? FULL : PAD;   // so a click on the suit counts
+      return FULL;                                 // easy to click, though only the pad is solid
    }
 
    @Override
@@ -68,7 +68,7 @@ public class PrinterBlock extends BaseEntityBlock {
    @Override
    protected void entityInside(BlockState state, Level level, BlockPos pos, Entity who) {
       if (who instanceof ServerPlayer p && p.blockPosition().equals(pos) && level.getBlockEntity(pos) instanceof Machine m && m.suit() != null && m.age >= TIME + 20
-         && Forge.wear(p, Forge.slot(m.suit()))) {
+         && Forge.wear(p, m.suit(), true)) {
          m.clear();
       }
    }

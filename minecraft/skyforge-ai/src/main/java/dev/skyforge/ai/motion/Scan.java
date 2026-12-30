@@ -166,7 +166,7 @@ final class Scan {
          return;
       }
       float r = radius(delta.getGameTimeDeltaPartialTick(false));
-      int w = g.guiWidth(), h = g.guiHeight(), cx = w / 2, y = h / 4;
+      int w = g.guiWidth(), h = g.guiHeight(), cx = w / 2, y = h / 4 + 20;
       if (since <= AGAIN && r < 27) {
          int line = (int)(h * r / 27);
          g.fillGradient(0, Math.max(0, line - 46), w, line, 0x0058E8FF, 0x3458E8FF);

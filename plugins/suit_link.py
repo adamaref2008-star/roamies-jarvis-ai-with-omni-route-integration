@@ -1,7 +1,7 @@
 """Run the Skyforge suit in Minecraft: status, flight, weapons, suit changes."""
 
 ORDERS = ("fly", "up", "down", "land", "go", "ahead", "stop", "suit_up", "store", "core", "nano", "visor",
-          "night_vision", "scan", "lock", "fire", "missile", "lance", "weapon", "form", "roll", "navigate")
+          "night_vision", "scan", "lock", "fire", "missile", "lance", "weapon", "form", "roll", "autopilot", "planet", "map")
 
 PLUGIN = {
     "name": "suit",
@@ -14,7 +14,14 @@ PLUGIN = {
         "suit_up (what=suit name, empty for the last stored) | store (take the suit off) | core (fit or remove the power core) | "
         "nano (nano suit on or off) | visor (what=open/close) | night_vision (what=on/off) | scan (what=on/off) | "
         "lock (target what they look at) | fire (amount=seconds) | missile | lance | weapon (what=pulse, beam, flame, rotary) | "
-        "form (what=blade, shield, cannon, maul, pods, standard) | roll (what=left/right) | navigate (what=planet, from orbit). "
+        "form (what=blade, shield, cannon, maul, pods, standard) | roll (what=left/right) | "
+        "autopilot (what=on/off: the NANO suit plays by itself: hunts hostile mobs, eats, picks things up, patrols. Nano suits only: Nova, Tempest, Umbra) | "
+        "planet (what=Moon, Mars, Venus, Mercury, Glacio or Earth: flies them there by itself, take-off to landing; needs Ad Astra) | map (open the star map). "
+        "build_house (what=hut, cabin, house, villa or tower; size=small/medium/large; material=a wood, or stone; amount=how many): the nano suit builds it "
+        "by itself, also while they are away; it fells wild trees for wood. what=pause, continue or cancel steers that. Any wish for a building goes here, not to design. "
+        "schematic (what=file name or path, empty for the file they just gave; place=choose lets them line it up in the game, place=auto finds a spot when they are away "
+        "or don't care): copies a .schem, .schematic, .litematic or .nbt file block for block. "
+        "remind (request=what to bring up, amount=minutes, or what=night, morning, home, hungry, land or planet) | reminders | forget (what=words of one, empty for all). "
         "You can also make new gear while they play. design (what=suit, core or mechanic; request=everything they asked for, in their words): "
         "invents it and builds it straight away. To make a suit FROM SCRATCH from a picture, use design with picture= where the picture is: "
         "file (they dropped it on the app or sent it from the phone), clipboard, screen, camera, or a file path; put the changes they want in request. "
@@ -22,7 +29,7 @@ PLUGIN = {
         "print (what=name: print a designed suit in the machine) | change (what=name of a designed one, request=what to change, picture= if they give a new one) | "
         "build (what=name: put a designed suit on them, or fit a core or mechanic) | unfit (what=mechanic) | "
         "remove (what=exact name) | designs (what has been made) | power (what=name of a suit power to use) | forge (open the in-game forge screen). "
-        "Before design or change say one short line like 'Designing it now', because it takes a few seconds, or up to a minute from a picture. "
+        "Before design or change say one short line like 'Designing it now', because it takes a few seconds, and from a picture or from scratch one to three minutes, in the background; you will be told when it is done. "
         "Fire weapons only when the user asks. Reply in one short sentence: they are mid-flight."
     ),
     "parameters": {
@@ -31,9 +38,12 @@ PLUGIN = {
             "action": {"type": "STRING", "description": "one of the actions above"},
             "what": {"type": "STRING", "description": "on/off, a name, a weapon, a side"},
             "amount": {"type": "NUMBER", "description": "blocks or seconds"},
-            "request": {"type": "STRING", "description": "for design and change: everything the user asked for"},
+            "request": {"type": "STRING", "description": "for design and change: everything the user asked for; for remind: what to remind them of"},
             "picture": {"type": "STRING", "description": "for design and change: file, clipboard, screen, camera, or a path"},
             "scratch": {"type": "BOOLEAN", "description": "for design: a brand new body shape instead of a stock one"},
+            "size": {"type": "STRING", "description": "for build_house: small, medium or large"},
+            "material": {"type": "STRING", "description": "for build_house: oak, spruce, birch, stone..."},
+            "place": {"type": "STRING", "description": "for schematic: choose or auto"},
             "x": {"type": "NUMBER", "description": "for go"},
             "z": {"type": "NUMBER", "description": "for go"},
         },
@@ -80,17 +90,41 @@ def run(parameters: dict, player=None, session_memory=None) -> str:
             return "Saved places here: " + (", ".join(suitlink.places()) or "none") + "."
         if action == "go":
             return suitlink.go(what, _number(p.get("x")), _number(p.get("z")))
-        if action in ("design", "create", "make"):
-            return suitlink.design(what, str(p.get("request") or ""), str(p.get("picture") or ""), dropped,
-                                   str(p.get("scratch")).lower() == "true")
-        if action in ("change", "edit"):
-            return suitlink.change(what, str(p.get("request") or ""), str(p.get("picture") or ""), dropped)
+        if action in ("design", "create", "make", "change", "edit"):
+            fresh = action in ("design", "create", "make")
+            words, look, scratch = str(p.get("request") or ""), str(p.get("picture") or ""), str(p.get("scratch")).lower() == "true"
+            job = (suitlink.design, what, words, look, dropped, scratch) if fresh else (suitlink.change, what, words, look, dropped)
+            if not (look or fresh and scratch) or not suitlink.linked():
+                return job[0](*job[1:])
+            if look:                                  # say at once if there is no picture to work from
+                seen, wrong = suitlink.picture(look, dropped)
+                if seen is None:
+                    return wrong
+                if look.lower() in ("clipboard", "screen", "camera"):
+                    import tempfile
+                    from pathlib import Path
+                    keep = Path(tempfile.gettempdir()) / "suit-picture.png"     # it may show something else in a minute
+                    seen.save(keep)
+                    job = (*job[:3], str(keep), *job[4:])
+            return suitlink.in_background(*job)
         if action in ("build", "print", "unfit", "remove", "power"):
             return suitlink.forge({"op": action, "name": what})
         if action in ("designs", "forge"):
             return suitlink.forge({"op": "open" if action == "forge" else "list"})
+        if action in ("build_house", "house"):
+            return suitlink.house(what, str(p.get("size") or ""), str(p.get("material") or ""), _number(p.get("amount")) or 1)
+        if action == "schematic":
+            return suitlink.schematic(what, dropped, str(p.get("place") or "").lower() == "auto")
+        if action == "remind":
+            return suitlink.remind(str(p.get("request") or ""), _number(p.get("amount")) or 0, what)
+        if action == "reminders":
+            return "Reminders: " + ("; ".join(suitlink.reminders()) or "none") + "."
+        if action == "forget":
+            return suitlink.forget(what)
+        if action == "navigate":
+            action = "planet"
         if action not in ORDERS:
-            return "The suit can do: status, mark, places, design, change, build, print, unfit, remove, designs, power, forge, " + ", ".join(ORDERS) + "."
+            return "The suit can do: status, mark, places, design, change, build, print, build_house, schematic, unfit, remove, designs, power, forge, remind, reminders, forget, " + ", ".join(ORDERS) + "."
         return suitlink.order(action, what, _number(p.get("amount")) or 0)
     except Exception as e:
         return f"The suit link had a problem: {e}"

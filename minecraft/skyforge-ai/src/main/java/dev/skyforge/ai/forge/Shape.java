@@ -9,11 +9,11 @@ import java.util.Locale;
 import java.util.Set;
 import net.minecraft.util.Mth;
 
-/** A body made from nothing: a plain shell, up to 64 plates and fins on it, and small paintings on the face, chest and back. */
+/** A body made from nothing: a plain shell, up to 96 plates and fins on it, and small paintings on the face, chest and back. */
 public final class Shape {
    private static final Set<String> PLACES = Set.of("head", "body", "arms", "legs", "right_arm", "left_arm", "right_leg", "left_leg");
    private static final Set<String> SHELLS = Set.of("head", "body", "waist", "arms", "legs", "boots");
-   private static final String PAINTS = "psadg";
+   private static final String PAINTS = "psadg123";
    public final List<Plate> plates = new ArrayList<>();
    public final float bulk;
    public final List<String> face, chest, back;
@@ -41,7 +41,7 @@ public final class Shape {
       }
       if (in.has("parts") && in.get("parts").isJsonArray()) {
          for (JsonElement e : in.getAsJsonArray("parts")) {
-            if (e.isJsonObject() && plates.size() < 64) {
+            if (e.isJsonObject() && plates.size() < 96) {
                plate(new Spec(e.getAsJsonObject()));
             }
          }
@@ -93,7 +93,7 @@ public final class Shape {
       if (in.has(key) && in.get(key).isJsonArray()) {
          for (JsonElement e : in.getAsJsonArray(key)) {
             if (e.isJsonPrimitive() && out.size() < 32) {
-               String row = e.getAsString().toLowerCase(Locale.ROOT).replaceAll("[^psadg.]", ".");
+               String row = e.getAsString().toLowerCase(Locale.ROOT).replaceAll("[^psadg123.]", ".");
                if (!row.isEmpty()) {
                   out.add(row.substring(0, Math.min(32, row.length())));
                }

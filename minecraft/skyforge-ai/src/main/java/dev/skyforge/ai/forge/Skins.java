@@ -11,6 +11,7 @@ import java.util.regex.Pattern;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.texture.DynamicTexture;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.entity.EquipmentSlot;
 
 /** Paints a designed suit: takes the stock texture its body was drawn with and swaps every material for the new colours. */
 public final class Skins {
@@ -18,6 +19,8 @@ public final class Skins {
    private static final Map<String, Blueprint> PAINTED = new HashMap<>();
    private static final Map<String, boolean[]> SHINING = new HashMap<>();
    private static final int SIZE = 512;
+   /** Which piece is about to be drawn: pieces of one suit can come from different stock bodies. */
+   public static EquipmentSlot slot = EquipmentSlot.CHEST;
 
    private Skins() {
    }
@@ -30,25 +33,43 @@ public final class Skins {
       }
       Suit suit = Forge.suit(Integer.parseInt(m.group(1)) - 1);
       Blueprint b = Forge.of(suit);
-      String base = Forge.base(suit).id, end = m.group(2);
+      String base = (b == null ? Suit.VANGUARD : b.from(slot)).id, end = m.group(2);
       if (end.matches("_stealth|_arctic|_ember|_steel")) {
          end = "";
       }
       if (b == null || !end.matches("(_reveal\\d)?(_glow)?")) {
          return stock(base + end);
       }
-      ResourceLocation at = ResourceLocation.fromNamespaceAndPath("skyforge", "forged/" + m.group(1) + end);
-      if (PAINTED.get(m.group(1) + end) != b) {
+      if (end.startsWith("_reveal") && !b.from(slot).nano()) {
+         end = end.endsWith("_glow") ? "_glow" : "";     // only nano bodies have pictures of themselves growing
+      }
+      ResourceLocation at = ResourceLocation.fromNamespaceAndPath("skyforge", "forged/" + m.group(1) + "_" + (b.shape != null ? "own" : base) + end);
+      if (PAINTED.get(at.getPath()) != b) {
          try {
             Minecraft.getInstance().getTextureManager().register(at, new DynamicTexture(b.shape != null ? fresh(b, end.endsWith("_glow"), suit.id) : paint(b, base, end)));
          } catch (Exception e) {
             LogUtils.getLogger().warn("[Skyforge] could not paint {}", b.name, e);
             return stock(base + end);
          }
-         PAINTED.put(m.group(1) + end, b);
+         PAINTED.put(at.getPath(), b);
       }
       return at;
    }
+
+   /** For a design that isn't in the world yet. */
+   static ResourceLocation trial(Blueprint b, Suit from, boolean light) {
+      ResourceLocation at = ResourceLocation.fromNamespaceAndPath("skyforge", "forged/trial_" + from.id + (light ? "_glow" : ""));
+      if (PAINTED.get(at.getPath()) != b) {
+         try {
+            Minecraft.getInstance().getTextureManager().register(at, new DynamicTexture(paint(b, from.id, light ? "_glow" : "")));
+         } catch (Exception e) {
+            return stock(from.id + (light ? "_glow" : ""));
+         }
+         PAINTED.put(at.getPath(), b);
+      }
+      return at;
+   }
+
 
    private static ResourceLocation stock(String name) {
       return ResourceLocation.fromNamespaceAndPath("skyforge", "textures/suit/" + name + ".png");
@@ -93,8 +114,8 @@ public final class Skins {
                float shade = 1;
                if (gy >= 32 && gy < 48) {
                   paint = "psad".charAt(Math.min(3, (int)gx / 32));
-               } else if (gy >= 48 && gy < 64 && gx < 32) {
-                  paint = 'g';
+               } else if (gy >= 48 && gy < 64) {
+                  paint = "g123".charAt(Math.min(3, (int)gx / 32));
                } else {
                   for (Object[] a : shells) {
                      int u = (int)a[1], v = (int)a[2], w = (int)a[3], h = (int)a[4], d = (int)a[5];
@@ -132,6 +153,9 @@ public final class Skins {
                   case 'a' -> b.accent;
                   case 'd' -> b.dark;
                   case 'g' -> b.glow;
+                  case '1' -> b.more[0];
+                  case '2' -> b.more[1];
+                  case '3' -> b.more[2];
                   default -> pattern(b, gx, gy);
                };
                out.setPixelRGBA(x, y, 0xFF000000 | lit(want, paint == 'g' ? 1.15F : shade * grain));

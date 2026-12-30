@@ -26,6 +26,7 @@ public final class MotionClient {
       bus.addListener(EventPriority.LOWEST, (EntityRenderersEvent.RegisterRenderers e) -> e.registerEntityRenderer(ModContent.MISSILE_ENTITY.get(), MissileRenderer::new));
       bus.addListener(EventPriority.LOWEST, MotionClient::layers);
       bus.addListener((RegisterGuiLayersEvent e) -> e.registerAboveAll(ResourceLocation.fromNamespaceAndPath("skyforge", "scan"), Scan::hud));
+      bus.addListener((RegisterGuiLayersEvent e) -> e.registerAboveAll(ResourceLocation.fromNamespaceAndPath("skyforge", "warp"), dev.skyforge.ai.Trip::draw));
       NeoForge.EVENT_BUS.addListener(EventPriority.LOWEST, (ClientTickEvent.Post e) -> {
          Minecraft mc = Minecraft.getInstance();
          if (mc.player == null || mc.level == null || mc.isPaused()) {
@@ -37,14 +38,26 @@ public final class MotionClient {
          Motion.tick(mc);
          Shots.tick(mc);
          Scan.tick(mc);
+         Weather.tick(mc);
+         SuitUp.tick(mc);
+      });
+      NeoForge.EVENT_BUS.addListener((net.neoforged.neoforge.client.event.CustomizeGuiOverlayEvent.Chat e) -> {
+         if (dev.skyforge.ai.view.Visor.up()) {
+            e.setPosY(e.getPosY() - 26);
+         }
       });
       NeoForge.EVENT_BUS.addListener((RenderLevelStageEvent e) -> Shots.render(e));
+      NeoForge.EVENT_BUS.addListener((RenderLevelStageEvent e) -> dev.skyforge.ai.house.Drafts.draw(e));
       NeoForge.EVENT_BUS.addListener((RenderHandEvent e) -> {
          if (Minecraft.getInstance().player != null && !FlightController.flying(Minecraft.getInstance().player)) {
             Hands.shield(e); // in flight the suit's own second-hand code asks us instead
          }
       });
-      NeoForge.EVENT_BUS.addListener((ClientPlayerNetworkEvent.LoggingOut e) -> Motion.clear());
+      NeoForge.EVENT_BUS.addListener((ClientPlayerNetworkEvent.LoggingOut e) -> {
+         Motion.clear();
+         Weather.clear();
+         SuitUp.clear();
+      });
    }
 
    @SuppressWarnings({"unchecked", "rawtypes"})
@@ -52,6 +65,8 @@ public final class MotionClient {
       for (PlayerSkin.Model skin : e.getSkins()) {
          if (e.getSkin(skin) instanceof LivingEntityRenderer r) {
             r.addLayer(new ArmLayer(r));
+            r.addLayer(new Weather(r));
+            r.addLayer(new SuitUp(r));
          }
       }
    }

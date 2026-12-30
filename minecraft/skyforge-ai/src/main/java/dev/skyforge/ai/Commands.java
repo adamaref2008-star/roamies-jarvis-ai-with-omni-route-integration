@@ -80,6 +80,9 @@ final class Commands {
       if (p == null) {
          return;
       }
+      NanoPilot.keys(p);
+      Trip.tick();
+      Notices.tick(p);
       if (firing > 0 && --firing == 0) {
          FlightController.send(Action.FIRE_RELEASE);
       }
@@ -124,6 +127,8 @@ final class Commands {
       int id = o.get("id").getAsInt();
       if (!ForgeClient.ready()) {
          answered(id, "This server does not have this version of Skyforge, so nothing new can be made here.");
+      } else if (o.getAsJsonObject("forge").get("op").getAsString().equals("schematic")) {
+         dev.skyforge.ai.house.Drafts.asked(id, o.getAsJsonObject("forge"), Commands::answered);
       } else if (o.getAsJsonObject("forge").get("op").getAsString().equals("open")) {
          ForgeClient.open();
          answered(id, "The forge is open. " + Forge.list());
@@ -189,6 +194,13 @@ final class Commands {
             return "Stopped. The pilot has the controls.";
          case "suit_up":
             return suitUp(p, suit, s, what);
+         case "autopilot":
+            return off || what.equals("stop") ? NanoPilot.off(p) : NanoPilot.on() ? "It is already on: " + NanoPilot.doing() + "." : NanoPilot.begin(p);
+         case "planet":
+            return Trip.start(p, what);
+         case "map":
+            Minecraft.getInstance().setScreen(new dev.skyforge.ai.view.StarMap());
+            return "The star map is open.";
          case "nano":
             return order(Action.NANO, 0, "Nano suit toggled.");
          default:
@@ -377,9 +389,12 @@ final class Commands {
       o.addProperty("y", p.getBlockY());
       o.addProperty("z", p.getBlockZ());
       o.addProperty("dimension", p.level().dimension().location().getPath());
+      o.addProperty("planet", dev.skyforge.ai.space.Stars.world(p.level()));
       o.addProperty("night", p.level().getDayTime() % 24000 > 13000);
       o.addProperty("raining", p.level().isRaining());
       o.addProperty("autopilot", Autopilot.status());
+      o.addProperty("outside", (int)Math.round(dev.skyforge.ai.space.Climate.outside(p) / 5) * 5 + " C");
+      o.addProperty("free_slots", (int)p.getInventory().items.stream().filter(net.minecraft.world.item.ItemStack::isEmpty).count());
       if (suit != null) {
          boolean powered = SuitHelper.powered(p);
          o.addProperty("suit", suit.displayName);

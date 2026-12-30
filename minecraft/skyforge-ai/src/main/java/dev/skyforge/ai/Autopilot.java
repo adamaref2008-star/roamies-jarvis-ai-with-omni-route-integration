@@ -29,6 +29,12 @@ final class Autopilot {
    }
 
    static String status() {
+      if (Trip.on()) {
+         return Trip.doing();
+      }
+      if (NanoPilot.on()) {
+         return "fighting by itself, " + NanoPilot.doing();
+      }
       return switch (mode) {
          case OFF -> "off";
          case CLIMB -> "changing height to y " + (int)height;
@@ -69,6 +75,11 @@ final class Autopilot {
    }
 
    static boolean stop() {
+      boolean other = Trip.stop() | NanoPilot.stop();
+      return halt() || other;
+   }
+
+   private static boolean halt() {
       boolean was = mode != Mode.OFF;
       mode = Mode.OFF;
       sprint(false);
@@ -76,6 +87,17 @@ final class Autopilot {
          outOfGear();                              // or the suit would fly on by itself
       }
       return was;
+   }
+
+   /** For the other pilots: no gear of its own, and a height to keep. */
+   static void coast() {
+      outOfGear();
+      braking = 0;
+      sinceJump++;
+   }
+
+   static void hold(Input in, double off) {
+      lift(in, off);
    }
 
    private static void outOfGear() {
@@ -96,6 +118,8 @@ final class Autopilot {
    }
 
    private static String ready(LocalPlayer p) {
+      Trip.stop();
+      NanoPilot.stop();
       if (!SuitHelper.canFly(p)) {
          return "The suit can't fly right now: it needs a powered suit with thrusters.";
       }
@@ -106,12 +130,12 @@ final class Autopilot {
    }
 
    private static void finish(String kind, String said) {
-      stop();
+      halt();
       Link.show(said);
       Link.send(kind, said);
    }
 
-   private static void sprint(boolean on) {
+   static void sprint(boolean on) {
       if (on != sprinting) {
          sprinting = on;
          Minecraft.getInstance().options.keySprint.setDown(on);
@@ -123,6 +147,16 @@ final class Autopilot {
          return;
       }
       Input in = e.getInput();
+      if (Trip.on() || NanoPilot.on()) {
+         if (Minecraft.getInstance().screen == null || Trip.on()) {
+            if (Trip.on()) {
+               Trip.steer(p, in);
+            } else {
+               NanoPilot.steer(p, in);
+            }
+         }
+         return;
+      }
       if (mode == Mode.OFF) {
          if (braking > 0 && FlightController.flying(p) && in.forwardImpulse == 0) {
             if (FlightController.gear() == 0 && braking == 2) {
@@ -160,7 +194,10 @@ final class Autopilot {
                lift(in, off);
             }
          }
-         case LAND -> in.shiftKeyDown = true;
+         case LAND -> {
+            in.shiftKeyDown = true;
+            p.setXRot(Mth.lerp(0.05F, p.getXRot(), 12));   // look up from the ground again on the way in
+         }
          case GO -> cruise(p, in);
          default -> {
          }

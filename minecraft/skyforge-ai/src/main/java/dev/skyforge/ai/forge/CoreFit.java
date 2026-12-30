@@ -72,8 +72,6 @@ public final class CoreFit {
       if (tier == 0 || id == null) {
          return CoreItem.ofTier(tier);
       }
-      ItemStack s = new ItemStack(Forge.CORE_ITEMS.get(Math.min(tier, 4) - 1).get());
-      s.set(Forge.CORE_ID.get(), id);
-      return s;
+      return Forge.coreItem(id, tier);
    }
 }

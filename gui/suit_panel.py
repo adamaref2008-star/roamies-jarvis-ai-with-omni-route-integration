@@ -116,11 +116,13 @@ class _Readout(QWidget):
 
 
 class _Picture(QLabel):
-    """Drop a picture here, or click to choose one."""
+    """Drop a picture of a suit or a schematic here, or click to choose one."""
     chosen = pyqtSignal(str)
+    EMPTY = "Drop a picture\nor schematic"
+    KINDS = suitlink.PICTURES + suitlink.SCHEMATICS
 
     def __init__(self):
-        super().__init__("Drop a picture\nor click")
+        super().__init__(self.EMPTY)
         self.setObjectName("drop")
         self.setAcceptDrops(True)
         self.setFixedSize(96, 76)
@@ -132,24 +134,27 @@ class _Picture(QLabel):
         pix = QPixmap(path)
         self.path = path
         if pix.isNull():
-            self.setText("Picture\nready")
+            self.setText("Schematic\nready" if self.building() else "Picture\nready")
         else:
             self.setPixmap(pix.scaled(90, 70, Qt.AspectRatioMode.KeepAspectRatio, Qt.TransformationMode.SmoothTransformation))
         self.chosen.emit(path)
 
+    def building(self) -> bool:
+        return self.path.lower().endswith(suitlink.SCHEMATICS)
+
     def clear_picture(self) -> None:
         self.path = ""
-        self.setText("Drop a picture\nor click")
+        self.setText(self.EMPTY)
 
     def mousePressEvent(self, _):
-        kinds = " ".join("*" + k for k in suitlink.PICTURES)
-        path, _f = QFileDialog.getOpenFileName(self, "A picture of the suit you want", "", f"Pictures ({kinds})")
+        kinds = " ".join("*" + k for k in self.KINDS)
+        path, _f = QFileDialog.getOpenFileName(self, "A picture of the suit you want, or a schematic to build", "", f"Pictures and schematics ({kinds})")
         if path:
             self.give(path)
 
     @staticmethod
     def _first(e) -> str:
-        return next((u.toLocalFile() for u in e.mimeData().urls() if u.toLocalFile().lower().endswith(suitlink.PICTURES)), "")
+        return next((u.toLocalFile() for u in e.mimeData().urls() if u.toLocalFile().lower().endswith(_Picture.KINDS)), "")
 
     def dragEnterEvent(self, e):
         if self._first(e):
@@ -240,15 +245,16 @@ class SuitPanel(QWidget):
             self.button.style().unpolish(self.button)
             self.button.style().polish(self.button)
         self.folder.setVisible(on and not suitlink.linked())
-        self.make.setEnabled(bool(self.picture.path) and not self._busy)
-        words = "Making it…" if self._busy else "Make this suit"
+        busy = self._busy or suitlink._working.locked()
+        self.make.setEnabled(bool(self.picture.path) and not busy)
+        words = "Making it…" if busy else "Build this" if self.picture.building() else "Make this suit"
         if self.make.text() != words:
             self.make.setText(words)
         self.readout.update()
 
     def _make(self) -> None:
-        path, words = self.picture.path, self.wish.text().strip()
-        if not path or self._busy:
+        path, words, building = self.picture.path, self.wish.text().strip(), self.picture.building()
+        if not path or self._busy or suitlink._working.locked():
             return
         self._busy = True
         self.picture.clear_picture()
@@ -256,7 +262,12 @@ class SuitPanel(QWidget):
 
         def work():
             try:
-                suitlink.from_picture(path, words)
+                if building:
+                    said = suitlink.schematic(path)
+                    suitlink._log(f"Suit: {said}")
+                    suitlink._tell(said[:180])
+                else:
+                    suitlink.from_picture(path, words)
             finally:
                 self._busy = False
         threading.Thread(target=work, daemon=True, name="suit-picture").start()

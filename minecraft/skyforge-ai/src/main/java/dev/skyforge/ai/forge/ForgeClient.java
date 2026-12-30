@@ -55,7 +55,7 @@ public final class ForgeClient {
       bus.addListener((RegisterGuiLayersEvent e) -> e.registerAboveAll(ResourceLocation.fromNamespaceAndPath("skyforge", "powers"), ForgeClient::draw));
       bus.addListener(ForgeClient::colours);
       bus.addListener((EntityRenderersEvent.RegisterRenderers e) -> e.registerBlockEntityRenderer(Forge.PRINTER_ENTITY.get(), c -> new PrinterRenderer()));
-      PrinterBlock.open = ForgeClient::open;
+      PrinterBlock.open = () -> Minecraft.getInstance().setScreen(new BenchScreen());
       NeoForge.EVENT_BUS.addListener((ClientTickEvent.Post e) -> tick());
       NeoForge.EVENT_BUS.addListener((ClientPlayerNetworkEvent.LoggingOut e) -> {
          WAIT.clear();
@@ -81,6 +81,7 @@ public final class ForgeClient {
                mc.player.displayClientMessage(Component.literal(text), true);
             }
          }
+         case "site" -> dev.skyforge.ai.NanoPilot.site(o);
          case "printed" -> dev.skyforge.ai.Link.tell("arrived", o.get("name").getAsString() + " is finished in the Suit Printer. They step into the machine to put it on.");
          case "all" -> {
             if (mc.screen instanceof ForgeScreen s) {
@@ -145,19 +146,19 @@ public final class ForgeClient {
       if (all.isEmpty()) {
          return;
       }
-      int colour = colour(p), shown = Math.min(3, all.size()), y = g.guiHeight() / 2 + 14;
+      int colour = colour(p), shown = Math.min(3, all.size()), y = g.guiHeight() - 14 - 13 * Math.min(3, all.size());
       for (int i = 0; i < shown; i++) {
          Power power = all.get(i);
          long[] w = WAIT.get(power.name());
          float left = w == null || w[1] == 0 ? 0 : Math.clamp((w[0] + w[1] - now()) / (float)w[1], 0, 1);
          String key = USE[i].getTranslatedKeyMessage().getString().toUpperCase();
-         int wide = mc.font.width(power.name()) + 24, x = g.guiWidth() - wide - 40;
-         g.fill(x, y, x + wide, y + 13, 0x90080C14);
-         g.fill(x, y + 12, x + Math.round(wide * (1 - left)), y + 13, 0xFF000000 | colour);
-         g.fill(x, y, x + 15, y + 12, left > 0 ? 0xFF2A313C : 0xFF000000 | Skins.mix(colour, 0, 0.45F));
+         int wide = Math.min(mc.font.width(power.name()) + 24, g.guiWidth() / 2 - 104), x = 6;
+         g.fill(x, y, x + wide, y + 12, 0x90080C14);
+         g.fill(x, y + 11, x + Math.round(wide * (1 - left)), y + 12, 0xFF000000 | colour);
+         g.fill(x, y, x + 15, y + 11, left > 0 ? 0xFF2A313C : 0xFF000000 | Skins.mix(colour, 0, 0.45F));
          g.drawCenteredString(mc.font, key.length() > 2 ? key.substring(0, 2) : key, x + 8, y + 2, 0xFFFFFFFF);
-         g.drawString(mc.font, power.name(), x + 19, y + 2, left > 0 ? 0xFF7C8796 : 0xFFE8F2FA);
-         y += 16;
+         g.drawString(mc.font, mc.font.plainSubstrByWidth(power.name(), wide - 20), x + 19, y + 2, left > 0 ? 0xFF7C8796 : 0xFFE8F2FA);
+         y += 13;
       }
    }
 

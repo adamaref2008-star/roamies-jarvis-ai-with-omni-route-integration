@@ -20,7 +20,7 @@ public final class Flight {
    private final float[] now = new float[SIZE], old = new float[SIZE], speed = new float[SIZE];
    private float air, airOld, roll, rollOld, spin, spinOld, lastPace;
    private int launch, ignite, shift, gear, rollLeft, rollDir, crash, crashFor, turns, crashDir;
-   private float power;
+   private float power, settle;
    private boolean flew, boosted;
 
    private static float[] pose(float... v) {
@@ -69,6 +69,7 @@ public final class Flight {
       float turn = Mth.clamp(Mth.wrapDegrees(p.getYRot() - p.yRotO), -20, 20);
       if (flying && !flew) {
          launch = LAUNCH;
+         settle = 1;
       }
       if (boosting && !boosted) {
          ignite = IGNITE;
@@ -81,6 +82,7 @@ public final class Flight {
       gear = g;
       flew = flying;
       boosted = boosting;
+      settle = Math.max(0, settle - 0.022F);
       launch = Math.max(0, launch - 1);
       ignite = Math.max(0, ignite - 1);
       shift = Math.max(0, shift - 1);
@@ -147,12 +149,13 @@ public final class Flight {
    }
 
    /** Balancing, drifting and cruising: upright to a deep forward lean. */
-   private static float[] hover(float t, float ahead, float right, float dy, float turn) {
+   private float[] hover(float t, float ahead, float right, float dy, float turn) {
       float s = Mth.sin(t * 0.09F), c = Mth.cos(t * 0.067F);
       // small corrections with the palms that come in bursts, as if finding balance
-      float burst = Math.max(0, Mth.sin(t * 0.043F)) * Mth.sin(t * 0.55F) * 0.09F;
-      float[] w = pose(0.16F + s * 0.06F + burst, 0, 0.6F + c * 0.06F, 0.16F - s * 0.06F - burst, 0, -0.6F - c * 0.06F,
-         -0.46F + s * 0.06F, 0, 0.07F, 0.2F - s * 0.05F, 0, -0.05F, 0.05F, 3 + s * 2, c * 3, s * 0.05F);
+      float burst = Math.max(0, Mth.sin(t * 0.043F)) * Mth.sin(t * 0.55F) * 0.09F, unsure = settle * settle;
+      burst += unsure * Mth.sin(t * 0.62F) * 0.2F;
+      float[] w = pose(0.12F + s * 0.05F + burst, 0, 0.66F + c * 0.05F + unsure * 0.2F, 0.12F - s * 0.05F - burst, 0, -0.66F - c * 0.05F - unsure * 0.2F,
+         -0.15F + s * 0.05F + burst * 0.8F, 0, 0.1F, 0.09F - s * 0.05F - burst * 0.8F, 0, -0.09F, 0.05F, 3 + s * 2 + unsure * Mth.sin(t * 0.41F) * 7, c * 3 + unsure * Mth.sin(t * 0.53F) * 11, s * 0.05F);
       float kick = Mth.sin(t * 0.32F) * 0.07F;
       mix(w, pose(0.95F + burst, 0, 0.44F, 0.95F - burst, 0, -0.44F, 0.34F + kick, 0, 0.05F, 0.08F - kick, 0, -0.05F, -0.85F, 57, c * 2), ahead * 1.6F);
       mix(w, pose(-0.7F, 0, 0.42F, -0.7F, 0, -0.42F, -0.62F, 0, 0.1F, -0.3F, 0, -0.1F, 0.2F, -22), -ahead * 2.6F);

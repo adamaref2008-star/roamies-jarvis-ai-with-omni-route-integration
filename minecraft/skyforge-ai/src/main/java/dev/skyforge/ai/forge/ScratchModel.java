@@ -141,6 +141,9 @@ public final class ScratchModel {
          case 'a' -> new int[]{64, 32};
          case 'd' -> new int[]{96, 32};
          case 'g' -> new int[]{0, 48};
+         case '1' -> new int[]{32, 48};
+         case '2' -> new int[]{64, 48};
+         case '3' -> new int[]{96, 48};
          default -> new int[]{0, 32};
       };
       ModelPart made = bake(CubeListBuilder.create().texOffs(paint[0], paint[1]).addBox(-p.w() / 2, -p.h() / 2, -p.d() / 2, p.w(), p.h(), p.d()),

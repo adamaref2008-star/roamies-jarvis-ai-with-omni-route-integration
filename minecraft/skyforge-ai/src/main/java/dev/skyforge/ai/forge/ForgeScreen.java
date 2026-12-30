@@ -2,6 +2,8 @@ package dev.skyforge.ai.forge;
 
 import dev.skyforge.ai.Link;
 import dev.skyforge.ai.SuitLink;
+import dev.skyforge.ai.view.Ink;
+import dev.skyforge.client.SuitTypes;
 import dev.skyforge.registry.ModContent;
 import dev.skyforge.suit.Suit;
 import java.nio.file.Path;
@@ -75,6 +77,8 @@ public class ForgeScreen extends Screen {
          sure = !sure;
          refresh();
       }).bounds(x + 334, y + TALL - 44, 40, 16).build());
+      addRenderableWidget(Button.builder(Component.literal("Design by hand"), b -> minecraft.setScreen(new BenchScreen())).bounds(x + 256, y + TALL - 62, 118, 16).build());
+      addRenderableWidget(Button.builder(Component.literal("Schematics"), b -> minecraft.setScreen(new dev.skyforge.ai.house.Drafts())).bounds(x + WIDE - 132, y + 3, 66, 13).build());
       connect = addRenderableWidget(Button.builder(Component.literal("Connect"), b -> Link.retry()).bounds(x + WIDE - 62, y + 3, 56, 13).build());
       refresh();
    }
@@ -115,6 +119,12 @@ public class ForgeScreen extends Screen {
    @Override
    public void onFilesDrop(List<Path> files) {
       for (Path f : files) {
+         if (dev.skyforge.ai.house.Drafts.isOne(f)) {
+            var drafts = new dev.skyforge.ai.house.Drafts();
+            minecraft.setScreen(drafts);
+            drafts.take(f);
+            return;
+         }
          if (f.toString().toLowerCase(java.util.Locale.ROOT).matches(".*\\.(png|jpe?g|webp|bmp|gif)")) {
             picture = f;
             said = "Picture ready: " + f.getFileName();
@@ -123,7 +133,7 @@ public class ForgeScreen extends Screen {
             return;
          }
       }
-      said = "That isn't a picture.";
+      said = "Drop a picture or a schematic.";
    }
 
    @Override
@@ -188,7 +198,7 @@ public class ForgeScreen extends Screen {
       }
       print.visible = tab == 0;
       build.active = !picked.isEmpty();
-      print.active = remove.active = build.active && (tab != 0 || Forge.stock(picked) == null);
+      print.active = remove.active = build.active && (tab != 0 || Forge.stock(picked) == null) && !(tab == 1 && picked.equals("Nano Core"));
       build.setMessage(Component.literal(tab == 0 ? "Wear" : tab == 1 ? "Make" : "Fit"));
       remove.setMessage(Component.literal(sure ? "Sure?" : "Delete"));
       Suit suit = tab == 0 ? suits().stream().filter(s -> s.displayName.equals(picked)).findFirst().orElse(null) : null;
@@ -219,17 +229,18 @@ public class ForgeScreen extends Screen {
          InventoryScreen.renderEntityInInventoryFollowsMouse(g, x + 130, y + 42, x + 250, y + TALL - 30, b != null && b.size > 1.2F ? 56 : 62, 0.0625F,
             cx + Mth.sin(turn) * 90, cy - 20, stand);
       } else if (c != null) {
+         float time = (System.currentTimeMillis() % 1000000) / 50F;
+         Ink.band(g, x + 190, y + 112, 0, 54, 0, 1, 0x70000000 | Skins.mix(0, c.colour, 0.35F), 0x00000000, 1, 1);
+         Ink.arc(g, x + 190, y + 112, 52, 1, time * 0.003F, 0.7F, 0x60000000 | c.colour);
+         g.flush();
          g.pose().pushPose();
-         g.pose().translate(x + 190 - 32, y + 90, 0);
-         g.pose().scale(4, 4, 1);
-         ItemStack s = new ItemStack(Forge.CORE_ITEMS.get(c.tier - 1).get());
-         Forge.cores().forEach((id, v) -> {
-            if (v == c) {
-               s.set(Forge.CORE_ID.get(), id);
-            }
-         });
-         g.renderItem(s, 0, 0);
+         g.pose().translate(x + 190, y + 112, 60);
+         g.pose().mulPose(com.mojang.math.Axis.YP.rotation(0.35F * Mth.sin(time * 0.04F)));
+         g.pose().scale(1, 1, 0.2F);
+         Heart.show(g.pose(), g.bufferSource().getBuffer(SuitTypes.ENERGY), c, 36, time);
          g.pose().popPose();
+         g.flush();
+         g.drawCenteredString(font, Heart.nano(c) ? "MADE FOR NANO SUITS" : "TIER " + c.tier, x + 190, y + 178, tint);
       } else if (m != null) {
          g.drawCenteredString(font, m.when().toUpperCase(), x + 190, y + 100, tint);
          g.drawCenteredString(font, String.join(" + ", m.effects()).replace('_', ' '), x + 190, y + 114, 0xFFE8F2FA);
@@ -244,14 +255,14 @@ public class ForgeScreen extends Screen {
          line = text(g, story, left, line, 0xFF93A1B0, 4) + 3;
       }
       if (tab == 0 && b == null && Forge.stock(picked) != null) {
-         line = text(g, "One of Skyforge's own suits. Craft it at the Workshop, or press Wear in creative.", left, line, 0xFF93A1B0, 6);
+         line = text(g, "One of Skyforge's own suits. Craft its pieces on a crafting table or build it at the Workshop, or press Wear in creative.", left, line, 0xFF93A1B0, 6);
       }
       for (String f : b != null ? b.facts() : c != null ? c.facts() : m != null ? facts(m) : List.<String>of()) {
          line = text(g, f, left, line, 0xFFD5E0EA, 2);
       }
       line += 3;
       for (Power p : b != null ? b.powers : c != null ? c.powers : List.<Power>of()) {
-         if (line < y + TALL - 66) {
+         if (line < y + TALL - 82) {
             line = text(g, p.name() + " - " + p.when(), left, line, tint, 2);
          }
       }

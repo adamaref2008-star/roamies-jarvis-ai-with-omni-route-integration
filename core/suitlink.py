@@ -7,10 +7,12 @@ line of JSON each. Turning the link off deletes the file and hangs up; the game 
 from __future__ import annotations
 
 import atexit
+import collections
 import hmac
 import json
 import os
 import queue
+import random
 import re
 import secrets
 import shutil
@@ -24,7 +26,7 @@ JAR = Path(__file__).resolve().parent.parent / "assets" / "minecraft" / "suitlin
 FILE = Path.home() / ".suitlink" / "link.json"
 PING = 4.0
 INSIDE = "skyforge_ai.mixins.json"            # in a Skyforge that has all of this built in
-_URGENT = ("power is getting low", "reserve", "too hot", "ice on", "failing", "hurt")
+_URGENT = ("power is getting low", "reserve", "too hot", "ice on", "failing", "hurt", "creeper", "breath", "surface", "lava", "back control")
 _lock = threading.RLock()
 _server: "_Server | None" = None
 _ui = None
@@ -285,7 +287,7 @@ class _Server:
         with open(os.open(part, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600), "w", encoding="utf-8") as f:
             json.dump({"port": self._sock.getsockname()[1], "key": self._key}, f)
         os.replace(part, FILE)
-        for work in (self._ping, self._speak, self._explain):
+        for work in (self._ping, self._speak, self._explain, self._company):
             threading.Thread(target=work, daemon=True, name=f"suit{work.__name__}").start()
         for s in self._socks:
             threading.Thread(target=self._accept, args=(s,), daemon=True, name="suit_accept").start()
@@ -394,6 +396,30 @@ class _Server:
         while not self.closed.wait(PING):
             self.send({"t": "ping", "name": _name()})
 
+    def _company(self) -> None:
+        """Reminders when they come up, and now and then a remark nobody asked for."""
+        next_remark, step = time.monotonic() + random.uniform(300, 480), 10
+        while not self.closed.wait(step):
+            try:
+                if not self.client:
+                    continue
+                for text in _due(step):
+                    self.quiet = time.monotonic()
+                    _tell(f"Reminder: {text}")
+                    _say(f'They asked to be reminded of this while playing: "{text}". Remind them now in one short sentence. {fresh_words()} Do not call any tools.')
+                now, st = time.monotonic(), self.state
+                talking = getattr(_ui, "speech_state", None)
+                if now < next_remark or not speaks() or not st.get("world") or st.get("paused") or not st.get("suit"):
+                    continue
+                if now - max(self.quiet, self.asked, self._spoke) < 45 or st.get("hostiles") or callable(talking) and talking()[0]:
+                    continue
+                next_remark, self.quiet = now + random.uniform(320, 560), now
+                facts = {k: st[k] for k in ("suit", "dimension", "planet", "y", "outside", "night", "raining", "food", "power_percent", "flying", "autopilot", "missiles") if k in st}
+                _say(f"You are riding along in the user's Minecraft suit. Readings: {json.dumps(facts)}. Say one short thing, unasked, about "
+                     f"{random.choice(REMARKS)}. Only use facts from the readings. {fresh_words()} Do not call any tools.")
+            except Exception as e:                    # company is a nicety; the link matters more
+                print(f"[Suit] {e!r}")
+
     # ── what the game tells us ──
     def _joined(self) -> None:
         global note
@@ -432,7 +458,7 @@ class _Server:
             path, words = str(m.get("path", "")), str(m.get("text", ""))[:1000]
             if path:
                 threading.Thread(target=from_picture, args=(path, words), daemon=True, name="suit-picture").start()
-        elif kind in ("alert", "arrived", "failed"):
+        elif kind in ("alert", "arrived", "failed", "auto"):
             self._alert(str(m.get("text", ""))[:200], kind)
 
     def _alert(self, text: str, kind: str) -> None:
@@ -469,8 +495,93 @@ class _Server:
             if time.monotonic() - born >= 11 or not self.client:
                 continue                              # old news
             self._spoke = self.quiet = time.monotonic()
-            _say(f'The suit reports: "{text}" Tell the pilot in one short sentence, your own way. Do not call any tools.')
+            _say(f'The suit reports: "{text}" Tell the pilot in one short sentence. {fresh_words()} Do not call any tools.')
             self.closed.wait(2.5)
+
+
+# ── not sounding like a recording ───────────────────────────────────────────
+_said: collections.deque = collections.deque(maxlen=8)
+_MOODS = ("Keep it dry.", "Say it warmly.", "Say it like a co-pilot who has seen worse.", "Be brisk.", "A little humour is fine.",
+          "Add what you would do about it.", "Say it calmly.", "Use the place or the weather if it fits.")
+
+
+def fresh_words() -> str:
+    """How to say the next line, and what not to repeat."""
+    recent = "; ".join(f'"{w}"' for w in list(_said)[-5:])
+    return f"Use your own words. {random.choice(_MOODS)}" + (f" Don't reuse the wording or the opening of these: {recent}." if recent else "")
+
+
+REMARKS = ("what they could do next with what the readings show", "something about the place, planet or time of day", "how the suit is doing",
+           "one useful tip about flying or fighting in this suit", "a small idea for something to build or explore", "how the trip or fight has gone so far")
+
+
+# ── reminders ───────────────────────────────────────────────────────────────
+MOMENTS = {"night": "when night falls", "morning": "when the sun is up", "home": "when they are back home", "hungry": "when they get hungry",
+           "land": "when they land", "planet": "when they reach another planet"}
+
+
+def remind(text: str, minutes: float = 0, moment: str = "") -> str:
+    """Bring something up later: after some minutes of play, or when something happens in the game."""
+    text, moment = text.strip(), moment.strip().lower()
+    if not text:
+        return "What should I remind them of?"
+    if moment not in MOMENTS and minutes <= 0:
+        return "When? Give minutes, or one of: " + ", ".join(MOMENTS) + "."
+    every = [r for r in _conf().get("reminders") or [] if isinstance(r, dict)][-19:]
+    new = {"text": text[:200], "world": _world()}
+    new |= {"moment": moment, "seen": _happening(moment, state())} if moment in MOMENTS else {"left": min(minutes, 1440) * 60}
+    _save({"reminders": [*every, new]})
+    return "I'll remind them " + (MOMENTS[moment] if moment in MOMENTS else f"in {minutes:g} minute{'' if minutes == 1 else 's'} of play") + "."
+
+
+def reminders() -> list[str]:
+    return [f"{r['text']} ({MOMENTS.get(r.get('moment')) or '%d min left' % (r.get('left', 0) // 60 + 1)})"
+            for r in _conf().get("reminders") or [] if isinstance(r, dict) and r.get("text")]
+
+
+def forget(text: str = "") -> str:
+    every = _conf().get("reminders") or []
+    keep = [r for r in every if text.strip().lower() not in str(r.get("text", "")).lower()] if text.strip() else []
+    _save({"reminders": keep})
+    return f"Dropped {len(every) - len(keep)} reminder{'' if len(every) - len(keep) == 1 else 's'}."
+
+
+def _happening(moment: str, st: dict) -> bool:
+    if moment in ("night", "morning"):
+        return st.get("dimension") == "overworld" and bool(st.get("night")) == (moment == "night")
+    if moment == "hungry":
+        return float(st.get("food") or 20) <= 12
+    if moment == "land":
+        return "flying" in st and not st["flying"]
+    if moment == "planet":
+        return st.get("planet") not in (None, "", "earth")
+    home = places().get("home")
+    return bool(home and "x" in st and abs(st["x"] - home[0]) + abs(st["z"] - home[1]) < 24)
+
+
+def _due(seconds: float) -> list[str]:
+    """Which reminders have come up, with this much more play behind them. They are dropped as they are given."""
+    every, st = [r for r in _conf().get("reminders") or [] if isinstance(r, dict)], state()
+    if not every or not st.get("world") or st.get("paused"):
+        return []
+    out, keep, here = [], [], _world()
+    for r in every:
+        if r.get("moment"):
+            # it has to start happening: "at night" said at night means the next one
+            now = r.get("world") in (here, None) and _happening(r["moment"], st)
+            if now and not r.get("seen"):
+                out.append(r["text"])
+                continue
+            r = {**r, "seen": now if r.get("world") in (here, None) else r.get("seen")}
+        else:
+            r = {**r, "left": r.get("left", 0) - seconds}
+            if r["left"] <= 0:
+                out.append(r["text"])
+                continue
+        keep.append(r)
+    if keep != every:
+        _save({"reminders": keep})
+    return out
 
 
 def _log(text: str) -> None:
@@ -493,6 +604,8 @@ def heard(line: str) -> None:
         return
     who, _, words = str(line).partition(": ")
     typed = time.monotonic() - s.asked < 45
+    if who.lower() == _name().lower() and words.strip():
+        _said.append(" ".join(words.split())[:90])
     if who == "SYS" and words.startswith("I'm ") and time.monotonic() - s.asked < 3:
         pass                                          # "I'm asleep", "I'm not connected yet"
     elif who.lower() != _name().lower() or not words.strip():
@@ -611,15 +724,16 @@ def picture(where: str, dropped: str = ""):
 
 
 PICTURES = (".png", ".jpg", ".jpeg", ".webp", ".bmp", ".gif")
+SCHEMATICS = (".schem", ".schematic", ".litematic", ".nbt")
 
 
-def _given(dropped: str) -> Path | None:
-    """The newest picture they gave the app: dropped on its window, or sent from the phone in the last hour."""
-    found = [Path(dropped)] if dropped and Path(dropped).suffix.lower() in PICTURES and Path(dropped).is_file() else []
+def _given(dropped: str, kinds: tuple = PICTURES) -> Path | None:
+    """The newest picture (or schematic) they gave the app: dropped on its window, or sent from the phone in the last hour."""
+    found = [Path(dropped)] if dropped and Path(dropped).suffix.lower() in kinds and Path(dropped).is_file() else []
     try:
         from dashboard.server import UPLOADS_DIR
         found += [f for f in Path(UPLOADS_DIR).iterdir()
-                  if f.suffix.lower() in PICTURES and time.time() - f.stat().st_mtime < (3600 if not found else 120)]
+                  if f.suffix.lower() in kinds and time.time() - f.stat().st_mtime < (3600 if not found else 120)]
     except Exception:
         pass                                          # the phone page isn't installed or never used
     phone = [f for f in found if str(f) != dropped]
@@ -650,7 +764,7 @@ def design(what: str, request: str, look: str = "", dropped: str = "", scratch: 
         if img is None:
             return wrong
     _tell("Studying your picture…" if look else f"Designing your {kind}…")
-    spec = suit_designer.design(kind, request, taken=names, picture=img, scratch=scratch)
+    spec = suit_designer.design(kind, request, taken=names, picture=img, scratch=scratch, tell=_tell)
     if spec is None:
         return "The design model didn't answer, so nothing was made. Try again in a moment."
     ask = {"op": kind, "spec": spec}
@@ -688,7 +802,7 @@ def change(name: str, request: str, look: str = "", dropped: str = "") -> str:
         img, wrong = picture(look, dropped)
         if img is None:
             return wrong
-    new = suit_designer.design(kind, request or "make it look like the picture", old=spec, picture=img)
+    new = suit_designer.design(kind, request or "make it look like the picture", old=spec, picture=img, tell=_tell)
     if new is None:
         return "The design model didn't answer, so nothing was changed. Try again in a moment."
     said = forge({"op": kind, "name": spec["name"], "spec": new})
@@ -696,9 +810,54 @@ def change(name: str, request: str, look: str = "", dropped: str = "") -> str:
     return f"{said} Changed: {changed or 'nothing'}."
 
 
+def house(style: str, size: str = "", material: str = "", count: float = 1) -> str:
+    """Have the nano suit's autopilot put up a house, or pause, continue or cancel that."""
+    return forge({"op": "house", "name": style.strip().lower() or "house", "size": size.strip().lower(),
+                  "material": material.strip().lower(), "count": int(max(1, min(count or 1, 10)))})
+
+
+def schematic(what: str = "", dropped: str = "", auto: bool = False) -> str:
+    """Build a schematic file: a path, one they gave the app or the phone, or the name of one in Downloads or the game."""
+    file = Path(what.strip().strip('"')) if what.strip() else None
+    if file is not None and not (file.suffix.lower() in SCHEMATICS and file.is_file()):
+        file = None
+    if file is None:
+        given = _given(dropped, SCHEMATICS)
+        low = what.strip().lower()
+        if given and (low in ("", "file", "phone", "schematic", "it") or low in given.name.lower()):
+            file = given
+    return forge({"op": "schematic", "name": str(file) if file else what.strip(), "place": "auto" if auto else "choose"}, 40)
+
+
+_working = threading.Lock()
+
+
+def in_background(make, *args) -> str:
+    """A suit made from a picture takes minutes, so the talking goes on meanwhile. The result is told when it is there."""
+    if not _working.acquire(blocking=False):
+        return "I'm still working on the last suit. One at a time."
+
+    def work():
+        try:
+            said = make(*args)
+        except Exception as e:
+            said = f"The design didn't work out: {e}"
+        finally:
+            _working.release()
+        _report(said)
+
+    threading.Thread(target=work, daemon=True, name="suit-design").start()
+    return "Started. It takes one to three minutes; they can keep playing, and I'll say when it is ready."
+
+
 def from_picture(path: str, words: str) -> None:
     """A picture handed over with the mouse, in the game or in the suit window. Answers out loud and in the game."""
-    said = design("suit", words, path)
+    said = in_background(design, "suit", words, path)
+    if not said.startswith("Started"):
+        _report(said)
+
+
+def _report(said: str) -> None:
     _log(f"Suit: {said}")
     _tell(said.split(". ")[0][:180])
     ask = getattr(_ui, "request_say", None)

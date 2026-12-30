@@ -10,6 +10,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.Set;
+import net.minecraft.world.entity.EquipmentSlot;
 
 /** A suit made during play. The simple 1-10 scales are what the designer writes; apply() turns them into Skyforge's own numbers. */
 public final class Blueprint {
@@ -19,7 +20,11 @@ public final class Blueprint {
    public final Suit base;
    /** Its own body, when it was made from nothing; null when it wears a stock one. */
    public final Shape shape;
+   /** Helmet, leggings and boots may come from other suits than the chest. */
+   public final Suit head, legs, boots;
    public final int primary, secondary, accent, dark, glow;
+   /** Three spare paints for a body made from nothing. */
+   public final int[] more;
    public final String pattern;
    public final int core, space, missiles;
    public final float damage, punch, size, run, jump;
@@ -36,11 +41,15 @@ public final class Blueprint {
       shape = s.word("body", "").equals("scratch") ? new Shape(in) : null;
       Suit look = Suit.byId(s.word("body", "vanguard"));
       base = look == null || look == Suit.RIG || Forge.slot(look) >= 0 ? Suit.VANGUARD : look;
+      head = part(s, "head", base);
+      legs = part(s, "legs", base);
+      boots = part(s, "boots", base);
       primary = s.colour("primary", 0x2E6F8E);
       secondary = s.colour("secondary", 0xD9DDE3);
       accent = s.colour("accent", 0xE0A030);
       dark = s.colour("dark", 0x161B24);
       glow = s.colour("glow", 0x7FE8FF);
+      more = new int[]{s.colour("colour1", primary), s.colour("colour2", secondary), s.colour("colour3", accent)};
       String pat = s.word("pattern", "plain");
       pattern = PATTERNS.contains(pat) ? pat : "plain";
       power = s.number("power", 5, 1, 10);
@@ -77,6 +86,21 @@ public final class Blueprint {
       powers = s.powers(5);
    }
 
+   private static Suit part(Spec s, String key, Suit other) {
+      Suit k = Suit.byId(s.word(key + "_from", other.id));
+      return k == null || k == Suit.RIG || Forge.slot(k) >= 0 ? other : k;
+   }
+
+   /** The stock suit one piece takes its shape from. */
+   public Suit from(EquipmentSlot slot) {
+      return switch (slot) {
+         case HEAD -> head;
+         case LEGS -> legs;
+         case FEET -> boots;
+         default -> base;
+      };
+   }
+
    JsonObject write() {
       JsonObject o = new JsonObject();
       o.addProperty("name", name);
@@ -84,7 +108,13 @@ public final class Blueprint {
       o.addProperty("body", shape == null ? base.id : "scratch");
       if (shape != null) {
          shape.write(o);
+         for (int i = 0; i < 3; i++) {
+            o.addProperty("colour" + (i + 1), Spec.hex(more[i]));
+         }
       }
+      o.addProperty("head_from", head.id);
+      o.addProperty("legs_from", legs.id);
+      o.addProperty("boots_from", boots.id);
       o.addProperty("primary", Spec.hex(primary));
       o.addProperty("secondary", Spec.hex(secondary));
       o.addProperty("accent", Spec.hex(accent));
