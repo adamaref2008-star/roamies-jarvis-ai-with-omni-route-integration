@@ -6,6 +6,7 @@ import com.mojang.blaze3d.platform.Lighting;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.math.Axis;
 import dev.skyforge.ai.view.Ink;
+import dev.skyforge.ai.view.Sleek;
 import dev.skyforge.client.SuitModel;
 import dev.skyforge.client.SuitRender;
 import dev.skyforge.client.SuitTypes;
@@ -57,6 +58,8 @@ public class BenchScreen extends Screen {
    private float turn = 0.5F, hue, sat = 0.75F, val = 0.8F;
    private boolean spinning = true, stale = true;
    private String said = "";
+
+   private EditBox box;
 
    public BenchScreen() {
       super(Component.literal("Design bench"));
@@ -122,13 +125,13 @@ public class BenchScreen extends Screen {
          stale = true;
       });
       small("Surprise me", x + 8, y + 173, 118, b -> chance(all));
-      EditBox box = new EditBox(font, x + 136, y + TALL - 36, 122, 14, Component.literal("Name"));
+      box = Sleek.box(x + 136, y + TALL - 36, 122, 14, "Name");
       box.setMaxLength(24);
       box.setHint(Component.literal("Name your suit"));
       box.setValue(name);
       box.setResponder(s -> name = s);
       addRenderableWidget(box);
-      small("PRINT IT", x + 136, y + TALL - 19, 122, b -> print());
+      addRenderableWidget(Sleek.of("PRINT IT", x + 136, y + TALL - 19, 122, 14, b -> print()).strong());
       small("Ask the assistant", x + 8, y + TALL - 19, 118, b -> minecraft.setScreen(new ForgeScreen()));
       for (int i = 0; i < STAT.length; i++) {
          addRenderableWidget(new Bar(x + 268, y + 22 + i * 10, 128, STAT[i]));
@@ -173,7 +176,7 @@ public class BenchScreen extends Screen {
    }
 
    private void small(String text, int x, int y, int w, Button.OnPress go) {
-      addRenderableWidget(Button.builder(Component.literal(text), go).bounds(x, y, w, 14).build());
+      addRenderableWidget(Sleek.of(text, x, y, w, 14, go));
    }
 
    private void swap(List<Suit> all, int i, int by) {
@@ -274,9 +277,9 @@ public class BenchScreen extends Screen {
       super.renderBackground(g, mx, my, partial);
       int glow = 0xFF000000 | COLOURS[4];
       float time = (System.currentTimeMillis() % 1000000) / 50F;
-      Ink.quad(g, x, y, 0xF00B111B, x + WIDE, y, 0xF00B111B, x + WIDE, y + TALL, 0xF0060A11, x, y + TALL, 0xF0060A11);
-      Ink.line(g, x, y, x + WIDE, y, 1.4F, glow);
-      Ink.line(g, x, y + TALL, x + WIDE, y + TALL, 1.4F, glow);
+      Sleek.tint = glow;
+      Sleek.panel(g, x, y, WIDE, TALL, glow);
+      Sleek.entry(g, box, x + 136, y + TALL - 36, 122, 14);
       Ink.text(g, "DESIGN BENCH", x + 8, y + 7, 1.1F, 0xFFFFFFFF);
       Ink.text(g, "BODY", x + 8, y + 23, 0.7F, glow);
       for (int i = 0; i < 4; i++) {

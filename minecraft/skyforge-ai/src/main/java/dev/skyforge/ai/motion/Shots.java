@@ -73,6 +73,7 @@ final class Shots {
       WAVES.clear();
       BLASTS.clear();
       TRAILS.clear();
+      Puffs.clear();
    }
 
    static void ring(Vec3 at, Vec3 dir, int rgb, float from, float to, int life) {
@@ -121,6 +122,7 @@ final class Shots {
       SHOTS.removeIf(s -> ++s.age > s.life);
       WAVES.removeIf(w -> ++w.age > w.life);
       BLASTS.removeIf(b -> ++b.age > 16);
+      Puffs.tick();
       for (Entity e : mc.level.entitiesForRendering()) {
          if (e instanceof MissileEntity m && !TRAILS.containsKey(m.getId())) {
             Trail t = new Trail();
@@ -128,8 +130,8 @@ final class Shots {
             TRAILS.put(m.getId(), t);
             if (m.getOwner() instanceof LivingEntity owner && m.tickCount < 5) {
                Motion.launched(owner);
-               for (int i = 0; i < (owner == mc.player && mc.options.getCameraType().isFirstPerson() ? 0 : 5); i++) {
-                  mc.level.addParticle(ParticleTypes.CLOUD, m.getX(), m.getY(), m.getZ(), mc.level.random.nextGaussian() * 0.08, 0.03, mc.level.random.nextGaussian() * 0.08);
+               for (int i = 0; i < 5; i++) {
+                  Puffs.add(m.position(), Vec3.ZERO, 0.05F, 0.12F, 0.45F, 16, 0, 0.85F, 0.4F);
                }
             }
          }
@@ -144,8 +146,10 @@ final class Shots {
             } else if (t.m.tickCount > MissileRenderer.COLD) {
                Vec3 at = t.m.position().add(0, 0.12, 0).add(MissileRenderer.weave(t.m, dir, t.m.tickCount)).subtract(dir.scale(0.6));
                t.path.addFirst(at);
-               mc.level.addParticle(ParticleTypes.LARGE_SMOKE, at.x, at.y, at.z, 0, 0.01, 0);
-               mc.level.addParticle(ParticleTypes.SMALL_FLAME, at.x, at.y, at.z, dir.x * -0.1, dir.y * -0.1, dir.z * -0.1);
+               Vec3 step = t.m.getDeltaMovement();
+               for (int i = 0; i < 3; i++) {
+                  Puffs.add(at.subtract(step.scale(i / 3.0)), dir.scale(-0.06), 0.012F, 0.1F, 0.5F, 26, 0.2F, 0.55F, 0.5F);
+               }
             }
          }
          if (t.path.size() > 26 || t.m == null && !t.path.isEmpty()) {
@@ -170,8 +174,10 @@ final class Shots {
       ring(at, new Vec3(0, 1, 0), 0xFFB060, 0.3F, 4.2F, 10);
       var r = mc.level.random;
       for (int i = 0; i < 16; i++) {
-         mc.level.addParticle(ParticleTypes.FLAME, at.x, at.y, at.z, r.nextGaussian() * 0.22, r.nextGaussian() * 0.22, r.nextGaussian() * 0.22);
-         mc.level.addParticle(i % 3 == 0 ? ParticleTypes.LAVA : ParticleTypes.LARGE_SMOKE, at.x, at.y, at.z, r.nextGaussian() * 0.12, 0.08, r.nextGaussian() * 0.12);
+         Puffs.add(at, new Vec3(0, 0.05, 0), 0.17F, 0.45F, 1.3F, 34, 0.35F, 0.12F, 0.75F);
+         if (i % 4 == 0) {
+            mc.level.addParticle(ParticleTypes.LAVA, at.x, at.y, at.z, 0, 0, 0);
+         }
       }
       if (far < 24) {
          Shake.ai$shake((float)(1 - far / 24) * 0.9F);
@@ -208,6 +214,8 @@ final class Shots {
          }
          buffers.endLastBatch();
       }
+
+      Puffs.render(buffers, cam, e.getCamera().rotation(), partial);
 
       VertexConsumer vc = Gfx.energy(buffers);
       for (Shot s : SHOTS) {

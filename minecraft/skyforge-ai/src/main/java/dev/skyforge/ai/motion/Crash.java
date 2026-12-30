@@ -88,7 +88,7 @@ public final class Crash {
          }
       }
       if (p.tickCount % 2 == 0) {
-         p.level().addParticle(ParticleTypes.LARGE_SMOKE, p.getX(), p.getY() + 1, p.getZ(), 0, 0.03, 0);
+         Puffs.add(p.position().add(0, 1, 0), new Vec3(0, 0.03, 0), 0.01F, 0.16F, 0.6F, 30, 0, 0.1F, 0.55F);
       }
       if (stun == 5 && !p.onGround()) {
          sound(p, ModContent.THRUSTER_START.get(), 0.9F, 0.8F);
@@ -112,7 +112,7 @@ public final class Crash {
          sound(p, ModContent.SHUTDOWN.get(), 0.7F, 1.3F);
          Shots.ring(at, into, 0xFFC080, 0.4F, 1.2F + power * 2.4F, 9);
          for (int i = 0; i < 10; i++) {
-            p.level().addParticle(ParticleTypes.CLOUD, at.x, at.y, at.z, p.getRandom().nextGaussian() * 0.16, p.getRandom().nextGaussian() * 0.16, p.getRandom().nextGaussian() * 0.16);
+            Puffs.add(at, Vec3.ZERO, 0.13F, 0.25F, 0.8F, 22, 0, 0.75F, 0.5F);
          }
       }
       if (p instanceof LocalPlayer) {

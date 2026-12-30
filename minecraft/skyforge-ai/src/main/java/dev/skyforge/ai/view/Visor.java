@@ -74,7 +74,9 @@ public final class Visor {
       if (inside && Config.HUD_FRAME.get()) {
          shell(g, w, h);
       }
-      frost(g, w, h, s.frost(), time);
+      if (inside) {
+         frost(g, w, h, s.frost(), time);
+      }
       markers(g, mc, p, s, w, h, time);
       g.pose().pushPose();
       g.pose().translate(swayX, swayY, 0);
@@ -84,7 +86,7 @@ public final class Visor {
       g.pose().popPose();
       g.pose().pushPose();
       g.pose().translate(swayX * 0.4F, swayY * 0.4F, 0);
-      console(g, p, suit, s, w, h, time, on);
+      console(g, p, suit, s, w, h, time, on, inside);
       g.pose().popPose();
       reticle(g, s, w, h, time);
       words(g, mc, p, s, w, h, boot);
@@ -176,9 +178,9 @@ public final class Visor {
       Ink.arc(g, cx, cy, r - 17, 1.5F, 0.5F, 0.25F * on, DIM);
       Ink.ticks(g, cx, cy, r + 4, 4, 0.5F, 0.25F, 14, 0x90FFA14A, 0.8F);
       String pct = number(power * 100);
-      Ink.right(g, pct, w - 16, h * 0.83F - 34, 1.9F, power < 0.15F ? RED : WHITE);
-      Ink.text(g, "%", w - 14, h * 0.83F - 28, 0.7F, DIM);
-      Ink.right(g, "CORE", w - 9, h * 0.83F - 17, 0.6F, CYAN);
+      Ink.right(g, pct, w - 11, h * 0.83F - 23, 1.35F, power < 0.15F ? RED : WHITE);
+      Ink.text(g, "%", w - 9, h * 0.83F - 18.5F, 0.7F, DIM);
+      Ink.right(g, "CORE", w - 5, h * 0.83F - 9, 0.6F, CYAN);
 
       float y = h * 0.2F, right = w - 12;
       List<String> chips = new ArrayList<>();
@@ -253,9 +255,9 @@ public final class Visor {
    }
 
    /** The lit ledge along the bottom, rising towards the sides, with the keys on it. */
-   private static void console(GuiGraphics g, LocalPlayer p, Suit suit, StatusPayload s, int w, int h, float time, float on) {
+   private static void console(GuiGraphics g, LocalPlayer p, Suit suit, StatusPayload s, int w, int h, float time, float on, boolean inside) {
       int n = 40;
-      for (int i = 0; i < n; i++) {
+      for (int i = 0; inside && i < n; i++) {
          float a = i / (float)n * 2 - 1, b = (i + 1) / (float)n * 2 - 1;
          float x1 = w / 2F * (1 + a), x2 = w / 2F * (1 + b), y1 = h - 42 + bow(a), y2 = h - 42 + bow(b);
          Ink.quad(g, x1, y1, 0x90051423, x2, y2, 0x90051423, x2, y2 + 60, 0xD0020810, x1, y1 + 60, 0xD0020810);
@@ -266,7 +268,9 @@ public final class Visor {
          }
       }
       float glint = (time * 0.006F) % 1 * 2 - 1;
-      Ink.line(g, w / 2F * (1 + glint) - 14, h - 42 + bow(glint), w / 2F * (1 + glint) + 14, h - 42 + bow(glint), 1.6F, 0xA0FFFFFF);
+      if (inside) {
+         Ink.line(g, w / 2F * (1 + glint) - 14, h - 42 + bow(glint), w / 2F * (1 + glint) + 14, h - 42 + bow(glint), 1.6F, 0xA0FFFFFF);
+      }
       if (!SuitHelper.hasWeapons(p)) {
          return;
       }

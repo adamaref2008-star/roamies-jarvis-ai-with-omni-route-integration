@@ -3,6 +3,7 @@ package dev.skyforge.ai.forge;
 import dev.skyforge.ai.Link;
 import dev.skyforge.ai.SuitLink;
 import dev.skyforge.ai.view.Ink;
+import dev.skyforge.ai.view.Sleek;
 import dev.skyforge.client.SuitTypes;
 import dev.skyforge.registry.ModContent;
 import dev.skyforge.suit.Suit;
@@ -46,40 +47,40 @@ public class ForgeScreen extends Screen {
       y = (height - TALL) / 2;
       for (int i = 0; i < TABS.length; i++) {
          int k = i;
-         addRenderableWidget(Button.builder(Component.literal(TABS[i]), b -> {
+         addRenderableWidget(Sleek.of(TABS[i], x + 6 + i * 62, y + 18, 60, 16, b -> {
             tab = k;
             first = 0;
             pick("");
             refresh();
-         }).bounds(x + 6 + i * 62, y + 18, 60, 16).build());
+         }).on(() -> tab == k));
       }
-      ask = new EditBox(font, x + 7, y + TALL - 22, WIDE - 74, 16, Component.literal("Ask"));
+      ask = Sleek.box(x + 7, y + TALL - 22, WIDE - 74, 16, "Ask");
       ask.setMaxLength(240);
       ask.setHint(Component.literal(Link.up() ? "Tell " + Link.name + " what to make, or drop a picture here" : "Connect the assistant to design new ones"));
       ask.setValue(asked);
       ask.setResponder(s -> asked = s);
       addRenderableWidget(ask);
-      addRenderableWidget(Button.builder(Component.literal("Make it"), b -> send()).bounds(x + WIDE - 62, y + TALL - 22, 56, 16).build());
-      build = addRenderableWidget(Button.builder(Component.literal("Build"), b -> {
+      addRenderableWidget(Sleek.of("Make it", x + WIDE - 62, y + TALL - 22, 56, 16, b -> send()).strong());
+      build = addRenderableWidget(Sleek.of("Build", x + 256, y + TALL - 44, 40, 16, b -> {
          ForgeClient.ask(0, "build", picked);
          if (tab == 0) {
             onClose();
          }
-      }).bounds(x + 256, y + TALL - 44, 40, 16).build());
-      print = addRenderableWidget(Button.builder(Component.literal("Print"), b -> {
+      }));
+      print = addRenderableWidget(Sleek.of("Print", x + 298, y + TALL - 44, 34, 16, b -> {
          ForgeClient.ask(0, "print", picked);
          onClose();
-      }).bounds(x + 298, y + TALL - 44, 34, 16).build());
-      remove = addRenderableWidget(Button.builder(Component.literal("Delete"), b -> {
+      }));
+      remove = addRenderableWidget(Sleek.of("Delete", x + 334, y + TALL - 44, 40, 16, b -> {
          if (sure) {
             ForgeClient.ask(0, "remove", picked);
          }
          sure = !sure;
          refresh();
-      }).bounds(x + 334, y + TALL - 44, 40, 16).build());
-      addRenderableWidget(Button.builder(Component.literal("Design by hand"), b -> minecraft.setScreen(new BenchScreen())).bounds(x + 256, y + TALL - 62, 118, 16).build());
-      addRenderableWidget(Button.builder(Component.literal("Schematics"), b -> minecraft.setScreen(new dev.skyforge.ai.house.Drafts())).bounds(x + WIDE - 132, y + 3, 66, 13).build());
-      connect = addRenderableWidget(Button.builder(Component.literal("Connect"), b -> Link.retry()).bounds(x + WIDE - 62, y + 3, 56, 13).build());
+      }));
+      addRenderableWidget(Sleek.of("Design by hand", x + 256, y + TALL - 62, 118, 16, b -> minecraft.setScreen(new BenchScreen())));
+      addRenderableWidget(Sleek.of("Schematics", x + WIDE - 132, y + 3, 66, 13, b -> minecraft.setScreen(new dev.skyforge.ai.house.Drafts())));
+      connect = addRenderableWidget(Sleek.of("Connect", x + WIDE - 62, y + 3, 56, 13, b -> Link.retry()));
       refresh();
    }
 
@@ -190,10 +191,10 @@ public class ForgeScreen extends Screen {
       rows.clear();
       for (int i = first; i < Math.min(all.size(), first + ROWS); i++) {
          String n = all.get(i);
-         Button b = Button.builder(Component.literal(n.equals(picked) ? "> " + n : n), k -> {
+         Button b = Sleek.of(n, x + 6, y + 40 + (i - first) * 15, 118, 14, k -> {
             pick(n);
             refresh();
-         }).bounds(x + 6, y + 40 + (i - first) * 15, 118, 14).build();
+         }).on(() -> n.equals(picked)).left();
          rows.add(addRenderableWidget(b));
       }
       print.visible = tab == 0;
@@ -218,11 +219,12 @@ public class ForgeScreen extends Screen {
       CoreSpec c = tab == 1 ? Forge.cores().values().stream().filter(k -> k.name.equals(picked)).findFirst().orElse(null) : null;
       Power m = tab == 2 ? Forge.mechanics().values().stream().filter(k -> k.name().equals(picked)).findFirst().orElse(null) : null;
       int tint = 0xFF000000 | (b != null ? b.glow : c != null ? c.colour : 0x4FE8FF);
-      g.fill(x, y, x + WIDE, y + TALL, 0xEE0A0E15);
-      g.fill(x, y, x + WIDE, y + 1, tint);
-      g.fill(x, y + TALL - 1, x + WIDE, y + TALL, tint);
+      Sleek.tint = tint;
+      Sleek.panel(g, x, y, WIDE, TALL, tint);
+      Sleek.entry(g, ask, x + 7, y + TALL - 22, WIDE - 74, 16);
       g.drawString(font, "THE FORGE", x + 7, y + 6, tint);
-      g.fill(x + 130, y + 40, x + 250, y + TALL - 28, 0x18FFFFFF);
+      g.fillGradient(x + 130, y + 40, x + 250, y + TALL - 28, 0x08FFFFFF, Ink.fade(tint, 0.16F));
+      g.fill(x + 130, y + TALL - 29, x + 250, y + TALL - 28, Ink.fade(tint, 0.6F));
       if (stand != null) {
          float turn = (System.currentTimeMillis() % 8000) / 8000F * Mth.TWO_PI;
          int cx = x + 190, cy = y + 118;

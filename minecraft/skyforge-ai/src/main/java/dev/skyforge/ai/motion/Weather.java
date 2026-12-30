@@ -65,7 +65,7 @@ public final class Weather<T extends LivingEntity, M extends HumanoidModel<T>> e
          float heat = suit == Suit.CINDER ? 0 : Math.max(rub, t > Climate.HOT ? Mth.clamp((t - Climate.HOT) / 480 + 0.12F, 0, 1) : 0);
          if (p.isInWater() && s.heat > 0.12F) {
             for (int i = 0; i < 4; i++) {
-               mc.level.addParticle(ParticleTypes.CLOUD, p.getX() + p.getRandom().nextGaussian() * 0.35, p.getY() + p.getRandom().nextDouble() * 1.8, p.getZ() + p.getRandom().nextGaussian() * 0.35, 0, 0.12, 0);
+               Puffs.add(new net.minecraft.world.phys.Vec3(p.getX() + p.getRandom().nextGaussian() * 0.35, p.getY() + p.getRandom().nextDouble() * 1.8, p.getZ() + p.getRandom().nextGaussian() * 0.35), new net.minecraft.world.phys.Vec3(0, 0.1, 0), 0.02F, 0.14F, 0.55F, 24, 0, 0.95F, 0.45F);
             }
          }
          s.ice += (ice - s.ice) * (ice > s.ice ? 0.012F : 0.05F);

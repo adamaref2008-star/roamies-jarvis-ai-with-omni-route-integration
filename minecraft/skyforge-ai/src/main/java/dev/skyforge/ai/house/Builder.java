@@ -180,7 +180,7 @@ public final class Builder {
       n.more = Mth.clamp(count, 1, 10) - 1;
       n.house = House.of(n.style, n.size, n.wood, n.stone);
       if (!settle(p, n)) {
-         return "I can't find level, untouched ground for a " + n.house.name + " near here. Take me somewhere flatter, or ask for a hut.";
+         return "I can't find level, untouched ground for a " + n.house.name + " near here. Take me somewhere flatter" + (n.style.equals("hut") ? "." : ", or ask for a hut.");
       }
       JOBS.put(p.getUUID(), n);
       save(p, n);

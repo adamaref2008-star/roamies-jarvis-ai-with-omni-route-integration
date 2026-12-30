@@ -23,6 +23,7 @@ import net.minecraft.SharedConstants;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.Button;
+import dev.skyforge.ai.view.Sleek;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.renderer.LevelRenderer;
 import net.minecraft.client.renderer.LightTexture;
@@ -519,13 +520,25 @@ public final class Drafts extends Screen {
       }
       files = found();
       fill();
+      if (!minecraft.options.hideGui) {              // no hand or hotbar over the preview
+         minecraft.options.hideGui = hid = true;
+      }
    }
+
+   @Override
+   public void removed() {
+      if (hid) {
+         minecraft.options.hideGui = hid = false;
+      }
+   }
+
+   private boolean hid;
 
    private void fill() {
       clearWidgets();
       for (int i = 0; i < ROWS && first + i < files.size(); i++) {
          Path f = files.get(first + i);
-         addRenderableWidget(Button.builder(Component.literal(font.plainSubstrByWidth(f.getFileName().toString(), LEFT - 16)), b -> load(f, w -> fill())).bounds(6, 22 + i * 15, LEFT - 8, 14).build());
+         addRenderableWidget(Sleek.of(font.plainSubstrByWidth(f.getFileName().toString(), LEFT - 24), 6, 22 + i * 15, LEFT - 8, 14, b -> load(f, w -> fill())).on(() -> plan != null && plan.name.equals(f.getFileName().toString().replaceAll("\\.[^.]+$", ""))).left());
       }
       if (plan == null) {
          return;
@@ -533,16 +546,16 @@ public final class Drafts extends Screen {
       int y = height - 20, x = LEFT + 6;
       for (Object[] k : new Object[][]{{"Turn", 30, (Runnable)() -> turn = turn.getRotated(Rotation.CLOCKWISE_90)}, {"<", 16, (Runnable)() -> move(1, 0)}, {">", 16, (Runnable)() -> move(-1, 0)},
          {"Away", 30, (Runnable)() -> move(0, 1)}, {"Near", 30, (Runnable)() -> move(0, -1)}, {"Up", 22, (Runnable)() -> at = at.above()}, {"Down", 30, (Runnable)() -> at = at.below()}}) {
-         addRenderableWidget(Button.builder(Component.literal((String)k[0]), b -> ((Runnable)k[2]).run()).bounds(x, y, (int)k[1], 16).build());
+         addRenderableWidget(Sleek.of((String)k[0], x, y, (int)k[1], 16, b -> ((Runnable)k[2]).run()));
          x += (int)k[1] + 2;
       }
-      addRenderableWidget(Button.builder(Component.literal("Build here"), b -> build(true)).bounds(width - 72, y, 66, 16).build());
-      addRenderableWidget(Button.builder(Component.literal("Find a spot"), b -> build(false)).bounds(width - 72, y - 18, 66, 16).build());
-      addRenderableWidget(Button.builder(Component.literal(replace ? "Replace: on" : "Replace: off"), b -> {
+      addRenderableWidget(Sleek.of("Build here", width - 78, y, 72, 16, b -> build(true)).strong());
+      addRenderableWidget(Sleek.of("Find a spot", width - 78, y - 18, 72, 16, b -> build(false)));
+      addRenderableWidget(Sleek.of(replace ? "Replace: on" : "Replace: off", width - 78, y - 36, 72, 16, b -> {
          replace = !replace;
          said = replace ? "Blocks in the way are taken out, but never chests or machines" : "It stops if something you built is in the way";
          fill();
-      }).bounds(width - 72, y - 36, 66, 16).build());
+      }));
    }
 
    private void move(int side, int ahead) {
@@ -619,11 +632,14 @@ public final class Drafts extends Screen {
 
    @Override
    public void renderBackground(GuiGraphics g, int mx, int my, float partial) {
-      g.fill(0, 0, LEFT, height, 0xB0081420);
-      g.fill(LEFT, height - 24, width, height, 0xB0081420);
-      g.fill(LEFT, height - 25, width, height - 24, 0xFF63D8FF);
+      Sleek.tint = 0xFF63D8FF;
+      Sleek.panel(g, 2, 2, LEFT - 2, height - 4, Sleek.tint);
       if (plan != null) {
-         g.fill(width - 104, 0, width, 22 + Math.min(10, list.size()) * 10, 0xB0081420);
+         Sleek.panel(g, LEFT + 4, height - 26, 196, 24, Sleek.tint);
+         Sleek.panel(g, width - 82, height - 62, 80, 60, Sleek.tint);
+      }
+      if (plan != null) {
+         Sleek.panel(g, width - 106, 2, 104, 20 + Math.min(10, list.size()) * 10, Sleek.tint);
       }
    }
 

@@ -29,10 +29,10 @@ public class StarMap extends Screen {
    protected void init() {
       String now = Stars.world(minecraft.player.level());
       picked = picked == null ? now.equals("mars") ? "Earth" : "Mars" : picked;
-      go = addRenderableWidget(Button.builder(Component.literal("Fly there"), b -> {
+      go = addRenderableWidget(Sleek.of("Fly there", width - 138, height - 44, 120, 20, b -> {
          Trip.start(minecraft.player, picked);
          onClose();
-      }).bounds(width - 138, height - 44, 120, 20).build());
+      }).strong());
    }
 
    private float[] at(int i) {
@@ -67,6 +67,7 @@ public class StarMap extends Screen {
 
    @Override
    public void renderBackground(GuiGraphics g, int mx, int my, float partial) {
+      Sleek.tint = 0xFFFFA14A;
       g.fillGradient(0, 0, width, height, 0xFF030611, 0xFF070B1C);
       Random r = new Random(5);
       float time = (System.currentTimeMillis() - opened) / 1000F;
@@ -109,8 +110,7 @@ public class StarMap extends Screen {
 
    private void card(GuiGraphics g, String now) {
       float x = width - 146, y = 34;
-      Ink.quad(g, x, y, 0xA00A1828, width - 10, y, 0xA00A1828, width - 10, height - 16, 0xA0060C16, x, height - 16, 0xA0060C16);
-      Ink.line(g, x, y, width - 10, y, 1.2F, 0xFFFFA14A);
+      Sleek.panel(g, (int)x, (int)y, 136, height - 50, 0xFFFFA14A);
       Ink.text(g, picked, x + 8, y + 8, 1.6F, 0xFFFFFFFF);
       float line = y + 28;
       float[] f = Stars.facts(picked.toLowerCase());
