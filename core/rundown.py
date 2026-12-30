@@ -37,7 +37,7 @@ def pc_numbers() -> dict:
         battery = None if b is None else (round(b.percent), bool(b.power_plugged))
     except Exception:
         pass
-    return {"cpu": round(psutil.cpu_percent(interval=0.3)), "ram": round(psutil.virtual_memory().percent),
+    return {"cpu": round(psutil.cpu_percent(interval=0.1)), "ram": round(psutil.virtual_memory().percent),
             "free": round(disk.free / 1e9), "used": round(100 * disk.used / max(1, disk.total)),
             "battery": battery}
 

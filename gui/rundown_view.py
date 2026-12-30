@@ -22,7 +22,7 @@ LOOKS = {"jarvis": {"name": "JARVIS", "accent": "#35c8ff", "pale": "#d8f4ff", "b
          "friday": {"name": "FRIDAY", "accent": "#ffa22e", "pale": "#fff0d0", "back": "#160c03", "warn": "#ff4d6d", "card": "tab"},
          "nova": {"name": "EV", "accent": "#e45cff", "pale": "#f8deff", "back": "#140719", "warn": "#ffb020", "card": "pill"},
          "ultron": {"name": "ULTRON", "accent": "#ff2e45", "pale": "#ffd6da", "back": "#110205", "warn": "#ffd23f", "card": "shard"}}
-GAP = 0.35                                    # a breath between two things said
+GAP = 0.20                                    # a breath between two things said
 
 
 def _c(h: str, a: float = 1.0) -> QColor:
@@ -47,9 +47,8 @@ class RundownView(QWidget):
         self.beats = rundown.beats(self.who, data)
         self.player = player
         self.lengths = [rundown.seconds_for(b["say"]) for b in self.beats]
-        self.clips: list = [None] * len(self.beats)       # each line's audio, as it arrives
-        self._made = [threading.Event() for _ in self.beats]
-        self._clip = None                     # the one playing now
+        self.reader = None                    # core/readaloud: the lines, as they are being made
+        self._loud = None                     # how loud the clip is right now, None without one
         self._pos = None                      # (beat, when it started)
         self._done_at = None                  # when the last line ended
         self._smooth = 0.08
@@ -78,106 +77,110 @@ class RundownView(QWidget):
         self._tmr.setTimerType(Qt.TimerType.PreciseTimer)
         self._tmr.start(16)
         if voiced:
-            threading.Thread(target=self._make_voices, daemon=True, name="rundown-voice").start()
-        else:
-            for made in self._made:
-                made.set()
+            from core import readaloud
+            self.reader = readaloud.Reader(self.who, [b["say"] for b in self.beats], self._stop, self._log)
+            self.reader.start()
         threading.Thread(target=self._speak, daemon=True, name="rundown-say").start()
 
     # ── voice ────────────────────────────────────────────────────────────────
-    # One line at a time: asking for them all at once gets refused on a free key, and then
-    # nothing speaks. A line whose clip can't be made is said by the live voice instead.
-    def _make_voices(self) -> None:
-        import asyncio
-
-        import numpy as np
-
-        from core import debate_voice, switch_talk
-        failed = 0
-        for i, beat in enumerate(self.beats):
-            clip = None
-            for attempt in (1, 2):
-                if self._stop.is_set() or failed >= 2:        # no point asking again and again
-                    break
-                try:
-                    pcm = asyncio.run(asyncio.wait_for(
-                        debate_voice._synth(beat["say"], switch_talk.voice_of(self.who)), 14))
-                    if not pcm:
-                        raise RuntimeError("no audio")
-                    if self.who == "ultron":
-                        pcm = debate_voice._ultron_effect(pcm)
-                    clip = switch_talk._trim(np.frombuffer(pcm, dtype=np.int16))
-                    failed = 0
-                    break
-                except Exception as e:
-                    print(f"[Update] voice for line {i + 1}, try {attempt}: {e}")
-                    if attempt == 2:
-                        failed += 1
-                        self._log(f"SYS: Update voice — using the live voice ({str(e)[:70]}).")
-                    else:
-                        self._stop.wait(1.0)
-            self.clips[i] = clip
-            self._made[i].set()
-
+    # The lines are read over one connection and played while they are still arriving
+    # (core/readaloud). A line that can't be made is said by the live voice instead.
     def _log(self, text: str) -> None:
         write = getattr(self.player, "write_log", None)
         if callable(write):
             write(text)
 
-    def _start_beat(self, i: int, length: float, clip=None) -> None:
+    def _start_beat(self, i: int, length: float) -> None:
         self.lengths[i] = length
-        self._clip = clip
         self._pos = (i, time.monotonic())
         self._go = self._go or self._pos[1]
         self.note = ""
 
+    def _hold(self, on: bool) -> None:
+        """While we speak: the live voice waits, and the mic doesn't hear the speakers."""
+        from core import switch_talk
+        switch_talk._mic(self.player, on)
+        switch_talk._voice(self.player, on)
+
+    def _wait_quiet(self) -> None:
+        """Let whoever is mid-sentence finish, without the long pause a switch leaves."""
+        state = getattr(self.player, "speech_state", None)
+        start = quiet = time.monotonic()
+        while callable(state) and time.monotonic() - start < 8.0 and not self._stop.is_set():
+            if state()[0]:
+                quiet = time.monotonic()
+            elif time.monotonic() - quiet >= 0.2:
+                return
+            time.sleep(0.03)
+
     def _speak(self) -> None:
         """Say the lines in order, moving the screen along with whoever is saying them."""
         from core import banter, switch_talk
+        speaker = None
         try:
             with switch_talk._speaker:
-                switch_talk._wait_quiet(self.player, 8.0)
+                self._wait_quiet()
+                self._hold(True)
+                if self.reader is not None:
+                    speaker = self._open_speaker()    # opened while the first line is on its way
                 for i, beat in enumerate(self.beats):
-                    if not self._made[i].wait(timeout=16.0 if i == 0 else 12.0):
-                        self._made[i].set()                   # too slow: the live voice has it
                     if self._stop.is_set():
                         return
-                    clip = self.clips[i]
-                    if clip is not None and self._play_clip(i, clip):
+                    if speaker is not None and self._play_line(i, speaker):
                         continue
-                    if self._say_live(i, banter.say_this(beat["say"])):
-                        continue
-                    self._start_beat(i, rundown.seconds_for(beat["say"]))
-                    self.note = "no voice right now: reading it on screen"
-                    self._stop.wait(self.lengths[i])
+                    self._loud = None
+                    self._hold(False)
+                    said = self._say_live(i, banter.say_this(beat["say"]))
+                    self._hold(True)
+                    if not said:
+                        self._start_beat(i, rundown.seconds_for(beat["say"]))
+                        self.note = "no voice right now: reading it on screen"
+                        self._stop.wait(self.lengths[i])
         except Exception as e:
             print(f"[Update] speaking stopped: {e}")
         finally:
+            if speaker is not None:
+                try:
+                    speaker.abort() if self._stop.is_set() else speaker.stop()     # stop() plays out the rest
+                    speaker.close()
+                except Exception:
+                    pass
+            self._loud = None
+            self._hold(False)
             self._done_at = time.monotonic()
 
-    def _play_clip(self, i: int, clip) -> bool:
-        from core import switch_talk
+    def _open_speaker(self):
+        from core import readaloud
         try:
-            import numpy as np
             import sounddevice as sd
-            tail = np.zeros(int(switch_talk.RATE * GAP), dtype=np.int16)
-            lead = np.zeros(switch_talk.RATE // 8, dtype=np.int16)
-            sound = np.concatenate([lead, clip, tail])
-            switch_talk._mic(self.player, True)
-            switch_talk._voice(self.player, True)
-            try:
-                sd.play(sound, switch_talk.RATE)
-                self._start_beat(i, len(sound) / switch_talk.RATE, sound)
-                if self._stop.wait(self.lengths[i]):
-                    sd.stop()
-            finally:
-                switch_talk._voice(self.player, False)
-                switch_talk._mic(self.player, False)
-            return True
+            out = sd.OutputStream(samplerate=readaloud.RATE, channels=1, dtype="int16")
+            out.start()
+            return out
         except Exception as e:
-            print(f"[Update] could not play: {e}")
-            self._log(f"SYS: Update voice — speakers refused the clip ({str(e)[:70]}).")
+            self._log(f"SYS: Update voice — the speakers could not be opened ({str(e)[:70]}).")
+            return None
+
+    def _play_line(self, i: int, speaker) -> bool:
+        """Play a line as it arrives. False if it can't be had, or broke off part way."""
+        import numpy as np
+
+        from core import readaloud
+        line, played, rate = self.reader.lines[i], 0, readaloud.RATE
+        for piece in line.blocks(self._stop, wait=7.0):
+            if not played:
+                self._start_beat(i, rundown.seconds_for(line.text))
+            speaker.write(piece.reshape(-1, 1))       # returns once there is room for more
+            played += len(piece)
+            self._loud = min(1.0, float(np.abs(piece.astype(np.int32)).mean()) / 5000)
+            if line.done:                             # its real length is known now
+                self.lengths[i] = max(played, len(line.pcm) // 2) / rate + GAP
+        if self._stop.is_set():
+            return True
+        if line.failed or not played:
             return False
+        self._loud = 0.0
+        speaker.write(np.zeros((int(rate * GAP), 1), dtype=np.int16))
+        return True
 
     def _say_live(self, i: int, words: str) -> bool:
         """The assistant that is already connected says it. False if it never starts."""
@@ -205,11 +208,8 @@ class RundownView(QWidget):
     def _level(self, i: int, into: float) -> float:
         """How loud the voice is right now, 0..1, eased so nothing jumps."""
         raw = 0.08
-        if self._clip is not None:
-            import numpy as np
-            k = int(into * 24000)
-            bit = self._clip[max(0, k - 900): k + 900]
-            raw = min(1.0, float(np.abs(bit.astype(np.int32)).mean()) / 5000) if len(bit) else 0.08
+        if self._loud is not None:
+            raw = max(0.08, self._loud)
         elif self._pos is not None and into < self.lengths[i]:
             raw = 0.25 + 0.2 * abs(math.sin(into * 5.1)) * abs(math.sin(into * 1.7))
         self._smooth += (raw - self._smooth) * 0.22
