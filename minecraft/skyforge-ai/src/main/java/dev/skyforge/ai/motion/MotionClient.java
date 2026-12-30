@@ -29,6 +29,8 @@ public final class MotionClient {
       bus.addListener(EventPriority.LOWEST, (EntityRenderersEvent.RegisterRenderers e) -> e.registerEntityRenderer(ModContent.MISSILE_ENTITY.get(), MissileRenderer::new));
       bus.addListener(EventPriority.LOWEST, MotionClient::layers);
       bus.addListener((RegisterGuiLayersEvent e) -> e.registerAboveAll(ResourceLocation.fromNamespaceAndPath("skyforge", "scan"), Scan::hud));
+      bus.addListener((RegisterGuiLayersEvent e) -> e.registerAboveAll(ResourceLocation.fromNamespaceAndPath("skyforge", "nano_key"), dev.skyforge.ai.NanoKey::draw));
+      NeoForge.EVENT_BUS.addListener(EventPriority.HIGHEST, (ClientTickEvent.Pre e) -> dev.skyforge.ai.NanoKey.tick(Minecraft.getInstance()));
       bus.addListener((RegisterGuiLayersEvent e) -> e.registerAboveAll(ResourceLocation.fromNamespaceAndPath("skyforge", "warp"), dev.skyforge.ai.Trip::draw));
       NeoForge.EVENT_BUS.addListener(EventPriority.LOWEST, (ClientTickEvent.Post e) -> {
          Minecraft mc = Minecraft.getInstance();
@@ -44,6 +46,7 @@ public final class MotionClient {
          Weather.tick(mc);
          SuitUp.tick(mc);
          Seam.tick(mc);
+         Loom.tick(mc);
          dev.skyforge.ai.Copilot.tick(mc);
       });
       NeoForge.EVENT_BUS.addListener((net.neoforged.neoforge.client.event.CustomizeGuiOverlayEvent.Chat e) -> {
@@ -63,6 +66,7 @@ public final class MotionClient {
          Weather.clear();
          SuitUp.clear();
          Seam.clear();
+         Loom.clear();
       });
    }
 
@@ -73,6 +77,7 @@ public final class MotionClient {
             r.addLayer(new ArmLayer(r));
             r.addLayer(new Weather(r));
             r.addLayer(new SuitUp(r));
+            r.addLayer(new Loom(r));
          }
       }
    }

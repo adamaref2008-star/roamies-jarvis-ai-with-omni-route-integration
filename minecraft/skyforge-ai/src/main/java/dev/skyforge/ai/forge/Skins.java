@@ -38,7 +38,10 @@ public final class Skins {
          end = "";
       }
       if (b == null || !end.matches("(_reveal\\d)?(_glow)?")) {
-         return stock(base + end);
+         return stock((b == null || b.art.isEmpty() ? base : b.art) + end);
+      }
+      if (!b.art.isEmpty()) {
+         return stock(b.art + end);
       }
       if (end.startsWith("_reveal") && !b.from(slot).nano()) {
          end = end.endsWith("_glow") ? "_glow" : "";     // only nano bodies have pictures of themselves growing
@@ -58,6 +61,9 @@ public final class Skins {
 
    /** For a design that isn't in the world yet. */
    static ResourceLocation trial(Blueprint b, Suit from, boolean light) {
+      if (!b.art.isEmpty()) {
+         return stock(b.art + (light ? "_glow" : ""));
+      }
       ResourceLocation at = ResourceLocation.fromNamespaceAndPath("skyforge", "forged/trial_" + from.id + (light ? "_glow" : ""));
       if (PAINTED.get(at.getPath()) != b) {
          try {

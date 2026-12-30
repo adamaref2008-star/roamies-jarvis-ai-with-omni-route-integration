@@ -15,6 +15,8 @@ public abstract class NoRegrow {
    private static void ai$welded(Entity e, EquipmentSlot slot, CallbackInfoReturnable<Integer> cir) {
       if (SuitUp.welded(e)) {
          cir.setReturnValue(-1);
+      } else if (e instanceof net.minecraft.world.entity.player.Player p) {
+         cir.setReturnValue(dev.skyforge.ai.motion.Loom.frame(p, slot));
       }
    }
 }

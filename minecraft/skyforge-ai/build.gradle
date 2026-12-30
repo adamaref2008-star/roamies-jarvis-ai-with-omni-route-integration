@@ -1,7 +1,7 @@
 // Adds the assistant and the in-game forge to Skyforge, as one jar.
-// Put skyforge-0.9.0.jar and the Ad Astra jar (with its Resourceful Lib) in libs/, then: gradle fullJar   ->  build/full/skyforge-1.8.0.jar
+// Put skyforge-0.9.0.jar and the Ad Astra jar (with its Resourceful Lib) in libs/, then: gradle fullJar   ->  build/full/skyforge-1.9.0.jar
 plugins { id 'java-library'; id 'net.neoforged.moddev' version '2.0.152' }
-version = '1.8.0'
+version = '1.9.0'
 group = 'dev.skyforge'
 base { archivesName = 'skyforge-ai-parts' }
 java.toolchain.languageVersion = JavaLanguageVersion.of(21)

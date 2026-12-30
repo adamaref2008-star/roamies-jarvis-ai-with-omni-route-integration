@@ -1,5 +1,93 @@
 [
  {
+  "name": "Apogee",
+  "story": "The farthest point of an orbit, just before the long fall home.",
+  "body": "nova",
+  "art": "apogee",
+  "primary": "#9E1826",
+  "secondary": "#E0A63A",
+  "accent": "#F6CE76",
+  "dark": "#110C26",
+  "glow": "#2E7BFF",
+  "pattern": "plain",
+  "trail": true,
+  "flame": "#60BEFF",
+  "arrival": "nano",
+  "power": 9,
+  "recharge": 7,
+  "speed": 8,
+  "agility": 8,
+  "armour": 6,
+  "damage": 7,
+  "punch": 3,
+  "run": 3,
+  "jump": 5,
+  "missiles": 8,
+  "core": 3,
+  "space": 4,
+  "weapons": [
+   "pulse"
+  ],
+  "homing": true,
+  "lance": true,
+  "ice_proof": true,
+  "powers": [
+   {
+    "name": "Comet",
+    "trigger": "key",
+    "where": "self",
+    "effects": [
+     "dash"
+    ],
+    "strength": 9,
+    "radius": 4,
+    "seconds": 1,
+    "cooldown": 4,
+    "energy": 60
+   },
+   {
+    "name": "Gravity well",
+    "trigger": "key",
+    "where": "aim",
+    "effects": [
+     "pull"
+    ],
+    "strength": 7,
+    "radius": 10,
+    "seconds": 2,
+    "cooldown": 10,
+    "energy": 70
+   },
+   {
+    "name": "Solar wind",
+    "trigger": "key",
+    "where": "around",
+    "effects": [
+     "shockwave"
+    ],
+    "strength": 7,
+    "radius": 8,
+    "seconds": 2,
+    "cooldown": 10,
+    "energy": 90
+   },
+   {
+    "name": "Closed loop",
+    "trigger": "always",
+    "where": "self",
+    "effects": [
+     "water_breathing",
+     "fireproof"
+    ],
+    "strength": 4,
+    "radius": 2,
+    "seconds": 4,
+    "cooldown": 4,
+    "energy": 1
+   }
+  ]
+ },
+ {
   "name": "Meridian",
   "story": "Made for the worst day you will ever have, and the flight home after it.",
   "body": "scratch",

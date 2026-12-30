@@ -21,6 +21,9 @@ public abstract class SuitLook {
       if (Forge.slot(suit) >= 0) {
          Skins.slot = slot;
          Blueprint b = Forge.of(suit);
+         if (b != null && !b.art.isEmpty()) {
+            return;                                // a nano suit with parts of its own is built and posed like the stock ones
+         }
          SuitModel own = ScratchModel.of(suit, slot, wearer);
          cir.setReturnValue(own != null ? own : SuitRender.model(b == null ? Suit.VANGUARD : b.from(slot), slot, wearer));
       }

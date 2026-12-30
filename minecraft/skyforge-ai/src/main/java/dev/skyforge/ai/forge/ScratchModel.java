@@ -99,8 +99,14 @@ public final class ScratchModel {
             ((ModelPartAccessor)(Object)m.body).skyforge$children().put("wing" + side, wing);
          }
       }
+      dress(m, slot, s.plates, lights);
+      return m;
+   }
+
+   /** Puts the plates that belong to this piece on a body. */
+   public static void dress(SuitModel m, EquipmentSlot slot, Iterable<Shape.Plate> plates, HardSurface.Lights lights) {
       int n = 0;
-      for (Shape.Plate p : s.plates) {
+      for (Shape.Plate p : plates) {
          float mid = p.y() + p.h() / 2;
          String on = p.on();
          EquipmentSlot at = on.equals("head") ? EquipmentSlot.HEAD : on.contains("leg") ? (mid < 6 ? EquipmentSlot.LEGS : EquipmentSlot.FEET)
@@ -134,7 +140,10 @@ public final class ScratchModel {
             }
          }
       }
-      return m;
+   }
+
+   static void leaf(ModelPart to, Shape.Plate p) {
+      plate(to, "leaf" + ((ModelPartAccessor)(Object)to).skyforge$children().size(), p, 0, 0, false, null);
    }
 
    private static void strip(ModelPart part) {
@@ -177,7 +186,9 @@ public final class ScratchModel {
       };
       ModelPart made = bake(CubeListBuilder.create().texOffs(paint[0], paint[1]).addBox(-p.w() / 2, -p.h() / 2, -p.d() / 2, p.w(), p.h(), p.d()),
          PartPose.offsetAndRotation(cx * side + dx, cy + dy, cz, p.rx() * Mth.DEG_TO_RAD, p.ry() * side * Mth.DEG_TO_RAD, p.rz() * side * Mth.DEG_TO_RAD));
-      HardSurface.apply(made, null, lights, false);
+      if (lights != null) {
+         HardSurface.apply(made, null, lights, false);
+      }
       ((ModelPartAccessor)(Object)to).skyforge$children().put(name, made);
    }
 }

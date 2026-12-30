@@ -327,7 +327,7 @@ public final class Flight {
    }
 
    public float stretch(float partial) {
-      return 1 + at(STRETCH, partial) * weight(partial);
+      return 1 + at(STRETCH, partial) * weight(partial) * 0.12F;   // a hint of give, never a rubber body
    }
 
    public void apply(PlayerModel<?> m, float partial) {

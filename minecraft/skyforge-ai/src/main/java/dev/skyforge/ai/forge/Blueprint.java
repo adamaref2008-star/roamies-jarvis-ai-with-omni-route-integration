@@ -36,6 +36,8 @@ public final class Blueprint {
    public final int flame;
    /** Every plate flies in by itself wherever it is put on, and it lands with a ring. */
    public final boolean flagship;
+   /** A nano suit with a painted sheet and raised parts of its own, or empty. */
+   public final String art;
    private final boolean homing, lance, warm;
    private final DeployStyle style;
    private final List<Weapon> weapons;
@@ -77,6 +79,7 @@ public final class Blueprint {
       trail = s.flag("trail");
       flame = in.has("flame") ? s.colour("flame", -1) : -1;
       flagship = s.flag("flagship");
+      art = base.nano() && s.word("art", "").equals("apogee") ? "apogee" : "";
       DeployStyle st = base.style;
       try {
          st = DeployStyle.valueOf(s.word("arrival", st.name()).toUpperCase(Locale.ROOT));
@@ -151,6 +154,7 @@ public final class Blueprint {
          o.addProperty("flame", Spec.hex(flame));
       }
       o.addProperty("flagship", flagship);
+      o.addProperty("art", art);
       o.addProperty("arrival", style.name().toLowerCase(Locale.ROOT));
       JsonArray a = new JsonArray();
       weapons.forEach(w -> a.add(w.name().toLowerCase(Locale.ROOT)));

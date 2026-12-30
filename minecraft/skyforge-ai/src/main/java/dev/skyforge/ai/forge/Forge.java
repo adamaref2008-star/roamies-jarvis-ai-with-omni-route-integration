@@ -153,6 +153,11 @@ public final class Forge {
                   for (EquipmentSlot k : SuitHelper.ARMOR) {
                      e.accept(set.get(k));
                   }
+                  if (s.nano()) {                  // and all four folded into a reactor
+                     ItemStack seed = new ItemStack(ModContent.NOVA_SEED.get());
+                     seed.set(net.minecraft.core.component.DataComponents.CONTAINER, net.minecraft.world.item.component.ItemContainerContents.fromItems(java.util.stream.Stream.of(SuitHelper.ARMOR).map(set::get).toList()));
+                     e.accept(seed);
+                  }
                }
             }
          }

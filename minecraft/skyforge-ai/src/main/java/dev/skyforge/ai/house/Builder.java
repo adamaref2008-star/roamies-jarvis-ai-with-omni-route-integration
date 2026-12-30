@@ -273,7 +273,7 @@ public final class Builder {
 
    private static String refuse(ServerPlayer p) {
       Suit suit = SuitHelper.active(p);
-      return suit == null || !suit.nano() ? "Only a nano suit's autopilot can build. Put on Nova, Tempest or Umbra."
+      return suit == null || !suit.nano() ? "Only a nano suit's autopilot can build. Put on Nova, Tempest, Umbra or Apogee."
          : !SuitHelper.powered(p) || !SuitHelper.fullSet(p, suit) ? "I need the whole nano suit on, with a working core."
          : p.isSpectator() || !p.mayBuild() ? "They can't place blocks in this game mode." : null;
    }

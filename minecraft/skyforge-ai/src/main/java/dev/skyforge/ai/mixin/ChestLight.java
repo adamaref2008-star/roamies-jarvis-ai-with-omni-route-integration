@@ -24,4 +24,10 @@ public abstract class ChestLight {
       Blueprint b = Forge.of(SuitHelper.active(entity));
       return c != null ? c.colour : b != null ? b.glow : stock;
    }
+
+   /** Two of the nano core's four light lines ran down the belly and drew a triangle; they stay behind the core now. */
+   @ModifyConstant(method = "/lambda\\$reactor/", constant = @Constant(floatValue = 7.5F))
+   private static float ai$short(float y) {
+      return 0;
+   }
 }
