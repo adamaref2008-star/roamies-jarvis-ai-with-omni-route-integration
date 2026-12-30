@@ -1,0 +1,58 @@
+package dev.skyforge.ai.motion;
+
+import dev.skyforge.client.FlightController;
+import dev.skyforge.registry.ModContent;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.renderer.entity.LivingEntityRenderer;
+import net.minecraft.client.resources.PlayerSkin;
+import net.minecraft.resources.ResourceLocation;
+import net.neoforged.bus.api.EventPriority;
+import net.neoforged.bus.api.IEventBus;
+import net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent;
+import net.neoforged.neoforge.client.event.ClientTickEvent;
+import net.neoforged.neoforge.client.event.EntityRenderersEvent;
+import net.neoforged.neoforge.client.event.RegisterGuiLayersEvent;
+import net.neoforged.neoforge.client.event.RenderHandEvent;
+import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
+import net.neoforged.neoforge.common.NeoForge;
+
+/** Switches the animations on. */
+public final class MotionClient {
+   private MotionClient() {
+   }
+
+   public static void start(IEventBus bus) {
+      // last, so ours is the one that stays
+      bus.addListener(EventPriority.LOWEST, (EntityRenderersEvent.RegisterRenderers e) -> e.registerEntityRenderer(ModContent.MISSILE_ENTITY.get(), MissileRenderer::new));
+      bus.addListener(EventPriority.LOWEST, MotionClient::layers);
+      bus.addListener((RegisterGuiLayersEvent e) -> e.registerAboveAll(ResourceLocation.fromNamespaceAndPath("skyforge", "scan"), Scan::hud));
+      NeoForge.EVENT_BUS.addListener(EventPriority.LOWEST, (ClientTickEvent.Post e) -> {
+         Minecraft mc = Minecraft.getInstance();
+         if (mc.player == null || mc.level == null || mc.isPaused()) {
+            return;
+         }
+         if (!FlightController.flying(mc.player)) {
+            Crash.clear();
+         }
+         Motion.tick(mc);
+         Shots.tick(mc);
+         Scan.tick(mc);
+      });
+      NeoForge.EVENT_BUS.addListener((RenderLevelStageEvent e) -> Shots.render(e));
+      NeoForge.EVENT_BUS.addListener((RenderHandEvent e) -> {
+         if (Minecraft.getInstance().player != null && !FlightController.flying(Minecraft.getInstance().player)) {
+            Hands.shield(e); // in flight the suit's own second-hand code asks us instead
+         }
+      });
+      NeoForge.EVENT_BUS.addListener((ClientPlayerNetworkEvent.LoggingOut e) -> Motion.clear());
+   }
+
+   @SuppressWarnings({"unchecked", "rawtypes"})
+   private static void layers(EntityRenderersEvent.AddLayers e) {
+      for (PlayerSkin.Model skin : e.getSkins()) {
+         if (e.getSkin(skin) instanceof LivingEntityRenderer r) {
+            r.addLayer(new ArmLayer(r));
+         }
+      }
+   }
+}

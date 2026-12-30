@@ -1,0 +1,394 @@
+package dev.skyforge.ai.motion;
+
+import com.mojang.blaze3d.vertex.PoseStack;
+import com.mojang.blaze3d.vertex.VertexConsumer;
+import com.mojang.math.Axis;
+import dev.skyforge.ai.mixin.Shake;
+import dev.skyforge.client.ClientState;
+import dev.skyforge.client.Draw;
+import dev.skyforge.client.gfx.Gfx;
+import dev.skyforge.net.BeamPayload;
+import dev.skyforge.suit.NanoForm;
+import dev.skyforge.suit.SuitHelper;
+import dev.skyforge.weapon.MissileEntity;
+import java.util.ArrayDeque;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.Iterator;
+import java.util.List;
+import java.util.Map;
+import java.util.function.Consumer;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.client.renderer.MultiBufferSource;
+import net.minecraft.core.particles.ParticleTypes;
+import net.minecraft.util.Mth;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.phys.Vec3;
+import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
+
+/** Bolts, muzzle flashes, hits, missile trails and explosions, out in the world. */
+final class Shots {
+   private static final int MOST = 160;
+
+   private static final class Shot {
+      final BeamPayload b;
+      final int life;
+      int age;
+
+      Shot(BeamPayload b, int life) {
+         this.b = b;
+         this.life = life;
+      }
+   }
+
+   private static final class Wave {
+      Vec3 at, dir;
+      int rgb, life, age;
+      float from, to;
+   }
+
+   private static final class Blast {
+      Vec3 at;
+      int age, seed;
+   }
+
+   private static final class Trail {
+      final ArrayDeque<Vec3> path = new ArrayDeque<>();
+      MissileEntity m; // null once it has gone off
+   }
+
+   private static final List<Shot> SHOTS = new ArrayList<>();
+   private static final List<Wave> WAVES = new ArrayList<>();
+   private static final List<Blast> BLASTS = new ArrayList<>();
+   private static final Map<Integer, Trail> TRAILS = new HashMap<>();
+   private static boolean listening;
+
+   private Shots() {
+   }
+
+   static void clear() {
+      SHOTS.clear();
+      WAVES.clear();
+      BLASTS.clear();
+      TRAILS.clear();
+   }
+
+   static void ring(Vec3 at, Vec3 dir, int rgb, float from, float to, int life) {
+      Wave w = new Wave();
+      w.at = at;
+      w.dir = dir;
+      w.rgb = rgb;
+      w.from = from;
+      w.to = to;
+      w.life = life;
+      WAVES.add(w);
+   }
+
+   private static void fired(BeamPayload b) {
+      if (Minecraft.getInstance().level == null) {
+         return;
+      }
+      Motion.shot(b);
+      if (b.width() == 0) { // a flamethrower: one jet per hand, refreshed while it burns
+         SHOTS.removeIf(s -> s.b.width() == 0 && s.b.from().distanceToSqr(b.from()) < 6);
+      }
+      if (SHOTS.size() < MOST) {
+         SHOTS.add(new Shot(b, b.width() == 0 ? 4 : steady(b) ? 2 : 7));
+      }
+      if (!steady(b) && b.width() > 0.04F && b.impact()) {
+         ring(b.to(), b.from().subtract(b.to()).normalize(), b.color(), 0.1F, 0.7F + b.width() * 7, 8);
+      }
+   }
+
+   /** Beams that are sent every tick, as against single shots. */
+   private static boolean steady(BeamPayload b) {
+      return b.width() > 0.03F && b.width() < 0.04F || b.width() >= 0.29F;
+   }
+
+   static void tick(Minecraft mc) {
+      if (!listening) {
+         listening = true;
+         Consumer<BeamPayload> before = ClientState.onBeam;
+         ClientState.onBeam = b -> {
+            if (before != null && b.width() > 0) {
+               before.accept(b);
+            }
+            fired(b);
+         };
+      }
+      SHOTS.removeIf(s -> ++s.age > s.life);
+      WAVES.removeIf(w -> ++w.age > w.life);
+      BLASTS.removeIf(b -> ++b.age > 16);
+      for (Entity e : mc.level.entitiesForRendering()) {
+         if (e instanceof MissileEntity m && !TRAILS.containsKey(m.getId())) {
+            Trail t = new Trail();
+            t.m = m;
+            TRAILS.put(m.getId(), t);
+            if (m.getOwner() instanceof LivingEntity owner && m.tickCount < 5) {
+               Motion.launched(owner);
+               for (int i = 0; i < (owner == mc.player && mc.options.getCameraType().isFirstPerson() ? 0 : 5); i++) {
+                  mc.level.addParticle(ParticleTypes.CLOUD, m.getX(), m.getY(), m.getZ(), mc.level.random.nextGaussian() * 0.08, 0.03, mc.level.random.nextGaussian() * 0.08);
+               }
+            }
+         }
+      }
+      for (Iterator<Trail> it = TRAILS.values().iterator(); it.hasNext();) {
+         Trail t = it.next();
+         if (t.m != null) {
+            Vec3 dir = MissileRenderer.heading(t.m);
+            if (t.m.isRemoved()) {
+               blast(mc, t.m.position().add(dir.scale(0.5)));
+               t.m = null;
+            } else if (t.m.tickCount > MissileRenderer.COLD) {
+               Vec3 at = t.m.position().add(0, 0.12, 0).add(MissileRenderer.weave(t.m, dir, t.m.tickCount)).subtract(dir.scale(0.6));
+               t.path.addFirst(at);
+               mc.level.addParticle(ParticleTypes.LARGE_SMOKE, at.x, at.y, at.z, 0, 0.01, 0);
+               mc.level.addParticle(ParticleTypes.SMALL_FLAME, at.x, at.y, at.z, dir.x * -0.1, dir.y * -0.1, dir.z * -0.1);
+            }
+         }
+         if (t.path.size() > 26 || t.m == null && !t.path.isEmpty()) {
+            t.path.removeLast();
+         }
+         if (t.m == null && t.path.isEmpty()) {
+            it.remove();
+         }
+      }
+   }
+
+   private static void blast(Minecraft mc, Vec3 at) {
+      LocalPlayer me = mc.player;
+      double far = me.position().distanceTo(at);
+      if (far > 128) {
+         return;
+      }
+      Blast b = new Blast();
+      b.at = at;
+      b.seed = mc.level.random.nextInt(1000);
+      BLASTS.add(b);
+      ring(at, new Vec3(0, 1, 0), 0xFFB060, 0.3F, 4.2F, 10);
+      var r = mc.level.random;
+      for (int i = 0; i < 16; i++) {
+         mc.level.addParticle(ParticleTypes.FLAME, at.x, at.y, at.z, r.nextGaussian() * 0.22, r.nextGaussian() * 0.22, r.nextGaussian() * 0.22);
+         mc.level.addParticle(i % 3 == 0 ? ParticleTypes.LAVA : ParticleTypes.LARGE_SMOKE, at.x, at.y, at.z, r.nextGaussian() * 0.12, 0.08, r.nextGaussian() * 0.12);
+      }
+      if (far < 24) {
+         Shake.ai$shake((float)(1 - far / 24) * 0.9F);
+      }
+   }
+
+   // ── drawing ──
+
+   static void render(RenderLevelStageEvent e) {
+      if (e.getStage() != RenderLevelStageEvent.Stage.AFTER_ENTITIES) {
+         return;
+      }
+      Minecraft mc = Minecraft.getInstance();
+      if (mc.level == null || mc.player == null) {
+         return;
+      }
+      float partial = e.getPartialTick().getGameTimeDeltaPartialTick(false), time = mc.player.tickCount + partial;
+      Vec3 cam = e.getCamera().getPosition();
+      MultiBufferSource.BufferSource buffers = mc.renderBuffers().bufferSource();
+      PoseStack pose = new PoseStack();
+
+      if (!TRAILS.isEmpty() || !BLASTS.isEmpty() || SHOTS.stream().anyMatch(s -> s.b.width() == 0)) {
+         VertexConsumer fire = Gfx.fire(buffers);
+         for (Trail t : TRAILS.values()) {
+            smoke(fire, pose, t, cam);
+         }
+         for (Shot s : SHOTS) {
+            if (s.b.width() == 0) {
+               torch(fire, pose, s, partial, time, cam);
+            }
+         }
+         for (Blast b : BLASTS) {
+            fireball(fire, pose, b, partial, cam);
+         }
+         buffers.endLastBatch();
+      }
+
+      VertexConsumer vc = Gfx.energy(buffers);
+      for (Shot s : SHOTS) {
+         if (s.b.width() > 0) {
+            bolt(vc, pose, s, partial, time, cam, e.getCamera().rotation());
+         }
+      }
+      for (Wave w : WAVES) {
+         float t = Math.min(1, (w.age + partial) / w.life), r = Mth.lerp(1 - (1 - t) * (1 - t), w.from, w.to);
+         pose.pushPose();
+         to(pose, w.at, cam);
+         pose.mulPose(Shapes.along(w.dir));
+         pose.mulPose(Axis.XP.rotationDegrees(90));
+         Draw.ring(vc, pose, r * 0.82F, r, 32, 0, 1, w.rgb, (1 - t) * 0.55F);
+         Draw.ring(vc, pose, r * 0.96F, r, 32, 0, 1, 0xFFFFFF, (1 - t) * 0.7F);
+         pose.popPose();
+      }
+      for (Blast b : BLASTS) {
+         float t = b.age + partial;
+         if (t < 5) {
+            pose.pushPose();
+            to(pose, b.at, cam);
+            Draw.orb(vc, pose, 1 + t * 0.6F, 0xFFF0C8, 1 - t / 5);
+            pose.popPose();
+         }
+      }
+      Scan.render(vc, pose, cam, partial, mc);
+      own(vc, pose, mc, e, partial, time);
+      Gfx.endEnergy(buffers);
+   }
+
+   private static void to(PoseStack pose, Vec3 at, Vec3 cam) {
+      pose.translate(at.x - cam.x, at.y - cam.y, at.z - cam.z);
+   }
+
+   private static void bolt(VertexConsumer vc, PoseStack pose, Shot s, float partial, float time, Vec3 cam, org.joml.Quaternionf face) {
+      BeamPayload b = s.b;
+      Vec3 from = b.from().subtract(cam), path = b.to().subtract(b.from()), dir = path.normalize();
+      double length = path.length();
+      float t = s.age + partial, w = b.width();
+      if (steady(b)) {
+         // a thread winding round the beam
+         Vec3 side = dir.cross(Math.abs(dir.y) > 0.9 ? new Vec3(1, 0, 0) : new Vec3(0, 1, 0)).normalize(), up = dir.cross(side);
+         int n = (int)Math.min(40, length * 2.5);
+         Vec3 last = null;
+         for (int i = 0; i <= n; i++) {
+            double d = length * i / n, a = d * 2.6 - time * 1.3, r = w * 1.7;
+            Vec3 at = from.add(dir.scale(d)).add(side.scale(Math.cos(a) * r)).add(up.scale(Math.sin(a) * r));
+            if (last != null) {
+               Draw.beam(vc, pose, last, at, w * 0.22F, b.color(), 0.35F);
+            }
+            last = at;
+         }
+         flash(vc, pose, from, face, w * 5, time, b.color(), 0.35F);
+         return;
+      }
+      // the bolt itself, gone in three ticks, with rings left hanging where it passed
+      float at = Math.min(1, t / 3);
+      double head = length * at, tail = Math.max(0, head - 2.5 - w * 18);
+      if (t < 3.6F) {
+         Vec3 a = from.add(dir.scale(tail)), c = from.add(dir.scale(head));
+         Draw.beam(vc, pose, a, c, w * 1.1F, b.color(), 0.65F);
+         Draw.beam(vc, pose, a, c, w * 0.45F, 0xFFFFFF, 0.95F);
+         pose.pushPose();
+         pose.translate(c.x, c.y, c.z);
+         Draw.orb(vc, pose, 0.05F + w * 3.2F, b.color(), 0.9F);
+         pose.popPose();
+      }
+      float fade = Math.max(0, 1 - t / s.life);
+      if (w > 0.04F) {
+         for (int i = 0; i < 4; i++) {
+            double d = 0.9 + i * (1.1 + w * 5);
+            if (d < head) {
+               pose.pushPose();
+               Vec3 p = from.add(dir.scale(d));
+               pose.translate(p.x, p.y, p.z);
+               pose.mulPose(Shapes.along(dir));
+               pose.mulPose(Axis.XP.rotationDegrees(90));
+               float r = (0.08F + w * 2.4F) * (1 + t * 0.32F) * (1 - i * 0.16F);
+               Draw.ring(vc, pose, r * 0.8F, r, 22, time * 0.2F, 1, b.color(), fade * 0.75F);
+               pose.popPose();
+            }
+         }
+      }
+      if (t < 3) {
+         flash(vc, pose, from, face, 0.12F + w * 3.4F, b.from().x * 7, b.color(), 1 - t / 3);
+      }
+      if (b.impact() && t > 2) {
+         flash(vc, pose, from.add(path), face, (0.2F + w * 5) * Math.min(1, (t - 2) / 2), b.to().z * 5, b.color(), fade);
+      }
+   }
+
+   /** A star of light facing the viewer. */
+   private static void flash(VertexConsumer vc, PoseStack pose, Vec3 at, org.joml.Quaternionf face, float size, double turn, int rgb, float alpha) {
+      pose.pushPose();
+      pose.translate(at.x, at.y, at.z);
+      pose.mulPose(face);
+      pose.mulPose(Axis.ZP.rotation((float)(turn % 6.283)));
+      for (int i = 0; i < 6; i++) {
+         pose.mulPose(Axis.ZP.rotationDegrees(60));
+         Draw.spike(vc, pose, size * 0.13F, size * (i % 2 == 0 ? 1.5F : 0.9F), i % 2 == 0 ? rgb : 0xFFFFFF, alpha);
+      }
+      Draw.orb(vc, pose, size * 0.55F, 0xFFFFFF, alpha * 0.8F);
+      pose.popPose();
+   }
+
+   private static void torch(VertexConsumer fire, PoseStack pose, Shot s, float partial, float time, Vec3 cam) {
+      Vec3 path = s.b.to().subtract(s.b.from());
+      float length = (float)Math.min(7, path.length()) * 1.05F, fade = Math.max(0, 1 - Math.max(0, s.age + partial - 1.5F) / 3);
+      pose.pushPose();
+      to(pose, s.b.from(), cam);
+      pose.mulPose(Shapes.along(path.normalize()));
+      for (int i = 0; i < 3; i++) {
+         Draw.fire(fire, pose, 0.3F, length * (0.8F + 0.2F * Mth.sin(time * 1.3F + i * 2)), Draw.OUTER, 0.5F * fade, time * (1.2F + i * 0.2F), i * 2.1F, 1.1F);
+      }
+      Draw.fire(fire, pose, 0.2F, length * 0.75F, Draw.BODY, 0.8F * fade, time * 1.6F, 1, 0.8F);
+      Draw.fire(fire, pose, 0.08F, length * 0.3F, Draw.BASE, fade, time * 2, 4, 0.2F);
+      pose.popPose();
+   }
+
+   private static void smoke(VertexConsumer vc, PoseStack pose, Trail t, Vec3 cam) {
+      Vec3 last = null;
+      int i = 0;
+      for (Vec3 p : t.path) {
+         Vec3 at = p.subtract(cam).add(0, i * 0.012, 0);
+         if (last != null && last.distanceToSqr(at) > 1.0E-4) {
+            float k = i / 27F;
+            int rgb = i < 3 ? 0xFF9A48 : i < 5 ? 0xB08870 : 0xA8A8AC;
+            Draw.beam(vc, pose, last, at, 0.05F + k * 0.24F, rgb, (1 - k) * (i < 3 ? 0.6F : 0.24F));
+         }
+         last = at;
+         i++;
+      }
+   }
+
+   private static void fireball(VertexConsumer vc, PoseStack pose, Blast b, float partial, Vec3 cam) {
+      float t = (b.age + partial) / 17F, fade = Math.max(0, 1 - t), grow = 1 - (1 - t) * (1 - t) * (1 - t);
+      pose.pushPose();
+      to(pose, b.at, cam);
+      for (int i = 0; i < 6; i++) {
+         float a = i * 1.047F + b.seed, r = grow * (0.7F + 0.25F * Mth.sin(i * 3.1F + b.seed));
+         pose.pushPose();
+         pose.translate(Mth.cos(a) * r, Mth.sin(a * 2.3F) * r * 0.6F + t * 0.7F, Mth.sin(a) * r);
+         Draw.orb(vc, pose, 0.35F + grow * 1.05F, t > 0.5F ? 0x504846 : i % 2 == 0 ? 0xFF7A1E : 0xF0400E, fade * (t > 0.5F ? 0.55F : 0.95F));
+         pose.popPose();
+      }
+      // tongues thrown out of the middle
+      for (int i = 0; i < 9 && t < 0.7F; i++) {
+         pose.pushPose();
+         pose.mulPose(Axis.YP.rotationDegrees(i * 40 + b.seed));
+         pose.mulPose(Axis.XP.rotationDegrees(25 + (i * 53 + b.seed) % 100));
+         Draw.fire(vc, pose, 0.22F, 0.8F + grow * 2.1F, Draw.OUTER, 0.8F * (1 - t / 0.7F), b.age + partial + i, i, 1);
+         pose.popPose();
+      }
+      pose.popPose();
+   }
+
+   /** The user's own cuts and shield wall, seen through their own eyes. */
+   private static void own(VertexConsumer vc, PoseStack pose, Minecraft mc, RenderLevelStageEvent e, float partial, float time) {
+      LocalPlayer p = mc.player;
+      if (!mc.options.getCameraType().isFirstPerson() || !SuitHelper.powered(p)) {
+         return;
+      }
+      Motion m = Motion.of(p);
+      float up = Mth.lerp(partial, m.raiseOld, m.raise);
+      if (m.swing == 0 && up < 0.45F) {
+         return;
+      }
+      pose.pushPose();
+      pose.mulPose(e.getCamera().rotation());
+      pose.scale(-1, -1, 1); // the same way up as a model
+      if (m.swing > 0) {
+         pose.pushPose();
+         pose.translate(0, m.cut == 2 ? 0.1F : 0.42F, 0);
+         Shapes.cut(vc, pose, m.cut, m.cutAt(partial), Motion.color(p), m.form == NanoForm.MAUL ? 1.7F : 1.9F);
+         pose.popPose();
+      }
+      if (up > 0.45F) {
+         pose.translate(0, 0.12F, -1.35F);
+         Shapes.barrier(vc, pose, Mth.clamp((up - 0.45F) / 0.5F, 0, 1), m.ripple == 0 ? 0 : (m.ripple - partial) / 10F, time, Motion.color(p), 0.26F);
+      }
+      pose.popPose();
+   }
+}
