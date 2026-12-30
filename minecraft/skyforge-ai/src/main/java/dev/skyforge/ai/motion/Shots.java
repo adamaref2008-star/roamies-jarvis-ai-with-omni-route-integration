@@ -92,6 +92,10 @@ final class Shots {
          return;
       }
       Motion.shot(b);
+      if (b.color() == dev.skyforge.ai.gear.Running.ROPE) {
+         ClientState.BEAMS.removeIf(k -> k.data() == b); // one taut line, drawn from the hand
+         return;
+      }
       if (b.width() == 0) { // a flamethrower: one jet per hand, refreshed while it burns
          SHOTS.removeIf(s -> s.b.width() == 0 && s.b.from().distanceToSqr(b.from()) < 6);
       }
@@ -113,7 +117,7 @@ final class Shots {
          listening = true;
          Consumer<BeamPayload> before = ClientState.onBeam;
          ClientState.onBeam = b -> {
-            if (before != null && b.width() > 0) {
+            if (before != null && b.width() > 0 && b.color() != dev.skyforge.ai.gear.Running.ROPE) {
                before.accept(b);
             }
             fired(b);
@@ -223,6 +227,7 @@ final class Shots {
             bolt(vc, pose, s, partial, time, cam, e.getCamera().rotation());
          }
       }
+      Motion.lines(vc, pose, partial, cam);
       for (Wave w : WAVES) {
          float t = Math.min(1, (w.age + partial) / w.life), r = Mth.lerp(1 - (1 - t) * (1 - t), w.from, w.to);
          pose.pushPose();

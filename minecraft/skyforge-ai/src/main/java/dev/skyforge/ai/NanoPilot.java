@@ -65,6 +65,11 @@ public final class NanoPilot {
       return on;
    }
 
+   /** The spot it is building at right now, for the pose and the beam; null when it is doing anything else. */
+   public static Vec3 working(LocalPlayer p) {
+      return on && job && Math.hypot(stand.x - p.getX(), stand.z - p.getZ()) <= 5 ? work : null;
+   }
+
    public static String doing() {
       return doing;
    }

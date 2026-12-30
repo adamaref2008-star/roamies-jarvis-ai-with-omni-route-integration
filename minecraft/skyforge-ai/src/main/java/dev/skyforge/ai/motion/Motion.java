@@ -25,12 +25,18 @@ import net.minecraft.world.phys.Vec3;
 
 /** What each suited player's arms are up to: swings, blocks, recoil and launches. */
 public final class Motion {
-   static final int SWING = 11, GROW = 16, ROCKET = 14, TOUCH = 24;
+   static final int SWING = 11, GROW = 16, ROCKET = 14, TOUCH = 24, FOLD = 12, ENGAGE = 44, RELEASE = 18;
    private static final Map<Integer, Motion> ALL = new HashMap<>();
 
    public final Flight flight = new Flight();
    /** Which cut of the three this is, and how many ticks of it are left. */
-   int cut = 2, swing, grow, rocket, touch, ripple;
+   int cut = 3, swing, grow, rocket, touch, ripple, fold, engage, release;
+   NanoForm folding = NanoForm.NONE;
+   boolean auto;
+   net.minecraft.world.phys.Vec3 work;
+   private int roped;
+   private net.minecraft.world.phys.Vec3 anchor;
+   private float hang, hangOld, climb, climbOld, ready, readyOld;
    float raise, raiseOld, kick, kickOld, aim, aimOld;
    NanoForm form = NanoForm.NONE;
    private int lastSwing, lastHurt;
@@ -68,15 +74,43 @@ public final class Motion {
       rocket = Math.max(0, rocket - 1);
       touch = Math.max(0, touch - 1);
       ripple = Math.max(0, ripple - 1);
+      fold = Math.max(0, fold - 1);
+      engage = Math.max(0, engage - 1);
+      release = Math.max(0, release - 1);
+      if (roped == 1) {
+         flight.fall();
+      }
+      roped = Math.max(0, roped - 1);
+      hangOld = hang;
+      climbOld = climb;
+      readyOld = ready;
+      hang += ((roped > 0 ? 1 : 0) - hang) * 0.3F;
+      boolean wall = !p.onGround() && p.onClimbable() && dev.skyforge.ai.gear.Running.has(p, "climb");
+      climb += ((wall ? 1 : 0) - climb) * 0.35F;
+      if (p == mc.player) {
+         boolean on = dev.skyforge.ai.NanoPilot.on();
+         if (on != auto) {
+            auto = on;
+            engage = on ? ENGAGE : 0;
+            release = on ? 0 : RELEASE;
+            sound(p, on ? dev.skyforge.registry.ModContent.CORE_ON.get() : dev.skyforge.registry.ModContent.SHUTDOWN.get(), 0.6F, on ? 1.5F : 1.7F);
+         }
+         work = dev.skyforge.ai.NanoPilot.working(mc.player);
+      }
       Crash.jets(p, flight);
       boolean powered = SuitHelper.powered(p);
       NanoForm now = pose == null || !powered ? NanoForm.NONE : NanoForm.values()[pose.form()];
       if (now != form) {
+         if (form != NanoForm.NONE) {
+            folding = form;
+            fold = FOLD;
+         }
          form = now;
          grow = now == NanoForm.NONE ? 0 : GROW;
       }
       boolean firing = pose != null && pose.firing();
       aim += ((firing ? 1 : 0) - aim) * 0.5F;
+      ready += ((form == NanoForm.CANNON || form == NanoForm.PODS ? 1 : 0) - ready) * 0.2F;
       boolean hurt = p.hurtTime > lastHurt;
       lastHurt = p.hurtTime;
       if (form == NanoForm.SHIELD && hurt) {
@@ -90,7 +124,7 @@ public final class Motion {
       swung = p.swinging;
       lastSwing = p.swingTime;
       if (fresh && powered && cuts(p)) {
-         cut = form == NanoForm.MAUL ? 2 : swing > 0 || cut < 2 ? (cut + 1) % 3 : 0;
+         cut = form == NanoForm.MAUL ? 2 : (cut + 1) % 4;
          swing = SWING;
          sound(p, SoundEvents.PLAYER_ATTACK_SWEEP, 0.55F, form == NanoForm.MAUL ? 0.55F : 1.1F + cut * 0.12F);
       }
@@ -142,6 +176,7 @@ public final class Motion {
    /** A shot left from near this player's hand. */
    static void shot(BeamPayload b) {
       Minecraft mc = Minecraft.getInstance();
+      boolean rope = b.color() == dev.skyforge.ai.gear.Running.ROPE;
       Player who = null;
       double best = 6.5;
       for (Player p : mc.level.players()) {
@@ -153,9 +188,30 @@ public final class Motion {
       }
       if (who != null) {
          Motion m = of(who);
+         if (rope) {
+            m.roped = 4;
+            m.anchor = b.to();
+            return;
+         }
          float w = b.width();
          float k = w == 0 ? 0.1F : w <= 0.021F ? 0.42F : w <= 0.036F ? 0.12F : w >= 0.29F ? 0.3F : w > 0.2F ? 1.7F : 0.65F + w * 5;
          m.kick = Math.max(m.kick, k);
+      }
+   }
+
+   /** The taut cable of everyone who is swinging, from the raised hand to the hook. */
+   static void lines(com.mojang.blaze3d.vertex.VertexConsumer vc, com.mojang.blaze3d.vertex.PoseStack pose, float partial, Vec3 cam) {
+      Minecraft mc = Minecraft.getInstance();
+      for (Player p : mc.level.players()) {
+         Motion m = ALL.get(p.getId());
+         if (m == null || m.roped == 0 || m.anchor == null) {
+            continue;
+         }
+         boolean own = p == mc.player && mc.options.getCameraType().isFirstPerson();
+         Vec3 right = Vec3.directionFromRotation(0, own ? p.getViewYRot(partial) + 90 : Mth.rotLerp(partial, p.yBodyRotO, p.yBodyRot) + 90);
+         Vec3 hand = p.getPosition(partial).add(right.scale(0.36)).add(0, own ? 1.3 : 2.05, 0).subtract(cam), hook = m.anchor.subtract(cam);
+         dev.skyforge.client.Draw.beam(vc, pose, hand, hook, 0.035F, dev.skyforge.ai.gear.Running.ROPE, 0.9F);
+         dev.skyforge.client.Draw.beam(vc, pose, hand, hook, 0.014F, 0xFFFFFF, 0.9F);
       }
    }
 
@@ -225,6 +281,37 @@ public final class Motion {
             set(m.leftArm, 0.45F, -0.7F, 0.55F, 0);
          }
       }
+      float rest = Mth.lerp(partial, readyOld, ready) * (1 - a);
+      if (still && swing == 0 && rest > 0.02F) {
+         float breath = Mth.sin(time * 0.09F) * 0.04F;
+         if (form == NanoForm.PODS) {           // a heavy load on the shoulders: braced, elbows out
+            set(m.rightArm, rest * 0.6F, 0.1F + breath, 0, 0.4F);
+            set(m.leftArm, rest * 0.6F, 0.1F + breath, 0, -0.4F);
+            m.body.xRot += rest * 0.07F;
+         } else {                               // the barrel held low across the body, the other hand under it
+            set(gun, rest * 0.7F, -0.75F + breath, s * -0.35F, 0);
+            set(other, rest * 0.7F, -0.95F + breath, s * 0.6F, 0);
+         }
+      }
+      // folding a weapon away: a flick of the wrist, down and out
+      float f = bell(fold, FOLD, partial);
+      if (f > 0 && grow == 0 && swing == 0) {
+         set(folding == NanoForm.SHIELD ? m.leftArm : m.rightArm, f, -0.7F, folding == NanoForm.SHIELD ? -0.4F : 0.4F, folding == NanoForm.SHIELD ? -0.7F : 0.7F);
+      }
+      float line = Mth.lerp(partial, hangOld, hang), up2 = Mth.lerp(partial, climbOld, climb);
+      if (line > 0.02F) {                       // hanging from the cable: one arm up the line, legs together behind
+         float sway = Mth.sin(time * 0.12F) * 0.08F;
+         set(m.rightArm, line, -2.95F, 0, -0.12F);
+         set(m.leftArm, line * 0.8F, 0.35F + sway, 0, -0.55F);
+         set(m.rightLeg, line, 0.38F + sway, 0, 0.02F);
+         set(m.leftLeg, line, 0.38F + sway, 0, -0.02F);
+      } else if (up2 > 0.02F) {                 // hand over hand up a wall
+         float pull = Mth.sin((float)e.getY() * 3.4F);
+         set(m.rightArm, up2, -2.35F + pull * 0.5F, 0, 0.18F);
+         set(m.leftArm, up2, -2.35F - pull * 0.5F, 0, -0.18F);
+         set(m.rightLeg, up2, -0.55F - pull * 0.45F, 0.25F, 0);
+         set(m.leftLeg, up2, -0.55F + pull * 0.45F, -0.25F, 0);
+      }
       // the new shape growing out of the arm: hold it up and turn it over
       float g = bell(grow, GROW, partial);
       if (g > 0) {
@@ -235,7 +322,10 @@ public final class Motion {
             set(m.rightArm, g, 0.35F, 0, 0.55F);
             set(m.leftArm, g, 0.35F, 0, -0.55F);
          } else {
+            // the other hand runs down the arm as the weapon builds behind it
+            float run = Mth.clamp((GROW - grow + partial) / GROW, 0, 1);
             set(m.rightArm, g, -1.55F, -0.35F + (1 - g) * 1.2F, 0.35F);
+            set(m.leftArm, g, -1.35F, Mth.lerp(run, 1.05F, 0.35F), 0);
          }
          m.head.xRot = Mth.lerp(g, m.head.xRot, 0.3F);
       }
@@ -295,6 +385,17 @@ public final class Motion {
                set(m.leftArm, h * 0.7F, -0.4F, 0.2F, -0.35F);
                twist(m, Mth.lerp(c, -0.5F, 0.5F) * h);
             }
+            case 3 -> { // straight through, the whole body behind it
+               set(m.rightArm, h, Mth.lerp(c, -0.75F, -1.57F) + m.head.xRot * 0.8F, Mth.lerp(c, 0.55F, -0.12F), 0);
+               m.rightArm.z += Mth.lerp(c, 2.5F, -3) * h;
+               set(m.leftArm, h * 0.8F, 0.75F, 0, -0.45F);
+               twist(m, Mth.lerp(c, 0.7F, -0.6F) * h);
+               if (still) {
+                  m.body.xRot += Mth.lerp(c, -0.08F, 0.2F) * h;
+                  set(m.leftLeg, h * 0.7F, -0.6F * Math.max(0, c), 0, 0);
+                  set(m.rightLeg, h * 0.7F, 0.6F * Math.max(0, c), 0, 0);
+               }
+            }
             default -> { // over the top, both hands if it is the maul
                float x = Mth.lerp(c, -3.05F, -0.45F);
                set(m.rightArm, h, x, -0.12F, 0);
@@ -313,6 +414,21 @@ public final class Motion {
          n = Math.min(1, n * 1.8F);
          set(m.leftArm, n, -2.35F, 0.62F, 0.12F);
          m.head.yRot += Mth.sin(time * 0.35F) * 0.22F * n;
+      }
+
+      // the autopilot waking up: a hand to the chest, the head drops, then it all snaps upright
+      float w = engage == 0 ? 0 : Mth.clamp((ENGAGE - engage + partial) / ENGAGE, 0, 1);
+      if (w > 0) {
+         float down = Mth.clamp(w * 5, 0, 1) * Mth.clamp((0.62F - w) / 0.12F, 0, 1), wide = Mth.clamp((w - 0.55F) / 0.1F, 0, 1) * Mth.clamp((1 - w) / 0.25F, 0, 1);
+         set(m.rightArm, down, -1.0F, -0.75F, 0);
+         set(m.leftArm, down, 0.1F, 0, -0.12F);
+         m.head.xRot = Mth.lerp(down, m.head.xRot, 0.6F);
+         set(m.rightArm, wide, 0.25F, 0, 0.75F);
+         set(m.leftArm, wide, 0.25F, 0, -0.75F);
+         m.head.xRot = Mth.lerp(wide, m.head.xRot, -0.25F);
+      } else if (auto && work != null) {        // building: one palm to the work, the other hand keeping the plan
+         set(m.rightArm, 1, -1.5F + m.head.xRot + Mth.sin(time * 0.5F) * 0.06F, m.head.yRot - 0.08F, 0);
+         set(m.leftArm, 0.8F, -1.0F, 0.55F + Mth.sin(time * 0.16F) * 0.1F, 0);
       }
 
       m.hat.copyFrom(m.head);

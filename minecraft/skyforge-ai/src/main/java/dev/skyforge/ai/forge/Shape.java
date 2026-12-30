@@ -11,7 +11,7 @@ import net.minecraft.util.Mth;
 
 /** A body made from nothing: a plain shell, up to 96 plates and fins on it, and small paintings on the face, chest and back. */
 public final class Shape {
-   private static final Set<String> PLACES = Set.of("head", "body", "arms", "legs", "right_arm", "left_arm", "right_leg", "left_leg");
+   private static final Set<String> PLACES = Set.of("head", "body", "arms", "legs", "right_arm", "left_arm", "right_leg", "left_leg", "wings", "wingtips");
    private static final Set<String> SHELLS = Set.of("head", "body", "waist", "arms", "legs", "boots");
    private static final String PAINTS = "psadg123";
    public final List<Plate> plates = new ArrayList<>();
@@ -20,7 +20,8 @@ public final class Shape {
    private final JsonObject shell = new JsonObject();
    private final String frame;
 
-   /** Sizes are in pixels, sixteen to a block. Limb plates are measured from the limb's own top centre, outer side negative. */
+   /** Sizes are in pixels, sixteen to a block. Limb plates are measured from the limb's own top centre, outer side negative; wings from where they join the back, tips from
+    * the end of the wing, eleven pixels out. */
    public record Plate(String on, float x, float y, float z, float w, float h, float d, char paint, float rx, float ry, float rz, boolean mirror) {
    }
 

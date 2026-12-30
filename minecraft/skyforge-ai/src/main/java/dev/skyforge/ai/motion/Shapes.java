@@ -45,6 +45,20 @@ final class Shapes {
          return;
       }
       float fade = Mth.clamp((0.95F - t) / 0.45F, 0, 1);
+      if (cut == 3) {                            // a thrust: one long needle of light and rings it has gone through
+         Vec3 from = new Vec3(-0.2, 0.1, -0.4), to = from.add(0.1, 0, -size * 1.5 * Math.max(0, c));
+         Draw.beam(vc, pose, from, to, 0.09F * fade, rgb, 0.5F * fade);
+         Draw.beam(vc, pose, from, to, 0.03F * fade, 0xFFFFFF, 0.95F * fade);
+         for (int i = 1; i <= 3; i++) {
+            Vec3 at = from.lerp(to, i / 3.2);
+            pose.pushPose();
+            pose.translate(at.x, at.y, at.z);
+            float r = 0.12F + (1 - fade) * 0.3F * (4 - i) / 3;
+            Draw.ring(vc, pose, r, r + 0.03F, 20, 0, 1, rgb, fade * 0.8F);
+            pose.popPose();
+         }
+         return;
+      }
       pose.pushPose();
       float from, to;
       switch (cut) {

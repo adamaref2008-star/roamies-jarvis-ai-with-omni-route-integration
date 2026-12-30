@@ -177,13 +177,21 @@ for name, colour, heart in (("force", (255, 110, 80), "blaze_powder"), ("swift",
     gear(name + "_disc", name.title() + " Disc", "disc", [], colour, ([" H ", "XCX", " H "], {"H": "hardsteel_ingot", "X": M + heart, "C": "advanced_chip"}))
 gear("field_cell", "Field Cell", "cell", [], (110, 236, 255), (["HGH", "RCR", "HGH"], {"H": "alloy_plate", "G": M + "glowstone_dust", "R": M + "redstone_block", "C": "control_chip"}, 2))
 gear("wrist_emitter", "Wrist Emitter", "cuff", [], (110, 230, 255), (["PEP", "LCL"], {"P": "hardsteel_ingot", "E": "pulse_emitter", "L": M + "leather", "C": "control_chip"}))
+gear("guard_core", "Guard Core", "disc", ["..##..", ".####.", ".#oo#.", ".####.", "..##..", ".#..#."], (255, 190, 90), (["HAH", "CEC", "HSH"], {"H": "hardsteel_ingot", "A": "advanced_chip", "C": "carbon_weave", "E": "pulse_emitter", "S": "servo_motor"}))
+lang["entity.skyforge.guard"] = "Suit Guard"
+skin = Image.new("RGBA", (64, 64))
+for y in range(64):
+    for x in range(64):
+        v = 30 + ((x * 7 + y * 13) % 5) * 2 + (10 if x % 4 == 0 or y % 4 == 0 else 0); skin.putpixel((x, y), (v, v + 3, v + 9, 255 if y >= 16 and (y < 32 or 16 <= x < 48 and y >= 48) or y < 16 and x < 32 else 0))
+for x in (10, 13): skin.putpixel((x, 12), (255, 214, 140, 255))
+files[A + "textures/entity/guard.png"] = png(skin)
 gear("service_key", "Service Key", "key", [], (214, 190, 120), (["H ", "SH"], {"H": "hardsteel_ingot", "S": "servo_motor"}))
 lang.update({f"key.skyforge.suit_power{i}": f"Suit power {i}" for i in range(4, 7)})
 files[A + "lang/en_us.json"] = json.dumps(lang, indent=1).encode()
 
 # the suits that come with the mod: names on their pieces, and a crafting-table recipe for each
 presets = json.loads(files["skyforge_suits/builtin.json"])
-for i, (suit, mark) in enumerate(zip(presets, ("echo_shard", "blast_furnace", "feather", "ender_eye", "amethyst_block", "crying_obsidian"))):
+for i, (suit, mark) in enumerate(zip(presets, ("tripwire_hook", "glow_ink_sac", "echo_shard", "blast_furnace", "feather", "ender_eye", "amethyst_block", "crying_obsidian"))):
     slot = f"forge{SLOTS - len(presets) + i + 1:02d}"
     base = {"P": "hardsteel_ingot", "X": M + mark}
     for piece, rows, more, times in (("helmet", ["PXP", "P P"], {}, 11), ("chestplate", ["P P", "CXC", "PEP"], {"C": "advanced_chip", "E": "pulse_emitter"}, 16),

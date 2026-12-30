@@ -1,5 +1,959 @@
 [
  {
+  "name": "Halyard",
+  "story": "Grew up on dock cranes. Never took the stairs.",
+  "body": "scratch",
+  "frame": "slim",
+  "primary": "#D7A23A",
+  "secondary": "#2E4A4A",
+  "accent": "#EFE3C4",
+  "dark": "#1B2324",
+  "glow": "#9FF2D0",
+  "pattern": "plain",
+  "shell": {
+   "head": "secondary",
+   "body": "primary",
+   "waist": "dark",
+   "arms": "secondary",
+   "legs": "secondary",
+   "boots": "dark"
+  },
+  "face": [
+   "pppppppp",
+   "pppppppp",
+   "aaaaaaaa",
+   "dddddddd",
+   "dggggggd",
+   "dddddddd",
+   "ssddddss",
+   "sssddsss"
+  ],
+  "chest": [
+   "psppppsp",
+   "psppppsp",
+   "psaaaasp",
+   "psppppsp",
+   "psppppsp",
+   "dddggddd"
+  ],
+  "parts": [
+   {
+    "on": "head",
+    "box": [
+     -5.6,
+     -9.2,
+     -6.4,
+     11.2,
+     1.2,
+     4.6
+    ],
+    "paint": "primary",
+    "turn": [
+     14,
+     0,
+     0
+    ]
+   },
+   {
+    "on": "head",
+    "box": [
+     -4.8,
+     -9.8,
+     -4.6,
+     9.6,
+     3,
+     9.4
+    ],
+    "paint": "primary"
+   },
+   {
+    "on": "head",
+    "box": [
+     -4.6,
+     -6.8,
+     3,
+     9.2,
+     5.4,
+     3.2
+    ],
+    "paint": "primary",
+    "turn": [
+     18,
+     0,
+     0
+    ]
+   },
+   {
+    "on": "head",
+    "box": [
+     -1.4,
+     -9.4,
+     -5.2,
+     2.8,
+     2.2,
+     1
+    ],
+    "paint": "glow"
+   },
+   {
+    "on": "body",
+    "box": [
+     -4.8,
+     -0.4,
+     -3,
+     2.2,
+     10,
+     0.8
+    ],
+    "paint": "secondary",
+    "turn": [
+     0,
+     0,
+     -8
+    ],
+    "mirror": true
+   },
+   {
+    "on": "body",
+    "box": [
+     -3.6,
+     2.8,
+     -3.2,
+     7.2,
+     1.4,
+     0.8
+    ],
+    "paint": "accent"
+   },
+   {
+    "on": "body",
+    "box": [
+     -1.2,
+     9.2,
+     -3.8,
+     2.4,
+     3,
+     1.4
+    ],
+    "paint": "accent"
+   },
+   {
+    "on": "body",
+    "box": [
+     -0.4,
+     11.6,
+     -3.6,
+     2.2,
+     1,
+     1
+    ],
+    "paint": "accent"
+   },
+   {
+    "on": "body",
+    "box": [
+     -3.6,
+     0.6,
+     2.6,
+     7.2,
+     8,
+     1
+    ],
+    "paint": "secondary"
+   },
+   {
+    "on": "body",
+    "box": [
+     -3,
+     1.2,
+     3.4,
+     6,
+     6.4,
+     3.4
+    ],
+    "paint": "accent"
+   },
+   {
+    "on": "body",
+    "box": [
+     -4.2,
+     0.6,
+     3,
+     1,
+     7.6,
+     4.6
+    ],
+    "paint": "dark",
+    "mirror": true
+   },
+   {
+    "on": "body",
+    "box": [
+     -0.7,
+     3.6,
+     6.6,
+     1.4,
+     1.4,
+     0.8
+    ],
+    "paint": "glow"
+   },
+   {
+    "on": "body",
+    "box": [
+     -5,
+     9.4,
+     -1.6,
+     1.4,
+     3.4,
+     3.2
+    ],
+    "paint": "primary",
+    "mirror": true
+   },
+   {
+    "on": "arms",
+    "box": [
+     -3.2,
+     -1.6,
+     -2.6,
+     1.8,
+     3.2,
+     5.2
+    ],
+    "paint": "primary",
+    "turn": [
+     0,
+     0,
+     10
+    ],
+    "mirror": true
+   },
+   {
+    "on": "arms",
+    "box": [
+     -3.8,
+     5.4,
+     -2,
+     1.8,
+     4.4,
+     4
+    ],
+    "paint": "dark",
+    "mirror": true
+   },
+   {
+    "on": "arms",
+    "box": [
+     -4.2,
+     6,
+     -1.4,
+     1,
+     3.2,
+     2.8
+    ],
+    "paint": "accent",
+    "mirror": true
+   },
+   {
+    "on": "arms",
+    "box": [
+     -1.6,
+     8.6,
+     -3.8,
+     1,
+     2.6,
+     1.6
+    ],
+    "paint": "accent",
+    "turn": [
+     -24,
+     0,
+     0
+    ],
+    "mirror": true
+   },
+   {
+    "on": "legs",
+    "box": [
+     -2.8,
+     1.6,
+     -2.4,
+     0.9,
+     3,
+     4.8
+    ],
+    "paint": "primary",
+    "mirror": true
+   },
+   {
+    "on": "legs",
+    "box": [
+     -1.8,
+     5.2,
+     -3.2,
+     3.5,
+     2.4,
+     1
+    ],
+    "paint": "primary",
+    "mirror": true
+   },
+   {
+    "on": "legs",
+    "box": [
+     -2.8,
+     8,
+     -2.9,
+     4.5,
+     1,
+     5.8
+    ],
+    "paint": "accent",
+    "mirror": true
+   },
+   {
+    "on": "legs",
+    "box": [
+     -1.2,
+     11,
+     -4.6,
+     0.8,
+     1.2,
+     2
+    ],
+    "paint": "accent",
+    "turn": [
+     20,
+     0,
+     0
+    ],
+    "mirror": true
+   }
+  ],
+  "power": 5,
+  "recharge": 7,
+  "speed": 5,
+  "agility": 9,
+  "armour": 5,
+  "damage": 5,
+  "punch": 5,
+  "run": 6,
+  "jump": 8,
+  "missiles": 2,
+  "core": 1,
+  "weapons": [
+   "pulse"
+  ],
+  "homing": true,
+  "powers": [
+   {
+    "name": "Swing line",
+    "trigger": "key",
+    "where": "self",
+    "effects": [
+     "swing"
+    ],
+    "strength": 1,
+    "radius": 1,
+    "seconds": 1,
+    "cooldown": 0.8,
+    "energy": 12
+   },
+   {
+    "name": "Cleats",
+    "trigger": "always",
+    "where": "self",
+    "effects": [
+     "climb"
+    ],
+    "strength": 1,
+    "radius": 1,
+    "seconds": 1,
+    "cooldown": 1,
+    "energy": 1
+   },
+   {
+    "name": "Haul",
+    "trigger": "key",
+    "where": "aim",
+    "effects": [
+     "tether"
+    ],
+    "strength": 6,
+    "radius": 1,
+    "seconds": 2,
+    "cooldown": 2,
+    "energy": 25
+   }
+  ]
+ },
+ {
+  "name": "Lanternmoth",
+  "story": "Drawn to the light, and brings its own.",
+  "body": "scratch",
+  "frame": "slim",
+  "primary": "#EADDBE",
+  "secondary": "#8A5568",
+  "accent": "#D98C4A",
+  "dark": "#2A1F28",
+  "glow": "#FFC65C",
+  "pattern": "fade",
+  "shell": {
+   "head": "secondary",
+   "body": "secondary",
+   "waist": "dark",
+   "arms": "dark",
+   "legs": "secondary",
+   "boots": "dark"
+  },
+  "face": [
+   "ssssssss",
+   "sspppssp",
+   "spppppps",
+   "dddddddd",
+   "dgggdggg",
+   "ddggdggd",
+   "spddddps",
+   "ssppppss"
+  ],
+  "chest": [
+   "pppppppp",
+   "ppaaaapp",
+   "ppaggapp",
+   "sspggpss",
+   "sssaasss",
+   "sddssdds"
+  ],
+  "parts": [
+   {
+    "on": "head",
+    "box": [
+     -3.4,
+     -14,
+     -4.4,
+     0.7,
+     6,
+     1.2
+    ],
+    "paint": "accent",
+    "turn": [
+     -22,
+     0,
+     -24
+    ],
+    "mirror": true
+   },
+   {
+    "on": "head",
+    "box": [
+     -5.8,
+     -17,
+     -3,
+     2.6,
+     4.6,
+     0.5
+    ],
+    "paint": "primary",
+    "turn": [
+     -22,
+     0,
+     -38
+    ],
+    "mirror": true
+   },
+   {
+    "on": "head",
+    "box": [
+     -5.2,
+     -3,
+     -4.6,
+     10.4,
+     3.6,
+     9.4
+    ],
+    "paint": "primary"
+   },
+   {
+    "on": "head",
+    "box": [
+     -4.4,
+     -0.6,
+     -5.4,
+     8.8,
+     1.8,
+     2.2
+    ],
+    "paint": "primary",
+    "turn": [
+     -10,
+     0,
+     0
+    ]
+   },
+   {
+    "on": "head",
+    "box": [
+     -4.7,
+     -5.6,
+     -4.9,
+     3.6,
+     2.6,
+     0.8
+    ],
+    "paint": "glow",
+    "turn": [
+     0,
+     0,
+     14
+    ],
+    "mirror": true
+   },
+   {
+    "on": "body",
+    "box": [
+     -5.4,
+     -1.4,
+     -3.6,
+     10.8,
+     3.4,
+     7
+    ],
+    "paint": "primary"
+   },
+   {
+    "on": "body",
+    "box": [
+     -3.4,
+     3.4,
+     -3.2,
+     6.8,
+     1.3,
+     0.9
+    ],
+    "paint": "accent"
+   },
+   {
+    "on": "body",
+    "box": [
+     -2.8,
+     5.8,
+     -3.1,
+     5.6,
+     1.3,
+     0.8
+    ],
+    "paint": "accent"
+   },
+   {
+    "on": "body",
+    "box": [
+     -2.2,
+     8.2,
+     -3,
+     4.4,
+     1.3,
+     0.8
+    ],
+    "paint": "accent"
+   },
+   {
+    "on": "body",
+    "box": [
+     -1.4,
+     0.4,
+     -4.1,
+     2.8,
+     2.8,
+     0.8
+    ],
+    "paint": "glow",
+    "turn": [
+     0,
+     0,
+     45
+    ]
+   },
+   {
+    "on": "wings",
+    "box": [
+     -5,
+     -6.4,
+     -0.3,
+     5,
+     11,
+     0.6
+    ],
+    "paint": "secondary",
+    "turn": [
+     0,
+     0,
+     10
+    ]
+   },
+   {
+    "on": "wings",
+    "box": [
+     -11.6,
+     -9,
+     -0.4,
+     7,
+     12.4,
+     0.6
+    ],
+    "paint": "primary",
+    "turn": [
+     0,
+     0,
+     12
+    ]
+   },
+   {
+    "on": "wings",
+    "box": [
+     -11.8,
+     -10,
+     -0.6,
+     12,
+     1,
+     1
+    ],
+    "paint": "accent",
+    "turn": [
+     0,
+     0,
+     14
+    ]
+   },
+   {
+    "on": "wings",
+    "box": [
+     -9.6,
+     -4.8,
+     -0.7,
+     3.4,
+     3.4,
+     1.2
+    ],
+    "paint": "dark",
+    "turn": [
+     0,
+     0,
+     45
+    ]
+   },
+   {
+    "on": "wings",
+    "box": [
+     -8.9,
+     -4.1,
+     -0.9,
+     2,
+     2,
+     1.6
+    ],
+    "paint": "glow",
+    "turn": [
+     0,
+     0,
+     45
+    ]
+   },
+   {
+    "on": "wings",
+    "box": [
+     -7.4,
+     4,
+     0.4,
+     7,
+     9,
+     0.5
+    ],
+    "paint": "primary",
+    "turn": [
+     0,
+     0,
+     -18
+    ]
+   },
+   {
+    "on": "wings",
+    "box": [
+     -9.4,
+     10,
+     0.2,
+     5,
+     3.6,
+     0.6
+    ],
+    "paint": "secondary",
+    "turn": [
+     0,
+     0,
+     -24
+    ]
+   },
+   {
+    "on": "wings",
+    "box": [
+     -6.4,
+     6.4,
+     0.1,
+     2.2,
+     2.2,
+     1
+    ],
+    "paint": "glow",
+    "turn": [
+     0,
+     0,
+     45
+    ]
+   },
+   {
+    "on": "wingtips",
+    "box": [
+     -6.6,
+     -11.6,
+     -0.3,
+     7.4,
+     10.4,
+     0.5
+    ],
+    "paint": "primary",
+    "turn": [
+     0,
+     0,
+     16
+    ]
+   },
+   {
+    "on": "wingtips",
+    "box": [
+     -8.4,
+     -12.4,
+     -0.5,
+     9,
+     1,
+     0.9
+    ],
+    "paint": "accent",
+    "turn": [
+     0,
+     0,
+     18
+    ]
+   },
+   {
+    "on": "wingtips",
+    "box": [
+     -9,
+     -9,
+     -0.2,
+     3,
+     6.6,
+     0.5
+    ],
+    "paint": "secondary",
+    "turn": [
+     0,
+     0,
+     10
+    ]
+   },
+   {
+    "on": "wingtips",
+    "box": [
+     -5.4,
+     -1.8,
+     -0.2,
+     5,
+     3,
+     0.5
+    ],
+    "paint": "secondary",
+    "turn": [
+     0,
+     0,
+     24
+    ]
+   },
+   {
+    "on": "wingtips",
+    "box": [
+     -6,
+     -7.6,
+     -0.6,
+     1.8,
+     1.8,
+     1.1
+    ],
+    "paint": "glow",
+    "turn": [
+     0,
+     0,
+     45
+    ]
+   },
+   {
+    "on": "arms",
+    "box": [
+     -3,
+     -1.8,
+     -2.5,
+     1.6,
+     4,
+     5
+    ],
+    "paint": "primary",
+    "turn": [
+     0,
+     0,
+     12
+    ],
+    "mirror": true
+   },
+   {
+    "on": "arms",
+    "box": [
+     -2.7,
+     6.6,
+     -2.6,
+     4.8,
+     1,
+     5.2
+    ],
+    "paint": "accent",
+    "mirror": true
+   },
+   {
+    "on": "arms",
+    "box": [
+     -2.8,
+     8,
+     -2.7,
+     1,
+     3.6,
+     5.4
+    ],
+    "paint": "primary",
+    "mirror": true
+   },
+   {
+    "on": "legs",
+    "box": [
+     -2.7,
+     1.4,
+     -2.7,
+     4.4,
+     1,
+     5.4
+    ],
+    "paint": "accent",
+    "mirror": true
+   },
+   {
+    "on": "legs",
+    "box": [
+     -1.8,
+     5.2,
+     -3,
+     3.5,
+     2.2,
+     0.9
+    ],
+    "paint": "primary",
+    "mirror": true
+   },
+   {
+    "on": "legs",
+    "box": [
+     -2.9,
+     8.4,
+     -3,
+     4.6,
+     1.2,
+     6
+    ],
+    "paint": "primary",
+    "mirror": true
+   }
+  ],
+  "power": 7,
+  "recharge": 9,
+  "speed": 7,
+  "agility": 8,
+  "armour": 5,
+  "damage": 6,
+  "punch": 2,
+  "run": 3,
+  "jump": 6,
+  "missiles": 4,
+  "core": 2,
+  "weapons": [
+   "pulse",
+   "beam"
+  ],
+  "homing": true,
+  "powers": [
+   {
+    "name": "Wingbeat",
+    "trigger": "key",
+    "where": "around",
+    "effects": [
+     "push",
+     "lift"
+    ],
+    "strength": 7,
+    "radius": 8,
+    "seconds": 2,
+    "cooldown": 7,
+    "energy": 70
+   },
+   {
+    "name": "Lamp dust",
+    "trigger": "key",
+    "where": "around",
+    "effects": [
+     "blind",
+     "reveal"
+    ],
+    "strength": 6,
+    "radius": 12,
+    "seconds": 6,
+    "cooldown": 15,
+    "energy": 80
+   },
+   {
+    "name": "Night flight",
+    "trigger": "at_night",
+    "where": "self",
+    "effects": [
+     "night_vision",
+     "speed"
+    ],
+    "strength": 3,
+    "radius": 2,
+    "seconds": 12,
+    "cooldown": 4,
+    "energy": 4
+   },
+   {
+    "name": "Drift",
+    "trigger": "always",
+    "where": "self",
+    "effects": [
+     "slow_fall"
+    ],
+    "strength": 1,
+    "radius": 1,
+    "seconds": 3,
+    "cooldown": 2,
+    "energy": 1
+   }
+  ]
+ },
+ {
   "name": "Duskglass",
   "story": "Smoked glass over carbon. It is quietest when it is moving.",
   "body": "scratch",

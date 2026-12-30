@@ -55,6 +55,16 @@ public final class Hands {
       if (r > 0) {
          pose.translate(0, -0.22F * r, 0.12F * r);
       }
+      float f = m.bell(m.fold, Motion.FOLD, partial);
+      if (f > 0 && m.grow == 0 && m.folding != NanoForm.SHIELD) {
+         pose.translate(s * 0.08F * f, -0.12F * f, 0.05F * f);
+         turn(pose, -10 * f, 0, s * -45 * f);
+      }
+      if (m.engage > 0) {                        // the arm lifts by itself and the wrist turns over
+         float w = m.bell(m.engage, Motion.ENGAGE, partial);
+         pose.translate(s * -0.12F * w, 0.16F * w, -0.05F * w);
+         turn(pose, 8 * w, 0, s * 80 * w);
+      }
       float t = m.cutAt(partial), h = Motion.hold(t), c = Motion.strike(t);
       if (h > 0) {
          switch (m.cut) {
@@ -65,6 +75,10 @@ public final class Hands {
             case 1 -> {
                pose.translate(s * Mth.lerp(c, -0.85F, 0.2F) * h, Mth.lerp(c, -0.25F, 0.4F) * h, -0.2F * h);
                turn(pose, Mth.lerp(c, -20, 25) * h, s * Mth.lerp(c, 55, -20) * h, s * Mth.lerp(c, 30, -20) * h);
+            }
+            case 3 -> {
+               pose.translate(s * Mth.lerp(c, 0.1F, -0.42F) * h, Mth.lerp(c, -0.1F, 0.2F) * h, Mth.lerp(c, 0.35F, -0.6F) * h);
+               turn(pose, Mth.lerp(c, 14, -4) * h, s * Mth.lerp(c, -12, 10) * h, s * Mth.lerp(c, 0, 70) * h);
             }
             default -> {
                pose.translate(s * -0.3F * h, Mth.lerp(c, 0.55F, -0.4F) * h, -0.22F * h);

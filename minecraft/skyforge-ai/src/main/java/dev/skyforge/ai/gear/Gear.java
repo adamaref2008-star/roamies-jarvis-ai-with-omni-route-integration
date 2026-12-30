@@ -15,7 +15,9 @@ import net.minecraft.core.component.DataComponentType;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.MobCategory;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.neoforged.bus.api.IEventBus;
@@ -30,6 +32,10 @@ public final class Gear {
    private static final DeferredRegister<DataComponentType<?>> PARTS = DeferredRegister.create(Registries.DATA_COMPONENT_TYPE, ID);
    public static final Supplier<DataComponentType<List<String>>> MODULES = PARTS.register("modules",
       () -> DataComponentType.<List<String>>builder().persistent(Codec.STRING.listOf()).networkSynchronized(ByteBufCodecs.STRING_UTF8.apply(ByteBufCodecs.list())).build());
+
+   private static final DeferredRegister<EntityType<?>> ENTITIES = DeferredRegister.create(Registries.ENTITY_TYPE, ID);
+   public static final Supplier<EntityType<Guard>> GUARD = ENTITIES.register("guard", () -> EntityType.Builder.of(Guard::new, MobCategory.MISC).sized(0.6F, 1.95F).eyeHeight(1.62F).clientTrackingRange(10).build("skyforge:guard"));
+   public static final DeferredItem<Item> GUARD_CORE = ITEMS.register("guard_core", () -> new Tools.GuardCore(new Item.Properties().stacksTo(4)));
 
    /** One module: a power on a key, or a disc that is always at work. */
    public record Module(String id, String name, String about, Power power, float force, float swift, float guard) {
@@ -58,6 +64,7 @@ public final class Gear {
       }
       OTHERS.add(ITEMS.register("field_cell", () -> new Tools.FieldCell(new Item.Properties().stacksTo(16))));
       OTHERS.add(ITEMS.register("wrist_emitter", () -> new Tools.WristEmitter(new Item.Properties().durability(300))));
+      OTHERS.add(GUARD_CORE);
       OTHERS.add(ITEMS.register("service_key", () -> new Tools.ServiceKey(new Item.Properties().stacksTo(1))));
    }
 
@@ -80,6 +87,8 @@ public final class Gear {
    public static void register(IEventBus bus) {
       ITEMS.register(bus);
       PARTS.register(bus);
+      ENTITIES.register(bus);
+      bus.addListener((net.neoforged.neoforge.event.entity.EntityAttributeCreationEvent e) -> e.put(GUARD.get(), Guard.stats().build()));
       Running.listen();
    }
 

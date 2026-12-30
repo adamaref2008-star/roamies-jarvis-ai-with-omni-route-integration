@@ -17,7 +17,7 @@ public record Power(String name, String trigger, String where, List<String> effe
       "blackout", "hush", "flares", "scatter", "hurl");
    public static final Set<String> HELP = Set.of("heal", "shield", "regeneration", "speed", "haste", "strength", "resistance", "high_jump",
       "invisible", "night_vision", "water_breathing", "fireproof", "slow_fall", "blink", "dash", "repair", "recharge", "cool", "magnet",
-      "deflect", "guardian", "mine", "grow", "veil", "tether", "torch", "cutter");
+      "deflect", "guardian", "mine", "grow", "veil", "tether", "torch", "cutter", "swing", "climb");
 
    static Power read(JsonObject in) {
       Spec s = new Spec(in);

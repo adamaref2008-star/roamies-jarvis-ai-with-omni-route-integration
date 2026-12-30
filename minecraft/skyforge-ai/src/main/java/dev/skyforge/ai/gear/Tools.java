@@ -66,6 +66,17 @@ final class Tools {
       }
    }
 
+   static final class GuardCore extends Used {
+      GuardCore(Properties props) {
+         super(props, "Sends the suit you wear out to guard you", "It follows, shoots hostiles, and comes back at a touch");
+      }
+
+      @Override
+      boolean use(ServerPlayer p, ItemStack held, InteractionHand hand) {
+         return Guard.send(p, held);
+      }
+   }
+
    static final class ServiceKey extends Used {
       ServiceKey(Properties props) {
          super(props, "Takes every module out of the suit you wear");

@@ -47,6 +47,9 @@ import net.neoforged.neoforge.event.tick.PlayerTickEvent;
 /** The modules whose work takes more than a moment: the cable, the fire, the cutting beam and the cloak. */
 public final class Running {
    private static final ResourceLocation MARK = ResourceLocation.fromNamespaceAndPath("skyforge", "module_disc");
+   public static final int ROPE = 0xEFE3C4;
+   /** Is this player on their jets? Set differently for the player's own screen and for the server. */
+   public static java.util.function.Predicate<net.minecraft.world.entity.player.Player> airborne = p -> false;
    private static final int CABLE = 0xC8D2DC, CUT = 0xFF3A2A;
    private static final Map<UUID, List<Job>> JOBS = new HashMap<>();
 
@@ -54,7 +57,7 @@ public final class Running {
       final String what;
       final int strength;
       int left;
-      Vec3 at;
+      Vec3 at, speed = Vec3.ZERO;
       LivingEntity foe;
       BlockPos block;
       float done;
@@ -93,6 +96,27 @@ public final class Running {
       return e != null ? e : block;
    }
 
+   public static boolean has(LivingEntity e, String effect) {
+      return dev.skyforge.ai.forge.Forge.powers(e).stream().anyMatch(p -> p.effects().contains(effect));
+   }
+
+   /** Is there a wall right here that this suit can climb? */
+   public static boolean grips(net.minecraft.world.entity.player.Player p) {
+      if (!p.horizontalCollision && !(p.isShiftKeyDown() && !p.onGround()) || p.isSpectator() || p.getAbilities().flying || p.isPassenger() || !has(p, "climb")) {
+         return false;
+      }
+      if (p instanceof ServerPlayer sp ? PowerSystem.data(sp).flying : airborne.test(p)) {
+         return false;
+      }
+      return p.horizontalCollision || !p.level().noCollision(p, p.getBoundingBox().inflate(0.08, -0.1, 0.08));
+   }
+
+   private static void letGo(ServerPlayer p, Job j, double push) {
+      p.setDeltaMovement(j.speed.scale(push).add(0, push > 1 ? 0.35 : 0, 0));
+      p.connection.send(new ClientboundSetEntityMotionPacket(p));
+      add(p, new Job("ease", 0, 100));
+   }
+
    private static void add(ServerPlayer p, Job j) {
       List<Job> all = JOBS.computeIfAbsent(p.getUUID(), k -> new ArrayList<>());
       all.removeIf(k -> k.what.equals(j.what));
@@ -119,6 +143,40 @@ public final class Running {
             }
             add(p, j);
             PowerSystem.sound(p, SoundEvents.CROSSBOW_SHOOT, 0.9F, 0.8F);
+         }
+         case "swing" -> {
+            Job on = JOBS.getOrDefault(p.getUUID(), List.of()).stream().filter(k -> k.what.equals(what)).findFirst().orElse(null);
+            if (on != null) {                      // pressed again: let go, and keep the speed
+               JOBS.get(p.getUUID()).remove(on);
+               letGo(p, on, 1.2);
+               return true;
+            }
+            Vec3 eye = p.getEyePosition(), hook = null;
+            float[] aside = {0, -7, 7, -14, 14};
+            for (int i = 0; i < 80 && hook == null; i++) { // the line of sight first, then higher and a little to the sides
+               float up = Math.min(p.getXRot(), 0) - i / 5 * 5;
+               if (up < -82) {
+                  break;
+               }
+               Vec3 way = Vec3.directionFromRotation(up, p.getYRot() + aside[i % 5]);
+               BlockHitResult hit = level.clip(new ClipContext(eye, eye.add(way.scale(48)), ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, p));
+               if (hit.getType() == HitResult.Type.BLOCK && hit.getLocation().y > eye.y + 3) {
+                  hook = hit.getLocation();
+               }
+            }
+            if (hook == null) {
+               PowerSystem.message(p, "Nothing up there to hook");
+               return true;
+            }
+            if (PowerSystem.data(p).flying) {
+               PowerSystem.setFlying(p, false);
+            }
+            Job j = new Job(what, strength, 240);
+            j.at = hook;
+            j.done = (float)Math.max(4, hook.distanceTo(p.position().add(0, 1.2, 0)) * 0.9);
+            j.speed = p.getKnownMovement().add(p.getViewVector(1).multiply(1, 0, 1).normalize().scale(0.45));
+            add(p, j);
+            PowerSystem.sound(p, SoundEvents.CROSSBOW_SHOOT, 0.9F, 1.1F);
          }
          case "hurl" -> {
             // a giant looks over most heads, so it is whoever stands in front that counts, not the crosshair
@@ -304,6 +362,39 @@ public final class Running {
             p.setDeltaMovement(there ? new Vec3(look.x * 0.25, way.y > -1 ? 0.55 : 0.1, look.z * 0.25) : way.normalize().scale(Math.min(1.5, 0.5 + way.length() * 0.12)));
             p.connection.send(new ClientboundSetEntityMotionPacket(p));
             return !there;
+         }
+         case "ease" -> {
+            p.fallDistance = 0;
+            return !p.onGround() || j.left > 96;
+         }
+         case "swing" -> {
+            p.fallDistance = 0;
+            if (p.isShiftKeyDown()) {
+               letGo(p, j, 0.8);
+               return false;
+            }
+            Vec3 chest = p.position().add(0, 1.2, 0), flat = look.multiply(1, 0, 1).normalize();
+            // a weight on a line: it falls, the wearer leans the way they look, and the line pulls it round
+            j.speed = j.speed.add(0, -0.075, 0).add(flat.scale(0.03)).scale(0.996);
+            Vec3 next = chest.add(j.speed), out = next.subtract(j.at);
+            j.done = Math.max(4, j.done - 0.05F);
+            if (out.length() > j.done) {
+               Vec3 held = j.at.add(out.normalize().scale(j.done));
+               j.speed = held.subtract(chest);
+            }
+            if (j.speed.length() > 1.7) {
+               j.speed = j.speed.normalize().scale(1.7);
+            }
+            int age = 240 - j.left;
+            boolean struck = age > 4 && (p.horizontalCollision || p.onGround() && age > 12);
+            boolean over = age > 8 && j.speed.y > 0 && chest.subtract(j.at).multiply(1, 0, 1).dot(j.speed) > 0 && j.at.y - chest.y < j.done * 0.55;
+            if (struck || over) {
+               letGo(p, j, struck ? 0.3 : 1.2);
+               return false;
+            }
+            PowerSystem.broadcast(p, new BeamPayload(chest.add(0, 0.9, 0), j.at, ROPE, 0.03F, false));
+            p.setDeltaMovement(j.speed);
+            p.connection.send(new ClientboundSetEntityMotionPacket(p));
          }
          case "hurl" -> {
             if (!j.foe.isAlive() || j.foe.level() != level || j.foe.distanceToSqr(p) > 400) {

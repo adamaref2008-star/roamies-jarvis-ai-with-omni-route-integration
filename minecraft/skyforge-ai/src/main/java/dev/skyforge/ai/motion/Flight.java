@@ -15,13 +15,15 @@ import net.minecraft.world.entity.player.Player;
 public final class Flight {
    // right arm xyz, left arm xyz, right leg xyz, left leg xyz, head pitch, tilt, lean, sink, stretch
    private static final int HEAD = 12, TILT = 13, LEAN = 14, SINK = 15, STRETCH = 16, SIZE = 17;
-   private static final int LAUNCH = 16, IGNITE = 12, SHIFT = 9;
+   private static final int LAUNCH = 16, IGNITE = 12, SHIFT = 9, HALT = 22;
 
    private final float[] now = new float[SIZE], old = new float[SIZE], speed = new float[SIZE];
    private float air, airOld, roll, rollOld, spin, spinOld, lastPace;
    private int launch, ignite, shift, gear, rollLeft, rollDir, crash, crashFor, turns, crashDir;
    private float power, settle;
-   private boolean flew, boosted;
+   private boolean flew, boosted, dropping;
+   private int halt, calm;
+   private float open, openOld, beat, beatOld, sweep = 0.3F, sweepOld = 0.3F, reach;
 
    private static float[] pose(float... v) {
       return java.util.Arrays.copyOf(v, SIZE);
@@ -48,6 +50,11 @@ public final class Flight {
       }
    }
 
+   /** Falling without having flown, such as after letting go of a cable. */
+   public void fall() {
+      dropping = true;
+   }
+
    public boolean crashing() {
       return crash > 0;
    }
@@ -67,6 +74,21 @@ public final class Flight {
       float pace = (float)Math.sqrt(dx * dx + dy * dy + dz * dz), surge = Mth.clamp(pace - lastPace, -0.5F, 0.5F);
       lastPace = pace;
       float turn = Mth.clamp(Mth.wrapDegrees(p.getYRot() - p.yRotO), -20, 20);
+      if (flew && !flying) {
+         dropping = true;                       // jets cut: a fall, until there is ground
+      }
+      dropping &= !flying && !p.onGround() && !p.isInWater() && !p.onClimbable() && p.isAlive();
+      if (boosted && flying && !boosting && pace > 0.5F && crash == 0) {
+         halt = HALT;
+         speed[STRETCH] -= 0.05F;
+         if (pace > 1) {
+            var way = new net.minecraft.world.phys.Vec3(dx, dy, dz).normalize();
+            Shots.ring(p.position().add(0, 0.9, 0).add(way.scale(1.4)), way, Motion.color(p), 0.3F, 2.6F, 9);
+         }
+      }
+      halt = boosting || !flying ? 0 : Math.max(0, halt - 1);
+      calm = flying && !boosting && halt == 0 && pace < 0.12F ? calm + 1 : 0;
+      wings(flying, boosting, (float)dy);
       if (flying && !flew) {
          launch = LAUNCH;
          settle = 1;
@@ -89,22 +111,31 @@ public final class Flight {
 
       float[] want;
       if (flying) {
-         want = boosting ? boost(t, dx, dy, dz, turn) : hover(t, ahead, right, (float)dy, turn);
+         want = boosting ? boost(t, dx, dy, dz, turn, p.getXRot()) : hover(t, ahead, right, (float)dy, turn);
+         if (halt > 0) {
+            // stopping: chest up, both feet swung out in front, palms pushing the air away, then rocking back to rest
+            float k = halt > 9 ? 1 : halt / 9F, shake = Mth.sin(t * 2.1F) * 0.04F * k;
+            mix(want, pose(-1.15F + shake, 0.1F, 0.42F, -1.15F - shake, -0.1F, -0.42F, -0.78F, 0, 0, -0.78F, 0, 0, 0.5F, -36, want[LEAN] * 0.3F, 0, -0.04F), k * 1.3F);
+         }
          if (braking) {
             // stand on the jets: hips forward, soles and palms at whatever is coming
             float shake = Mth.sin(t * 2.3F) * 0.05F;
-            mix(want, pose(-1.35F + shake, 0.15F, 0.5F, -1.2F - shake, -0.15F, -0.5F, -1.05F, 0, 0.16F, -0.62F, 0, -0.16F, 0.5F, -40, want[LEAN] * 0.4F, 0, -0.05F), 1);
+            mix(want, pose(-1.35F + shake, 0.15F, 0.5F, -1.2F - shake, -0.15F, -0.5F, -0.85F, 0, 0, -0.85F, 0, 0, 0.5F, -40, want[LEAN] * 0.4F, 0, -0.05F), 1);
          }
          if (launch > 11) {
-            mix(want, pose(0.85F, 0, 0.35F, 0.85F, 0, -0.35F, -0.95F, 0, 0.12F, 0.65F, 0, -0.08F, 0.25F, 20, 0, -0.34F, -0.15F), 1);
+            mix(want, pose(0.85F, 0, 0.35F, 0.85F, 0, -0.35F, -0.5F, 0, 0, -0.5F, 0, 0, 0.25F, 20, 0, -0.34F, -0.15F), 1);
          } else if (launch > 0) {
             // straight up the middle, a little corkscrew as the jets find their balance
             float k = launch / 11F;
-            mix(want, pose(0.05F, 0, 0.16F, 0.05F, 0, -0.16F, 0.06F, 0, 0, -0.05F, 0, 0, -0.75F, -4, Mth.sin(launch * 0.9F) * 13 * k, 0, 0.17F * k), k * 1.6F);
+            mix(want, pose(0.05F, 0, 0.16F, 0.05F, 0, -0.16F, 0.02F, 0, 0, 0.02F, 0, 0, -0.75F, -4, Mth.sin(launch * 0.9F) * 13 * k, 0, 0.17F * k), k * 1.6F);
          }
          limp(p, want, t);
       } else {
          want = new float[SIZE];
+         if (dropping) {
+            float flap = Mth.sin(t * 0.9F) * 0.1F;
+            mix(want, pose(-0.5F + flap, 0, 1.15F, -0.5F - flap, 0, -1.15F, -0.3F, 0, 0, -0.3F, 0, 0, 0.35F, 8, Mth.sin(t * 0.25F) * 5), 1);
+         }
          // down on one knee, a hand to the ground, then up
          mix(want, pose(-0.75F, 0, 0.1F, 0.95F, 0, -0.75F, -1.35F, 0, 0.12F, 0.95F, 0, -0.1F, 0.5F, 27, 0, -0.44F, landing > 0.8F ? -0.2F : 0), landing > 0.4F ? 1 : landing * 2.5F);
       }
@@ -129,7 +160,7 @@ public final class Flight {
          now[i] += speed[i];
       }
       now[STRETCH] = Mth.clamp(now[STRETCH], -0.22F, 0.24F);
-      air += ((flying || landing > 0.02F ? 1 : 0) - air) * 0.35F;
+      air += ((flying || dropping || landing > 0.02F ? 1 : 0) - air) * 0.35F;
 
       if (rollLeft == 0 && crash == 0 && state != null && (state.has(PosePayload.ROLL_LEFT) || state.has(PosePayload.ROLL_RIGHT))) {
          rollLeft = 15;
@@ -144,6 +175,23 @@ public final class Flight {
       }
    }
 
+   private void wings(boolean flying, boolean boosting, float dy) {
+      openOld = open;
+      beatOld = beat;
+      sweepOld = sweep;
+      open += ((flying || dropping ? 1 : 0) - open) * 0.2F;
+      boolean hard = launch > 0 || dy > 0.12F || halt > 0;
+      reach += ((dropping ? 0.05F : hard ? 0.62F : boosting ? 0.16F : 0.4F) - reach) * 0.2F;
+      sweep += ((dropping ? 0.1F : halt > 0 ? -0.1F : boosting ? 0.95F : 0.32F) - sweep) * 0.18F;
+      beat += hard ? 0.95F : boosting ? 0.6F : 0.42F;
+   }
+
+   /** Wings: how far each is swept back, how far raised, and how far the tip trails behind. */
+   public float[] wings(float partial) {
+      float o = Mth.lerp(partial, openOld, open), b = Mth.lerp(partial, beatOld, beat), s = Mth.lerp(partial, sweepOld, sweep);
+      return new float[]{Mth.lerp(o, 1.38F, s + Mth.sin(b) * reach), Mth.lerp(o, -0.22F, 0.12F), Mth.lerp(o, 0.12F, Mth.sin(b - 0.9F) * reach * 0.6F)};
+   }
+
    private static float ease(float k) {
       return k * k * k * (k * (6 * k - 15) + 10);
    }
@@ -155,10 +203,20 @@ public final class Flight {
       float burst = Math.max(0, Mth.sin(t * 0.043F)) * Mth.sin(t * 0.55F) * 0.09F, unsure = settle * settle;
       burst += unsure * Mth.sin(t * 0.62F) * 0.2F;
       float[] w = pose(0.12F + s * 0.05F + burst, 0, 0.66F + c * 0.05F + unsure * 0.2F, 0.12F - s * 0.05F - burst, 0, -0.66F - c * 0.05F - unsure * 0.2F,
-         -0.15F + s * 0.05F + burst * 0.8F, 0, 0.1F, 0.09F - s * 0.05F - burst * 0.8F, 0, -0.09F, 0.05F, 3 + s * 2 + unsure * Mth.sin(t * 0.41F) * 7, c * 3 + unsure * Mth.sin(t * 0.53F) * 11, s * 0.05F);
+         -0.05F + s * 0.07F, 0, c * 0.03F, -0.05F + s * 0.07F, 0, c * 0.03F, 0.05F, 3 + s * 3 + unsure * Mth.sin(t * 0.41F) * 7, c * 4 + unsure * Mth.sin(t * 0.53F) * 11, Mth.sin(t * 0.11F) * 0.09F);
+      // left alone for a while, the flyer finds something to do
+      int act = calm / 150;
+      float in = act == 0 ? 0 : Mth.sin(Mth.clamp((calm % 150) / 64F, 0, 1) * Mth.PI) * 1.5F;
+      if (in > 0) {
+         mix(w, switch (act % 3) {
+            case 1 -> pose(-1.35F, -0.65F, 0.05F, 0.2F, 0, -0.5F, -0.05F, 0, 0, -0.05F, 0, 0, 0.42F, 4, 3);                                  // reads the back of the hand
+            case 2 -> pose(-0.25F, 0, 0.85F, -0.25F, 0, -0.85F, -0.42F, 0, 0, -0.42F, 0, 0, 0.1F, -20, Mth.sin(t * 0.08F) * 6);              // leans back on the jets
+            default -> pose(-0.1F, 0, 1.25F, 0.3F, 0, -0.3F, 0.08F, 0, 0.05F, 0.08F, 0, 0.05F, 0, 5, -17);                                    // tips on one palm
+         }, in);
+      }
       float kick = Mth.sin(t * 0.32F) * 0.07F;
-      mix(w, pose(0.95F + burst, 0, 0.44F, 0.95F - burst, 0, -0.44F, 0.34F + kick, 0, 0.05F, 0.08F - kick, 0, -0.05F, -0.85F, 57, c * 2), ahead * 1.6F);
-      mix(w, pose(-0.7F, 0, 0.42F, -0.7F, 0, -0.42F, -0.62F, 0, 0.1F, -0.3F, 0, -0.1F, 0.2F, -22), -ahead * 2.6F);
+      mix(w, pose(0.62F + burst, 0, 0.2F, 0.62F - burst, 0, -0.2F, 0.14F + kick * 0.5F, 0, 0, 0.14F + kick * 0.5F, 0, 0, -0.85F, 57, c * 2), ahead * 1.6F);
+      mix(w, pose(-0.7F, 0, 0.42F, -0.7F, 0, -0.42F, -0.48F, 0, 0, -0.48F, 0, 0, 0.2F, -22), -ahead * 2.6F);
       // sideways: lean in, near arm tucked, far arm pushing
       float side = Mth.clamp(right * 1.8F, -1, 1), k = Math.abs(side);
       w[LEAN] += side * 34 + turn * 2.4F;
@@ -167,17 +225,19 @@ public final class Flight {
       w[8] += side * -0.22F;
       w[11] += side * -0.22F;
       // up: one clean line. down: arms out like a parachute, knees up
-      mix(w, pose(0.02F, 0, 0.14F, 0.02F, 0, -0.14F, 0.1F, 0, 0.01F, 0, 0, -0.01F, -0.6F, 5, w[LEAN] * 0.6F, 0, 0.04F), dy * 2.2F);
-      mix(w, pose(-0.35F, 0, 1.25F, -0.35F, 0, -1.25F, -0.7F, 0, 0.16F, -0.25F, 0, -0.16F, 0.45F, -8, w[LEAN]), -dy * 2.2F);
+      mix(w, pose(0.02F, 0, 0.14F, 0.02F, 0, -0.14F, 0.03F, 0, 0, 0.03F, 0, 0, -0.6F, 5, w[LEAN] * 0.6F, 0, 0.04F), dy * 2.2F);
+      mix(w, pose(-0.35F, 0, 1.25F, -0.35F, 0, -1.25F, -0.5F, 0, 0, -0.5F, 0, 0, 0.45F, -8, w[LEAN]), -dy * 2.2F);
       return w;
    }
 
    /** Flat out: the body lies along the way it is going, tighter with every gear. */
-   private float[] boost(float t, double dx, double dy, double dz, float turn) {
+   private float[] boost(float t, double dx, double dy, double dz, float turn, float look) {
       float along = Mth.clamp(90 - (float)Math.toDegrees(Math.atan2(dy, Math.max(0.01, Math.hypot(dx, dz)))), 0, 170);
-      float open = 0.4F - gear * 0.075F, buffet = Mth.sin(t * 1.9F) * 0.007F * gear, flutter = Mth.sin(t * 0.7F) * 0.04F;
+      // hardly moving, the way it moves says nothing: point where the flyer looks
+      along = Mth.lerp(Mth.clamp((float)Math.sqrt(dx * dx + dy * dy + dz * dz) * 1.6F, 0, 1), 90 + look, along);
+      float open = 0.24F - gear * 0.045F, buffet = Mth.sin(t * 1.9F) * 0.007F * gear, flutter = Mth.sin(t * 0.7F) * 0.04F;
       float[] w = pose(0.3F - gear * 0.05F + buffet, 0, open, 0.3F - gear * 0.05F - buffet, 0, -open,
-         0.05F + flutter, 0, 0.02F, 0.05F - flutter, 0, -0.02F, -1.15F, along, turn * 7.5F, 0, 0.02F + gear * 0.013F);
+         0.04F + flutter * 0.5F, 0, 0, 0.04F + flutter * 0.5F, 0, 0, -1.15F, along, turn * 7.5F, 0, 0.02F + gear * 0.013F);
       // bank hard, with the inside arm out as a rudder
       float bank = Mth.clamp(turn / 9, -1, 1);
       if (bank > 0) {
@@ -187,14 +247,12 @@ public final class Flight {
          w[5] += bank * 0.8F;
          w[3] += bank * 0.25F;
       }
-      w[6] += bank * 0.16F;
-      w[9] -= bank * 0.16F;
       if (ignite > 7) {
          // gather in: knees up, fists to the chest
-         mix(w, pose(-1.05F, -0.55F, 0.1F, -1.05F, 0.55F, -0.1F, -1.2F, 0, 0.06F, -0.95F, 0, -0.06F, 0.4F, along * 0.4F, 0, 0, -0.15F), 1);
+         mix(w, pose(-1.05F, -0.55F, 0.1F, -1.05F, 0.55F, -0.1F, -1.1F, 0, 0, -1.1F, 0, 0, 0.4F, along * 0.4F, 0, 0, -0.15F), 1);
       } else if (ignite > 0) {
          // and throw everything back at once
-         mix(w, pose(0.8F, 0, 0.75F, 0.8F, 0, -0.75F, 0.28F, 0, 0.12F, 0.28F, 0, -0.12F, -1.3F, along + 5, w[LEAN], 0, 0.15F), ignite / 7F * 1.5F);
+         mix(w, pose(0.8F, 0, 0.75F, 0.8F, 0, -0.75F, 0.24F, 0, 0, 0.24F, 0, 0, -1.3F, along + 5, w[LEAN], 0, 0.15F), ignite / 7F * 1.5F);
       }
       if (shift > 0) {
          float k = Mth.sin(shift / (float)SHIFT * Mth.PI);

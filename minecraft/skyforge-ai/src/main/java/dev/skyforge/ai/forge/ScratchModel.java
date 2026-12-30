@@ -1,5 +1,6 @@
 package dev.skyforge.ai.forge;
 
+import dev.skyforge.ai.motion.Motion;
 import dev.skyforge.client.Fx;
 import dev.skyforge.client.HardSurface;
 import dev.skyforge.client.SuitModel;
@@ -9,6 +10,7 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.model.geom.ModelPart;
 import net.minecraft.client.model.geom.PartPose;
 import net.minecraft.client.model.geom.builders.CubeDeformation;
@@ -19,6 +21,7 @@ import net.minecraft.util.Mth;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.HumanoidArm;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.player.Player;
 
 /** Builds the 3D body of a suit that was designed from nothing. Render thread only. */
 public final class ScratchModel {
@@ -35,11 +38,22 @@ public final class ScratchModel {
       }
       Object[] made = MADE.get(suit.id + slot);
       if (made == null || made[0] != b) {
-         made = new Object[]{b, build(b.shape, slot, lights(suit))};
+         SuitModel body = build(b.shape, slot, lights(suit));
+         made = new Object[]{b, body, ((ModelPartAccessor)(Object)body.body).skyforge$children().get("wing1")};
          MADE.put(suit.id + slot, made);
       }
       SuitModel m = (SuitModel)made[1];
       Fx.State s = Fx.of(wearer);
+      if (made[2] != null) {
+         float partial = Minecraft.getInstance().getTimer().getGameTimeDeltaPartialTick(false);
+         float[] w = wearer instanceof Player && wearer.level() == Minecraft.getInstance().level ? Motion.of(wearer).flight.wings(partial) : new float[]{1.38F, -0.22F, 0.12F};
+         for (int side = 1; side >= -1; side -= 2) {
+            ModelPart wing = ((ModelPartAccessor)(Object)m.body).skyforge$children().get("wing" + side);
+            wing.yRot = w[0] * side;
+            wing.zRot = w[1] * side;
+            wing.getChild("tip").yRot = w[2] * side;
+         }
+      }
       boolean right = wearer.getMainArm() == HumanoidArm.RIGHT;
       m.articulate(s.visor, right ? s.curl : 0.45F, right ? 0.45F : s.curl, s.flaps);
       return m;
@@ -76,6 +90,15 @@ public final class ScratchModel {
             }
          }
       }
+      if (slot == EquipmentSlot.CHEST && s.plates.stream().anyMatch(p -> p.on().startsWith("wing"))) {
+         for (int side = 1; side >= -1; side -= 2) {
+            ModelPart wing = new ModelPart(new ArrayList<>(), new HashMap<>()), tip = new ModelPart(new ArrayList<>(), new HashMap<>());
+            wing.setPos(-1.4F * side, 2.5F, 3 + g);
+            tip.setPos(-11 * side, 0, 0);
+            ((ModelPartAccessor)(Object)wing).skyforge$children().put("tip", tip);
+            ((ModelPartAccessor)(Object)m.body).skyforge$children().put("wing" + side, wing);
+         }
+      }
       int n = 0;
       for (Shape.Plate p : s.plates) {
          float mid = p.y() + p.h() / 2;
@@ -92,6 +115,12 @@ public final class ScratchModel {
                plate(to, "made" + n, p, 0, 0, false, lights);
                if (p.mirror()) {
                   plate(to, "made" + n + "m", p, 0, 0, true, lights);
+               }
+            }
+            case "wings", "wingtips" -> {
+               for (int side = 1; side >= -1; side -= 2) {
+                  ModelPart wing = ((ModelPartAccessor)(Object)m.body).skyforge$children().get("wing" + side);
+                  plate(on.equals("wings") ? wing : wing.getChild("tip"), "made" + n, p, 0, 0, side < 0, lights);
                }
             }
             default -> {
