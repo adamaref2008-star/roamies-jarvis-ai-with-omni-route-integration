@@ -193,6 +193,10 @@ public final class Motion {
             m.anchor = b.to();
             return;
          }
+         if (b.color() == dev.skyforge.ai.gear.Running.CHARGE || b.color() == dev.skyforge.ai.gear.Running.SUNBEAM) {
+            Seam.lit(who, b);
+            return;
+         }
          float w = b.width();
          float k = w == 0 ? 0.1F : w <= 0.021F ? 0.42F : w <= 0.036F ? 0.12F : w >= 0.29F ? 0.3F : w > 0.2F ? 1.7F : 0.65F + w * 5;
          m.kick = Math.max(m.kick, k);
@@ -311,6 +315,17 @@ public final class Motion {
          set(m.leftArm, up2, -2.35F - pull * 0.5F, 0, -0.18F);
          set(m.rightLeg, up2, -0.55F - pull * 0.45F, 0.25F, 0);
          set(m.leftLeg, up2, -0.55F + pull * 0.45F, -0.25F, 0);
+      }
+      float open = Seam.open(e, partial);
+      if (open > 0.02F) {                       // chest first: both arms thrown back while the seam burns
+         float shiver = Mth.sin(time * 2.9F) * 0.03F * open;
+         set(m.rightArm, open, 0.75F + shiver, 0, 0.85F);
+         set(m.leftArm, open, 0.75F - shiver, 0, -0.85F);
+         if (still) {
+            m.body.xRot -= open * 0.12F;
+            set(m.rightLeg, open * 0.8F, -0.35F, 0, 0.08F);
+            set(m.leftLeg, open * 0.8F, 0.35F, 0, -0.08F);
+         }
       }
       // the new shape growing out of the arm: hold it up and turn it over
       float g = bell(grow, GROW, partial);

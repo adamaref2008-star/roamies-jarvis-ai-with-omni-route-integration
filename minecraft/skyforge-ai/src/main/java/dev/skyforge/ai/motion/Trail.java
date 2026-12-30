@@ -37,6 +37,19 @@ final class Trail {
          DustParticleOptions line = new DustParticleOptions(new Vector3f((b.glow >> 16 & 255) / 255F, (b.glow >> 8 & 255) / 255F, (b.glow & 255) / 255F), 2.4F);
          Vec3 step = now.subtract(was), side = step.cross(new Vec3(0, 1, 0));
          side = side.lengthSqr() < 1.0E-4 ? new Vec3(0.35, 0, 0) : side.normalize().scale(0.35);
+         if (b.flagship) {
+            int turn = Math.min(9, (int)Math.ceil(far / 0.4));
+            Vec3 across = side.normalize(), up = across.cross(step).normalize();
+            int hot = b.flame >= 0 ? b.flame : b.glow;
+            DustParticleOptions warm = new DustParticleOptions(new Vector3f((hot >> 16 & 255) / 255F, (hot >> 8 & 255) / 255F, (hot & 255) / 255F), 1.9F);
+            for (int i = 0; i < turn; i++) {
+               double t = i / (double)turn, a = (p.tickCount + t) * 0.9;
+               Vec3 at = was.add(step.scale(t)).subtract(step.normalize().scale(1.4)), off = across.scale(Math.cos(a) * 0.5).add(up.scale(Math.sin(a) * 0.5));
+               mc.level.addAlwaysVisibleParticle(warm, true, at.x + off.x, at.y + off.y, at.z + off.z, 0, 0, 0);
+               mc.level.addAlwaysVisibleParticle(line, true, at.x - off.x, at.y - off.y, at.z - off.z, 0, 0, 0);
+            }
+            continue;
+         }
          int count = Math.min(10, (int)Math.ceil(far / 0.35));
          for (int i = 0; i < count; i++) {
             Vec3 at = was.add(step.scale((double)i / count)).subtract(step.normalize().scale(1.2));

@@ -1,5 +1,499 @@
 [
  {
+  "name": "Meridian",
+  "story": "Made for the worst day you will ever have, and the flight home after it.",
+  "body": "scratch",
+  "frame": "standard",
+  "primary": "#1D3F96",
+  "secondary": "#C8763C",
+  "accent": "#E9A56A",
+  "dark": "#0A0E1C",
+  "glow": "#FFF1DE",
+  "pattern": "panels",
+  "trail": true,
+  "flagship": true,
+  "flame": "#FF8A3C",
+  "arrival": "sequence",
+  "shell": {
+   "head": "dark",
+   "body": "primary",
+   "waist": "dark",
+   "arms": "dark",
+   "legs": "dark",
+   "boots": "primary"
+  },
+  "face": [
+   "dddddddd",
+   "pddddddp",
+   "pgddddgp",
+   "pgdggdgp",
+   "pgdggdgp",
+   "pddddddp",
+   "ppdssdpp",
+   "pppsappp"
+  ],
+  "chest": [
+   "pppggppp",
+   "sppggpps",
+   "sspggpss",
+   "psaggasp",
+   "ppsggspp",
+   "pppggppp"
+  ],
+  "parts": [
+   {
+    "on": "head",
+    "box": [
+     -3,
+     -10.4,
+     -4.6,
+     1.7,
+     2,
+     13
+    ],
+    "paint": "secondary",
+    "turn": [
+     12,
+     0,
+     -4
+    ],
+    "mirror": true
+   },
+   {
+    "on": "head",
+    "box": [
+     -0.6,
+     -9.7,
+     -4.9,
+     1.2,
+     1.2,
+     11
+    ],
+    "paint": "glow",
+    "turn": [
+     6,
+     0,
+     0
+    ]
+   },
+   {
+    "on": "head",
+    "box": [
+     -5.3,
+     -9.2,
+     -5,
+     2.6,
+     8.4,
+     5.4
+    ],
+    "paint": "primary",
+    "turn": [
+     0,
+     0,
+     5
+    ],
+    "mirror": true
+   },
+   {
+    "on": "head",
+    "box": [
+     -4.8,
+     -1.6,
+     -5.7,
+     3.8,
+     2,
+     1.6
+    ],
+    "paint": "secondary",
+    "turn": [
+     0,
+     -16,
+     -14
+    ],
+    "mirror": true
+   },
+   {
+    "on": "body",
+    "box": [
+     -7.6,
+     -3.6,
+     -3.4,
+     2,
+     4.6,
+     7.6
+    ],
+    "paint": "secondary",
+    "turn": [
+     0,
+     0,
+     -26
+    ],
+    "mirror": true
+   },
+   {
+    "on": "body",
+    "box": [
+     -4.8,
+     -3,
+     2.6,
+     9.6,
+     3.6,
+     1.4
+    ],
+    "paint": "secondary",
+    "turn": [
+     14,
+     0,
+     0
+    ]
+   },
+   {
+    "on": "body",
+    "box": [
+     -5.4,
+     -0.4,
+     -3.9,
+     4.2,
+     5.6,
+     1.4
+    ],
+    "paint": "primary",
+    "turn": [
+     0,
+     0,
+     -7
+    ],
+    "mirror": true
+   },
+   {
+    "on": "body",
+    "box": [
+     -4.6,
+     5.4,
+     -3.5,
+     3.4,
+     3.4,
+     1
+    ],
+    "paint": "primary",
+    "turn": [
+     0,
+     0,
+     9
+    ],
+    "mirror": true
+   },
+   {
+    "on": "body",
+    "box": [
+     -1.9,
+     -0.6,
+     -4.2,
+     0.8,
+     10,
+     1
+    ],
+    "paint": "accent",
+    "mirror": true
+   },
+   {
+    "on": "body",
+    "box": [
+     -0.55,
+     -0.2,
+     -4.1,
+     1.1,
+     9,
+     0.9
+    ],
+    "paint": "glow"
+   },
+   {
+    "on": "body",
+    "box": [
+     -3.6,
+     0.4,
+     2.4,
+     7.2,
+     8,
+     2
+    ],
+    "paint": "primary"
+   },
+   {
+    "on": "body",
+    "box": [
+     -0.5,
+     0.8,
+     4.2,
+     1,
+     7,
+     0.7
+    ],
+    "paint": "glow"
+   },
+   {
+    "on": "body",
+    "box": [
+     -5,
+     9.6,
+     1.8,
+     4,
+     8.4,
+     0.8
+    ],
+    "paint": "primary",
+    "turn": [
+     14,
+     0,
+     6
+    ],
+    "mirror": true
+   },
+   {
+    "on": "body",
+    "box": [
+     -4.8,
+     16.6,
+     3.9,
+     3.6,
+     1.2,
+     0.9
+    ],
+    "paint": "secondary",
+    "turn": [
+     14,
+     0,
+     6
+    ],
+    "mirror": true
+   },
+   {
+    "on": "arms",
+    "box": [
+     -4.8,
+     -3.2,
+     -3.1,
+     3.4,
+     4.8,
+     6.2
+    ],
+    "paint": "primary",
+    "turn": [
+     0,
+     0,
+     14
+    ],
+    "mirror": true
+   },
+   {
+    "on": "arms",
+    "box": [
+     -5.1,
+     1,
+     -2.6,
+     3,
+     0.9,
+     5.2
+    ],
+    "paint": "accent",
+    "turn": [
+     0,
+     0,
+     14
+    ],
+    "mirror": true
+   },
+   {
+    "on": "arms",
+    "box": [
+     -3.5,
+     4,
+     -2.9,
+     1.4,
+     5.8,
+     5.8
+    ],
+    "paint": "primary",
+    "mirror": true
+   },
+   {
+    "on": "arms",
+    "box": [
+     -4,
+     4.6,
+     -0.6,
+     0.7,
+     5.4,
+     1.2
+    ],
+    "paint": "secondary",
+    "mirror": true
+   },
+   {
+    "on": "arms",
+    "box": [
+     -2.9,
+     9,
+     -2.9,
+     4.9,
+     0.9,
+     5.8
+    ],
+    "paint": "accent",
+    "mirror": true
+   },
+   {
+    "on": "legs",
+    "box": [
+     -2.9,
+     0.6,
+     -3.1,
+     4.6,
+     4.8,
+     1.2
+    ],
+    "paint": "primary",
+    "turn": [
+     -4,
+     0,
+     0
+    ],
+    "mirror": true
+   },
+   {
+    "on": "legs",
+    "box": [
+     -2.2,
+     4.8,
+     -3.7,
+     3.6,
+     2.2,
+     1.3
+    ],
+    "paint": "secondary",
+    "turn": [
+     -10,
+     0,
+     0
+    ],
+    "mirror": true
+   },
+   {
+    "on": "legs",
+    "box": [
+     -3,
+     7.4,
+     -3,
+     1,
+     3.8,
+     5.8
+    ],
+    "paint": "primary",
+    "mirror": true
+   },
+   {
+    "on": "legs",
+    "box": [
+     -1.3,
+     7.4,
+     -3.2,
+     1.2,
+     3.4,
+     0.9
+    ],
+    "paint": "accent",
+    "mirror": true
+   }
+  ],
+  "power": 10,
+  "recharge": 9,
+  "speed": 9,
+  "agility": 8,
+  "armour": 9,
+  "damage": 9,
+  "punch": 7,
+  "run": 5,
+  "jump": 4,
+  "missiles": 12,
+  "core": 3,
+  "weapons": [
+   "pulse",
+   "beam"
+  ],
+  "homing": true,
+  "lance": true,
+  "ice_proof": true,
+  "powers": [
+   {
+    "name": "Daybreak",
+    "trigger": "key",
+    "where": "self",
+    "effects": [
+     "sunbeam"
+    ],
+    "strength": 9,
+    "radius": 1,
+    "seconds": 2,
+    "cooldown": 16,
+    "energy": 150
+   },
+   {
+    "name": "Swarm",
+    "trigger": "key",
+    "where": "aim",
+    "effects": [
+     "missiles"
+    ],
+    "strength": 10,
+    "radius": 12,
+    "seconds": 1,
+    "cooldown": 12,
+    "energy": 110
+   },
+   {
+    "name": "Bulwark",
+    "trigger": "key",
+    "where": "self",
+    "effects": [
+     "shield",
+     "deflect"
+    ],
+    "strength": 8,
+    "radius": 8,
+    "seconds": 8,
+    "cooldown": 18,
+    "energy": 100
+   },
+   {
+    "name": "Last stand",
+    "trigger": "low_health",
+    "where": "self",
+    "effects": [
+     "laststand"
+    ],
+    "strength": 9,
+    "radius": 7,
+    "seconds": 12,
+    "cooldown": 100,
+    "energy": 30
+   },
+   {
+    "name": "Touchdown",
+    "trigger": "landing",
+    "where": "around",
+    "effects": [
+     "shockwave"
+    ],
+    "strength": 5,
+    "radius": 5,
+    "seconds": 1,
+    "cooldown": 4,
+    "energy": 20
+   }
+  ]
+ },
+ {
   "name": "Tinpot",
   "story": "Built in a shed from three stoves and a plough. It holds.",
   "body": "scratch",

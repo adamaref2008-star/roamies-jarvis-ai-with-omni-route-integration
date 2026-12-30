@@ -43,6 +43,8 @@ public final class MotionClient {
          Scan.tick(mc);
          Weather.tick(mc);
          SuitUp.tick(mc);
+         Seam.tick(mc);
+         dev.skyforge.ai.Copilot.tick(mc);
       });
       NeoForge.EVENT_BUS.addListener((net.neoforged.neoforge.client.event.CustomizeGuiOverlayEvent.Chat e) -> {
          if (dev.skyforge.ai.view.Visor.up()) {
@@ -60,6 +62,7 @@ public final class MotionClient {
          Motion.clear();
          Weather.clear();
          SuitUp.clear();
+         Seam.clear();
       });
    }
 

@@ -3,6 +3,8 @@ package dev.skyforge.ai.motion;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.math.Axis;
+import dev.skyforge.ai.forge.Blueprint;
+import dev.skyforge.ai.forge.Forge;
 import dev.skyforge.client.ClientState;
 import dev.skyforge.client.Draw;
 import dev.skyforge.client.SuitModel;
@@ -69,6 +71,12 @@ public final class SuitUp<T extends LivingEntity, M extends HumanoidModel<T>> ex
       return false;
    }
 
+   /** The designed suit whose plates are on their way to this player, or null. */
+   public static Blueprint arriving(Player p) {
+      State s = ALL.get(p.getId());
+      return s != null && p.tickCount - s.seen < 5 && s.piece.getItem() instanceof SuitArmorItem a ? Forge.of(a.suit) : null;
+   }
+
    /** Pieces welded on by a machine are simply there; they don't grow in afterwards. */
    public static boolean welded(net.minecraft.world.entity.Entity e) {
       State s = ALL.get(e.getId());
@@ -97,6 +105,14 @@ public final class SuitUp<T extends LivingEntity, M extends HumanoidModel<T>> ex
             s.surge = 0;
          }
          s.busy = busy;
+         Blueprint b = s.piece.getItem() instanceof SuitArmorItem a ? Forge.of(a.suit) : null;
+         if (busy && b != null && b.flagship && p.tickCount - s.seen < 3 && s.age > 9 && s.age % 3 == 1) {
+            mc.level.playLocalSound(p.getX(), p.getY() + 1, p.getZ(), net.minecraft.sounds.SoundEvents.IRON_TRAPDOOR_CLOSE, net.minecraft.sounds.SoundSource.PLAYERS, 0.45F, 1.3F + s.age * 0.02F, false);
+         }
+         if (s.surge == 0 && b != null && b.flagship) {
+            Shots.ring(p.position().add(0, 0.1, 0), new net.minecraft.world.phys.Vec3(0, 1, 0), b.glow, 0.3F, 3.4F, 14);
+            mc.level.playLocalSound(p.getX(), p.getY() + 1, p.getZ(), net.minecraft.sounds.SoundEvents.BEACON_POWER_SELECT, net.minecraft.sounds.SoundSource.PLAYERS, 1, 0.8F, false);
+         }
          if (busy && p.tickCount - s.seen < 3 && s.age > 6 && s.age % 3 == 0) {
             // weld sparks where the plates are going in
             double h = height(p.getEquipmentSlotForItem(s.piece)), a = p.getRandom().nextDouble() * Math.PI * 2;
@@ -153,11 +169,15 @@ public final class SuitUp<T extends LivingEntity, M extends HumanoidModel<T>> ex
       getParentModel().copyPropertiesTo((HumanoidModel<T>)(HumanoidModel<?>)m);
       m.showOnly(slot);
       var paint = SuitArmorItem.texture(armor.suit, SuitArmorItem.paint(s.piece), false);
-      Plates.Way way = order -> (t * 1.55F - order * 0.55F) / 0.92F;
-      Plates.draw(m, pose, buffers.getBuffer(Gfx.clearCoat() ? SuitTypes.coat(paint) : RenderType.armorCutoutNoCull(paint)), light, -1, 1.5F, way, null);
+      Blueprint b = Forge.of(armor.suit);
+      boolean storm = b != null && b.flagship;
+      float reach = storm ? 4.5F : 1.5F;
+      // the flagship's come from far out and lock on one after the other
+      Plates.Way way = storm ? order -> (t - order * 0.6F) / 0.36F : order -> (t * 1.55F - order * 0.55F) / 0.92F;
+      Plates.draw(m, pose, buffers.getBuffer(Gfx.clearCoat() ? SuitTypes.coat(paint) : RenderType.armorCutoutNoCull(paint)), light, -1, reach, way, null);
       VertexConsumer vc = Gfx.energy(buffers);
       int[] left = {5};
-      Plates.draw(m, pose, new Nothing(), light, -1, 1.5F, way, (order, in, at, x, y, z) -> {
+      Plates.draw(m, pose, new Nothing(), light, -1, reach, way, (order, in, at, x, y, z) -> {
          if (in > 0.86F && in < 1 && left[0]-- > 0) {
             at.pushPose();
             at.translate(x, y, z);

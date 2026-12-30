@@ -96,6 +96,10 @@ final class Shots {
          ClientState.BEAMS.removeIf(k -> k.data() == b); // one taut line, drawn from the hand
          return;
       }
+      if (b.color() == dev.skyforge.ai.gear.Running.CHARGE || b.color() == dev.skyforge.ai.gear.Running.SUNBEAM) {
+         ClientState.BEAMS.removeIf(k -> k.data() == b); // drawn from the chest by Meridian
+         return;
+      }
       if (b.width() == 0) { // a flamethrower: one jet per hand, refreshed while it burns
          SHOTS.removeIf(s -> s.b.width() == 0 && s.b.from().distanceToSqr(b.from()) < 6);
       }
@@ -117,7 +121,7 @@ final class Shots {
          listening = true;
          Consumer<BeamPayload> before = ClientState.onBeam;
          ClientState.onBeam = b -> {
-            if (before != null && b.width() > 0 && b.color() != dev.skyforge.ai.gear.Running.ROPE) {
+            if (before != null && b.width() > 0 && b.color() != dev.skyforge.ai.gear.Running.ROPE && b.color() != dev.skyforge.ai.gear.Running.CHARGE) {
                before.accept(b);
             }
             fired(b);
@@ -228,6 +232,7 @@ final class Shots {
          }
       }
       Motion.lines(vc, pose, partial, cam);
+      Seam.draw(vc, pose, partial, time, cam, e.getCamera().rotation());
       for (Wave w : WAVES) {
          float t = Math.min(1, (w.age + partial) / w.life), r = Mth.lerp(1 - (1 - t) * (1 - t), w.from, w.to);
          pose.pushPose();

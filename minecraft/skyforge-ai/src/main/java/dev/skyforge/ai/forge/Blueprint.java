@@ -32,6 +32,10 @@ public final class Blueprint {
    private final double power, recharge, speed, agility, armour;
    /** Leaves a line of its own colour behind it at speed. */
    public final boolean trail;
+   /** The colour its jets burn in, or -1 for the usual. */
+   public final int flame;
+   /** Every plate flies in by itself wherever it is put on, and it lands with a ring. */
+   public final boolean flagship;
    private final boolean homing, lance, warm;
    private final DeployStyle style;
    private final List<Weapon> weapons;
@@ -71,6 +75,8 @@ public final class Blueprint {
       lance = s.flag("lance");
       warm = s.flag("ice_proof");
       trail = s.flag("trail");
+      flame = in.has("flame") ? s.colour("flame", -1) : -1;
+      flagship = s.flag("flagship");
       DeployStyle st = base.style;
       try {
          st = DeployStyle.valueOf(s.word("arrival", st.name()).toUpperCase(Locale.ROOT));
@@ -141,6 +147,10 @@ public final class Blueprint {
       o.addProperty("lance", lance);
       o.addProperty("ice_proof", warm);
       o.addProperty("trail", trail);
+      if (flame >= 0) {
+         o.addProperty("flame", Spec.hex(flame));
+      }
+      o.addProperty("flagship", flagship);
       o.addProperty("arrival", style.name().toLowerCase(Locale.ROOT));
       JsonArray a = new JsonArray();
       weapons.forEach(w -> a.add(w.name().toLowerCase(Locale.ROOT)));

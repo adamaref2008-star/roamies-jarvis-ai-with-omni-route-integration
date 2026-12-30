@@ -14,6 +14,9 @@ import org.joml.Vector3f;
 public final class Jets {
    private static final int SIDES = 9, RINGS = 11;
 
+   /** The colour of the suit being drawn, or -1 for the usual blue and gold. */
+   public static int flame = -1;
+
    private Jets() {
    }
 
@@ -22,6 +25,14 @@ public final class Jets {
       float beat = 1 + 0.05F * Mth.sin(time * 2.9F) + 0.04F * Mth.sin(time * 5.3F + 1);
       float length = (Mth.lerp(push, 0.55F, 1.7F) * Math.min(1, throttle * 4) + Math.max(0, throttle - 1) * 0.9F) * size * beat;
       float wide = Mth.lerp(push, 0.088F, 0.106F) * size;
+      if (flame >= 0) {                             // its own: a longer white needle in a coloured sheath, blue only at the very end
+         length *= 1.25F;
+         int deep = mix(flame, 0x2A3FC0, 0.6F);
+         cone(vc, pose, wide * 1.7F, length, 0.24F + 0.12F * push, time, 0, 0.4F, flame, mix(flame, deep, 0.5F), 0x2A3FC0);
+         cone(vc, pose, wide * 0.95F, length * 0.8F, 0.7F, time * 1.3F, 2, 0.2F, mix(flame, 0xFFFFFF, 0.6F), flame, deep);
+         cone(vc, pose, wide * 0.6F, length * 0.65F, 1, time * 1.7F, 4, 0.06F, 0xFFFFFF, 0xFFFFFF, mix(flame, 0xFFFFFF, 0.5F));
+         return;
+      }
       int tip = mix(0x3E8CFF, 0xFFA02A, push), end = mix(0x1C48E0, 0xFF5A12, push);
       // the loose outer flame, the jet itself, and the needle of white in the middle
       cone(vc, pose, wide * 1.55F, length, 0.20F + 0.12F * push, time, 0, 0.55F, 0x2E7BFF, tip, end);

@@ -50,6 +50,9 @@ public final class Running {
    public static final int ROPE = 0xEFE3C4;
    /** Is this player on their jets? Set differently for the player's own screen and for the server. */
    public static java.util.function.Predicate<net.minecraft.world.entity.player.Player> airborne = p -> false;
+   /** The chest seam gathering light, and letting it go. */
+   public static final int CHARGE = 0xFFE9D1, SUNBEAM = 0xFFB072;
+   private static final int GATHER = 22;
    private static final int CABLE = 0xC8D2DC, CUT = 0xFF3A2A;
    private static final Map<UUID, List<Job>> JOBS = new HashMap<>();
 
@@ -193,6 +196,29 @@ public final class Running {
                PowerSystem.message(p, "Nothing close enough to grab");
             }
          }
+         case "sunbeam" -> {
+            add(p, new Job(what, strength, GATHER + Math.min(ticks, 60)));
+            PowerSystem.sound(p, SoundEvents.BEACON_ACTIVATE, 1, 1.7F);
+         }
+         case "laststand" -> {
+            add(p, new Job(what, strength, ticks));
+            p.clearFire();
+            p.heal(4 + strength);
+            p.addEffect(new MobEffectInstance(MobEffects.ABSORPTION, ticks, 3, true, false, true));
+            p.addEffect(new MobEffectInstance(MobEffects.DAMAGE_RESISTANCE, ticks, 2, true, false, true));
+            p.addEffect(new MobEffectInstance(MobEffects.DAMAGE_BOOST, ticks, 1, true, false, true));
+            p.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SPEED, ticks, 1, true, false, true));
+            p.addEffect(new MobEffectInstance(MobEffects.FIRE_RESISTANCE, ticks, 0, true, false, true));
+            Suit own = SuitHelper.active(p);
+            if (own != null) {
+               SuitData d = PowerSystem.data(p);
+               int cap = SuitHelper.capacity(p, own);
+               d.setEnergy(own, d.energy(own, cap) + cap * 0.5F, cap);
+               d.heat = 0;
+            }
+            pulse(p, 7, 4 + strength, 1.1);
+            PowerSystem.sound(p, SoundEvents.TOTEM_USE, 0.8F, 1.3F);
+         }
          case "torch", "cutter", "veil" -> {
             Job j = new Job(what, strength, ticks);
             j.done = radius;
@@ -332,6 +358,28 @@ public final class Running {
       }
    }
 
+   /** Throws back and hurts every enemy close by. */
+   private static void pulse(ServerPlayer p, double reach, float harm, double push) {
+      ServerLevel level = p.serverLevel();
+      for (LivingEntity t : level.getEntitiesOfClass(LivingEntity.class, p.getBoundingBox().inflate(reach), k -> Weapons.isTarget(p, k)
+         && (k instanceof net.minecraft.world.entity.monster.Enemy || k == p.getLastHurtByMob() || k instanceof Mob m && m.getTarget() == p))) {
+         t.invulnerableTime = 0;
+         t.hurt(p.damageSources().playerAttack(p), harm);
+         Vec3 off = t.position().subtract(p.position()).multiply(1, 0, 1).normalize();
+         t.knockback(push, -off.x, -off.z);
+         t.hurtMarked = true;
+      }
+      for (int i = 0; i < 36; i++) {
+         double a = Math.PI * 2 * i / 36;
+         level.sendParticles(ParticleTypes.FLAME, p.getX(), p.getY() + 0.3, p.getZ(), 0, Math.cos(a), 0.05, Math.sin(a), 0.45);
+      }
+      PowerSystem.sound(p, ModContent.BOOM.get(), 0.6F, 1.2F);
+   }
+
+   private static Vec3 seam(ServerPlayer p) {
+      return p.position().add(0, p.getBbHeight() * (PowerSystem.data(p).flying ? 0.62 : 0.68), 0).add(p.getViewVector(1).scale(0.35));
+   }
+
    private static Vec3 palm(ServerPlayer p, int side) {
       return p.getEyePosition().add(p.getViewVector(1).scale(0.7)).add(Vec3.directionFromRotation(0, p.getYRot() + 90).scale(0.32 * side)).add(0, -0.35, 0);
    }
@@ -362,6 +410,39 @@ public final class Running {
             p.setDeltaMovement(there ? new Vec3(look.x * 0.25, way.y > -1 ? 0.55 : 0.1, look.z * 0.25) : way.normalize().scale(Math.min(1.5, 0.5 + way.length() * 0.12)));
             p.connection.send(new ClientboundSetEntityMotionPacket(p));
             return !there;
+         }
+         case "sunbeam" -> {
+            Vec3 from = seam(p);
+            int age = (int)j.done++;
+            if (age < GATHER) {
+               PowerSystem.broadcast(p, new BeamPayload(from, from.add(look.scale(0.1)), CHARGE, 0.05F + age * 0.01F, false));
+               return true;
+            }
+            if (age == GATHER) {
+               PowerSystem.sound(p, ModContent.BEAM.get(), 1, 0.6F);
+               PowerSystem.sound(p, SoundEvents.WARDEN_SONIC_BOOM, 0.4F, 1.8F);
+            }
+            Vec3 end = level.clip(new ClipContext(p.getEyePosition(), p.getEyePosition().add(look.scale(40)), ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, p)).getLocation();
+            PowerSystem.broadcast(p, new BeamPayload(from, end, SUNBEAM, 0.3F, true));
+            level.sendParticles(ParticleTypes.LAVA, end.x, end.y, end.z, 1, 0.1, 0.1, 0.1, 0);
+            if ((age - GATHER) % 5 == 0) {
+               // it goes through whoever is in the way, up to the first wall
+               for (LivingEntity t : level.getEntitiesOfClass(LivingEntity.class, new AABB(from, end).inflate(1.2), k -> Weapons.isTarget(p, k))) {
+                  if (t.getBoundingBox().inflate(0.6).clip(from, end).isPresent() || t.getBoundingBox().inflate(0.6).contains(from)) {
+                     t.invulnerableTime = 0;
+                     t.hurt(p.damageSources().playerAttack(p), 3 + j.strength * 0.5F);
+                     t.igniteForSeconds(3);
+                  }
+               }
+            }
+         }
+         case "laststand" -> {
+            if (j.left % 40 == 0 && j.left > 0) {
+               pulse(p, 4.5, 2 + j.strength * 0.4F, 0.6);
+            }
+            if (j.left % 3 == 0) {
+               level.sendParticles(ParticleTypes.SMALL_FLAME, p.getX(), p.getY() + 0.9, p.getZ(), 3, 0.35, 0.6, 0.35, 0.01);
+            }
          }
          case "ease" -> {
             p.fallDistance = 0;

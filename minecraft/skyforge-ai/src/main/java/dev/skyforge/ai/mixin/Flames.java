@@ -11,6 +11,12 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 @Mixin(value = SuitRender.SuitLayer.class, remap = false)
 public abstract class Flames {
+   @Inject(method = "render(Lcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/MultiBufferSource;ILnet/minecraft/world/entity/LivingEntity;FFFFFF)V", at = @At("HEAD"))
+   private void ai$whose(PoseStack pose, net.minecraft.client.renderer.MultiBufferSource buffers, int light, net.minecraft.world.entity.LivingEntity e, float a, float b, float c, float d, float f, float g, CallbackInfo ci) {
+      var own = dev.skyforge.ai.forge.Forge.of(dev.skyforge.suit.SuitHelper.active(e));
+      Jets.flame = own == null ? -1 : own.flame;
+   }
+
    @Inject(method = "plume", at = @At("HEAD"), cancellable = true)
    private void ai$jet(PoseStack pose, VertexConsumer vc, float throttle, float size, float time, CallbackInfo ci) {
       Jets.plume(pose, vc, throttle, size, time);

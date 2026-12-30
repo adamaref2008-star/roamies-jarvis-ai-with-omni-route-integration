@@ -503,6 +503,13 @@ public final class Powers {
 
       private void missiles() {
          int count = held ? 1 : Mth.clamp(1 + n / 2, 1, 6);
+         List<LivingEntity> targets = this.targets;
+         if (targets.isEmpty() && foe == null) {   // nobody under the crosshair: whoever is in front and in sight
+            Vec3 ahead = p.getViewVector(1);
+            targets = level.getEntitiesOfClass(LivingEntity.class, p.getBoundingBox().inflate(40), t -> t instanceof Enemy && Weapons.isTarget(p, t)
+               && t.getBoundingBox().getCenter().subtract(p.getEyePosition()).normalize().dot(ahead) > 0.75 && p.hasLineOfSight(t))
+               .stream().sorted(Comparator.comparingDouble(p::distanceToSqr)).limit(6).toList();
+         }
          for (int i = 0; i < count; i++) {
             LivingEntity at = targets.isEmpty() ? foe : targets.get(i % targets.size());
             MissileEntity m = new MissileEntity(level, p, 3 + n * 0.7F, 1.4F);

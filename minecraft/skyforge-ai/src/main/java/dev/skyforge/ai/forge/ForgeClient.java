@@ -69,7 +69,10 @@ public final class ForgeClient {
    private static void heard(JsonObject o) {
       Minecraft mc = Minecraft.getInstance();
       switch (o.get("t").getAsString()) {
-         case "used" -> WAIT.put(o.get("name").getAsString(), new long[]{now(), o.get("ticks").getAsLong()});
+         case "used" -> {
+            WAIT.put(o.get("name").getAsString(), new long[]{now(), o.get("ticks").getAsLong()});
+            dev.skyforge.ai.Copilot.used(o.get("name").getAsString());
+         }
          case "answer" -> {
             int id = o.get("id").getAsInt();
             String text = o.get("text").getAsString();
