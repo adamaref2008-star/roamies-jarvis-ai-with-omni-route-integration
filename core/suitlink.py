@@ -201,7 +201,7 @@ def install(folder: str = "") -> str:
                 try:
                     for j in have:                    # two Skyforges stop the game from starting; keep the old one aside
                         os.replace(j, j.with_name(j.name + ".old"))
-                    os.replace(part, f / "skyforge-1.0.0.jar" if "(" in fresh.name else f / fresh.name)
+                    os.replace(part, f / re.sub(r"\s*\(\d+\)", "", fresh.name))
                 finally:
                     part.unlink(missing_ok=True)
                 whole, swapped = [fresh], True
@@ -230,6 +230,7 @@ class _Server:
         self.state: dict = {}
         self.client: socket.socket | None = None
         self.forge = False                            # can this game make new suits?
+        self.printer = False                          # and print them from a picture?
         self.closed = threading.Event()
         self._send_lock = threading.Lock()
         self._next = 0
@@ -317,6 +318,7 @@ class _Server:
             s.sendall((json.dumps({"t": "welcome", "name": _name()}) + "\n").encode())
             s.settimeout(None)
             self.forge = bool(hello.get("forge"))
+            self.printer = bool(hello.get("printer"))
             old, self.client, mine = self.client, s, True
             self._hang_up(old)
             self.state = {}
@@ -372,6 +374,10 @@ class _Server:
                 self.asked = time.monotonic()
                 _log(f"You: {text}")
                 threading.Thread(target=ask, args=(text,), daemon=True).start()
+        elif kind == "picture":
+            path, words = str(m.get("path", "")), str(m.get("text", ""))[:1000]
+            if path:
+                threading.Thread(target=from_picture, args=(path, words), daemon=True, name="suit-picture").start()
         elif kind in ("alert", "arrived", "failed"):
             self._alert(str(m.get("text", ""))[:200], kind)
 
@@ -506,28 +512,114 @@ def _kind(words: str) -> str:
             "mechanic" if re.search(r"mechanic|power|abilit|module|gadget", w) else "suit")
 
 
-def design(what: str, request: str) -> str:
-    """Invent a suit, core or mechanic from the user's words and build it in the game."""
+def picture(where: str, dropped: str = ""):
+    """The picture they mean, as (image, None) or (None, what to tell them).
+    `where`: file (given to the app or sent from the phone), clipboard, screen, camera, or a path."""
+    import io
+    from PIL import Image, ImageOps
+    where, img = (where or "file").strip().strip('"'), None
+    try:
+        low = where.lower()
+        if low == "clipboard":
+            from PIL import ImageGrab
+            got = ImageGrab.grabclipboard()
+            if isinstance(got, list) and got:         # a file copied in Explorer
+                got = Image.open(got[0])
+            if not isinstance(got, Image.Image):
+                return None, "There is no picture on the clipboard. Copy one, then ask again."
+            img = got
+        elif low == "screen":
+            import mss
+            with mss.mss() as grab:
+                shot = grab.grab(grab.monitors[1] if len(grab.monitors) > 1 else grab.monitors[0])
+                img = Image.frombytes("RGB", shot.size, shot.rgb)
+        elif low == "camera":
+            from plugins.camera_model import _grab_frames
+            img = Image.open(io.BytesIO(_grab_frames(None, 1)[-1]))
+        else:
+            file = Path(where) if low not in ("file", "phone", "picture", "photo", "image", "true") else _given(dropped)
+            if file is None or not file.is_file():
+                return None, ("I don't have a picture. They can drop one on the app or on the game's forge screen, send one from the phone, "
+                              "or copy one and say it is on the clipboard.")
+            if file.suffix.lower() not in PICTURES:
+                return None, f"{file.name} isn't a picture I can read."
+            img = Image.open(file)
+        img = ImageOps.exif_transpose(img)            # phone photos are often stored sideways
+        img.thumbnail((1400, 1400))
+        if img.mode in ("RGBA", "LA", "P"):           # a cut-out would turn black when saved
+            img = img.convert("RGBA")
+            back = Image.new("RGBA", img.size, "#8a8f98")
+            back.alpha_composite(img)
+            img = back
+        return img.convert("RGB"), None
+    except Exception as e:                            # a broken file, no camera, a screen that can't be read
+        return None, f"I couldn't read that picture: {e}"
+
+
+PICTURES = (".png", ".jpg", ".jpeg", ".webp", ".bmp", ".gif")
+
+
+def _given(dropped: str) -> Path | None:
+    """The newest picture they gave the app: dropped on its window, or sent from the phone in the last hour."""
+    found = [Path(dropped)] if dropped and Path(dropped).suffix.lower() in PICTURES and Path(dropped).is_file() else []
+    try:
+        from dashboard.server import UPLOADS_DIR
+        found += [f for f in Path(UPLOADS_DIR).iterdir()
+                  if f.suffix.lower() in PICTURES and time.time() - f.stat().st_mtime < (3600 if not found else 120)]
+    except Exception:
+        pass                                          # the phone page isn't installed or never used
+    phone = [f for f in found if str(f) != dropped]
+    return max(phone, key=lambda f: f.stat().st_mtime) if phone else found[0] if found else None
+
+
+def _tell(text: str) -> None:
+    s = _server
+    if s:
+        s.send({"t": "say", "text": text, "lines": [text]})
+
+
+def design(what: str, request: str, look: str = "", dropped: str = "", scratch: bool = False) -> str:
+    """Invent a suit, core or mechanic from the user's words, or a suit from a picture, and make it in the game."""
     from core import suit_designer
     kind = what.strip().lower() if what.strip().lower() in ("suit", "core", "mechanic") else _kind(what or request)
-    request = request.strip() or what.strip() or f"surprise me with a {kind}"
+    kind = "suit" if look or scratch else kind
+    request = request.strip() or (what.strip() if what.strip().lower() != kind else "") or (
+        "make it like the picture" if look else f"surprise me with a {kind}")
     names = forge({"op": "list"})                     # also finds out, before the wait, that the game can do this
     if not names.startswith("Designed suits"):
         return names
-    s = _server
-    if s:
-        s.send({"t": "say", "text": f"Designing your {kind}…", "lines": [f"Designing your {kind}..."]})
-    spec = suit_designer.design(kind, request, taken=names)
+    if (look or scratch) and not printer():
+        return NO_PRINTER
+    img = None
+    if look:
+        img, wrong = picture(look, dropped)
+        if img is None:
+            return wrong
+    _tell("Studying your picture…" if look else f"Designing your {kind}…")
+    spec = suit_designer.design(kind, request, taken=names, picture=img, scratch=scratch)
     if spec is None:
         return "The design model didn't answer, so nothing was made. Try again in a moment."
-    said = forge({"op": kind, "spec": spec})
+    ask = {"op": kind, "spec": spec}
+    if look or scratch:
+        ask["machine"] = True                         # built in front of them by the Suit Printer
+    said = forge(ask)
     return f"{said} {suit_designer.summary(kind, spec)}" if said.startswith("Designed ") else said
 
 
-def change(name: str, request: str) -> str:
+NO_PRINTER = ("Making a suit from scratch needs the newer Skyforge (1.1.0). They save the file in Downloads, close Minecraft, "
+              "turn SUIT off and on, then start the game.")
+
+
+def printer() -> bool:
+    """Does the game that is linked have the Suit Printer?"""
+    s = _server
+    return bool(s and s.printer)
+
+
+def change(name: str, request: str, look: str = "", dropped: str = "") -> str:
     """Rework something that was designed before; every copy of it changes with it."""
     from core import suit_designer
-    if not request.strip():
+    if not request.strip() and not look:
         return "What should change about it?"
     found = forge({"op": "describe", "name": name.strip()})
     try:
@@ -535,12 +627,29 @@ def change(name: str, request: str) -> str:
         kind, spec = old["kind"], old["spec"]
     except (ValueError, KeyError, TypeError):
         return found
-    new = suit_designer.design(kind, request, old=spec)
+    img = None
+    if look:
+        if not printer():
+            return NO_PRINTER
+        img, wrong = picture(look, dropped)
+        if img is None:
+            return wrong
+    new = suit_designer.design(kind, request or "make it look like the picture", old=spec, picture=img)
     if new is None:
         return "The design model didn't answer, so nothing was changed. Try again in a moment."
     said = forge({"op": kind, "name": spec["name"], "spec": new})
     changed = ", ".join(k for k in new if new[k] != spec.get(k))
     return f"{said} Changed: {changed or 'nothing'}."
+
+
+def from_picture(path: str, words: str) -> None:
+    """A picture handed over with the mouse, in the game or in the suit window. Answers out loud and in the game."""
+    said = design("suit", words, path)
+    _log(f"Suit: {said}")
+    _tell(said.split(". ")[0][:180])
+    ask = getattr(_ui, "request_say", None)
+    if callable(ask):
+        ask(f'The suit forge reports: "{said[:500]}" Tell the user in one or two short sentences. Do not call any tools.')
 
 
 def _world() -> str:

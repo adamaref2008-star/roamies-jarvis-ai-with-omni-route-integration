@@ -5,8 +5,8 @@ import threading
 import time
 
 from PyQt6.QtCore import QPointF, QRectF, Qt, QTimer, pyqtSignal
-from PyQt6.QtGui import QColor, QFont, QPainter, QPen
-from PyQt6.QtWidgets import QCheckBox, QFileDialog, QHBoxLayout, QPushButton, QVBoxLayout, QWidget
+from PyQt6.QtGui import QColor, QFont, QPainter, QPen, QPixmap
+from PyQt6.QtWidgets import QCheckBox, QFileDialog, QHBoxLayout, QLabel, QLineEdit, QPushButton, QVBoxLayout, QWidget
 
 from core import suitlink
 from gui import reactors
@@ -115,13 +115,60 @@ class _Readout(QWidget):
                    | Qt.AlignmentFlag.AlignVCenter, str(text))
 
 
+class _Picture(QLabel):
+    """Drop a picture here, or click to choose one."""
+    chosen = pyqtSignal(str)
+
+    def __init__(self):
+        super().__init__("Drop a picture\nor click")
+        self.setObjectName("drop")
+        self.setAcceptDrops(True)
+        self.setFixedSize(96, 76)
+        self.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.path = ""
+
+    def give(self, path: str) -> None:
+        pix = QPixmap(path)
+        self.path = path
+        if pix.isNull():
+            self.setText("Picture\nready")
+        else:
+            self.setPixmap(pix.scaled(90, 70, Qt.AspectRatioMode.KeepAspectRatio, Qt.TransformationMode.SmoothTransformation))
+        self.chosen.emit(path)
+
+    def clear_picture(self) -> None:
+        self.path = ""
+        self.setText("Drop a picture\nor click")
+
+    def mousePressEvent(self, _):
+        kinds = " ".join("*" + k for k in suitlink.PICTURES)
+        path, _f = QFileDialog.getOpenFileName(self, "A picture of the suit you want", "", f"Pictures ({kinds})")
+        if path:
+            self.give(path)
+
+    @staticmethod
+    def _first(e) -> str:
+        return next((u.toLocalFile() for u in e.mimeData().urls() if u.toLocalFile().lower().endswith(suitlink.PICTURES)), "")
+
+    def dragEnterEvent(self, e):
+        if self._first(e):
+            e.acceptProposedAction()
+
+    def dropEvent(self, e):
+        path = self._first(e)
+        if path:
+            e.acceptProposedAction()
+            self.give(path)
+
+
 class SuitPanel(QWidget):
     toggled = pyqtSignal(bool)
 
     def __init__(self, who: str = "jarvis", parent=None):
         super().__init__(parent, Qt.WindowType.Window)
         self.setWindowTitle("Suit link")
-        self.resize(440, 450)
+        self.resize(440, 560)
         self.readout = _Readout()
         self.button = QPushButton()
         self.button.setObjectName("main")
@@ -131,11 +178,26 @@ class SuitPanel(QWidget):
         self.speak = QCheckBox("Say suit warnings out loud")
         self.speak.setChecked(suitlink.speaks())
         self.speak.toggled.connect(suitlink.set_speaks)
-        for w in (self.button, self.folder):
+        self.picture = _Picture()
+        self.wish = QLineEdit()
+        self.wish.setPlaceholderText("Changes? e.g. make it black, add wings")
+        self.make = QPushButton("Make this suit")
+        self.make.clicked.connect(self._make)
+        self.wish.returnPressed.connect(self._make)
+        self._busy = False
+        for w in (self.button, self.folder, self.make):
             w.setCursor(Qt.CursorShape.PointingHandCursor)
         box = QVBoxLayout(self)
         box.setContentsMargins(16, 14, 16, 16)
         box.addWidget(self.readout, 1)
+        look = QHBoxLayout()
+        look.setSpacing(10)
+        side = QVBoxLayout()
+        side.addWidget(self.wish)
+        side.addWidget(self.make)
+        look.addWidget(self.picture)
+        look.addLayout(side, 1)
+        box.addLayout(look)
         box.addWidget(self.speak)
         row = QHBoxLayout()
         row.addWidget(self.button, 1)
@@ -154,6 +216,9 @@ class SuitPanel(QWidget):
             "QPushButton:hover{border-color:#6b7da8;}"
             f"QPushButton#main{{background:{main};color:#05070d;border:none;font-weight:700;}}"
             "QPushButton#main[linked=\"true\"]{background:#111829;border:1px solid #ff6f7d;color:#ff9aa3;}"
+            f"QLabel#drop{{border:1px dashed {main};border-radius:12px;font-size:12px;}}"
+            "QLineEdit{background:#111829;border:1px solid #27324c;border-radius:10px;padding:8px 10px;}"
+            "QPushButton:disabled{color:#5a6480;}"
             f"QCheckBox::indicator{{width:16px;height:16px;border-radius:5px;border:1px solid {main};}}"
             f"QCheckBox::indicator:checked{{background:{main};}}")
         self._tick()
@@ -175,7 +240,26 @@ class SuitPanel(QWidget):
             self.button.style().unpolish(self.button)
             self.button.style().polish(self.button)
         self.folder.setVisible(on and not suitlink.linked())
+        self.make.setEnabled(bool(self.picture.path) and not self._busy)
+        words = "Making it…" if self._busy else "Make this suit"
+        if self.make.text() != words:
+            self.make.setText(words)
         self.readout.update()
+
+    def _make(self) -> None:
+        path, words = self.picture.path, self.wish.text().strip()
+        if not path or self._busy:
+            return
+        self._busy = True
+        self.picture.clear_picture()
+        self.wish.clear()
+
+        def work():
+            try:
+                suitlink.from_picture(path, words)
+            finally:
+                self._busy = False
+        threading.Thread(target=work, daemon=True, name="suit-picture").start()
 
     def _choose(self) -> None:
         folder = QFileDialog.getExistingDirectory(self, "The mods folder with Skyforge in it")

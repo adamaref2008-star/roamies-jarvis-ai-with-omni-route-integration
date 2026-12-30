@@ -17,6 +17,8 @@ public final class Blueprint {
    public final String name;
    public final String story;
    public final Suit base;
+   /** Its own body, when it was made from nothing; null when it wears a stock one. */
+   public final Shape shape;
    public final int primary, secondary, accent, dark, glow;
    public final String pattern;
    public final int core, space, missiles;
@@ -31,6 +33,7 @@ public final class Blueprint {
       Spec s = new Spec(in);
       name = s.title("name", "Unnamed suit", 24);
       story = s.title("story", "", 140);
+      shape = s.word("body", "").equals("scratch") ? new Shape(in) : null;
       Suit look = Suit.byId(s.word("body", "vanguard"));
       base = look == null || look == Suit.RIG || Forge.slot(look) >= 0 ? Suit.VANGUARD : look;
       primary = s.colour("primary", 0x2E6F8E);
@@ -78,7 +81,10 @@ public final class Blueprint {
       JsonObject o = new JsonObject();
       o.addProperty("name", name);
       o.addProperty("story", story);
-      o.addProperty("body", base.id);
+      o.addProperty("body", shape == null ? base.id : "scratch");
+      if (shape != null) {
+         shape.write(o);
+      }
       o.addProperty("primary", Spec.hex(primary));
       o.addProperty("secondary", Spec.hex(secondary));
       o.addProperty("accent", Spec.hex(accent));

@@ -61,9 +61,25 @@ for t in range(1, 5):
     files[A + f"models/item/forged_core_{t}.json"] = json.dumps({"parent": "minecraft:item/generated", "textures": {
         "layer0": "skyforge:item/forged_core_metal", "layer1": "skyforge:item/forged_core_light"}}).encode()
     lang[f"item.skyforge.forged_core_{t}"] = "Blank Core"
-lang.update({"key.skyforge.power1": "Designed power 1", "key.skyforge.power2": "Designed power 2",
+lang.update({"block.skyforge.suit_printer": "Suit Printer", "key.skyforge.power1": "Designed power 1", "key.skyforge.power2": "Designed power 2",
              "key.skyforge.power3": "Designed power 3", "key.skyforge.forge": "Open the Forge"})
 files[A + "lang/en_us.json"] = json.dumps(lang, indent=1).encode()
+
+# the Suit Printer
+for part in ("side", "top"):
+    img = Image.open(io.BytesIO(files[A + f"textures/block/assembly_cradle_{part}.png"])).convert("RGBA")
+    r, g, b_, al = img.split()
+    files[A + f"textures/block/suit_printer_{part}.png"] = png(Image.merge("RGBA", (r.point(lambda v: v * 6 // 10), g.point(lambda v: min(255, v * 11 // 10)), b_.point(lambda v: min(255, v * 13 // 10)), al)))
+for n in ("assets/skyforge/blockstates/%s.json", "assets/skyforge/models/block/%s.json", "assets/skyforge/models/item/%s.json", "data/skyforge/loot_table/blocks/%s.json"):
+    files[n % "suit_printer"] = files[n % "assembly_cradle"].replace(b"assembly_cradle", b"suit_printer")
+recipe = json.loads(files["data/skyforge/recipe/assembly_cradle.json"])
+recipe["pattern"] = ["SES", "A A", "APA"]
+recipe["key"]["E"] = {"item": "skyforge:pulse_emitter"}
+recipe["result"]["id"] = "skyforge:suit_printer"
+files["data/skyforge/recipe/suit_printer.json"] = json.dumps(recipe, indent=1).encode()
+for n in [n for n in files if n.startswith("data/") and "/tags/block/" in n]:
+    if b"assembly_cradle" in files[n]:
+        t = json.loads(files[n]); t["values"].append("skyforge:suit_printer"); files[n] = json.dumps(t, indent=1).encode()
 
 # armour the game treats as armour: the stock suits' tags decide which ones ours belong in
 for n in [n for n in files if n.startswith("data/") and "/tags/item/" in n]:

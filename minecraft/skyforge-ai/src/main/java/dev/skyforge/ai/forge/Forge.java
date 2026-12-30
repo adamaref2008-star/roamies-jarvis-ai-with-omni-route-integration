@@ -19,6 +19,8 @@ import java.util.Map;
 import java.util.concurrent.ConcurrentSkipListMap;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.core.component.DataComponentType;
 import net.minecraft.core.component.DataComponents;
@@ -34,8 +36,13 @@ import net.minecraft.world.entity.EquipmentSlotGroup;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.ai.attributes.AttributeModifier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
+import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.block.SoundType;
+import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.level.block.entity.BlockEntityType;
+import net.minecraft.world.level.block.state.BlockBehaviour;
 import net.minecraft.world.level.saveddata.SavedData;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.fml.ModContainer;
@@ -50,6 +57,7 @@ import net.neoforged.neoforge.event.server.ServerStartedEvent;
 import net.neoforged.neoforge.event.server.ServerStoppedEvent;
 import net.neoforged.neoforge.network.PacketDistributor;
 import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
+import net.neoforged.neoforge.registries.DeferredBlock;
 import net.neoforged.neoforge.registries.DeferredItem;
 import net.neoforged.neoforge.registries.DeferredRegister;
 
@@ -70,6 +78,13 @@ public final class Forge {
    private static final Supplier<DataComponentType<Integer>> EDIT = PARTS.register("forged_edit",
       () -> DataComponentType.<Integer>builder().persistent(Codec.INT).networkSynchronized(ByteBufCodecs.VAR_INT).build());
    public static final List<DeferredItem<Item>> CORE_ITEMS = new ArrayList<>();
+   private static final DeferredRegister.Blocks BLOCKS = DeferredRegister.createBlocks(ID);
+   private static final DeferredRegister<BlockEntityType<?>> MACHINES = DeferredRegister.create(Registries.BLOCK_ENTITY_TYPE, ID);
+   public static final DeferredBlock<PrinterBlock> PRINTER = BLOCKS.register("suit_printer", () -> new PrinterBlock(
+      BlockBehaviour.Properties.of().strength(3.5F).requiresCorrectToolForDrops().sound(SoundType.METAL).noOcclusion().lightLevel(s -> 9)));
+   public static final DeferredItem<BlockItem> PRINTER_ITEM = ITEMS.registerSimpleBlockItem(PRINTER);
+   public static final Supplier<BlockEntityType<PrinterBlock.Machine>> PRINTER_ENTITY = MACHINES.register("suit_printer",
+      () -> BlockEntityType.Builder.of(PrinterBlock.Machine::new, PRINTER.get()).build(null));
    private static final ModConfigSpec SPEC;
    private static final ModConfigSpec.BooleanValue MATERIALS, ANYONE;
    /** Set by the game's own side: what to do with a message from the server. */
@@ -89,6 +104,8 @@ public final class Forge {
    public Forge(IEventBus bus, ModContainer container) {
       ITEMS.register(bus);
       PARTS.register(bus);
+      BLOCKS.register(bus);
+      MACHINES.register(bus);
       container.registerConfig(ModConfig.Type.COMMON, SPEC, "skyforge-forge.toml");
       bus.addListener((RegisterPayloadHandlersEvent e) -> e.registrar("1").playBidirectional(Note.TYPE, Note.CODEC, (note, ctx) -> {
          JsonObject o = parse(note.json());
@@ -102,6 +119,9 @@ public final class Forge {
          }
       }));
       bus.addListener((BuildCreativeModeTabContentsEvent e) -> {
+         if (e.getTab() == ModContent.TAB.get()) {
+            e.accept(PRINTER_ITEM.get());
+         }
          for (Suit s : Suit.values()) {
             if (slot(s) >= 0) {
                ModContent.ARMOR.get(s).values().forEach(i -> e.remove(new ItemStack(i.get()), net.minecraft.world.item.CreativeModeTab.TabVisibility.PARENT_AND_SEARCH_TABS));
@@ -296,12 +316,13 @@ public final class Forge {
       String name = word(o, "name");
       JsonObject spec = o.has("spec") && o.get("spec").isJsonObject() ? o.getAsJsonObject("spec") : new JsonObject();
       return switch (word(o, "op")) {
-         case "suit" -> suit(p, name, spec, !o.has("build") || o.get("build").getAsBoolean());
+         case "suit" -> suit(p, name, spec, !o.has("build") || o.get("build").getAsBoolean(), o.has("machine") && o.get("machine").getAsBoolean());
          case "core" -> newCore(p, name, spec, !o.has("build") || o.get("build").getAsBoolean());
          case "mechanic" -> mechanic(p, name, spec, !o.has("build") || o.get("build").getAsBoolean());
          case "list" -> list();
          case "describe" -> describe(name);
          case "build" -> build(p, name);
+         case "print" -> findSuit(name) < 0 ? "There is no designed suit called " + name + ". " + list() : print(p, findSuit(name));
          case "unfit" -> unfit(p, name);
          case "remove" -> remove(p, name);
          default -> "The forge does not know how to do that.";
@@ -378,7 +399,7 @@ public final class Forge {
       PacketDistributor.sendToAllPlayers(Note.of(everything()));
    }
 
-   private static String suit(ServerPlayer p, String change, JsonObject spec, boolean build) {
+   private static String suit(ServerPlayer p, String change, JsonObject spec, boolean build, boolean machine) {
       int i = change.isEmpty() ? -1 : findSuit(change);
       if (!change.isEmpty() && i < 0) {
          return "There is no designed suit called " + change + ". " + list();
@@ -405,7 +426,7 @@ public final class Forge {
          refit(p.server, suit(i));
          return b.name + " has been changed, and every copy of it with it.";
       }
-      return "Designed " + b.name + ". " + (build ? build(p, b.name) : "It is in the forge, ready to build.");
+      return "Designed " + b.name + ". " + (machine ? print(p, i) : build ? build(p, b.name) : "It is in the forge, ready to build.");
    }
 
    /** Worn pieces only notice new armour numbers when the piece itself changes. */
@@ -508,41 +529,133 @@ public final class Forge {
       return "Nothing designed is called " + name + ". " + list();
    }
 
-   private static String assemble(ServerPlayer p, int slot) {
-      Suit suit = suit(slot);
-      Blueprint b = SUITS[slot];
-      SuitData d = PowerSystem.data(p);
-      if (d.deploying != null) {
-         return "A suit is already on its way. Try again in a moment.";
+   /** Takes the parts for a suit if this world asks for them; says what is missing, or null when all is well. */
+   private static String pay(ServerPlayer p, Blueprint b) {
+      if (!MATERIALS.get() || p.getAbilities().instabuild) {
+         return null;
       }
-      if (MATERIALS.get() && !p.getAbilities().instabuild) {
-         List<Blueprints.Cost> costs = Blueprints.assemble(b.base);
-         for (Blueprints.Cost c : costs) {
-            if (p.getInventory().countItem(c.item()) < c.count()) {
-               return b.name + " needs " + c.count() + " " + new ItemStack(c.item()).getHoverName().getString() + " to build.";
-            }
-         }
-         for (Blueprints.Cost c : costs) {
-            p.getInventory().clearOrCountMatchingItems(s -> s.is(c.item()), c.count(), p.inventoryMenu.getCraftSlots());
+      List<Blueprints.Cost> costs = Blueprints.assemble(b.base);
+      for (Blueprints.Cost c : costs) {
+         if (p.getInventory().countItem(c.item()) < c.count()) {
+            return b.name + " needs " + c.count() + " " + new ItemStack(c.item()).getHoverName().getString() + " to build.";
          }
       }
-      PowerSystem.setFlying(p, false);
-      StoredSuit kit = new StoredSuit(suit);
+      for (Blueprints.Cost c : costs) {
+         p.getInventory().clearOrCountMatchingItems(s -> s.is(c.item()), c.count(), p.inventoryMenu.getCraftSlots());
+      }
+      return null;
+   }
+
+   static Map<EquipmentSlot, ItemStack> pieces(Suit suit) {
+      Map<EquipmentSlot, ItemStack> out = new java.util.EnumMap<>(EquipmentSlot.class);
+      Blueprint b = of(suit);
       ModContent.ARMOR.get(suit).forEach((type, item) -> {
          ItemStack s = new ItemStack(item.get());
          s.set(DataComponents.MAX_DAMAGE, type.getDurability(suit.durability));
-         if (type.getSlot() == EquipmentSlot.CHEST) {
+         if (type.getSlot() == EquipmentSlot.CHEST && b != null) {
             s.set(ModContent.CORE.get(), b.core);
          }
-         kit.pieces.put(type.getSlot(), s);
+         out.put(type.getSlot(), s);
       });
+      return out;
+   }
+
+   /** Send a finished suit onto the player. False when one is already on its way. */
+   static boolean wear(ServerPlayer p, int slot) {
+      Suit suit = suit(slot);
+      SuitData d = PowerSystem.data(p);
+      if (d.deploying != null) {
+         return false;
+      }
+      PowerSystem.setFlying(p, false);
+      StoredSuit kit = new StoredSuit(suit);
+      kit.pieces.putAll(pieces(suit));
       d.setEnergy(suit, 1000000, suit.capacity);
       d.deploying = kit;                          // Skyforge flies the pieces in and puts them on
       d.deployTick = 0;
       d.onCradle = false;
       PowerSystem.sound(p, ModContent.SERVO.get(), 1, 1);
       PowerSystem.sound(p, SoundEvents.BEACON_ACTIVATE, 0.8F, 1.4F);
+      return true;
+   }
+
+   private static String assemble(ServerPlayer p, int slot) {
+      Blueprint b = SUITS[slot];
+      if (PowerSystem.data(p).deploying != null) {
+         return "A suit is already on its way. Try again in a moment.";
+      }
+      String missing = pay(p, b);
+      if (missing != null) {
+         return missing;
+      }
+      wear(p, slot);
       return b.name + " is assembling around them now, with a core fitted.";
+   }
+
+   /** Print a suit in a Suit Printer near the player, setting one up if there is none. */
+   private static String print(ServerPlayer p, int slot) {
+      Blueprint b = SUITS[slot];
+      PrinterBlock.Machine free = null;
+      boolean any = false;
+      BlockPos here = p.blockPosition();
+      for (int cx = here.getX() - 24 >> 4; cx <= here.getX() + 24 >> 4; cx++) {
+         for (int cz = here.getZ() - 24 >> 4; cz <= here.getZ() + 24 >> 4; cz++) {
+            for (BlockEntity e : p.serverLevel().getChunk(cx, cz).getBlockEntities().values()) {
+               if (e instanceof PrinterBlock.Machine m && m.getBlockPos().closerThan(here, 24)) {
+                  any = true;
+                  boolean near = free == null || m.getBlockPos().distSqr(here) < free.getBlockPos().distSqr(here);
+                  free = m.suit() == null && near ? m : free;
+               }
+            }
+         }
+      }
+      if (free == null && any) {
+         return b.name + " is saved, but the Suit Printer still has a suit in it. Use the machine to take that one, then print again.";
+      }
+      BlockPos at = free != null ? free.getBlockPos() : spot(p);
+      if (at == null) {
+         give(p, new ItemStack(PRINTER_ITEM.get()));
+         return b.name + " is saved. There is no room here for the Suit Printer, so it is in the inventory: place it somewhere open and print again.";
+      }
+      String missing = pay(p, b);
+      if (missing != null) {
+         return missing;
+      }
+      if (free == null) {
+         p.level().setBlockAndUpdate(at, PRINTER.get().defaultBlockState());
+         free = p.level().getBlockEntity(at) instanceof PrinterBlock.Machine m ? m : null;
+      }
+      if (free == null) {
+         return "The Suit Printer could not be set up here.";
+      }
+      free.begin(p, slot, MATERIALS.get() && !p.getAbilities().instabuild);
+      int far = (int)Math.sqrt(at.distSqr(p.blockPosition()));
+      return "The Suit Printer" + (far > 7 ? ", " + far + " blocks away," : "") + " is building " + b.name + " now. It takes " + PrinterBlock.TIME / 20 + " seconds, then they step into it to put it on.";
+   }
+
+   /** Open ground near the player, in front of them if possible. */
+   private static BlockPos spot(ServerPlayer p) {
+      var level = p.serverLevel();
+      BlockPos best = null;
+      double least = Double.MAX_VALUE;
+      BlockPos want = BlockPos.containing(p.position().add(net.minecraft.world.phys.Vec3.directionFromRotation(0, p.getYRot()).scale(3)));
+      for (BlockPos at : BlockPos.betweenClosed(p.blockPosition().offset(-5, -2, -5), p.blockPosition().offset(5, 2, 5))) {
+         if (at.closerThan(p.blockPosition(), 2) || !level.getBlockState(at).canBeReplaced() || !level.getFluidState(at).isEmpty()
+            || !level.getBlockState(at.below()).isFaceSturdy(level, at.below(), Direction.UP) || !p.mayInteract(level, at)) {
+            continue;
+         }
+         int shut = 0;
+         for (BlockPos k : BlockPos.betweenClosed(at.offset(-1, 0, -1), at.offset(1, 2, 1))) {
+            boolean solid = !level.getBlockState(k).getCollisionShape(level, k).isEmpty();
+            shut += !solid ? 0 : k.getX() == at.getX() && k.getZ() == at.getZ() ? 100 : 1;
+         }
+         double score = at.distSqr(want) + shut * 3;
+         if (shut < 100 && score < least) {
+            least = score;
+            best = at.immutable();
+         }
+      }
+      return best;
    }
 
    private static String unfit(ServerPlayer p, String name) {

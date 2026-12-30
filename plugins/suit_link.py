@@ -16,10 +16,13 @@ PLUGIN = {
         "lock (target what they look at) | fire (amount=seconds) | missile | lance | weapon (what=pulse, beam, flame, rotary) | "
         "form (what=blade, shield, cannon, maul, pods, standard) | roll (what=left/right) | navigate (what=planet, from orbit). "
         "You can also make new gear while they play. design (what=suit, core or mechanic; request=everything they asked for, in their words): "
-        "invents it and builds it straight away | change (what=name of a designed one, request=what to change) | "
+        "invents it and builds it straight away. To make a suit FROM SCRATCH from a picture, use design with picture= where the picture is: "
+        "file (they dropped it on the app or sent it from the phone), clipboard, screen, camera, or a file path; put the changes they want in request. "
+        "scratch=true makes a brand new body from words alone. Those are built by the Suit Printer, a machine in the game that prints the suit | "
+        "print (what=name: print a designed suit in the machine) | change (what=name of a designed one, request=what to change, picture= if they give a new one) | "
         "build (what=name: put a designed suit on them, or fit a core or mechanic) | unfit (what=mechanic) | "
         "remove (what=exact name) | designs (what has been made) | power (what=name of a suit power to use) | forge (open the in-game forge screen). "
-        "Before design or change say one short line like 'Designing it now', because it takes a few seconds. "
+        "Before design or change say one short line like 'Designing it now', because it takes a few seconds, or up to a minute from a picture. "
         "Fire weapons only when the user asks. Reply in one short sentence: they are mid-flight."
     ),
     "parameters": {
@@ -29,6 +32,8 @@ PLUGIN = {
             "what": {"type": "STRING", "description": "on/off, a name, a weapon, a side"},
             "amount": {"type": "NUMBER", "description": "blocks or seconds"},
             "request": {"type": "STRING", "description": "for design and change: everything the user asked for"},
+            "picture": {"type": "STRING", "description": "for design and change: file, clipboard, screen, camera, or a path"},
+            "scratch": {"type": "BOOLEAN", "description": "for design: a brand new body shape instead of a stock one"},
             "x": {"type": "NUMBER", "description": "for go"},
             "z": {"type": "NUMBER", "description": "for go"},
         },
@@ -51,6 +56,7 @@ def run(parameters: dict, player=None, session_memory=None) -> str:
     p = parameters or {}
     action = str(p.get("action") or "status").strip().lower().replace(" ", "_")
     what = str(p.get("what") or "").strip()
+    dropped = str(getattr(player, "current_file", None) or "")
     try:
         if action in ("connect", "disconnect"):
             show = getattr(player, "suit_link", None)
@@ -75,15 +81,16 @@ def run(parameters: dict, player=None, session_memory=None) -> str:
         if action == "go":
             return suitlink.go(what, _number(p.get("x")), _number(p.get("z")))
         if action in ("design", "create", "make"):
-            return suitlink.design(what, str(p.get("request") or ""))
+            return suitlink.design(what, str(p.get("request") or ""), str(p.get("picture") or ""), dropped,
+                                   str(p.get("scratch")).lower() == "true")
         if action in ("change", "edit"):
-            return suitlink.change(what, str(p.get("request") or ""))
-        if action in ("build", "unfit", "remove", "power"):
+            return suitlink.change(what, str(p.get("request") or ""), str(p.get("picture") or ""), dropped)
+        if action in ("build", "print", "unfit", "remove", "power"):
             return suitlink.forge({"op": action, "name": what})
         if action in ("designs", "forge"):
             return suitlink.forge({"op": "open" if action == "forge" else "list"})
         if action not in ORDERS:
-            return "The suit can do: status, mark, places, design, change, build, unfit, remove, designs, power, forge, " + ", ".join(ORDERS) + "."
+            return "The suit can do: status, mark, places, design, change, build, print, unfit, remove, designs, power, forge, " + ", ".join(ORDERS) + "."
         return suitlink.order(action, what, _number(p.get("amount")) or 0)
     except Exception as e:
         return f"The suit link had a problem: {e}"

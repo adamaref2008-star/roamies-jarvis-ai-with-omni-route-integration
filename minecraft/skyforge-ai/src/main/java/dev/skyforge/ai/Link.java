@@ -57,6 +57,19 @@ public final class Link {
       send(o);
    }
 
+   public static void tell(String type, String text) {
+      send(type, text);
+   }
+
+   /** A picture dropped on the forge screen, by its place on this PC, and what they want changed. */
+   public static void picture(java.nio.file.Path file, String words) {
+      JsonObject o = new JsonObject();
+      o.addProperty("t", "picture");
+      o.addProperty("path", file.toAbsolutePath().toString());
+      o.addProperty("text", words);
+      send(o);
+   }
+
    /** Called for every line the suit shows, ours included. */
    public static void suitSaid(String text) {
       if (up && !ours) {
@@ -121,6 +134,7 @@ public final class Link {
          hello.addProperty("key", where.get("key").getAsString());
          hello.addProperty("version", SuitLink.VERSION);
          hello.addProperty("forge", true);
+         hello.addProperty("printer", true);
          write(s, hello.toString());
          JsonObject first = parse(in.readLine());
          if (first == null || !"welcome".equals(first.get("t").getAsString())) {

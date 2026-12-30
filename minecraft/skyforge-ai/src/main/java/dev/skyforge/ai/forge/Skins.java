@@ -16,6 +16,8 @@ import net.minecraft.resources.ResourceLocation;
 public final class Skins {
    private static final Pattern OURS = Pattern.compile("forge(\\d\\d)(.*)");
    private static final Map<String, Blueprint> PAINTED = new HashMap<>();
+   private static final Map<String, boolean[]> SHINING = new HashMap<>();
+   private static final int SIZE = 512;
 
    private Skins() {
    }
@@ -38,7 +40,7 @@ public final class Skins {
       ResourceLocation at = ResourceLocation.fromNamespaceAndPath("skyforge", "forged/" + m.group(1) + end);
       if (PAINTED.get(m.group(1) + end) != b) {
          try {
-            Minecraft.getInstance().getTextureManager().register(at, new DynamicTexture(paint(b, base, end)));
+            Minecraft.getInstance().getTextureManager().register(at, new DynamicTexture(b.shape != null ? fresh(b, end.endsWith("_glow"), suit.id) : paint(b, base, end)));
          } catch (Exception e) {
             LogUtils.getLogger().warn("[Skyforge] could not paint {}", b.name, e);
             return stock(base + end);
@@ -56,6 +58,88 @@ public final class Skins {
       try (InputStream in = Minecraft.getInstance().getResourceManager().open(stock(name))) {
          return NativeImage.read(in);
       }
+   }
+
+   /** Which spots of a made-from-nothing suit shine, for the model builder. */
+   static dev.skyforge.client.HardSurface.Lights lit(String id) {
+      boolean[] on = SHINING.get(id);
+      return on == null ? null : (u0, v0, u1, v1) -> {
+         for (int y = Math.max(0, (int)(v0 * SIZE)); y < Math.min(SIZE, Math.ceil(v1 * SIZE)); y++) {
+            for (int x = Math.max(0, (int)(u0 * SIZE)); x < Math.min(SIZE, Math.ceil(u1 * SIZE)); x++) {
+               if (on[y * SIZE + x]) {
+                  return true;
+               }
+            }
+         }
+         return false;
+      };
+   }
+
+   /** The whole sheet for a made-from-nothing suit: plain shells, the small paintings, and a swatch of every paint. */
+   private static NativeImage fresh(Blueprint b, boolean light, String id) throws Exception {
+      Shape s = b.shape;
+      NativeImage out = new NativeImage(SIZE, SIZE, true);
+      boolean[] on = new boolean[SIZE * SIZE];
+      // where each shell sits on the sheet: corner, then width, height and depth of its box
+      Object[][] shells = {{"head", 0, 0, 8, 8, 8}, {"body", 32, 0, 8, 12, 4}, {"arms", 56, 0, 4, 12, 4}, {"legs", 72, 0, 4, 12, 4},
+         {"boots", 88, 0, 4, 6, 4}, {"waist", 104, 0, 8, 3, 4}, {"head", 0, 16, 8, 7, 1}};
+      try (NativeImage metal = read("vanguard")) {
+         int k = SIZE / 128, m = metal.getWidth() / 128;
+         float[] mean = average(metal, 0, 32 * m, 32 * m, 16 * m);
+         for (int y = 0; y < SIZE; y++) {
+            for (int x = 0; x < SIZE; x++) {
+               float gx = (x + 0.5F) / k, gy = (y + 0.5F) / k;
+               char paint = '.';
+               float shade = 1;
+               if (gy >= 32 && gy < 48) {
+                  paint = "psad".charAt(Math.min(3, (int)gx / 32));
+               } else if (gy >= 48 && gy < 64 && gx < 32) {
+                  paint = 'g';
+               } else {
+                  for (Object[] a : shells) {
+                     int u = (int)a[1], v = (int)a[2], w = (int)a[3], h = (int)a[4], d = (int)a[5];
+                     if (gx < u || gx >= u + 2 * (w + d) || gy < v || gy >= v + d + h || (int)a[2] == 0 && a[0].equals("head") && gy >= 16) {
+                        continue;
+                     }
+                     paint = s.shell((String)a[0]);
+                     float fx = (gx - u - d) / w, bx = (gx - u - 2 * d - w) / w, fy = (gy - v - d) / h;
+                     if (fy >= 0) {
+                        shade = 1.06F - 0.2F * fy;
+                        float seam = Math.abs(fy * h % 4 - 2);
+                        shade *= !a[0].equals("head") && seam < 0.14F ? 0.55F : 1;
+                     }
+                     char over = '.';
+                     if (v == 16 && fx >= 0 && fx < 1 && fy >= 0) {
+                        over = Shape.at(s.face, fx, fy);
+                     } else if (a[0].equals("body") && fy >= 0) {
+                        over = fx >= 0 && fx < 1 ? Shape.at(s.chest, fx, fy) : bx >= 0 && bx < 1 ? Shape.at(s.back, bx, fy) : '.';
+                     }
+                     paint = over == '.' ? paint : over;
+                     break;
+                  }
+               }
+               if (paint == '.') {
+                  continue;
+               }
+               on[y * SIZE + x] = paint == 'g';
+               if (light && paint != 'g') {
+                  continue;
+               }
+               int c = metal.getPixelRGBA(Math.floorMod(x * m / k, 32 * m), 32 * m + Math.floorMod(y * m / k, 16 * m));
+               float grain = shade(mean, c & 255, c >> 8 & 255, c >> 16 & 255);
+               int want = switch (paint) {
+                  case 's' -> b.secondary;
+                  case 'a' -> b.accent;
+                  case 'd' -> b.dark;
+                  case 'g' -> b.glow;
+                  default -> pattern(b, gx, gy);
+               };
+               out.setPixelRGBA(x, y, 0xFF000000 | lit(want, paint == 'g' ? 1.15F : shade * grain));
+            }
+         }
+      }
+      SHINING.put(id, on);
+      return out;
    }
 
    private static NativeImage paint(Blueprint b, String base, String end) throws Exception {

@@ -6,6 +6,7 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 import dev.skyforge.ai.forge.Blueprint;
 import dev.skyforge.ai.forge.Forge;
+import dev.skyforge.ai.forge.ScratchModel;
 import dev.skyforge.client.SuitModel;
 import dev.skyforge.client.SuitRender;
 import dev.skyforge.suit.Suit;
@@ -17,7 +18,8 @@ public abstract class SuitLook {
    @Inject(method = "model", at = @At("HEAD"), cancellable = true)
    private static void ai$model(Suit suit, EquipmentSlot slot, LivingEntity wearer, CallbackInfoReturnable<SuitModel> cir) {
       if (Forge.slot(suit) >= 0) {
-         cir.setReturnValue(SuitRender.model(Forge.base(suit), slot, wearer));
+         SuitModel own = ScratchModel.of(suit, slot, wearer);
+         cir.setReturnValue(own != null ? own : SuitRender.model(Forge.base(suit), slot, wearer));
       }
    }
 

@@ -22,6 +22,7 @@ import net.minecraft.world.level.ItemLike;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
+import net.neoforged.neoforge.client.event.EntityRenderersEvent;
 import net.neoforged.neoforge.client.event.RegisterColorHandlersEvent;
 import net.neoforged.neoforge.client.event.RegisterGuiLayersEvent;
 import net.neoforged.neoforge.client.event.RegisterKeyMappingsEvent;
@@ -53,6 +54,8 @@ public final class ForgeClient {
       });
       bus.addListener((RegisterGuiLayersEvent e) -> e.registerAboveAll(ResourceLocation.fromNamespaceAndPath("skyforge", "powers"), ForgeClient::draw));
       bus.addListener(ForgeClient::colours);
+      bus.addListener((EntityRenderersEvent.RegisterRenderers e) -> e.registerBlockEntityRenderer(Forge.PRINTER_ENTITY.get(), c -> new PrinterRenderer()));
+      PrinterBlock.open = ForgeClient::open;
       NeoForge.EVENT_BUS.addListener((ClientTickEvent.Post e) -> tick());
       NeoForge.EVENT_BUS.addListener((ClientPlayerNetworkEvent.LoggingOut e) -> {
          WAIT.clear();
@@ -78,6 +81,7 @@ public final class ForgeClient {
                mc.player.displayClientMessage(Component.literal(text), true);
             }
          }
+         case "printed" -> dev.skyforge.ai.Link.tell("arrived", o.get("name").getAsString() + " is finished in the Suit Printer. They step into the machine to put it on.");
          case "all" -> {
             if (mc.screen instanceof ForgeScreen s) {
                s.refresh();

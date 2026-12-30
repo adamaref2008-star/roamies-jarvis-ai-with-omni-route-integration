@@ -4,6 +4,7 @@ import dev.skyforge.ai.Link;
 import dev.skyforge.ai.SuitLink;
 import dev.skyforge.registry.ModContent;
 import dev.skyforge.suit.Suit;
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import net.minecraft.client.gui.GuiGraphics;
@@ -29,7 +30,8 @@ public class ForgeScreen extends Screen {
    private boolean sure;
    private ArmorStand stand;
    private EditBox ask;
-   private Button build, remove;
+   private Button build, print, remove;
+   private static Path picture;
 
    public ForgeScreen() {
       super(Component.literal("The Forge"));
@@ -50,7 +52,7 @@ public class ForgeScreen extends Screen {
       }
       ask = new EditBox(font, x + 7, y + TALL - 22, WIDE - 74, 16, Component.literal("Ask"));
       ask.setMaxLength(240);
-      ask.setHint(Component.literal(Link.up() ? "Tell " + Link.name + " what to make..." : "Press SUIT in the assistant's window to design new ones"));
+      ask.setHint(Component.literal(Link.up() ? "Tell " + Link.name + " what to make, or drop a picture here" : "Press SUIT in the assistant's window to design new ones"));
       ask.setValue(asked);
       ask.setResponder(s -> asked = s);
       addRenderableWidget(ask);
@@ -60,25 +62,55 @@ public class ForgeScreen extends Screen {
          if (tab == 0) {
             onClose();
          }
-      }).bounds(x + 256, y + TALL - 44, 72, 16).build());
+      }).bounds(x + 256, y + TALL - 44, 40, 16).build());
+      print = addRenderableWidget(Button.builder(Component.literal("Print"), b -> {
+         ForgeClient.ask(0, "print", picked);
+         onClose();
+      }).bounds(x + 298, y + TALL - 44, 34, 16).build());
       remove = addRenderableWidget(Button.builder(Component.literal("Delete"), b -> {
          if (sure) {
             ForgeClient.ask(0, "remove", picked);
          }
          sure = !sure;
          refresh();
-      }).bounds(x + 330, y + TALL - 44, 44, 16).build());
+      }).bounds(x + 334, y + TALL - 44, 40, 16).build());
       refresh();
    }
 
    private void send() {
       String text = ask.getValue().strip();
+      if (picture != null) {
+         if (Link.up()) {
+            Link.picture(picture, text);
+            said = Link.name + " is studying " + picture.getFileName();
+            picture = null;
+            ask.setValue("");
+         } else {
+            said = "The assistant is not connected.";
+         }
+         return;
+      }
       if (text.isEmpty()) {
          return;
       }
       SuitLink.typed(text);
       ask.setValue("");
       said = Link.up() ? Link.name + " is on it..." : "The assistant is not connected.";
+   }
+
+   /** A picture dragged from the desktop onto the game window. */
+   @Override
+   public void onFilesDrop(List<Path> files) {
+      for (Path f : files) {
+         if (f.toString().toLowerCase(java.util.Locale.ROOT).matches(".*\\.(png|jpe?g|webp|bmp|gif)")) {
+            picture = f;
+            said = "Picture ready: " + f.getFileName();
+            ask.setHint(Component.literal("Any changes? Then press Make it"));
+            setFocused(ask);
+            return;
+         }
+      }
+      said = "That isn't a picture.";
    }
 
    @Override
@@ -130,8 +162,9 @@ public class ForgeScreen extends Screen {
          }).bounds(x + 6, y + 40 + (i - first) * 15, 118, 14).build();
          rows.add(addRenderableWidget(b));
       }
-      build.active = remove.active = !picked.isEmpty();
-      build.setMessage(Component.literal(tab == 0 ? "Build + wear" : tab == 1 ? "Make core" : "Fit to suit"));
+      print.visible = tab == 0;
+      print.active = build.active = remove.active = !picked.isEmpty();
+      build.setMessage(Component.literal(tab == 0 ? "Wear" : tab == 1 ? "Make" : "Fit"));
       remove.setMessage(Component.literal(sure ? "Sure?" : "Delete"));
       Suit suit = tab == 0 ? Forge.made().stream().filter(s -> s.displayName.equals(picked)).findFirst().orElse(null) : null;
       stand = null;
