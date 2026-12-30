@@ -11,7 +11,7 @@ import random
 from PyQt6.QtCore import QPointF, Qt
 from PyQt6.QtGui import QBrush, QColor, QPainter, QPainterPath, QPen, QPolygonF, QRadialGradient
 
-from gui import cores
+from gui import cores, minds
 
 TAU = math.pi * 2
 PALETTES = {"jarvis": ("#35c8ff", "#d8f4ff", "#5a7bff"), "friday": ("#ffa22e", "#fff0d0", "#ff6f61"),
@@ -411,7 +411,9 @@ DESIGNS = {"crystal": ("Crystal Reactor", _classic(cores.jarvis_core, False)),
            "supernova": ("Supernova", supernova), "honeycomb": ("Honeycomb", honeycomb),
            "orrery": ("Orrery", orrery), "dotglobe": ("Dot Globe", dotglobe), "waves": ("Sound Ribbons", waves),
            "runes": ("Casting Circle", runes), "snowflake": ("Snowflake", snowflake),
-           "phoenix": ("Phoenix", phoenix)}
+           "phoenix": ("Phoenix", phoenix), "ambermind": ("Amber Mind", minds.amber_mind),
+           "bluemind": ("Blue Mind", minds.blue_mind)}
+ONLY = {"ambermind": ("jarvis", "ultron"), "bluemind": ("jarvis", "ultron")}   # listed for these two
 ORIGINAL = {"jarvis": "crystal", "friday": "amber", "nova": "jewel", "ultron": "embers"}
 
 

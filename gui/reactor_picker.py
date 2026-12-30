@@ -83,9 +83,9 @@ class ReactorPicker(QWidget):
         grid = QGridLayout()
         grid.setSpacing(8)
         self.tiles = [Tile("", "As it was")] + [Tile(k, v[0]) for k, v in reactors.DESIGNS.items()]
-        for i, tile in enumerate(self.tiles):
+        self._grid = grid
+        for tile in self.tiles:
             tile.picked.connect(self.pick)
-            grid.addWidget(tile, i // 6, i % 6)
         inner = QWidget()
         inner.setLayout(grid)
         scroll = QScrollArea()                     # still usable on a small laptop screen
@@ -97,8 +97,20 @@ class ReactorPicker(QWidget):
         self._tmr.timeout.connect(self._animate)
         self.show_for(self.who)
 
+    def _arrange(self) -> None:
+        """This assistant's designs, their own two first, with no gaps."""
+        mine = [t for t in self.tiles if self.who in reactors.ONLY.get(t.design, (self.who,))]
+        mine.sort(key=lambda t: 0 if not t.design else 1 if t.design in reactors.ONLY else 2)
+        for tile in self.tiles:
+            self._grid.removeWidget(tile)
+            tile.hide()
+        for i, tile in enumerate(mine):
+            self._grid.addWidget(tile, i // 6, i % 6)
+            tile.show()
+
     def show_for(self, who: str) -> None:
         self.who = who
+        self._arrange()
         for key, b in self.tabs.items():
             b.setChecked(key == who)
         for tile in self.tiles:
