@@ -32,7 +32,7 @@ import net.neoforged.neoforge.network.PacketDistributor;
 
 /** The forge on the player's own screen: keys, the power list, icon colours and answers coming back. */
 public final class ForgeClient {
-   private static final KeyMapping[] USE = {key("power1", 89), key("power2", 85), key("power3", 73)};
+   private static final KeyMapping[] USE = {key("suit_power1", 91), key("suit_power2", 93), key("suit_power3", 92)};
    private static final KeyMapping OPEN = key("forge", 77);
    private static final Map<String, long[]> WAIT = new HashMap<>();
    /** Hears every answer the forge gives, with the number the question went out under. */

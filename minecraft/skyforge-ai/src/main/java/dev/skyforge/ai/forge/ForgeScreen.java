@@ -30,7 +30,8 @@ public class ForgeScreen extends Screen {
    private boolean sure;
    private ArmorStand stand;
    private EditBox ask;
-   private Button build, print, remove;
+   private Button build, print, remove, connect;
+   private boolean was = Link.up();
    private static Path picture;
 
    public ForgeScreen() {
@@ -52,7 +53,7 @@ public class ForgeScreen extends Screen {
       }
       ask = new EditBox(font, x + 7, y + TALL - 22, WIDE - 74, 16, Component.literal("Ask"));
       ask.setMaxLength(240);
-      ask.setHint(Component.literal(Link.up() ? "Tell " + Link.name + " what to make, or drop a picture here" : "Press SUIT in the assistant's window to design new ones"));
+      ask.setHint(Component.literal(Link.up() ? "Tell " + Link.name + " what to make, or drop a picture here" : "Connect the assistant to design new ones"));
       ask.setValue(asked);
       ask.setResponder(s -> asked = s);
       addRenderableWidget(ask);
@@ -74,7 +75,19 @@ public class ForgeScreen extends Screen {
          sure = !sure;
          refresh();
       }).bounds(x + 334, y + TALL - 44, 40, 16).build());
+      connect = addRenderableWidget(Button.builder(Component.literal("Connect"), b -> Link.retry()).bounds(x + WIDE - 62, y + 3, 56, 13).build());
       refresh();
+   }
+
+   @Override
+   public void tick() {
+      boolean up = Link.up();
+      connect.visible = !up;
+      if (up != was) {
+         was = up;
+         said = up ? Link.name + " is connected" : "";
+         ask.setHint(Component.literal(up ? "Tell " + Link.name + " what to make, or drop a picture here" : "Connect the assistant to design new ones"));
+      }
    }
 
    private void send() {
@@ -129,9 +142,20 @@ public class ForgeScreen extends Screen {
       return true;
    }
 
+   /** What was designed first, then Skyforge's own. */
+   private static List<Suit> suits() {
+      List<Suit> all = new ArrayList<>(Forge.made());
+      for (Suit s : Suit.values()) {
+         if (Forge.stock(s.displayName) == s) {
+            all.add(s);
+         }
+      }
+      return all;
+   }
+
    private static List<String> names() {
       return switch (tab) {
-         case 0 -> Forge.made().stream().map(s -> s.displayName).toList();
+         case 0 -> suits().stream().map(s -> s.displayName).toList();
          case 1 -> Forge.cores().values().stream().map(c -> c.name).toList();
          default -> Forge.mechanics().values().stream().map(Power::name).toList();
       };
@@ -163,10 +187,11 @@ public class ForgeScreen extends Screen {
          rows.add(addRenderableWidget(b));
       }
       print.visible = tab == 0;
-      print.active = build.active = remove.active = !picked.isEmpty();
+      build.active = !picked.isEmpty();
+      print.active = remove.active = build.active && (tab != 0 || Forge.stock(picked) == null);
       build.setMessage(Component.literal(tab == 0 ? "Wear" : tab == 1 ? "Make" : "Fit"));
       remove.setMessage(Component.literal(sure ? "Sure?" : "Delete"));
-      Suit suit = tab == 0 ? Forge.made().stream().filter(s -> s.displayName.equals(picked)).findFirst().orElse(null) : null;
+      Suit suit = tab == 0 ? suits().stream().filter(s -> s.displayName.equals(picked)).findFirst().orElse(null) : null;
       stand = null;
       if (suit != null && minecraft != null && minecraft.level != null) {
          stand = new ArmorStand(minecraft.level, 0, 0, 0);
@@ -218,6 +243,9 @@ public class ForgeScreen extends Screen {
       if (!story.isEmpty()) {
          line = text(g, story, left, line, 0xFF93A1B0, 4) + 3;
       }
+      if (tab == 0 && b == null && Forge.stock(picked) != null) {
+         line = text(g, "One of Skyforge's own suits. Craft it at the Workshop, or press Wear in creative.", left, line, 0xFF93A1B0, 6);
+      }
       for (String f : b != null ? b.facts() : c != null ? c.facts() : m != null ? facts(m) : List.<String>of()) {
          line = text(g, f, left, line, 0xFFD5E0EA, 2);
       }
@@ -227,8 +255,9 @@ public class ForgeScreen extends Screen {
             line = text(g, p.name() + " - " + p.when(), left, line, tint, 2);
          }
       }
-      if (!said.isEmpty()) {
-         g.drawString(font, font.plainSubstrByWidth(said, 175), x + 200, y + 6, 0xFFFFD27A);
+      String news = Link.up() ? said : Link.why();
+      if (!news.isEmpty()) {
+         g.drawString(font, font.plainSubstrByWidth(news, Link.up() ? 300 : 238), x + 74, y + 6, 0xFFFFD27A);
       }
    }
 

@@ -25,9 +25,10 @@ import org.slf4j.Logger;
  */
 public final class Link {
    private static final Logger LOG = LogUtils.getLogger();
-   private static final Path FILE = Path.of(System.getProperty("user.home"), ".suitlink", "link.json");
    private static final BlockingQueue<String> OUT = new ArrayBlockingQueue<>(64);
    private static volatile boolean up;
+   private static volatile String why = "Looking for the assistant...";
+   private static final Object KNOCK = new Object();
    private static volatile boolean ours;
    public static volatile String name = "JARVIS";
 
@@ -36,6 +37,51 @@ public final class Link {
 
    public static boolean up() {
       return up;
+   }
+
+   /** Why there is no link, in words for the player. */
+   public static String why() {
+      return why;
+   }
+
+   /** Look again now instead of at the next try. */
+   public static void retry() {
+      why = "Looking for the assistant...";
+      synchronized (KNOCK) {
+         KNOCK.notifyAll();
+      }
+   }
+
+   /** The app's file. Java and the app can disagree about where "home" is, so every usual place is tried. */
+   private static Path file() {
+      String drive = System.getenv("HOMEDRIVE"), path = System.getenv("HOMEPATH");
+      for (String home : new String[]{System.getProperty("user.home"), System.getenv("USERPROFILE"), System.getenv("HOME"),
+         drive == null || path == null ? null : drive + path}) {
+         try {
+            if (home != null && Files.isRegularFile(Path.of(home, ".suitlink", "link.json"))) {
+               return Path.of(home, ".suitlink", "link.json");
+            }
+         } catch (RuntimeException e) {
+            LOG.debug("[Suit Link] skipped a home folder: {}", e.toString());
+         }
+      }
+      return null;
+   }
+
+   /** This PC only. NeoForge asks Java for IPv6 first, and the app may be on either, so both are named outright. */
+   private static Socket call(int port) throws IOException {
+      IOException last = null;
+      for (byte[] at : new byte[][]{{127, 0, 0, 1}, {0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1}}) {
+         Socket s = new Socket(java.net.Proxy.NO_PROXY);
+         try {
+            s.connect(new InetSocketAddress(InetAddress.getByAddress(at), port), 1500);
+            return s;
+         } catch (IOException e) {
+            s.close();
+            last = last == null ? e : last;
+         }
+      }
+      throw last;
    }
 
    static void start() {
@@ -101,14 +147,23 @@ public final class Link {
       }
    }
 
+   private static String lastError = "";
+
    private static void run() {
       while (true) {
          try {
-            if (Files.isRegularFile(FILE)) {
-               talk(JsonParser.parseString(Files.readString(FILE)).getAsJsonObject());
+            Path file = file();
+            if (file == null) {
+               why = "Turn SUIT on in the assistant's window";
+            } else {
+               why = "App not answering. Turn SUIT off and on";
+               talk(JsonParser.parseString(Files.readString(file)).getAsJsonObject());
             }
          } catch (Exception e) {
-            LOG.debug("[Suit Link] not connected: {}", e.toString());
+            if (!e.toString().equals(lastError)) {
+               lastError = e.toString();
+               LOG.warn("[Suit Link] not connected: {}", lastError);   // once, not every try
+            }
          }
          if (up) {
             up = false;
@@ -116,7 +171,9 @@ public final class Link {
             Minecraft.getInstance().execute(Commands::linkLost);
          }
          try {
-            Thread.sleep(1500);
+            synchronized (KNOCK) {
+               KNOCK.wait(1500);
+            }
          } catch (InterruptedException e) {
             return;
          }
@@ -124,8 +181,7 @@ public final class Link {
    }
 
    private static void talk(JsonObject where) throws IOException {
-      try (Socket s = new Socket()) {
-         s.connect(new InetSocketAddress(InetAddress.getLoopbackAddress(), where.get("port").getAsInt()), 1500);
+      try (Socket s = call(where.get("port").getAsInt())) {
          s.setTcpNoDelay(true);
          s.setSoTimeout(12000);                   // the app says something at least every few seconds
          BufferedReader in = new BufferedReader(new InputStreamReader(s.getInputStream(), StandardCharsets.UTF_8));

@@ -224,6 +224,33 @@ def install(folder: str = "") -> str:
             else "Waiting for Minecraft…")
 
 
+def _game_started() -> float | None:
+    """When the Minecraft that is open now was started, or None if it isn't open."""
+    import psutil
+    for p in psutil.process_iter(["name", "cmdline", "create_time"]):
+        if "java" in (p.info["name"] or "").lower() and "--gameDir" in (p.info["cmdline"] or []):
+            return p.info["create_time"]
+    return None
+
+
+def missing() -> str:
+    """What is stopping the link right now, and what to do about it."""
+    folders = mod_folders()
+    if not folders:
+        return "I can't find Skyforge. Press Choose mods folder and pick the one it is in."
+    ready = [j for f in folders for j in f.glob("s*.jar") if j.name.startswith("suitlink-")
+             or (j.name.startswith("skyforge-") and _whole(j))]
+    began = _game_started()
+    if not ready:
+        return ("Close Minecraft, press Disconnect, then Connect, so I can add my half of the mod." if began else
+                "Skyforge is there without my half of it. Press Disconnect, then Connect.")
+    if began is None:
+        return "Start Minecraft with your NeoForge profile. It connects by itself."
+    if began < min(j.stat().st_ctime for j in ready):
+        return "Minecraft was opened before the mod was added. Close it and start it again."
+    return "Minecraft is open. If this stays, press M in the game and then Connect."
+
+
 # ── the line itself ─────────────────────────────────────────────────────────
 class _Server:
     def __init__(self):
@@ -241,13 +268,40 @@ class _Server:
         self._sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
         self._sock.bind(("127.0.0.1", 0))
         self._sock.listen(2)
+        self._socks = [self._sock]
+        try:                                          # NeoForge has Java call this PC by its IPv6 name; answer there too
+            six = socket.socket(socket.AF_INET6, socket.SOCK_STREAM)
+            try:
+                six.setsockopt(socket.IPPROTO_IPV6, socket.IPV6_V6ONLY, 1)
+                six.bind(("::1", self._sock.getsockname()[1]))
+                six.listen(2)
+                self._socks.append(six)
+            except OSError:
+                six.close()
+        except OSError:
+            pass                                      # no IPv6 on this PC, so the game won't use it either
         FILE.parent.mkdir(parents=True, exist_ok=True)
         part = FILE.with_suffix(".part")
         with open(os.open(part, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600), "w", encoding="utf-8") as f:
             json.dump({"port": self._sock.getsockname()[1], "key": self._key}, f)
         os.replace(part, FILE)
-        for work in (self._accept, self._ping, self._speak):
+        for work in (self._ping, self._speak, self._explain):
             threading.Thread(target=work, daemon=True, name=f"suit{work.__name__}").start()
+        for s in self._socks:
+            threading.Thread(target=self._accept, args=(s,), daemon=True, name="suit_accept").start()
+
+    def _explain(self) -> None:
+        """While nothing has connected, keep the panel's line true."""
+        global note
+        while not self.closed.wait(4):
+            if self.client is None:
+                try:
+                    said = missing()
+                except Exception as e:                # a folder or program vanished while we looked
+                    print(f"[Suit] couldn't check the game: {e}")
+                    continue
+                if self.client is None and not self.closed.is_set():
+                    note = said
 
     def close(self) -> None:
         if self.closed.is_set():
@@ -258,7 +312,7 @@ class _Server:
                 FILE.unlink()
         except (OSError, ValueError):
             pass
-        for s in (self._sock, self.client):
+        for s in (*self._socks, self.client):
             self._hang_up(s)
         self.client = None
 
@@ -298,10 +352,10 @@ class _Server:
         finally:
             self._waiting.pop(n, None)
 
-    def _accept(self) -> None:
+    def _accept(self, door: socket.socket) -> None:
         while not self.closed.is_set():
             try:
-                s, _ = self._sock.accept()
+                s, _ = door.accept()
             except OSError:
                 return
             threading.Thread(target=self._serve, args=(s,), daemon=True, name="suit-game").start()

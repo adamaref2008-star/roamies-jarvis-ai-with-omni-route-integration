@@ -120,6 +120,20 @@ public final class Forge {
       }));
       bus.addListener((BuildCreativeModeTabContentsEvent e) -> {
          if (e.getTab() == ModContent.TAB.get()) {
+            // the stock tab leaves out everything but the nano reactors, so the rest is put back here
+            var there = e.getParentEntries();
+            ModContent.ITEMS.getEntries().forEach(i -> {
+               ItemStack s = new ItemStack(i.get());
+               boolean blank = i.get() instanceof dev.skyforge.suit.SuitArmorItem a && slot(a.suit) >= 0;
+               if (!blank && i.get() != ModContent.NOVA_SEED.get() && !there.contains(s)) {
+                  // a suit can't fly without a core, so a chest piece taken from here has one in it
+                  if (i.get() instanceof dev.skyforge.suit.SuitArmorItem c && c.getEquipmentSlot() == EquipmentSlot.CHEST && c.suit != Suit.RIG) {
+                     s.set(ModContent.CORE.get(), c.suit.coreTier());
+                  }
+                  e.accept(s);
+               }
+            });
+            e.remove(new ItemStack(ModContent.NOVA_SEED.get()), net.minecraft.world.item.CreativeModeTab.TabVisibility.PARENT_AND_SEARCH_TABS);
             e.accept(PRINTER_ITEM.get());
          }
          for (Suit s : Suit.values()) {
@@ -321,7 +335,7 @@ public final class Forge {
          case "mechanic" -> mechanic(p, name, spec, !o.has("build") || o.get("build").getAsBoolean());
          case "list" -> list();
          case "describe" -> describe(name);
-         case "build" -> build(p, name);
+         case "build" -> stock(name) != null ? stock(p, stock(name)) : build(p, name);
          case "print" -> findSuit(name) < 0 ? "There is no designed suit called " + name + ". " + list() : print(p, findSuit(name));
          case "unfit" -> unfit(p, name);
          case "remove" -> remove(p, name);
@@ -552,8 +566,8 @@ public final class Forge {
       ModContent.ARMOR.get(suit).forEach((type, item) -> {
          ItemStack s = new ItemStack(item.get());
          s.set(DataComponents.MAX_DAMAGE, type.getDurability(suit.durability));
-         if (type.getSlot() == EquipmentSlot.CHEST && b != null) {
-            s.set(ModContent.CORE.get(), b.core);
+         if (type.getSlot() == EquipmentSlot.CHEST) {
+            s.set(ModContent.CORE.get(), b != null ? b.core : suit.coreTier());
          }
          out.put(type.getSlot(), s);
       });
@@ -562,7 +576,10 @@ public final class Forge {
 
    /** Send a finished suit onto the player. False when one is already on its way. */
    static boolean wear(ServerPlayer p, int slot) {
-      Suit suit = suit(slot);
+      return wear(p, suit(slot));
+   }
+
+   private static boolean wear(ServerPlayer p, Suit suit) {
       SuitData d = PowerSystem.data(p);
       if (d.deploying != null) {
          return false;
@@ -656,6 +673,23 @@ public final class Forge {
          }
       }
       return best;
+   }
+
+   /** One of Skyforge's own suits, by its name. */
+   public static Suit stock(String name) {
+      for (Suit s : Suit.values()) {
+         if (slot(s) < 0 && s != Suit.RIG && s.displayName.equalsIgnoreCase(name.strip())) {
+            return s;
+         }
+      }
+      return null;
+   }
+
+   private static String stock(ServerPlayer p, Suit s) {
+      if (!p.getAbilities().instabuild) {
+         return s.displayName + " is made at the Workshop in survival. In creative I can put it on them straight away.";
+      }
+      return wear(p, s) ? s.displayName + " is on its way." : "A suit is already on its way. Try again in a moment.";
    }
 
    private static String unfit(ServerPlayer p, String name) {

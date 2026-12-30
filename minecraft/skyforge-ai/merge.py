@@ -61,8 +61,8 @@ for t in range(1, 5):
     files[A + f"models/item/forged_core_{t}.json"] = json.dumps({"parent": "minecraft:item/generated", "textures": {
         "layer0": "skyforge:item/forged_core_metal", "layer1": "skyforge:item/forged_core_light"}}).encode()
     lang[f"item.skyforge.forged_core_{t}"] = "Blank Core"
-lang.update({"block.skyforge.suit_printer": "Suit Printer", "key.skyforge.power1": "Designed power 1", "key.skyforge.power2": "Designed power 2",
-             "key.skyforge.power3": "Designed power 3", "key.skyforge.forge": "Open the Forge"})
+lang.update({"block.skyforge.suit_printer": "Suit Printer", "key.skyforge.suit_power1": "Designed power 1", "key.skyforge.suit_power2": "Designed power 2",
+             "key.skyforge.suit_power3": "Designed power 3", "key.skyforge.forge": "Open the Forge"})
 files[A + "lang/en_us.json"] = json.dumps(lang, indent=1).encode()
 
 # the Suit Printer
