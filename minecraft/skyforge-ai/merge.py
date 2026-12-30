@@ -191,7 +191,7 @@ files[A + "lang/en_us.json"] = json.dumps(lang, indent=1).encode()
 
 # the suits that come with the mod: names on their pieces, and a crafting-table recipe for each
 presets = json.loads(files["skyforge_suits/builtin.json"])
-for i, (suit, mark) in enumerate(zip(presets, ("tripwire_hook", "glow_ink_sac", "echo_shard", "blast_furnace", "feather", "ender_eye", "amethyst_block", "crying_obsidian"))):
+for i, (suit, mark) in enumerate(zip(presets, ("cauldron", "leather", "amethyst_shard", "iron_sword", "tripwire_hook", "glow_ink_sac", "echo_shard", "blast_furnace", "feather", "ender_eye", "amethyst_block", "crying_obsidian"))):
     slot = f"forge{SLOTS - len(presets) + i + 1:02d}"
     base = {"P": "hardsteel_ingot", "X": M + mark}
     for piece, rows, more, times in (("helmet", ["PXP", "P P"], {}, 11), ("chestplate", ["P P", "CXC", "PEP"], {"C": "advanced_chip", "E": "pulse_emitter"}, 16),

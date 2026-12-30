@@ -1,5 +1,1436 @@
 [
  {
+  "name": "Tinpot",
+  "story": "Built in a shed from three stoves and a plough. It holds.",
+  "body": "scratch",
+  "frame": "heavy",
+  "primary": "#7F8478",
+  "secondary": "#5E7F72",
+  "accent": "#B98B4E",
+  "dark": "#24251F",
+  "glow": "#FFAE5C",
+  "pattern": "panels",
+  "arrival": "sequence",
+  "shell": {
+   "head": "primary",
+   "body": "secondary",
+   "waist": "dark",
+   "arms": "dark",
+   "legs": "dark",
+   "boots": "primary"
+  },
+  "face": [
+   "pppppppp",
+   "pddddddp",
+   "pdgddgdp",
+   "pddddddp",
+   "pppppppp",
+   "pdpdpdpp",
+   "pdpdpdpp",
+   "pppppppp"
+  ],
+  "chest": [
+   "sssssspp",
+   "sddddspp",
+   "sdggdsaa",
+   "sdggdsaa",
+   "sddddspp",
+   "sssssspp"
+  ],
+  "parts": [
+   {
+    "on": "head",
+    "box": [
+     -5,
+     -9.8,
+     -5,
+     10,
+     1.4,
+     10
+    ],
+    "paint": "secondary"
+   },
+   {
+    "on": "head",
+    "box": [
+     2.4,
+     -13.6,
+     0.6,
+     2.2,
+     4.4,
+     2.2
+    ],
+    "paint": "dark"
+   },
+   {
+    "on": "head",
+    "box": [
+     2,
+     -14.4,
+     0.2,
+     3,
+     1,
+     3
+    ],
+    "paint": "accent"
+   },
+   {
+    "on": "head",
+    "box": [
+     -5.4,
+     -4,
+     -5.6,
+     10.8,
+     1,
+     1
+    ],
+    "paint": "accent"
+   },
+   {
+    "on": "body",
+    "box": [
+     -5.6,
+     -0.2,
+     -4.8,
+     6.6,
+     7.4,
+     1.6
+    ],
+    "paint": "primary",
+    "turn": [
+     0,
+     0,
+     -2
+    ]
+   },
+   {
+    "on": "body",
+    "box": [
+     1.4,
+     0.6,
+     -4.6,
+     4.4,
+     5,
+     1.4
+    ],
+    "paint": "accent",
+    "turn": [
+     0,
+     0,
+     5
+    ]
+   },
+   {
+    "on": "body",
+    "box": [
+     -4.6,
+     7.6,
+     -4.2,
+     9.4,
+     2.6,
+     1.2
+    ],
+    "paint": "secondary",
+    "turn": [
+     0,
+     0,
+     3
+    ]
+   },
+   {
+    "on": "body",
+    "box": [
+     -4,
+     -1,
+     3.2,
+     8,
+     9.4,
+     4.6
+    ],
+    "paint": "primary"
+   },
+   {
+    "on": "body",
+    "box": [
+     -4.6,
+     1.4,
+     3,
+     9.2,
+     1,
+     5.2
+    ],
+    "paint": "accent"
+   },
+   {
+    "on": "body",
+    "box": [
+     -4.6,
+     6,
+     3,
+     9.2,
+     1,
+     5.2
+    ],
+    "paint": "accent"
+   },
+   {
+    "on": "body",
+    "box": [
+     -6,
+     2,
+     4,
+     1.2,
+     7,
+     1.2
+    ],
+    "paint": "dark"
+   },
+   {
+    "on": "right_arm",
+    "box": [
+     -5,
+     -3,
+     -3.6,
+     5.4,
+     4.6,
+     7.2
+    ],
+    "paint": "primary",
+    "turn": [
+     0,
+     0,
+     8
+    ]
+   },
+   {
+    "on": "left_arm",
+    "box": [
+     -4.2,
+     -2.2,
+     -3.2,
+     4,
+     3.6,
+     6.4
+    ],
+    "paint": "accent",
+    "turn": [
+     0,
+     0,
+     14
+    ]
+   },
+   {
+    "on": "arms",
+    "box": [
+     -3.8,
+     4.6,
+     -3.4,
+     5.8,
+     5,
+     6.8
+    ],
+    "paint": "secondary",
+    "mirror": true
+   },
+   {
+    "on": "arms",
+    "box": [
+     -4,
+     6.4,
+     -3.6,
+     6.2,
+     0.9,
+     7.2
+    ],
+    "paint": "dark",
+    "mirror": true
+   },
+   {
+    "on": "right_leg",
+    "box": [
+     -3.2,
+     1,
+     -3.8,
+     4.95,
+     4.4,
+     1.6
+    ],
+    "paint": "primary"
+   },
+   {
+    "on": "left_leg",
+    "box": [
+     -3.2,
+     2,
+     -3.8,
+     4.95,
+     3.2,
+     1.6
+    ],
+    "paint": "secondary",
+    "turn": [
+     0,
+     0,
+     4
+    ]
+   },
+   {
+    "on": "legs",
+    "box": [
+     -2.4,
+     6,
+     -3.8,
+     4.15,
+     2,
+     1.2
+    ],
+    "paint": "accent",
+    "mirror": true
+   },
+   {
+    "on": "legs",
+    "box": [
+     -3.4,
+     9.4,
+     -4.4,
+     5.15,
+     3,
+     7.8
+    ],
+    "paint": "primary",
+    "mirror": true
+   }
+  ],
+  "power": 4,
+  "recharge": 3,
+  "speed": 2,
+  "agility": 2,
+  "armour": 7,
+  "damage": 5,
+  "punch": 7,
+  "run": 0,
+  "jump": 1,
+  "missiles": 2,
+  "core": 1,
+  "weapons": [
+   "flame",
+   "pulse"
+  ],
+  "homing": false,
+  "powers": [
+   {
+    "name": "Steam vent",
+    "trigger": "key",
+    "where": "around",
+    "effects": [
+     "push",
+     "burn"
+    ],
+    "strength": 6,
+    "radius": 6,
+    "seconds": 4,
+    "cooldown": 10,
+    "energy": 60
+   },
+   {
+    "name": "Hard knocks",
+    "trigger": "hurt",
+    "where": "around",
+    "effects": [
+     "shockwave"
+    ],
+    "strength": 4,
+    "radius": 4,
+    "seconds": 2,
+    "cooldown": 8,
+    "energy": 30
+   }
+  ]
+ },
+ {
+  "name": "Carryall",
+  "story": "Hand luggage only.",
+  "body": "scratch",
+  "frame": "slim",
+  "primary": "#33506B",
+  "secondary": "#C79A6B",
+  "accent": "#F0E6D2",
+  "dark": "#1A2028",
+  "glow": "#8FE3FF",
+  "pattern": "plain",
+  "arrival": "case",
+  "shell": {
+   "head": "primary",
+   "body": "primary",
+   "waist": "secondary",
+   "arms": "dark",
+   "legs": "dark",
+   "boots": "secondary"
+  },
+  "face": [
+   "pppssppp",
+   "pppssppp",
+   "pppssppp",
+   "dggddggd",
+   "dddddddd",
+   "pppssppp",
+   "pppssppp",
+   "pppssppp"
+  ],
+  "chest": [
+   "psppppsp",
+   "psppppsp",
+   "psaaaasp",
+   "psaggasp",
+   "psaaaasp",
+   "psppppsp"
+  ],
+  "parts": [
+   {
+    "on": "head",
+    "box": [
+     -5.2,
+     -8.8,
+     -4.8,
+     1,
+     8,
+     9.6
+    ],
+    "paint": "accent",
+    "mirror": true
+   },
+   {
+    "on": "head",
+    "box": [
+     -1.6,
+     -9.6,
+     -3.4,
+     3.2,
+     1.2,
+     7
+    ],
+    "paint": "secondary"
+   },
+   {
+    "on": "body",
+    "box": [
+     -5,
+     0,
+     -3.4,
+     4.7,
+     5,
+     1
+    ],
+    "paint": "primary",
+    "mirror": true
+   },
+   {
+    "on": "body",
+    "box": [
+     -5,
+     5.4,
+     -3.3,
+     4.7,
+     4.2,
+     0.9
+    ],
+    "paint": "primary",
+    "mirror": true
+   },
+   {
+    "on": "body",
+    "box": [
+     -3.6,
+     -0.4,
+     -3.9,
+     1.2,
+     10.4,
+     0.7
+    ],
+    "paint": "secondary",
+    "mirror": true
+   },
+   {
+    "on": "body",
+    "box": [
+     -3.9,
+     4.6,
+     -4.3,
+     1.8,
+     1.4,
+     0.7
+    ],
+    "paint": "accent",
+    "mirror": true
+   },
+   {
+    "on": "body",
+    "box": [
+     -5,
+     -0.4,
+     2.4,
+     10,
+     10.4,
+     2.8
+    ],
+    "paint": "primary"
+   },
+   {
+    "on": "body",
+    "box": [
+     -3.4,
+     -0.7,
+     2.2,
+     1.2,
+     11,
+     3.4
+    ],
+    "paint": "secondary",
+    "mirror": true
+   },
+   {
+    "on": "body",
+    "box": [
+     -1.8,
+     -1.8,
+     3.2,
+     3.6,
+     0.9,
+     1.2
+    ],
+    "paint": "secondary"
+   },
+   {
+    "on": "body",
+    "box": [
+     -5.2,
+     -0.6,
+     2.2,
+     1.4,
+     1.4,
+     3.2
+    ],
+    "paint": "accent",
+    "mirror": true
+   },
+   {
+    "on": "body",
+    "box": [
+     -5.2,
+     8.8,
+     2.2,
+     1.4,
+     1.4,
+     3.2
+    ],
+    "paint": "accent",
+    "mirror": true
+   },
+   {
+    "on": "arms",
+    "box": [
+     -3.2,
+     -1.6,
+     -2.7,
+     1.6,
+     5,
+     5.4
+    ],
+    "paint": "primary",
+    "mirror": true
+   },
+   {
+    "on": "arms",
+    "box": [
+     -2.9,
+     5,
+     -2.7,
+     4.9,
+     1.2,
+     5.4
+    ],
+    "paint": "secondary",
+    "mirror": true
+   },
+   {
+    "on": "arms",
+    "box": [
+     -3,
+     7,
+     -2.6,
+     1,
+     3.4,
+     5.2
+    ],
+    "paint": "accent",
+    "mirror": true
+   },
+   {
+    "on": "legs",
+    "box": [
+     -2.8,
+     0.8,
+     -2.8,
+     4.4,
+     4.6,
+     1
+    ],
+    "paint": "primary",
+    "mirror": true
+   },
+   {
+    "on": "legs",
+    "box": [
+     -2.8,
+     5.8,
+     -2.9,
+     4.5,
+     1.1,
+     5.8
+    ],
+    "paint": "secondary",
+    "mirror": true
+   },
+   {
+    "on": "legs",
+    "box": [
+     -2.7,
+     7.4,
+     -2.9,
+     4.4,
+     2.2,
+     1
+    ],
+    "paint": "primary",
+    "mirror": true
+   }
+  ],
+  "power": 5,
+  "recharge": 7,
+  "speed": 6,
+  "agility": 7,
+  "armour": 5,
+  "damage": 5,
+  "punch": 3,
+  "run": 4,
+  "jump": 3,
+  "missiles": 4,
+  "core": 1,
+  "weapons": [
+   "pulse"
+  ],
+  "homing": true,
+  "powers": [
+   {
+    "name": "Quick pack",
+    "trigger": "key",
+    "where": "self",
+    "effects": [
+     "dash",
+     "shield"
+    ],
+    "strength": 5,
+    "radius": 3,
+    "seconds": 5,
+    "cooldown": 9,
+    "energy": 60
+   },
+   {
+    "name": "Return to sender",
+    "trigger": "key",
+    "where": "around",
+    "effects": [
+     "deflect",
+     "push"
+    ],
+    "strength": 5,
+    "radius": 6,
+    "seconds": 4,
+    "cooldown": 12,
+    "energy": 60
+   },
+   {
+    "name": "Padded",
+    "trigger": "low_health",
+    "where": "self",
+    "effects": [
+     "resistance",
+     "repair"
+    ],
+    "strength": 5,
+    "radius": 3,
+    "seconds": 6,
+    "cooldown": 40,
+    "energy": 40
+   }
+  ]
+ },
+ {
+  "name": "Overbright",
+  "story": "Please do not touch it while it is humming.",
+  "body": "scratch",
+  "frame": "standard",
+  "primary": "#E4E6F0",
+  "secondary": "#4A4470",
+  "accent": "#8E7BFF",
+  "dark": "#16142A",
+  "glow": "#D0B8FF",
+  "pattern": "fade",
+  "shell": {
+   "head": "dark",
+   "body": "secondary",
+   "waist": "dark",
+   "arms": "dark",
+   "legs": "secondary",
+   "boots": "primary"
+  },
+  "face": [
+   "dddddddd",
+   "ddgddgdd",
+   "ddgddgdd",
+   "dddggddd",
+   "dddggddd",
+   "ddgddgdd",
+   "ddgddgdd",
+   "dddddddd"
+  ],
+  "chest": [
+   "pppddppp",
+   "ppdggdpp",
+   "pdgddgdp",
+   "pdgddgdp",
+   "ppdggdpp",
+   "pppddppp"
+  ],
+  "parts": [
+   {
+    "on": "head",
+    "box": [
+     -5.4,
+     -10,
+     -4.4,
+     2,
+     9.4,
+     9
+    ],
+    "paint": "primary",
+    "turn": [
+     0,
+     0,
+     6
+    ],
+    "mirror": true
+   },
+   {
+    "on": "head",
+    "box": [
+     -1,
+     -10.6,
+     -4.8,
+     2,
+     1.6,
+     9.4
+    ],
+    "paint": "primary"
+   },
+   {
+    "on": "head",
+    "box": [
+     -6.4,
+     -6,
+     -1,
+     1.2,
+     3,
+     3
+    ],
+    "paint": "glow",
+    "mirror": true
+   },
+   {
+    "on": "body",
+    "box": [
+     -5.4,
+     -1,
+     -3.8,
+     3.4,
+     6.4,
+     1.2
+    ],
+    "paint": "primary",
+    "turn": [
+     0,
+     0,
+     -16
+    ],
+    "mirror": true
+   },
+   {
+    "on": "body",
+    "box": [
+     -4.4,
+     6.4,
+     -3.4,
+     3,
+     4,
+     0.9
+    ],
+    "paint": "primary",
+    "turn": [
+     0,
+     0,
+     14
+    ],
+    "mirror": true
+   },
+   {
+    "on": "body",
+    "box": [
+     -3,
+     -7,
+     4,
+     6,
+     1.4,
+     1.6
+    ],
+    "paint": "accent"
+   },
+   {
+    "on": "body",
+    "box": [
+     -6.6,
+     -5.8,
+     4,
+     4.4,
+     1.4,
+     1.6
+    ],
+    "paint": "accent",
+    "turn": [
+     0,
+     0,
+     -45
+    ],
+    "mirror": true
+   },
+   {
+    "on": "body",
+    "box": [
+     -7.6,
+     -2.6,
+     4,
+     1.4,
+     6,
+     1.6
+    ],
+    "paint": "accent",
+    "mirror": true
+   },
+   {
+    "on": "body",
+    "box": [
+     -6.6,
+     4.6,
+     4,
+     4.4,
+     1.4,
+     1.6
+    ],
+    "paint": "accent",
+    "turn": [
+     0,
+     0,
+     45
+    ],
+    "mirror": true
+   },
+   {
+    "on": "body",
+    "box": [
+     -3,
+     6.6,
+     4,
+     6,
+     1.4,
+     1.6
+    ],
+    "paint": "accent"
+   },
+   {
+    "on": "body",
+    "box": [
+     -1.4,
+     -1,
+     2.6,
+     2.8,
+     2.8,
+     3
+    ],
+    "paint": "glow",
+    "turn": [
+     0,
+     0,
+     45
+    ]
+   },
+   {
+    "on": "arms",
+    "box": [
+     -3.8,
+     -3,
+     -3,
+     2.2,
+     5.4,
+     6
+    ],
+    "paint": "primary",
+    "turn": [
+     0,
+     0,
+     14
+    ],
+    "mirror": true
+   },
+   {
+    "on": "arms",
+    "box": [
+     -3.2,
+     4,
+     -2.9,
+     5.2,
+     0.9,
+     5.8
+    ],
+    "paint": "glow",
+    "mirror": true
+   },
+   {
+    "on": "arms",
+    "box": [
+     -3.2,
+     6,
+     -2.9,
+     5.2,
+     0.9,
+     5.8
+    ],
+    "paint": "glow",
+    "mirror": true
+   },
+   {
+    "on": "arms",
+    "box": [
+     -3.4,
+     7.6,
+     -3,
+     1.4,
+     3.2,
+     6
+    ],
+    "paint": "primary",
+    "mirror": true
+   },
+   {
+    "on": "legs",
+    "box": [
+     -2.9,
+     0.8,
+     -3,
+     4.5,
+     4.4,
+     1.2
+    ],
+    "paint": "primary",
+    "turn": [
+     -6,
+     0,
+     0
+    ],
+    "mirror": true
+   },
+   {
+    "on": "legs",
+    "box": [
+     -2.9,
+     6,
+     -2.9,
+     4.5,
+     0.8,
+     5.8
+    ],
+    "paint": "glow",
+    "mirror": true
+   },
+   {
+    "on": "legs",
+    "box": [
+     -1.9,
+     7.4,
+     -3.6,
+     3.6,
+     3,
+     1.2
+    ],
+    "paint": "primary",
+    "turn": [
+     -10,
+     0,
+     0
+    ],
+    "mirror": true
+   }
+  ],
+  "power": 10,
+  "recharge": 9,
+  "speed": 7,
+  "agility": 6,
+  "armour": 5,
+  "damage": 8,
+  "punch": 2,
+  "run": 3,
+  "jump": 3,
+  "missiles": 0,
+  "core": 3,
+  "weapons": [
+   "pulse",
+   "beam"
+  ],
+  "homing": false,
+  "lance": true,
+  "powers": [
+   {
+    "name": "Arc strike",
+    "trigger": "key",
+    "where": "aim",
+    "effects": [
+     "lightning"
+    ],
+    "strength": 8,
+    "radius": 5,
+    "seconds": 2,
+    "cooldown": 8,
+    "energy": 130
+   },
+   {
+    "name": "Static field",
+    "trigger": "key",
+    "where": "around",
+    "effects": [
+     "blackout"
+    ],
+    "strength": 6,
+    "radius": 8,
+    "seconds": 5,
+    "cooldown": 16,
+    "energy": 110
+   },
+   {
+    "name": "Feedback",
+    "trigger": "hit",
+    "where": "self",
+    "effects": [
+     "recharge"
+    ],
+    "strength": 3,
+    "radius": 1,
+    "seconds": 1,
+    "cooldown": 3,
+    "energy": 6
+   }
+  ]
+ },
+ {
+  "name": "Armiger",
+  "story": "It would rather have it and not need it.",
+  "body": "scratch",
+  "frame": "standard",
+  "primary": "#1F4A3A",
+  "secondary": "#9AA3A8",
+  "accent": "#C9D36A",
+  "dark": "#121A18",
+  "glow": "#E9FF8A",
+  "pattern": "scales",
+  "shell": {
+   "head": "primary",
+   "body": "dark",
+   "waist": "secondary",
+   "arms": "dark",
+   "legs": "dark",
+   "boots": "secondary"
+  },
+  "face": [
+   "pppppppp",
+   "ppppsspp",
+   "ssssssss",
+   "dggddggd",
+   "ssdddsss",
+   "psdsdssp",
+   "psdsdspp",
+   "ppdsdppp"
+  ],
+  "chest": [
+   "ssssssss",
+   "pppppppp",
+   "ssssssss",
+   "pppggppp",
+   "ssssssss",
+   "pppppppp"
+  ],
+  "parts": [
+   {
+    "on": "head",
+    "box": [
+     -5.8,
+     -9.6,
+     -5.2,
+     11.6,
+     1.6,
+     5
+    ],
+    "paint": "primary",
+    "turn": [
+     -12,
+     0,
+     0
+    ]
+   },
+   {
+    "on": "head",
+    "box": [
+     -6.4,
+     -7,
+     -1,
+     1.6,
+     6,
+     6
+    ],
+    "paint": "primary",
+    "turn": [
+     0,
+     0,
+     18
+    ],
+    "mirror": true
+   },
+   {
+    "on": "head",
+    "box": [
+     -4.6,
+     -13,
+     -4.8,
+     1.2,
+     4.6,
+     1
+    ],
+    "paint": "accent",
+    "turn": [
+     0,
+     0,
+     -22
+    ],
+    "mirror": true
+   },
+   {
+    "on": "body",
+    "box": [
+     -5.2,
+     -0.6,
+     -3.8,
+     10.4,
+     2.6,
+     1.4
+    ],
+    "paint": "primary"
+   },
+   {
+    "on": "body",
+    "box": [
+     -4.8,
+     2.4,
+     -3.6,
+     9.6,
+     2.4,
+     1.3
+    ],
+    "paint": "primary"
+   },
+   {
+    "on": "body",
+    "box": [
+     -4.4,
+     5.2,
+     -3.4,
+     8.8,
+     2.2,
+     1.2
+    ],
+    "paint": "primary"
+   },
+   {
+    "on": "body",
+    "box": [
+     -5,
+     10,
+     -3.4,
+     3,
+     3.8,
+     1
+    ],
+    "paint": "primary",
+    "turn": [
+     0,
+     0,
+     8
+    ],
+    "mirror": true
+   },
+   {
+    "on": "body",
+    "box": [
+     -2,
+     -9,
+     3.4,
+     1.2,
+     11,
+     1
+    ],
+    "paint": "secondary",
+    "turn": [
+     0,
+     0,
+     -10
+    ],
+    "mirror": true
+   },
+   {
+    "on": "body",
+    "box": [
+     -5.6,
+     -7.6,
+     3.6,
+     1.2,
+     11,
+     1
+    ],
+    "paint": "secondary",
+    "turn": [
+     0,
+     0,
+     -30
+    ],
+    "mirror": true
+   },
+   {
+    "on": "body",
+    "box": [
+     -9,
+     -4.4,
+     3.8,
+     1.2,
+     11,
+     1
+    ],
+    "paint": "secondary",
+    "turn": [
+     0,
+     0,
+     -50
+    ],
+    "mirror": true
+   },
+   {
+    "on": "body",
+    "box": [
+     -3,
+     1.6,
+     2.6,
+     6,
+     5,
+     2.4
+    ],
+    "paint": "dark"
+   },
+   {
+    "on": "body",
+    "box": [
+     -1,
+     3,
+     4.8,
+     2,
+     2,
+     0.8
+    ],
+    "paint": "glow"
+   },
+   {
+    "on": "arms",
+    "box": [
+     -5,
+     -3,
+     -3.2,
+     4,
+     2.2,
+     6.4
+    ],
+    "paint": "primary",
+    "turn": [
+     0,
+     0,
+     20
+    ],
+    "mirror": true
+   },
+   {
+    "on": "arms",
+    "box": [
+     -4.6,
+     -0.6,
+     -3,
+     3,
+     2,
+     6
+    ],
+    "paint": "primary",
+    "turn": [
+     0,
+     0,
+     14
+    ],
+    "mirror": true
+   },
+   {
+    "on": "arms",
+    "box": [
+     -4.2,
+     1.6,
+     -2.8,
+     2.4,
+     2,
+     5.6
+    ],
+    "paint": "secondary",
+    "turn": [
+     0,
+     0,
+     10
+    ],
+    "mirror": true
+   },
+   {
+    "on": "arms",
+    "box": [
+     -3.6,
+     5.4,
+     -2.9,
+     1.6,
+     4.6,
+     5.8
+    ],
+    "paint": "primary",
+    "mirror": true
+   },
+   {
+    "on": "legs",
+    "box": [
+     -3.2,
+     0.4,
+     -3.2,
+     4.8,
+     2.2,
+     1.4
+    ],
+    "paint": "primary",
+    "mirror": true
+   },
+   {
+    "on": "legs",
+    "box": [
+     -3,
+     2.8,
+     -3.1,
+     4.6,
+     2.2,
+     1.3
+    ],
+    "paint": "primary",
+    "mirror": true
+   },
+   {
+    "on": "legs",
+    "box": [
+     -2,
+     6,
+     -3.4,
+     3.6,
+     4,
+     1.1
+    ],
+    "paint": "secondary",
+    "mirror": true
+   }
+  ],
+  "power": 8,
+  "recharge": 6,
+  "speed": 5,
+  "agility": 6,
+  "armour": 8,
+  "damage": 8,
+  "punch": 7,
+  "run": 3,
+  "jump": 3,
+  "missiles": 10,
+  "core": 3,
+  "weapons": [
+   "pulse",
+   "rotary",
+   "beam"
+  ],
+  "homing": true,
+  "lance": true,
+  "powers": [
+   {
+    "name": "Tower wall",
+    "trigger": "key",
+    "where": "self",
+    "effects": [
+     "shield",
+     "deflect"
+    ],
+    "strength": 7,
+    "radius": 6,
+    "seconds": 8,
+    "cooldown": 18,
+    "energy": 110
+   },
+   {
+    "name": "Ring of blades",
+    "trigger": "key",
+    "where": "around",
+    "effects": [
+     "shockwave",
+     "drain"
+    ],
+    "strength": 7,
+    "radius": 6,
+    "seconds": 2,
+    "cooldown": 9,
+    "energy": 90
+   },
+   {
+    "name": "Volley",
+    "trigger": "key",
+    "where": "aim",
+    "effects": [
+     "missiles"
+    ],
+    "strength": 8,
+    "radius": 12,
+    "seconds": 1,
+    "cooldown": 14,
+    "energy": 130
+   }
+  ]
+ },
+ {
   "name": "Halyard",
   "story": "Grew up on dock cranes. Never took the stairs.",
   "body": "scratch",
