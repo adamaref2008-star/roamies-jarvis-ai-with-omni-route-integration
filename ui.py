@@ -109,6 +109,9 @@ class JarvisUI:
         self.root = _RootShim(self._app)
         self._win.on_share_toggle = self._share_toggle
         self._win.show()
+        from core import suitlink
+        suitlink.attach(self)
+        self._win._suit_btn.setChecked(suitlink.is_on())
 
     @property
     def muted(self) -> bool:
@@ -286,6 +289,11 @@ class JarvisUI:
             command_center.feed(text)          # the Command Center's live activity
         except Exception:
             pass
+        try:
+            from core import suitlink
+            suitlink.heard(text)               # the assistant's words, into the suit's helmet
+        except Exception as e:
+            print(f"[Suit] {e}")
 
     def show_full_access(self) -> None:
         self._win._access_sig.emit()
@@ -405,6 +413,10 @@ class JarvisUI:
     def reactor_picker(self) -> None:
         """Thread-safe: show the reactor designs."""
         self._win._reactors_sig.emit()
+
+    def suit_link(self, on: bool) -> None:
+        """Thread-safe: connect or disconnect the Minecraft suit."""
+        self._win._suit_sig.emit(bool(on))
 
     def rundown(self, data) -> None:
         """Thread-safe: show the update screen for this data (None closes it)."""

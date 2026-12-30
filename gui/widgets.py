@@ -1256,6 +1256,14 @@ def paint_icon(p: QPainter, kind: str, r: QRectF, col: QColor) -> None:
             p.drawLine(QLineF(a, a + QPointF(0, t * 0.9)))
         p.drawLine(QLineF(top[3] + QPointF(0, t * 0.9), top[2] + QPointF(0, t * 0.9)))
         p.drawLine(QLineF(top[2] + QPointF(0, t * 0.9), top[1] + QPointF(0, t * 0.9)))
+    elif kind == "suit":                       # an armour plate with a core in it
+        t = s * 0.92
+        plate = [QPointF(cx - t, cy - t * 0.7), QPointF(cx - t * 0.35, cy - t * 0.85), QPointF(cx, cy - t * 0.55),
+                 QPointF(cx + t * 0.35, cy - t * 0.85), QPointF(cx + t, cy - t * 0.7), QPointF(cx + t * 0.7, cy + t * 0.35),
+                 QPointF(cx, cy + t * 0.95), QPointF(cx - t * 0.7, cy + t * 0.35)]
+        for a, b in zip(plate, plate[1:] + plate[:1]):
+            p.drawLine(QLineF(a, b))
+        p.drawEllipse(QPointF(cx, cy + t * 0.02), t * 0.25, t * 0.25)
     elif kind == "game":
         t = s * 0.9
         p.drawRoundedRect(QRectF(cx - t, cy - t * 0.55, t * 2, t * 1.1), t * 0.5, t * 0.5)

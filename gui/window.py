@@ -178,6 +178,7 @@ class MainWindow(QMainWindow):
     _minimise_sig   = pyqtSignal()           # step aside so the user's own window is in front
     _pilot_sig      = pyqtSignal(bool)       # the AI has the mouse: coloured cursor + aura
     _reactors_sig   = pyqtSignal()           # open the reactor designs
+    _suit_sig       = pyqtSignal(bool)       # connect or disconnect the Minecraft suit
     _rundown_sig    = pyqtSignal(object)     # "give me an update": the data, or None to close
     _fx_sig         = pyqtSignal(str)        # the takeover scene: "ultron" seizes / "jarvis" takes back
     _cc_sig         = pyqtSignal(str)        # open the Command Center at a section
@@ -518,6 +519,8 @@ class MainWindow(QMainWindow):
         self._rundown_sig.connect(self._show_rundown)
         self._reactors_sig.connect(self._open_reactors)
         self._reactors = None
+        self._suit_sig.connect(self._set_suit)
+        self._suit_panel = None
         self._rundown, self._rundown_player = None, None
         self._cc_sig.connect(self._open_command_center)
         self._holo_sig.connect(self._open_holo)
@@ -2728,6 +2731,10 @@ class MainWindow(QMainWindow):
         b = dock.add_button(DockButton("pilot", "PILOT"))
         b.setToolTip("Pilot mode — the AI takes the mouse. Esc twice or move the mouse to stop.")
         b.clicked.connect(self._ask_pilot)
+        self._suit_btn = dock.add_button(DockButton("suit", "SUIT"))
+        self._suit_btn.setCheckable(True)
+        self._suit_btn.setToolTip("Connect or disconnect your Minecraft suit")
+        self._suit_btn.clicked.connect(self._set_suit)
         self._ultron_btn = dock.add_button(DockButton("ultron", "JARVIS"))
         self._ultron_btn.setToolTip("Choose your assistant: JARVIS, Ultron, Friday or EV")
         self._ultron_btn.clicked.connect(self._open_ai_menu)
@@ -2757,6 +2764,8 @@ class MainWindow(QMainWindow):
             ("✋  Holo Lab", off_bar("holo", "HOLO", "Draw, build and play with holograms using your hands",
                                     lambda _=False: self._open_holo(""))),
             ("🎮  Game Pilot", off_bar("game", "GAME", "Plays, watches or studies your game", self._open_game_pilot)),
+            ("🦾  Suit readings", off_bar("suit", "SUIT", "Your Minecraft suit: link, power, what is around you",
+                                         lambda _=False: self._open_suit_panel())),
             ("🫧  Roamie Studio", off_bar("fun", "ROAMIE", "Designs, outfits, auras and tricks", self._open_roamie_picker)),
             ("⚔  Arguing", self._debate_btn),
             ("💬  Chats when switching", self._talk_btn),
@@ -3703,6 +3712,30 @@ class MainWindow(QMainWindow):
             self._reactors.show_for(self._current_ai())
         self._reactors.show()
         self._reactors.raise_()
+
+    def _open_suit_panel(self) -> None:
+        from gui.suit_panel import SuitPanel
+        if self._suit_panel is None:
+            self._suit_panel = SuitPanel(self._current_ai())
+            self._suit_panel.toggled.connect(self._set_suit)
+        self._suit_panel.show_for(self._current_ai())
+        self._suit_panel.show()
+        self._suit_panel.raise_()
+
+    def _set_suit(self, on: bool) -> None:
+        """Connect or disconnect the suit. The work is done off the screen's thread."""
+        from core import suitlink
+        self._suit_btn.setChecked(on)
+        if on:
+            self._open_suit_panel()
+
+        def work():
+            try:
+                said = suitlink.connect() if on else suitlink.disconnect()
+            except Exception as e:
+                said = f"The suit link had a problem: {e}"
+            self._log_sig.emit(f"SYS: {said}")
+        threading.Thread(target=work, daemon=True, name="suit-switch").start()
 
     def _ask_rundown(self) -> None:
         """The menu entry: gather off the screen's thread, then show."""

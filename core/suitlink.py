@@ -1,0 +1,469 @@
+"""core/suitlink.py — the line between the assistants and the Skyforge armour in Minecraft.
+
+While the link is on, we listen on this PC only and leave the port and a one-time key in a small
+file in the user's home folder. The Suit Link mod reads it and connects to us. Messages are one
+line of JSON each. Turning the link off deletes the file and hangs up; the game carries on.
+"""
+from __future__ import annotations
+
+import atexit
+import hmac
+import json
+import os
+import queue
+import re
+import secrets
+import shutil
+import socket
+import threading
+import time
+from pathlib import Path
+
+JAR = Path(__file__).resolve().parent.parent / "assets" / "minecraft" / "suitlink-1.0.0.jar"
+FILE = Path.home() / ".suitlink" / "link.json"
+PING = 4.0
+_URGENT = ("power is getting low", "reserve", "too hot", "ice on", "failing", "hurt")
+_lock = threading.RLock()
+_server: "_Server | None" = None
+_ui = None
+_greeted: dict = {}               # who said hello to the suit, and when
+note = ""                         # what the panel says under the title
+
+
+def _conf() -> dict:
+    from memory.config_manager import get_plugin_config
+    return get_plugin_config("suitlink")
+
+
+def _save(values: dict) -> None:
+    from memory.config_manager import save_plugin_config
+    save_plugin_config("suitlink", values)
+
+
+def speaks() -> bool:
+    return _conf().get("speak", True) is not False
+
+
+def set_speaks(value: bool) -> None:
+    _save({"speak": bool(value)})
+
+
+def _name() -> str:
+    from core.banter import NAMES
+    from plugins.persona import who
+    return NAMES.get(who(), "JARVIS")
+
+
+# ── on and off ──────────────────────────────────────────────────────────────
+def attach(ui) -> None:
+    """The app is ready. If the link was on when it last closed, wait for the game again."""
+    global _ui
+    _ui = ui
+    try:
+        if _conf().get("on"):
+            connect(add_mod=False)
+    except Exception as e:
+        print(f"[Suit] not resumed: {e}")
+
+
+def is_on() -> bool:
+    return _server is not None
+
+
+def linked() -> bool:
+    s = _server
+    return bool(s and s.client)
+
+
+def state() -> dict:
+    """The suit's last report, or {}."""
+    s = _server
+    return dict(s.state) if s and s.client else {}
+
+
+def connect(add_mod: bool = True) -> str:
+    """Start listening, and put the mod beside Skyforge if it isn't there. Can take a second."""
+    global _server, note
+    with _lock:
+        if _server is None:
+            _server = _Server()
+            _save({"on": True})
+        if linked():
+            note = ""
+            return "Already connected to the suit."
+        note = "Waiting for Minecraft…"
+    if add_mod:
+        said = install()
+        with _lock:
+            if _server is not None and not linked():
+                note = said
+        return said
+    return note
+
+
+def disconnect() -> str:
+    global _server, note
+    with _lock:
+        s, _server = _server, None
+        note = ""
+        _save({"on": False})
+    if s is None:
+        return "The suit wasn't connected."
+    s.close()
+    return "Suit disconnected."
+
+
+@atexit.register
+def _bye() -> None:
+    if _server is not None:
+        _server.close()
+
+
+# ── putting the mod in place ────────────────────────────────────────────────
+def mod_folders() -> list[Path]:
+    """Every mods folder on this PC with Skyforge in it: launchers' usual places, and the running game."""
+    home, roots = Path.home(), []
+    data = Path(os.environ.get("APPDATA") or home / "AppData" / "Roaming")
+    roots += [data / ".minecraft" / "mods", home / ".minecraft" / "mods",
+              home / "Library" / "Application Support" / "minecraft" / "mods"]
+    for base, pattern in ((home / "curseforge" / "minecraft" / "Instances", "*/mods"),
+                          (data / "ModrinthApp" / "profiles", "*/mods"),
+                          (data / "com.modrinth.theseus" / "profiles", "*/mods"),
+                          (data / "PrismLauncher" / "instances", "*/*minecraft/mods"),
+                          (data / ".minecraft" / "versions", "*/mods"),
+                          (data / "ATLauncher" / "instances", "*/mods")):
+        try:
+            roots += sorted(base.glob(pattern))
+        except OSError:
+            pass
+    try:
+        import psutil
+        for p in psutil.process_iter(["name", "cmdline"]):
+            if "java" not in (p.info["name"] or "").lower():
+                continue
+            args = p.info["cmdline"] or []
+            if "--gameDir" in args[:-1]:
+                roots.append(Path(args[args.index("--gameDir") + 1]) / "mods")
+    except Exception:
+        pass
+    picked = _conf().get("mods_folder")
+    if picked:
+        roots.append(Path(picked))
+    out = []
+    for r in roots:
+        try:
+            if r not in out and any(r.glob("skyforge-*.jar")):
+                out.append(r)
+        except OSError:
+            pass
+    return out
+
+
+def install(folder: str = "") -> str:
+    """Copy Suit Link next to Skyforge. Says what happened, in words for the user."""
+    if folder:
+        if not any(Path(folder).glob("skyforge-*.jar")):
+            return "Skyforge isn't in that folder. Pick the mods folder it is in."
+        _save({"mods_folder": folder})
+    folders = mod_folders()
+    if not folders:
+        return "I couldn't find Skyforge. Choose the mods folder it is in."
+    added = 0
+    for f in folders:
+        new = f / JAR.name
+        try:
+            if new.exists() and new.stat().st_size == JAR.stat().st_size:
+                continue
+            for old in f.glob("suitlink-*.jar"):
+                old.unlink()
+            shutil.copyfile(JAR, new)
+            added += 1
+        except OSError:
+            return "Windows wouldn't let me update the mod. Close Minecraft, then connect again."
+    return ("Suit Link is now next to Skyforge. Start Minecraft (or restart it if it is open)." if added
+            else "Waiting for Minecraft…")
+
+
+# ── the line itself ─────────────────────────────────────────────────────────
+class _Server:
+    def __init__(self):
+        self.state: dict = {}
+        self.client: socket.socket | None = None
+        self.closed = threading.Event()
+        self._send_lock = threading.Lock()
+        self._next = 0
+        self._waiting: dict[int, queue.Queue] = {}
+        self._alerts: queue.Queue = queue.Queue(maxsize=4)
+        self._spoke = self._contact = self.asked = self.quiet = 0.0
+        self._key = secrets.token_hex(24)
+        self._sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+        self._sock.bind(("127.0.0.1", 0))
+        self._sock.listen(2)
+        FILE.parent.mkdir(parents=True, exist_ok=True)
+        part = FILE.with_suffix(".part")
+        with open(os.open(part, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600), "w", encoding="utf-8") as f:
+            json.dump({"port": self._sock.getsockname()[1], "key": self._key}, f)
+        os.replace(part, FILE)
+        for work in (self._accept, self._ping, self._speak):
+            threading.Thread(target=work, daemon=True, name=f"suit{work.__name__}").start()
+
+    def close(self) -> None:
+        if self.closed.is_set():
+            return
+        self.closed.set()
+        try:                                          # another copy of the app may have its own by now
+            if json.loads(FILE.read_text(encoding="utf-8")).get("key") == self._key:
+                FILE.unlink()
+        except (OSError, ValueError):
+            pass
+        for s in (self._sock, self.client):
+            self._hang_up(s)
+        self.client = None
+
+    @staticmethod
+    def _hang_up(s) -> None:
+        if s is None:
+            return
+        try:
+            s.shutdown(socket.SHUT_RDWR)              # wakes a thread that is waiting on it
+        except OSError:
+            pass
+        s.close()
+
+    def send(self, message: dict) -> bool:
+        s = self.client
+        if s is None:
+            return False
+        try:
+            with self._send_lock:
+                s.sendall((json.dumps(message) + "\n").encode())
+            return True
+        except OSError:
+            self._hang_up(s)
+            return False
+
+    def order(self, message: dict, wait: float = 4.0) -> str | None:
+        """Send an order and wait for the suit's answer. None if there was none."""
+        with self._send_lock:
+            self._next += 1
+            n = self._next
+        box: queue.Queue = queue.Queue(1)
+        self._waiting[n] = box
+        try:
+            return box.get(timeout=wait) if self.send({**message, "t": "do", "id": n}) else None
+        except queue.Empty:
+            return None
+        finally:
+            self._waiting.pop(n, None)
+
+    def _accept(self) -> None:
+        while not self.closed.is_set():
+            try:
+                s, _ = self._sock.accept()
+            except OSError:
+                return
+            threading.Thread(target=self._serve, args=(s,), daemon=True, name="suit-game").start()
+
+    def _serve(self, s: socket.socket) -> None:
+        mine = False
+        try:
+            s.settimeout(5)
+            s.setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1)
+            lines = s.makefile("r", encoding="utf-8", errors="replace")
+            hello = json.loads(lines.readline(4096) or "{}")
+            if not hmac.compare_digest(str(hello.get("key", "")).encode(), self._key.encode()):
+                return                                # not our mod
+            s.sendall((json.dumps({"t": "welcome", "name": _name()}) + "\n").encode())
+            s.settimeout(None)
+            old, self.client, mine = self.client, s, True
+            self._hang_up(old)
+            self.state = {}
+            self._joined()
+            while line := lines.readline(65536):
+                try:
+                    self._got(json.loads(line))
+                except Exception as e:                # one bad message must not end the link
+                    print(f"[Suit] {e!r}")
+        except (OSError, ValueError, AttributeError):
+            pass
+        finally:
+            s.close()
+            if mine and self.client is s:
+                self.client, self.state = None, {}
+                self._left()
+
+    def _ping(self) -> None:
+        while not self.closed.wait(PING):
+            self.send({"t": "ping", "name": _name()})
+
+    # ── what the game tells us ──
+    def _joined(self) -> None:
+        global note
+        note = ""
+        _log("SYS: Suit connected.")
+        self.quiet = time.monotonic()
+        if self.quiet - _greeted.get(_name(), -999) < 120:      # reconnected: they know
+            return
+        _greeted[_name()] = self.quiet
+        _say("You have just been linked to the armoured suit the user wears in Minecraft (the Skyforge mod). "
+             "You are its on-board voice now. Use the suit tool for anything about the suit, the flight or what is "
+             "around them, and never invent readings. Say one short line that the suit link is up. Do not call any tools now.")
+
+    def _left(self) -> None:
+        global note
+        if not self.closed.is_set():
+            note = "Waiting for Minecraft…"
+            _log("SYS: Minecraft closed the suit link. I'll reconnect when it is back.")
+
+    def _got(self, m: dict) -> None:
+        kind = m.get("t")
+        if kind == "state":
+            self.state = {k: v for k, v in m.items() if k != "t"}
+        elif kind == "done":
+            box = self._waiting.get(m.get("id"))
+            if box:
+                box.put_nowait(str(m.get("text", "")))
+        elif kind == "chat":
+            text = str(m.get("text", "")).strip()[:1000]
+            ask = getattr(getattr(_ui, "_win", None), "on_text_command", None)
+            if text and callable(ask):
+                self.asked = time.monotonic()
+                _log(f"You: {text}")
+                threading.Thread(target=ask, args=(text,), daemon=True).start()
+        elif kind in ("alert", "arrived", "failed"):
+            self._alert(str(m.get("text", ""))[:200], kind)
+
+    def _alert(self, text: str, kind: str) -> None:
+        now, low = time.monotonic(), text.lower()
+        urgent = kind != "alert" or any(u in low for u in _URGENT)
+        if not text or not speaks() or self.state.get("paused"):
+            return
+        if "contact" in low:                          # mobs come and go all night
+            if now - self._contact < 45:
+                return
+            self._contact = now
+        if not urgent and now - max(self._spoke, self.quiet) < 6 and "lock" not in low:
+            return
+        try:
+            self._alerts.put_nowait((now, text))
+        except queue.Full:
+            pass
+
+    def _speak(self) -> None:
+        """Say warnings one at a time, and never over a sentence that is already being said."""
+        while not self.closed.is_set():
+            try:
+                born, text = self._alerts.get(timeout=1)
+            except queue.Empty:
+                continue
+            talking = getattr(_ui, "speech_state", None)
+            while callable(talking) and talking()[0] and time.monotonic() - born < 10:
+                time.sleep(0.1)
+            low = text.lower()
+            if "power is getting low" in low or "reserve" in low:
+                self.closed.wait(0.8)                 # a core just fitted reads empty for a moment
+                if self.state.get("power_percent", 0) > 30:
+                    continue
+            if time.monotonic() - born >= 11 or not self.client:
+                continue                              # old news
+            self._spoke = self.quiet = time.monotonic()
+            _say(f'The suit reports: "{text}" Tell the pilot in one short sentence, your own way. Do not call any tools.')
+            self.closed.wait(2.5)
+
+
+def _log(text: str) -> None:
+    write = getattr(_ui, "write_log", None)
+    if callable(write):
+        write(text)
+
+
+def _say(text: str) -> None:
+    say = getattr(_ui, "request_say", None)
+    if callable(say):
+        say(text)
+
+
+# ── what the assistant says, into the helmet ────────────────────────────────
+def heard(line: str) -> None:
+    """Every line of the app's log passes here; the assistant's own words go to the suit."""
+    s = _server
+    if s is None or s.client is None:
+        return
+    who, _, words = str(line).partition(": ")
+    typed = time.monotonic() - s.asked < 45
+    if who == "SYS" and words.startswith("I'm ") and time.monotonic() - s.asked < 3:
+        pass                                          # "I'm asleep", "I'm not connected yet"
+    elif who.lower() != _name().lower() or not words.strip():
+        return
+    elif not typed and time.monotonic() - s.quiet < 9:
+        s.quiet = 0.0                                 # a warning the helmet already shows
+        return
+    s.asked = 0.0
+    words = " ".join(words.split())
+    s.send({"t": "say", "text": words[:1500], "lines": helmet_lines(words), "chat": typed})
+
+
+def helmet_lines(words: str, room: int = 120, most: int = 3) -> list[str]:
+    """Up to three short pieces, cut between sentences where possible."""
+    out: list[str] = []
+    for bit in re.split(r"(?<=[.!?])\s+", words):
+        while len(bit) > room:
+            cut = bit.rfind(" ", 0, room)
+            cut = cut if cut > 0 else room
+            out.append(bit[:cut])
+            bit = bit[cut:].strip()
+        if out and bit and len(out[-1]) + len(bit) < room:
+            out[-1] += " " + bit
+        elif bit:
+            out.append(bit)
+    if len(out) > most:
+        out = out[:most]
+        out[-1] = out[-1].rstrip(" .,") + "…"
+    return out
+
+
+# ── orders ──────────────────────────────────────────────────────────────────
+def order(action: str, what: str = "", amount: float = 0, x=None, z=None) -> str:
+    s = _server
+    if s is None:
+        return "The suit link is off. The user can press SUIT, or ask you to connect the suit."
+    if s.client is None:
+        return "The link is on but Minecraft hasn't connected. " + (note or "")
+    s.quiet = time.monotonic()                        # our answer covers it: no separate remark
+    message = {"action": action, "what": what, "amount": amount}
+    if x is not None and z is not None:
+        message |= {"x": x, "z": z}
+    said = s.order(message)
+    s.quiet = 0.0 if said is None else s.quiet - 5    # let what follows be announced soon
+    if said is None:
+        return "Minecraft didn't answer. It may be frozen or loading."
+    return said + (" The game is paused, so it happens once they unpause." if s.state.get("paused") else "")
+
+
+def _world() -> str:
+    st = state()
+    return f"{st.get('where', '')}|{st.get('dimension', '')}"
+
+
+def places() -> dict:
+    return dict((_conf().get("places") or {}).get(_world(), {}))
+
+
+def mark(name: str) -> str:
+    st, name = state(), name.strip().lower() or "home"
+    if "x" not in st:
+        return "They aren't in a world, so there is nowhere to save."
+    every = dict(_conf().get("places") or {})
+    every[_world()] = {**every.get(_world(), {}), name: [st["x"], st["z"]]}
+    _save({"places": every})
+    return f"Saved this spot as {name}."
+
+
+def go(name: str, x=None, z=None) -> str:
+    if x is None or z is None:
+        known, name = places(), name.strip().lower() or "home"
+        if name not in known:
+            return (f"No place called {name} is saved in this world. Saved: {', '.join(known) or 'none'}. "
+                    "They can stand somewhere and say 'mark this as home', or give x and z.")
+        x, z = known[name]
+    return order("go", name, 0, x, z)
