@@ -95,7 +95,7 @@ final class Mech {
                s[3] += b;
             }
          }
-         var best = sums.values().stream().sorted((a, b) -> Long.compare(b[0], a[0])).toList();
+         var best = sums.values().stream().sorted((a, b) -> Float.compare(weight(b), weight(a))).toList();
          if (best.isEmpty()) {
             return none;
          }
@@ -116,6 +116,13 @@ final class Mech {
             im.close();
          }
       }
+   }
+
+   /** A suit is known by its colour: greys and near-whites have to cover more of it to count as much. */
+   private static float weight(long[] s) {
+      float top = Math.max(1, Math.max(s[1], Math.max(s[2], s[3]))), low = Math.min(s[1], Math.min(s[2], s[3]));
+      float lit = top / s[0] > 205 ? 0.4F : 1;               // painted-on light is not paint
+      return s[0] * lit * (0.6F + 0.6F * (1 - low / top));
    }
 
    private static float[] hue(int c) {

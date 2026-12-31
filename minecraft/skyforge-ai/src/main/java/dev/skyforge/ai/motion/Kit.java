@@ -20,11 +20,12 @@ import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
 
 /** The plates a suit unfolds for each shape. Every one has a hinge or a rail, and they go one after another, not all at once. */
-final class Kit<T extends LivingEntity, M extends HumanoidModel<T>> extends RenderLayer<T, M> {
+public final class Kit<T extends LivingEntity, M extends HumanoidModel<T>> extends RenderLayer<T, M> {
+   private static final int SHAPES = Shape.values().length;
    private static final Map<Integer, Kit.Now> ALL = new HashMap<>();
 
    private static final class Now {
-      final float[] open = new float[5], old = new float[5];
+      final float[] open = new float[SHAPES], old = new float[SHAPES];
       float spin, spinOld, kick;
       int fired;
    }
@@ -65,10 +66,10 @@ final class Kit<T extends LivingEntity, M extends HumanoidModel<T>> extends Rend
          float sum = 0;
          // the old shape is mostly away before the new one comes out
          float busy = 0;
-         for (int i = 1; i < 5; i++) {
+         for (int i = 1; i < SHAPES; i++) {
             busy = Math.max(busy, i == s.ordinal() ? 0 : n.open[i]);
          }
-         for (int i = 1; i < 5; i++) {
+         for (int i = 1; i < SHAPES; i++) {
             n.old[i] = n.open[i];
             n.open[i] = Mth.clamp(n.open[i] + (i == s.ordinal() ? busy < 0.45F ? 0.06F : 0 : -0.1F), 0, 1);
             sum += n.open[i];
@@ -84,6 +85,19 @@ final class Kit<T extends LivingEntity, M extends HumanoidModel<T>> extends Rend
       }
    }
 
+   /** How dark a suit has gone, 0 to 1: stealth puts its lights out. */
+   /** How dark the suit being painted right now is; only set while its gloss is drawn. */
+   public static float coat;
+
+   public static int shade(int argb, float dark) {
+      return net.minecraft.util.FastColor.ARGB32.multiply(argb, net.minecraft.util.FastColor.ARGB32.colorFromFloat(1, 1 - 0.8F * dark, 1 - 0.78F * dark, 1 - 0.74F * dark));
+   }
+
+   public static float dark(LivingEntity e) {
+      Now n = ALL.get(e.getId());
+      return n == null ? 0 : n.open[Shape.STEALTH.ordinal()];
+   }
+
    /** Plate {@code order} (0 to 1) of a shape that is {@code k} open, with a small overshoot as it locks. */
    private static float due(float k, float order) {
       float t = Mth.clamp(k * 1.8F - order * 0.8F, 0, 1);
@@ -97,13 +111,14 @@ final class Kit<T extends LivingEntity, M extends HumanoidModel<T>> extends Rend
          return;
       }
       Strider.draw(pose, buffers, light, p, getParentModel(), partial, age);
+      Wings.draw(pose, buffers, light, p, getParentModel().body, partial, age);
       GoliathLook.draw(pose, buffers, light, p, getParentModel(), partial, age, false);
       Now n = ALL.get(p.getId());
       if (n == null) {
          return;
       }
-      float[] k = new float[5];
-      for (int i = 1; i < 5; i++) {
+      float[] k = new float[SHAPES];
+      for (int i = 1; i < SHAPES; i++) {
          k[i] = Mth.lerp(partial, n.old[i], n.open[i]);
       }
       Mech.Paint paint = Mech.paint(p);
@@ -117,7 +132,7 @@ final class Kit<T extends LivingEntity, M extends HumanoidModel<T>> extends Rend
                assault(m, b.body, arm, side, k[1], paint, pulse, Mech.firing(p));
             }
             if (k[2] > 0) {
-               swift(m, b.body, arm, leg, side, k[2], paint, pulse, age);
+               swift(m, b.body, arm, leg, side, k[2], 1 - Wings.out(p, partial), paint, pulse, age);
             }
             if (k[3] > 0) {
                guardian(m, b.body, arm, leg, side, k[3], paint, pulse);
@@ -125,7 +140,19 @@ final class Kit<T extends LivingEntity, M extends HumanoidModel<T>> extends Rend
             if (k[4] > 0) {
                siege(m, b.body, arm, leg, side, k[4], paint, pulse, spin, n.kick);
             }
+            if (k[5] > 0) {
+               stealth(m, b.body, arm, leg, side, k[5], paint);
+            }
+            if (k[6] > 0) {
+               overdrive(m, b.body, arm, leg, side, k[6], paint, age);
+            }
          }
+      }
+      if (k[5] > 0 && k[5] < 1) {
+         sweep(pose, Gfx.energy(buffers), k[5], paint.glow() & 0xFFFFFF);
+      }
+      if (k[6] > 0) {
+         surge(pose, Gfx.energy(buffers), b, k[6], age, paint.glow() & 0xFFFFFF);
       }
       if (k[3] > 0.7F) {
          shields(pose, Gfx.energy(buffers), (k[3] - 0.7F) / 0.3F, age, paint.glow() & 0xFFFFFF);
@@ -184,11 +211,14 @@ final class Kit<T extends LivingEntity, M extends HumanoidModel<T>> extends Rend
    }
 
    /** Fins off the back and the calves, shoulders drawn to a point. */
-   private static void swift(Mech m, ModelPart body, ModelPart arm, ModelPart leg, int side, float k, Mech.Paint paint, float pulse, float age) {
+   private static void swift(Mech m, ModelPart body, ModelPart arm, ModelPart leg, int side, float k, float fins, Mech.Paint paint, float pulse, float age) {
       on(m, body, () -> {
+         if (fins < 0.05F) {                      // wings are out: no room for these
+            return;
+         }
          m.box(side < 0 ? -2.6F : 0, 1.2F, 2.8F, side < 0 ? 0 : 2.6F, 6.6F, 3.9F, 0.8F, Mech.DARK);
          for (int i = 0; i < 3; i++) {
-            float o = due(k, i * 0.25F), flick = Mth.sin(age * 0.5F + i) * 1.2F * o;
+            float o = due(k * fins, i * 0.25F), flick = Mth.sin(age * 0.5F + i) * 1.2F * o;
             m.pose().pushPose();
             go(m, side * 1.8F, 2.2F + i * 1.7F, 3.6F);
             m.pose().mulPose(Axis.XP.rotationDegrees(32 * o));
@@ -286,6 +316,119 @@ final class Kit<T extends LivingEntity, M extends HumanoidModel<T>> extends Rend
          float o = due(k, 0.3F);
          m.box(side * 3.6F - 0.6F, -2.8F, -2.6F, side * 3.6F + 0.6F, -2.8F + 5.4F * o, 2.6F, 0.85F, paint.main());
       });
+   }
+
+   /** Matt slabs that lie flat and close every gap light could get out of. */
+   private static void stealth(Mech m, ModelPart body, ModelPart arm, ModelPart leg, int side, float k, Mech.Paint paint) {
+      int skin = Mech.shade(paint.main(), 0.2F), edge = 0xFF1A1E25;
+      on(m, body, () -> {
+         for (int i = 0; i < 3; i++) {
+            float o = due(k, i * 0.2F), in = -side * (4.3F - i * 0.5F);
+            m.pose().pushPose();
+            go(m, side * (4.5F - i * 0.4F), 1 + i * 2.9F, -3.4F + i * 0.2F);
+            m.pose().mulPose(Axis.YP.rotationDegrees(side * 100 * (1 - o)));
+            m.pose().mulPose(Axis.XP.rotationDegrees(-7));
+            m.box(Math.min(0, in), 0, -0.5F, Math.max(0, in), 2.7F, 0.1F, 0.86F, i == 1 ? edge : skin);
+            m.pose().popPose();
+         }
+      });
+      on(m, arm, () -> {
+         float o = due(k, 0.25F);
+         m.pose().pushPose();
+         go(m, side * 3, -2.4F, 0);
+         m.pose().mulPose(Axis.ZP.rotationDegrees(side * (60 * (1 - o) - 16)));
+         m.box(-0.45F, -0.4F, -2.7F, 0.45F, 5.4F * o, 2.7F, 0.45F, skin);
+         m.pose().popPose();
+         m.box(side * 3.1F - 0.35F, 4.6F, -1.9F, side * 3.1F + 0.35F, 4.6F + 5.2F * o, 1.9F, 0.6F, edge);
+      });
+      on(m, leg, () -> {
+         float o = due(k, 0.45F);
+         m.box(side * 2.4F - 0.35F, 0.6F, -1.9F, side * 2.4F + 0.35F, 0.6F + 5 * o, 1.9F, 0.6F, skin);
+         m.box(-1.9F, 5.2F, -3, 1.9F, 5.2F + 4 * o, -2.4F, 0.6F, edge);
+      });
+   }
+
+   /** Everything the core has: vents thrown open, coils standing off the back, light pushing out of the seams. */
+   private static void overdrive(Mech m, ModelPart body, ModelPart arm, ModelPart leg, int side, float k, Mech.Paint paint, float age) {
+      float beat = 0.7F + 0.3F * Mth.sin(age * 0.55F);
+      on(m, body, () -> {
+         for (int i = 0; i < 3; i++) {                 // coils that slide out of the back and hum
+            float o = due(k, i * 0.2F), x = side * (1.7F + i * 0.5F), y = 1.8F + i * 2.6F, z = 2.8F + (2.6F - i * 0.4F) * o;
+            m.box(x - 0.9F, y - 0.8F, 2.4F, x + 0.9F, y + 0.8F, z, 0.9F, Mech.DARK);
+            m.box(x - 1.15F, y - 1.05F, z - 0.8F, x + 1.15F, y + 1.05F, z, 1, paint.trim());
+            m.lamp(x - 0.75F, y - 0.65F, z, x + 0.75F, y + 0.65F, z + 0.35F, paint.glow(), o * beat);
+         }
+         for (int i = 0; i < 2; i++) {                 // flaps down the ribs
+            float o = due(k, 0.3F + i * 0.2F);
+            m.pose().pushPose();
+            go(m, side * 4.5F, 3.4F + i * 2.6F, -1.6F);
+            m.pose().mulPose(Axis.ZP.rotationDegrees(-side * 44 * o));
+            m.box(-0.3F, 0, -1.3F, 0.3F, 2.3F, 1.3F, 0.9F, paint.main());
+            m.pose().popPose();
+            m.lamp(side * 4.5F - 0.25F, 3.6F + i * 2.6F, -2.6F, side * 4.5F + 0.25F, 5.4F + i * 2.6F, -0.6F, 0xFFFFB060, o * beat);
+         }
+      });
+      on(m, arm, () -> {
+         float o = due(k, 0.35F), x = side;
+         for (int f = -1; f <= 1; f += 2) {
+            m.pose().pushPose();
+            go(m, x, 4, f * 2.4F);
+            m.pose().mulPose(Axis.XP.rotationDegrees(f * 24 * o));
+            m.box(-1.7F, 0, -0.35F, 1.7F, 5.2F, 0.35F, 0.7F, paint.main());
+            m.pose().popPose();
+         }
+         m.lamp(x - 2.35F, 4.4F, -1.2F, x + 2.35F, 5, 1.2F, paint.glow(), o * beat);
+         m.lamp(x - 2.35F, 6.2F, -1.2F, x + 2.35F, 6.8F, 1.2F, paint.glow(), o * (1.4F - beat));
+      });
+      on(m, leg, () -> {
+         float o = due(k, 0.5F);
+         m.pose().pushPose();
+         go(m, side * 0.2F, 5.6F, 2.3F);
+         m.pose().mulPose(Axis.XP.rotationDegrees(30 * o));
+         m.box(-1.6F, 0, -0.35F, 1.6F, 4.6F, 0.35F, 0.7F, paint.main());
+         m.pose().popPose();
+         m.lamp(-1.3F, 6, 2.05F, 1.3F, 9, 2.35F, 0xFFFFB060, o * beat);
+      });
+   }
+
+   /** The line that runs down a suit as it goes dark. */
+   private static void sweep(PoseStack pose, VertexConsumer vc, float k, int rgb) {
+      pose.pushPose();
+      pose.translate(0, -0.55F + 2.05F * k, 0);
+      pose.mulPose(Axis.XP.rotationDegrees(90));
+      float a = Mth.sin(k * Mth.PI);
+      Draw.ring(vc, pose, 0.48F, 0.5F, 28, 0, 1, 0xFFFFFF, 0.9F * a);
+      Draw.ring(vc, pose, 0.42F, 0.6F, 28, 0, 1, rgb, 0.3F * a);
+      pose.popPose();
+   }
+
+   /** Rings turning against each other behind the back, and light crawling along arms and legs. */
+   private static void surge(PoseStack pose, VertexConsumer vc, HumanoidModel<?> b, float k, float age, int rgb) {
+      pose.pushPose();
+      b.body.translateAndRotate(pose);
+      pose.translate(0, 0.28F, 0.42F);
+      for (int i = 0; i < 3; i++) {
+         float r = (0.2F + i * 0.11F) * k;
+         Draw.ring(vc, pose, r, r + 0.028F, 30, age * (i % 2 == 0 ? 0.16F : -0.11F) + i, 0.3F + 0.18F * i, rgb, 0.85F * k);
+         Draw.ring(vc, pose, r + 0.007F, r + 0.018F, 30, age * (i % 2 == 0 ? 0.16F : -0.11F) + i, 0.3F + 0.18F * i, 0xFFFFFF, 0.7F * k);
+         pose.translate(0, 0, 0.03F);
+      }
+      pose.popPose();
+      for (int i = 0; i < 4; i++) {
+         ModelPart part = i == 0 ? b.rightArm : i == 1 ? b.leftArm : i == 2 ? b.rightLeg : b.leftLeg;
+         float side = i % 2 == 0 ? -1 : 1, x = side * (i < 2 ? 3.35F : 2.55F) / 16, top = (i < 2 ? -1 : 0.6F) / 16;
+         pose.pushPose();
+         part.translateAndRotate(pose);
+         net.minecraft.world.phys.Vec3 at = new net.minecraft.world.phys.Vec3(x, top, 0);
+         var dice = net.minecraft.util.RandomSource.create((long)(age / 2) * 31 + i * 7919L);
+         for (int j = 1; j <= 5; j++) {                // a spark that jumps down the limb, another way every moment
+            var to = new net.minecraft.world.phys.Vec3(x + (dice.nextFloat() - 0.3F) * 0.05F * side, top + j * 0.13F, (dice.nextFloat() - 0.5F) * 0.2F);
+            Draw.beam(vc, pose, at, to, 0.016F, rgb, 0.6F * k);
+            Draw.beam(vc, pose, at, to, 0.005F, 0xFFFFFF, 0.9F * k);
+            at = to;
+         }
+         pose.popPose();
+      }
    }
 
    /** Two curved panes of light standing off the guardian's shoulders. */

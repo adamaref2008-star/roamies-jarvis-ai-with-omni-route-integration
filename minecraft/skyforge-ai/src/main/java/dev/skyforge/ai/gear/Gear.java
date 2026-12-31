@@ -68,7 +68,7 @@ public final class Gear {
       module("grip", "Grip", "Lifts a creature in front of you. Swing or use it again to throw it", "self", 6, 1, 6, 0.5F, 60, "grip");
       module("edge", "Edge", "Blades of light from both wrists that cut everything in front of you", "self", 6, 1, 15, 25, 90, "edge");
       module("blink", "Blink", "Jumps you to where you look in an instant", "self", 7, 1, 1, 6, 70, "blink");
-      module("strider", "Strider Arms", "Four mechanical arms unfold from your back. They hit what comes close, knock arrows away and break falls", "self", 1, 1, 1, 1.5F, 20, "strider");
+      module("strider", "Strider Arms", "Two to eight mechanical arms unfold from your back. They hit what comes close, knock arrows away and break falls. Press = to pick how many and what they do", "self", 1, 1, 1, 1.5F, 20, "strider");
       module("goliath", "Goliath Frame", "A giant walking frame builds itself round your suit. Hits hard, breaks any fall, lifts blocks and creatures. Can't fly", "self", 1, 1, 1, 2.5F, 60, "goliath");
       disc("force_disc", "Force Disc", "+3 punch and 15% harder weapons", 1, 0, 0);
       disc("swift_disc", "Swift Disc", "15% faster flight", 0, 1, 0);

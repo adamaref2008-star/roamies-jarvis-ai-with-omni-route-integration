@@ -59,7 +59,8 @@ final class Blow {
       Vec3 way = shot.to().subtract(shot.from()).normalize();
       put(who, way.scale(-1), KICK[level], 10 + level * 3, false);
       if (level >= 2) {
-         Shots.ring(shot.from().add(way.scale(0.3)), way, shot.color(), 0.08F, 0.35F + level * 0.35F, 7);
+         boolean eyes = who == mc.player && mc.options.getCameraType().isFirstPerson();
+         Shots.ring(shot.from().add(way.scale(eyes ? 1.6 : 0.3)), way, shot.color(), 0.08F, (0.35F + level * 0.35F) * (eyes ? 0.6F : 1), 7);
       }
       boolean ground = who.onGround();
       if (level == 3 && ground) {                              // the floor feels it too

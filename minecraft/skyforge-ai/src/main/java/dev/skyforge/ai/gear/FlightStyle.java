@@ -17,8 +17,8 @@ import net.neoforged.neoforge.event.tick.PlayerTickEvent;
 import net.neoforged.neoforge.registries.DeferredRegister;
 
 /**
- * How somebody likes to fly and to land. The choice belongs to the player and goes with them from suit to suit; it is written on the chest
- * piece they are wearing, so everyone who can see them sees it. Only looks: nobody flies faster for it.
+ * How somebody likes to fly and to land, which wings they wear and how their back arms behave. The choice belongs to the player and goes with them from suit to suit; it is written on the chest
+ * piece they are wearing, so everyone who can see them sees it. Flight, landing and wings are only looks: nobody flies faster for them.
  */
 public final class FlightStyle {
    public enum Fly {
@@ -40,7 +40,7 @@ public final class FlightStyle {
    }
 
    public enum Land {
-      AUTO("Automatic", "", 0, "Soft when you come down gently, three-point when you don't."),
+      AUTO("Automatic", "", 0, "Soft step, or three-point if you hit hard."),
       STEP("Soft step", "land_step", 18, "The knees give, and that's it."),
       FEATHER("Feather", "land_feather", 26, "Hangs on for a moment, toes first."),
       POINT("Three-point", "land_point", 34, "One knee, one fist, then up."),
@@ -59,6 +59,37 @@ public final class FlightStyle {
       }
    }
 
+   public enum Wing {
+      NONE("None", "Fly on the jets alone."),
+      BLADE("Blade", "Steel feathers that fan out one by one."),
+      JET("Jet", "Short, thick and fast, an engine in each."),
+      LIGHT("Light", "Feathers of pure energy."),
+      NANO("Nano", "Hundreds of plates that find their place.");
+
+      public final String label, about;
+
+      Wing(String label, String about) {
+         this.label = label;
+         this.about = about;
+      }
+   }
+
+   /** What the back arms are for. */
+   public enum Limb {
+      AUTO("Automatic", "They look after themselves, and you."),
+      FIGHT("Attack", "Reach further, hit faster, block nothing."),
+      GUARD("Protect", "Closed in front of you: less gets through."),
+      BUILD("Build", "Reach blocks from further off and dig faster.");
+
+      public final String label, about;
+
+      Limb(String label, String about) {
+         this.label = label;
+         this.about = about;
+      }
+   }
+
+   private static final int[] COUNT = {4, 2, 6, 8};
    private static final String KEPT = "skyforge_flight_style";
    private static final DeferredRegister<DataComponentType<?>> PARTS = DeferredRegister.create(Registries.DATA_COMPONENT_TYPE, "skyforge");
    private static final Supplier<DataComponentType<Integer>> STATE = PARTS.register("flight_style",
@@ -88,6 +119,19 @@ public final class FlightStyle {
       return Land.values()[Math.min(state(e) >> 4 & 15, Land.values().length - 1)];
    }
 
+   public static Wing wing(LivingEntity e) {
+      return Wing.values()[Math.min(state(e) >> 8 & 15, Wing.values().length - 1)];
+   }
+
+   /** Two, four, six or eight arms. */
+   public static int arms(LivingEntity e) {
+      return COUNT[state(e) >> 12 & 3];
+   }
+
+   public static Limb limb(LivingEntity e) {
+      return Limb.values()[state(e) >> 14 & 3];
+   }
+
    /** "fly:2" or "land:3", from the menu. */
    public static String pick(ServerPlayer p, String what) {
       String[] q = what.split(":");
@@ -98,6 +142,16 @@ public final class FlightStyle {
          now = now & ~15 | n;
       } else if (q[0].equals("land") && n >= 0 && n < Land.values().length) {
          now = now & 15 | n << 4;
+      } else if (q[0].equals("wing") && n >= 0 && n < Wing.values().length) {
+         now = now & ~(15 << 8) | n << 8;
+      } else if (q[0].equals("arms") && n >= 2 && n <= 8 && n % 2 == 0) {
+         now = now & ~(3 << 12) | (n == 4 ? 0 : n == 2 ? 1 : n / 2 - 1) << 12;
+      } else if (q[0].equals("limb") && n >= 0 && n < Limb.values().length) {
+         now = now & ~(3 << 14) | n << 14;
+      } else if (q[0].equals("shape")) {
+         return Stance.pick(p, n);
+      } else if (q[0].equals("reach")) {
+         return Stance.toggle(p);
       } else {
          return "";
       }

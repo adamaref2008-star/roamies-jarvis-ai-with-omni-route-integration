@@ -1,11 +1,13 @@
 {
- "version": "1.18.3",
+ "version": "1.19.0",
  "base": "1.18.1",
- "file": "skyforge-1.18.3-changes.zip",
- "sha256": "c25ba63cb6329e9a3cb51116e42977b17654ccb2a53342e13cb4957d72aec449",
+ "file": "skyforge-1.19.0-changes.zip",
+ "sha256": "8348b6d311d22b66d81a18364ab22f7baa04cd45f9083b427f4dfa601f728cef",
  "news": [
-  "Pick how you fly: seven flight styles, in a menu on the = key.",
-  "Six landings to pick from, or leave it on Automatic.",
-  "Landings now always play, even when you cut the jets high up."
+  "Fly to the top of the sky and Ad Astra asks which planet you want",
+  "Buildings, weapons and the blaster palm now grow out of nanites",
+  "New blaster beam, recoil and charge",
+  "Four kinds of wings, stealth and overdrive shapes, 2 to 8 back arms",
+  "One Suit menu for all of it: press ="
  ]
 }

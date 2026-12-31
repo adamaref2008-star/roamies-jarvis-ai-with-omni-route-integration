@@ -54,7 +54,33 @@ public final class Stars {
       return here() && Space.isOrbit(p.level()) && Mod.move(p, ground(world(p.level())), 300);
    }
 
+   /** Ad Astra's own "where to?" screen. */
+   static void menu(ServerPlayer p) {
+      Mod.menu(p);
+   }
+
+   static boolean asking(net.minecraft.world.entity.player.Player p) {
+      return here() && Mod.asking(p);
+   }
+
+   /** Not one of the planets this server has switched off. */
+   public static boolean open(ResourceKey<Level> planet) {
+      return here() && Mod.open(planet);
+   }
+
    private static final class Mod {
+      static void menu(ServerPlayer p) {
+         new earth.terrarium.adastra.common.menus.base.PlanetsMenuProvider().openMenu(p);
+      }
+
+      static boolean asking(net.minecraft.world.entity.player.Player p) {
+         return p.containerMenu instanceof earth.terrarium.adastra.common.menus.PlanetsMenu;
+      }
+
+      static boolean open(ResourceKey<Level> planet) {
+         return !java.util.List.of(AdAstraConfig.disabledPlanets.split(",")).contains(planet.location().toString());
+      }
+
       static float temperature(Level level) {
          Planet p = PlanetApi.API.getPlanet(level);
          return p == null ? Float.NaN : p.temperature();

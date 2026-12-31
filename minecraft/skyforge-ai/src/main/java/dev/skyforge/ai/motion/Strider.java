@@ -3,7 +3,9 @@ package dev.skyforge.ai.motion;
 import com.google.gson.JsonObject;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.math.Axis;
+import dev.skyforge.ai.gear.FlightStyle;
 import dev.skyforge.ai.gear.Stance;
+import dev.skyforge.client.ClientState;
 import dev.skyforge.client.gfx.Gfx;
 import java.util.HashMap;
 import java.util.Map;
@@ -20,17 +22,24 @@ import org.joml.Matrix4f;
 import org.joml.Vector3f;
 
 /**
- * Four arms out of the back. The upper two hang over the shoulders like a mantis, the lower two walk. Each finds its own elbow, each goes
- * its own way when idle, and all of them fold into the pack between the shoulder blades.
+ * Two to eight arms out of the back. The upper two hang over the shoulders like a mantis, the lower ones walk, with six there is a pair between.
+ * Each finds its own elbow, each goes its own way when idle, and all of them fold into the pack between the shoulder blades.
  */
 public final class Strider {
    private static final int STRIKE = 11, STEP = 5;
    private static final float UPPER = 0.62F, FORE = 0.74F;
    private static final Map<Integer, Strider> ALL = new HashMap<>();
 
-   private float out, outOld, ground = 1, groundOld = 1;
-   private final int[] strike = new int[4], foe = new int[4], step = new int[2];
-   private final Vec3[] foot = new Vec3[2], left = new Vec3[2], last = new Vec3[4];
+   /** The menu shows them whether they are out or not. */
+   public static boolean shown;
+
+   private float out, outOld, ground = 1, groundOld = 1, fly, flyOld;
+   private int count;
+   /** How much of each job (FlightStyle.Limb) shows, so they glide from one to the next. */
+   private final float[] job = {1, 0, 0, 0}, jobOld = {1, 0, 0, 0};
+   private Vec3 aim, aimOld;
+   private final int[] strike = new int[8], foe = new int[8], step = new int[4];
+   private final Vec3[] foot = new Vec3[4], left = new Vec3[4], last = new Vec3[8];
 
    private Strider() {
    }
@@ -43,7 +52,7 @@ public final class Strider {
    public static void strike(JsonObject o) {
       Strider s = ALL.get(o.get("who").getAsInt());
       if (s != null) {
-         int arm = o.get("arm").getAsInt() & 3;
+         int arm = o.get("arm").getAsInt() & 7;
          s.strike[arm] = STRIKE;
          s.foe[arm] = o.get("at").getAsInt();
          s.last[arm] = null;
@@ -55,24 +64,63 @@ public final class Strider {
       for (Player p : mc.level.players()) {
          Strider s = ALL.get(p.getId());
          if (s == null) {
-            if (!Stance.arms(p)) {
+            if (!on(p)) {
                continue;
             }
             ALL.put(p.getId(), s = new Strider());
          }
          s.move(p);
-         if (s.out == 0 && !Stance.arms(p)) {
+         if (s.out == 0 && !on(p)) {
             ALL.remove(p.getId());
          }
       }
    }
 
+   private static boolean on(Player p) {
+      return Stance.arms(p) || shown && p == Minecraft.getInstance().player;
+   }
+
+   /** What the arm is: 0 hangs over a shoulder, 1 reaches past the ribs, 2 walks in front, 3 walks behind. */
+   private static int role(int i, int count) {
+      return i < 2 ? 0 : count == 4 ? 2 : i / 2;
+   }
+
+   private void look(Player p) {
+      flyOld = fly;
+      var pose = ClientState.POSES.get(p.getId());
+      fly += ((pose != null && pose.flying() ? 1 : 0) - fly) * 0.2F;
+      int now = FlightStyle.limb(p).ordinal();
+      for (int i = 0; i < 4; i++) {
+         jobOld[i] = job[i];
+         job[i] += ((i == now ? 1 : 0) - job[i]) * 0.18F;
+      }
+      Vec3 to = p.getEyePosition().add(p.getViewVector(1).scale(4));
+      if (now == FlightStyle.Limb.BUILD.ordinal() && p == Minecraft.getInstance().player && Minecraft.getInstance().hitResult instanceof net.minecraft.world.phys.BlockHitResult h && h.getType() != HitResult.Type.MISS) {
+         to = h.getLocation();
+      } else if (now == FlightStyle.Limb.FIGHT.ordinal()) {
+         double near = 81;
+         for (Entity e : p.level().getEntities(p, p.getBoundingBox().inflate(9), e -> e instanceof net.minecraft.world.entity.monster.Enemy && e.isAlive())) {
+            if (e.distanceToSqr(p) < near) {
+               near = e.distanceToSqr(p);
+               to = e.getBoundingBox().getCenter();
+            }
+         }
+      }
+      aimOld = aim == null || aim.distanceToSqr(to) > 400 ? to : aim;
+      aim = aimOld.lerp(to, 0.35);
+   }
+
    private void move(Player p) {
+      int want = FlightStyle.arms(p);
+      if (out == 0) {
+         count = want;                              // another number: they fold away, and that many come out
+      }
+      look(p);
       outOld = out;
       groundOld = ground;
-      out = Mth.clamp(out + (Stance.arms(p) ? 0.055F : -0.075F), 0, 1);
+      out = Mth.clamp(out + (on(p) && want == count ? 0.055F : -0.075F), 0, 1);
       ground += ((p.onGround() ? 1 : 0) - ground) * 0.3F;
-      for (int i = 0; i < 4; i++) {
+      for (int i = 0; i < 8; i++) {
          if (strike[i] > 0) {
             strike[i]--;
             Entity e = p.level().getEntity(foe[i]);
@@ -81,19 +129,20 @@ public final class Strider {
             }
          }
       }
-      // the lower two take turns: each stays where it stands until the body has left it behind
+      // the lower ones take turns, crosswise: each stays where it stands until the body has left it behind
       Vec3 going = new Vec3(p.getX() - p.xo, 0, p.getZ() - p.zo).scale(5);
       if (going.lengthSqr() > 0.5) {
          going = going.normalize().scale(0.7);
       }
-      for (int i = 0; i < 2; i++) {
+      for (int i = 0; i < 4; i++) {
          step[i] = Math.max(0, step[i] - 1);
-         float yaw = p.yBodyRot * Mth.DEG_TO_RAD, side = i == 0 ? -1 : 1;
-         Vec3 home = p.position().add(new Vec3(-Mth.cos(yaw) * -side * 0.82 + Mth.sin(yaw) * 0.42, 0, -Mth.sin(yaw) * -side * 0.82 - Mth.cos(yaw) * 0.42).scale(p.getScale())).add(going);
+         float yaw = p.yBodyRot * Mth.DEG_TO_RAD, side = i % 2 == 0 ? -1 : 1, wide = i > 1 ? 0.7F : count == 8 ? 1.02F : 0.82F, behind = i > 1 ? 0.95F : count == 8 ? 0.12F : 0.42F;
+         int other = i == 0 || i == 3 ? 1 : 0;
+         Vec3 home = p.position().add(new Vec3(Mth.cos(yaw) * side * wide + Mth.sin(yaw) * behind, 0, Mth.sin(yaw) * side * wide - Mth.cos(yaw) * behind).scale(p.getScale())).add(going);
          if (foot[i] == null || foot[i].distanceToSqr(p.position()) > 16) {
             foot[i] = left[i] = home;
          }
-         if (p.onGround() && step[i] == 0 && step[1 - i] < 2 && foot[i].subtract(home).horizontalDistance() > 0.34) {
+         if (p.onGround() && step[i] == 0 && Math.max(step[other], step[3 - other]) < 2 && foot[i].subtract(home).horizontalDistance() > 0.34) {
             var hit = p.level().clip(new ClipContext(home.add(0, 0.9, 0), home.add(0, -0.9, 0), ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, p));
             left[i] = foot[i];
             foot[i] = hit.getType() == HitResult.Type.MISS ? home : hit.getLocation();
@@ -124,32 +173,43 @@ public final class Strider {
       PoseStack back = new PoseStack();
       body.body.translateAndRotate(back);
       Matrix4f at = back.last().pose();
-      Vector3f[] root = new Vector3f[4], tip = new Vector3f[4], pole = new Vector3f[4];
-      float[] grip = new float[4];
-      float ground = Mth.lerp(partial, s.groundOld, s.ground);
-      for (int i = 0; i < 4; i++) {
-         boolean upper = i < 2;
+      Vector3f[] root = new Vector3f[s.count], tip = new Vector3f[s.count], pole = new Vector3f[s.count];
+      float[] grip = new float[s.count];
+      float ground = Mth.lerp(partial, s.groundOld, s.ground), fly = Mth.lerp(partial, s.flyOld, s.fly);
+      Vector3f ahead = in == null || s.aim == null ? new Vector3f(0, 0.1F, -3) : in.transformPosition(s.aimOld.lerp(s.aim, partial).subtract(cam).toVector3f());
+      for (int i = 0; i < s.count; i++) {
+         int role = role(i, s.count);
+         boolean upper = role < 2;
          float side = i % 2 == 0 ? -1 : 1, own = age * (0.05F + i * 0.007F) + i * 1.9F;
-         float arm = ease(out * 1.7F - 0.35F - i * 0.1F);
-         root[i] = at.transformPosition(new Vector3f(side * 0.15F, upper ? 0.13F : 0.36F, 0.29F));
+         float arm = ease(out * 1.7F - 0.35F - i * 0.4F / s.count);
+         root[i] = at.transformPosition(new Vector3f(side * 0.15F, 0.13F + (role == 0 ? 0 : s.count == 4 ? 0.23F : role * 0.11F), 0.29F));
          Vector3f folded = at.transformPosition(new Vector3f(side * 0.1F, upper ? 0.62F : 0.05F, 0.36F));
          Vector3f rest;
          if (upper) {
             rest = new Vector3f(side * (0.72F + Mth.sin(own) * 0.07F), -0.62F + Mth.sin(own * 1.3F) * 0.07F, -0.34F + Mth.cos(own * 0.8F) * 0.09F);
+            if (role == 1) {
+               rest = new Vector3f(side * (0.98F + Mth.sin(own) * 0.06F), 0.3F + Mth.sin(own * 1.3F) * 0.08F, -0.2F + Mth.cos(own * 0.8F) * 0.08F);
+            }
+            rest = s.busy(rest, root[i], ahead, i, role, side, own, age, partial);
          } else {
+            int leg = i - (s.count - (s.count == 8 ? 4 : 2));
             // in the air they trail; on the ground they stand
             rest = new Vector3f(side * (0.46F + Mth.sin(own) * 0.05F), 1.02F + Mth.sin(own * 1.2F) * 0.06F, 0.66F);
-            if (ground > 0.02F && in != null && s.foot[i - 2] != null) {
-               float k = 1 - (s.step[i - 2] - partial) / STEP;
-               k = s.step[i - 2] == 0 ? 1 : ease(k);
-               Vec3 w = s.left[i - 2].lerp(s.foot[i - 2], k).add(0, Mth.sin(k * Mth.PI) * 0.28, 0).subtract(cam);
+            if (ground > 0.02F && in != null && s.foot[leg] != null) {
+               float k = 1 - (s.step[leg] - partial) / STEP;
+               k = s.step[leg] == 0 ? 1 : ease(k);
+               Vec3 w = s.left[leg].lerp(s.foot[leg], k).add(0, Mth.sin(k * Mth.PI) * 0.28, 0).subtract(cam);
                Vector3f stand = in.transformPosition(w.toVector3f());
                if (stand.lengthSquared() < 9) {
                   rest = mix(rest, stand, ease(ground));
                }
             } else if (in == null) {
-               rest.set(side * 0.82F, 1.48F, 0.42F);
+               rest.set(side * (role == 3 ? 0.7F : 0.9F), 1.48F, role == 3 ? 0.9F : 0.3F);
             }
+         }
+         if (fly > 0.02F) {                         // drawn in behind the body, out of the wind
+            Vector3f trail = at.transformPosition(new Vector3f(side * (0.2F + 0.1F * role + Mth.sin(own) * 0.03F), 0.86F + 0.14F * role + Mth.sin(own * 1.4F) * 0.04F, 0.62F - 0.06F * role));
+            rest = mix(rest, trail, fly * (upper ? 1 - 0.7F * Mth.lerp(partial, s.jobOld[1], s.job[1]) : 1));
          }
          tip[i] = mix(folded, rest, arm);
          grip[i] = 0.35F + 0.2F * Mth.sin(own * 0.7F);
@@ -180,10 +240,32 @@ public final class Strider {
          m.box(-1.2F, -1.2F, -0.4F, 1.2F, 1.2F, 0.5F * lid, 1, Mech.STEEL);
          m.lamp(-0.6F, -0.6F, 0.4F, 0.6F, 0.6F, 0.7F, paint.glow(), lid * pulse);
          pose.popPose();
-         for (int i = 0; i < 4; i++) {
+         for (int i = 0; i < s.count; i++) {
             limb(m, root[i], tip[i], pole[i], paint, grip[i], pulse);
          }
       }
+   }
+
+   /** Where an arm that isn't walking holds its hand while it has something to do. */
+   private Vector3f busy(Vector3f rest, Vector3f root, Vector3f ahead, int i, int role, float side, float own, float age, float partial) {
+      float fight = Mth.lerp(partial, jobOld[1], job[1]), guard = Mth.lerp(partial, jobOld[2], job[2]), build = Mth.lerp(partial, jobOld[3], job[3]);
+      Vector3f way = new Vector3f(ahead).sub(root);
+      float far = way.length();
+      way.div(Math.max(0.01F, far));
+      if (fight > 0.01F) {                          // drawn back like a snake, pointing at whoever is nearest
+         Vector3f p = new Vector3f(side * (role == 0 ? 0.62F : 1.0F), role == 0 ? -0.86F : 0.02F, -0.12F).add(new Vector3f(way).mul(0.46F + 0.07F * Mth.sin(own * 2.4F)));
+         rest = mix(rest, p, fight);
+      }
+      if (guard > 0.01F) {                          // crossed in front, slowly circling
+         float turn = age * 0.05F + i * 1.7F;
+         rest = mix(rest, new Vector3f(side * (role == 0 ? 0.3F : 0.66F) + Mth.cos(turn) * 0.05F, (role == 0 ? -0.02F : 0.52F) + Mth.sin(turn) * 0.06F, -0.86F), guard);
+      }
+      if (build > 0.01F) {                          // hands on the job, one after the other
+         float reach = Math.min(far, 1.12F) - 0.1F - 0.13F * Math.max(0, Mth.sin(age * 0.34F + i * 1.9F));
+         Vector3f p = new Vector3f(root).add(new Vector3f(way).mul(reach)).add(side * (role == 0 ? 0.2F : 0.34F), role == 0 ? -0.22F : 0.14F, 0);
+         rest = mix(rest, p, build);
+      }
+      return rest;
    }
 
    private static void limb(Mech m, Vector3f root, Vector3f tip, Vector3f pole, Mech.Paint paint, float grip, float pulse) {

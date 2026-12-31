@@ -59,6 +59,7 @@ public final class MotionClient {
          Hurt.tick(mc);
          Strider.tick(mc);
          Kit.tick(mc);
+         Wings.tick(mc);
          GoliathLook.tick(mc);
          Sonic.tick(mc);
          SuitUp.tick(mc);
@@ -94,6 +95,8 @@ public final class MotionClient {
       bus.addListener((net.neoforged.neoforge.client.event.RegisterClientReloadListenersEvent e) -> e.registerReloadListener(
          (net.minecraft.server.packs.resources.ResourceManagerReloadListener)k -> dev.skyforge.ai.view.Icons.clear()));
       NeoForge.EVENT_BUS.addListener((RenderLevelStageEvent e) -> dev.skyforge.ai.house.Drafts.draw(e));
+      // after the suit's own glove, which calls the event off once it has drawn itself
+      NeoForge.EVENT_BUS.addListener(EventPriority.LOWEST, true, net.neoforged.neoforge.client.event.RenderArmEvent.class, ArmLayer::own);
       NeoForge.EVENT_BUS.addListener((RenderHandEvent e) -> {
          if (Minecraft.getInstance().player != null && !FlightController.flying(Minecraft.getInstance().player)) {
             Hands.shield(e); // in flight the suit's own second-hand code asks us instead
@@ -105,6 +108,7 @@ public final class MotionClient {
          Hurt.clear();
          Strider.clear();
          Kit.clear();
+         Wings.clear();
          GoliathLook.clear();
          Sonic.clear();
          SuitUp.clear();

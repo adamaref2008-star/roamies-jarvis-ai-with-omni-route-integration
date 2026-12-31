@@ -153,7 +153,7 @@ public final class Liquid {
       if (morph < MORPH) {
          float k = morph / MORPH;
          flow(pose, buffers, light, m, rgb, time, (s, x, y, z, seed) -> {
-            if (s.part != 1 && s.part != 2) {
+            if (l.form == 0 ? s.part != 1 : l.form == dev.skyforge.suit.NanoForm.SHIELD.ordinal() ? s.part != 2 : l.form == dev.skyforge.suit.NanoForm.PODS.ordinal() || s.part != 1) {
                return 0;
             }
             float d = k * 1.5F - (y + 2) / 12 - 0.06F * Mth.sin(seed);

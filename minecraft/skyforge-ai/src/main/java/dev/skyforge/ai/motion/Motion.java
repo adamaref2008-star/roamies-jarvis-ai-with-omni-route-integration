@@ -39,6 +39,8 @@ public final class Motion {
    private float hang, hangOld, climb, climbOld, ready, readyOld;
    float raise, raiseOld, kick, kickOld, aim, aimOld;
    NanoForm form = NanoForm.NONE;
+   private float whip;
+   private int vent;
    private int lastSwing, lastHurt;
    private boolean swung;
    private double lastPace;
@@ -70,7 +72,17 @@ public final class Motion {
       raiseOld = raise;
       kickOld = kick;
       aimOld = aim;
-      kick *= 0.68F;
+      whip = (whip - kick * 0.42F) * 0.6F;               // a spring: back hard, forward a little too far, then still
+      kick += whip;
+      if (Math.abs(kick) + Math.abs(whip) < 0.01F) {
+         kick = whip = 0;
+      }
+      if (vent > 0 && --vent > 2 && vent % 2 == 0) {     // the forearm lets the heat out after a big one
+         Vec3 look = p.getViewVector(1), right = Vec3.directionFromRotation(0, p.getYRot() + 90);
+         boolean own = p == mc.player && mc.options.getCameraType().isFirstPerson();
+         Vec3 arm = p.getEyePosition().add(right.scale(SuitHelper.leftHanded(p) ? -0.38 : 0.38)).add(0, own ? -0.5 : -0.25, 0).add(look.scale(own ? 0.55 : 0.3));
+         Puffs.add(arm, right.scale(SuitHelper.leftHanded(p) ? -0.05 : 0.05).add(0, 0.05, 0), 0.008F, 0.035F, 0.2F, 14, 0, 0.95F, 0.4F);
+      }
       swing = Math.max(0, swing - 1);
       grow = Math.max(0, grow - 1);
       rocket = Math.max(0, rocket - 1);
@@ -207,6 +219,10 @@ public final class Motion {
             Blow.shot(who, b, level);
          }
          m.kick = Math.max(m.kick, k);
+         m.whip = 0;
+         if (level >= 2) {
+            m.vent = level * 7;
+         }
       }
    }
 
@@ -276,7 +292,7 @@ public final class Motion {
 
    /** In the middle of a weapon move, a climb or anything else of the suit's that uses the limbs. */
    boolean acting() {
-      return swing > 0 || grow > 0 || rocket > 0 || touch > 0 || fold > 0 || engage > 0 || aim > 0.05F || raise > 0.05F || kick > 0.05F || hang > 0.02F || climb > 0.02F || ready > 0.05F;
+      return swing > 0 || grow > 0 || rocket > 0 || touch > 0 || fold > 0 || engage > 0 || aim > 0.05F || raise > 0.05F || kick > 0.05F || hang > 0.02F || climb > 0.02F || ready > 0.05F || kick < -0.03F;
    }
 
    public void apply(PlayerModel<?> m, LivingEntity e, float partial) {
@@ -360,14 +376,22 @@ public final class Motion {
       // aiming: the off hand steadies a cannon, or balances
       if (a > 0.05F && form != NanoForm.SHIELD) {
          set(other, a * 0.85F, form == NanoForm.CANNON ? -1.35F + m.head.xRot : 0.35F, form == NanoForm.CANNON ? s * 0.6F : 0, form == NanoForm.CANNON ? 0 : s * -0.4F);
-         float hum = pose.charge() / 30F * 0.035F;
+         float full = Math.min(1, pose.charge() / 30F), hum = full * 0.035F;
+         if (form != NanoForm.CANNON && full > 0.02F) {     // the elbow draws back as it fills; for the last step the other hand holds the wrist
+            float grip = Mth.clamp((full - 0.45F) / 0.4F, 0, 1);
+            grip = grip * grip * (3 - 2 * grip);
+            gun.z += full * 1.6F * a;
+            gun.xRot += full * 0.1F * a;
+            set(other, grip * a, -1.3F + m.head.xRot * 0.8F, s * 0.78F, 0);
+            m.body.xRot += still ? full * 0.07F * a : 0;
+         }
          gun.xRot += Mth.sin(time * 2.7F) * hum;
          gun.yRot += Mth.cos(time * 3.1F) * hum;
          if (still) {
-            twist(m, s * 0.22F * a);
+            twist(m, s * (0.22F + 0.14F * full) * a);
          }
       }
-      if (k > 0.02F && form != NanoForm.SHIELD) {
+      if (Math.abs(k) > 0.02F && form != NanoForm.SHIELD) {
          float snap = Math.min(1.6F, k);
          if (a > 0.05F || form != NanoForm.PODS) {
             gun.xRot -= snap * 0.62F;

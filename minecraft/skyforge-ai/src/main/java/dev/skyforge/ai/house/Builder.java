@@ -1,5 +1,7 @@
 package dev.skyforge.ai.house;
 
+import dev.skyforge.power.PowerSystem;
+import dev.skyforge.net.BeamPayload;
 import com.google.gson.JsonObject;
 import dev.skyforge.ai.forge.Forge;
 import dev.skyforge.suit.Suit;
@@ -75,7 +77,11 @@ public final class Builder {
       MADE = Pattern.compile(".*(brick|polished|cut_|smooth|chiseled|slab|stairs|wall|cobble|glazed|redstone|lodestone|glowstone|button|plate|path|ore|bricks|pillar|fence|door).*");
    private static final Map<UUID, Job> JOBS = new HashMap<>();
 
+   /** Colours no real beam has: they tell the players' games that a block is about to grow, or has just been taken. */
+   public static final int GROW = 0x4E4101, TAKE = 0x4E4102;
+
    private static final class Job {
+      final Set<BlockPos> told = new HashSet<>();
       ServerLevel level;
       BlockPos at;                                 // the middle of the house, on the ground
       Rotation turn;
@@ -579,6 +585,7 @@ public final class Builder {
          return;
       }
       int fast = Mth.clamp(j.total / 1200, 1, 8);    // a castle goes up with both hands
+      ahead(p, j, fast * 5);
       for (int looked = 0; looked < 400 && fast > 0; looked++) {
          House.Step s = j.todo.peek();
          if (s == null) {
@@ -685,7 +692,6 @@ public final class Builder {
             skip(j);
             var sound = turned.getSoundType(j.level, b, p);
             j.level.playSound(null, b, sound.getPlaceSound(), SoundSource.BLOCKS, 0.6F, sound.getPitch() * 0.9F);
-            stream(p, j.level, b);
             return;
          }
       }
@@ -810,7 +816,6 @@ public final class Builder {
       j.placed++;
       var sound = turned.getSoundType(j.level, b, p);
       j.level.playSound(null, b, sound.getPlaceSound(), SoundSource.BLOCKS, 0.7F, sound.getPitch() * 0.9F);
-      stream(p, j.level, b);
    }
 
    private static void refundStep(ServerPlayer p, Job j, House.Step s, BlockState put) {
@@ -823,16 +828,34 @@ public final class Builder {
       }
    }
 
-   /** Nanites running from the glove to the block. */
-   private static void stream(ServerPlayer p, ServerLevel l, BlockPos b) {
-      Vec3 to = Vec3.atCenterOf(b), side = new Vec3(-Mth.sin(p.yBodyRot * Mth.DEG_TO_RAD), 0, Mth.cos(p.yBodyRot * Mth.DEG_TO_RAD)).yRot(-Mth.HALF_PI);
-      Vec3 from = p.position().add(0, 1.1, 0).add(side.scale(0.45)), way = to.subtract(from);
-      int n = Mth.clamp((int)(way.length() * 0.7), 3, 14);
-      for (int i = 1; i <= n; i++) {
-         Vec3 at = from.add(way.scale(i / (double)n));
-         l.sendParticles(ParticleTypes.ELECTRIC_SPARK, at.x, at.y, at.z, 1, 0.04, 0.04, 0.04, 0.01);
+   /** The next few blocks start to grow before they are there. */
+   private static void ahead(ServerPlayer p, Job j, int most) {
+      if (j.told.size() > 400) {
+         j.told.clear();
       }
-      l.sendParticles(ParticleTypes.END_ROD, to.x, to.y, to.z, 3, 0.35, 0.35, 0.35, 0.01);
+      for (House.Step s : j.todo) {
+         if (most-- <= 0) {
+            break;
+         }
+         BlockPos b = j.real(s.at());
+         BlockState put = s.state().rotate(j.level, b, j.turn);
+         if (!j.told.add(b) || put.isAir() || j.level.getBlockState(b).is(put.getBlock())) {
+            continue;
+         }
+         var shape = put.getShape(j.level, b);
+         AABB box = shape.isEmpty() ? new AABB(0.2, 0, 0.2, 0.8, 0.8, 0.8) : shape.bounds();
+         int size = side(box.getXsize()) + 17 * side(box.getYsize()) + 289 * side(box.getZsize());
+         PowerSystem.broadcast(p, new BeamPayload(glove(p), box.getCenter().add(Vec3.atLowerCornerOf(b)), GROW, size, false));
+      }
+   }
+
+   private static int side(double blocks) {
+      return Mth.clamp((int)Math.round(blocks * 16), 1, 16);
+   }
+
+   private static Vec3 glove(ServerPlayer p) {
+      Vec3 side = new Vec3(-Mth.sin(p.yBodyRot * Mth.DEG_TO_RAD), 0, Mth.cos(p.yBodyRot * Mth.DEG_TO_RAD)), right = side.yRot(-Mth.HALF_PI);
+      return p.position().add(0, 1.25, 0).add(right.scale(0.36)).add(side.scale(0.6));
    }
 
    private static boolean dig(ServerPlayer p, Job j, BlockPos b, BlockState s) {
@@ -848,7 +871,7 @@ public final class Builder {
       }
       j.look = b;
       j.level.destroyBlock(b, wildLeaf(s) && !p.isCreative(), p);
-      stream(p, j.level, b);
+      PowerSystem.broadcast(p, new BeamPayload(glove(p), Vec3.atCenterOf(b), TAKE, 1, false));
       return true;
    }
 

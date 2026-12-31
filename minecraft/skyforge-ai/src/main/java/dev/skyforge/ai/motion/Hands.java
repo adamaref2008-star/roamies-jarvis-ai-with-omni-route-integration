@@ -39,9 +39,11 @@ public final class Hands {
          // bring the palm up to the middle and hold it there, shaking as it charges
          float hum = state == null ? 0 : state.charge() / 30F * 0.008F;
          pose.translate(s * -0.1F * a + Mth.sin(time * 2.7F) * hum, 0.13F * a + Mth.cos(time * 3.3F) * hum, -0.06F * a);
-         turn(pose, 9 * a, 0, 0);
+         float full = state == null ? 0 : Math.min(1, state.charge() / 30F);
+         pose.translate(0, -0.02F * full, 0.09F * full * a);      // drawn back like a bow
+         turn(pose, 9 * a - 3 * full, 0, s * 7 * full * a);
       }
-      if (k > 0.01F && m.form != NanoForm.SHIELD) {
+      if (Math.abs(k) > 0.01F && m.form != NanoForm.SHIELD) {
          float snap = Math.min(1.7F, k);
          pose.translate(0, 0.07F * snap, 0.24F * snap);
          turn(pose, 20 * snap, 0, s * -6 * snap);

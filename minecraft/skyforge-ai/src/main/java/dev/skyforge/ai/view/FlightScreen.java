@@ -5,6 +5,12 @@ import dev.skyforge.ai.forge.ForgeClient;
 import dev.skyforge.ai.gear.FlightStyle;
 import dev.skyforge.ai.gear.FlightStyle.Fly;
 import dev.skyforge.ai.gear.FlightStyle.Land;
+import dev.skyforge.ai.gear.FlightStyle.Limb;
+import dev.skyforge.ai.gear.FlightStyle.Wing;
+import dev.skyforge.ai.gear.Stance;
+import dev.skyforge.ai.gear.Stance.Shape;
+import dev.skyforge.ai.motion.Strider;
+import dev.skyforge.ai.motion.Wings;
 import dev.skyforge.ai.motion.Flight;
 import dev.skyforge.suit.SuitHelper;
 import net.minecraft.client.Minecraft;
@@ -17,17 +23,23 @@ import net.minecraft.util.Mth;
 import org.joml.Quaternionf;
 import org.joml.Vector3f;
 
-/** Picks how you fly and how you land, with your own suit showing each one as you go down the list. */
+/** The suit's own menu: how you fly and land, your wings and back arms, and the shape of the suit. Your own suit shows each choice. */
 public final class FlightScreen extends Screen {
    private static final int WIDE = 356, TALL = 196, SIDE = 96, ROW = 18;
    /** What the suit goes through to show off a way of flying, and for how many ticks each. */
    private static final String[] SHOW = {"hover", "glide", "cruise", "bank_right", "cruise", "flare"};
    private static final int[] LONG = {34, 30, 46, 34, 24, 28};
-   private int x, y, fly, land, at;
-   private boolean landing;
+   private static final String[] PAGES = {"Flight", "Wings & arms", "Shape"};
+   private static final String[] SHAPES = {"The suit as it is.", "Launchers and hot forearms. Hits harder, thinner armour.", "Fins and drawn-in plates. Flies and runs faster, thinner armour.",
+      "Slabs, chest doors and light shields. Much more armour, slower.", "Struts in the ground, two cannons. Hold fire to use them. You can't walk.",
+      "Lights out, matt black. Mobs notice you late; sneak and you vanish. Uses energy.", "Coils out, vents open. Everything hits and flies at full power until the core runs low.",
+      "Picks for you: armour when you're hurt, launchers in a fight, fins at speed, stealth when you sneak."};
+   private static int page;
+   private int x, y, fly, land, at, wing, arms, limb, shape;
+   private boolean landing, limbs;
 
    private FlightScreen() {
-      super(Component.literal("Flight style"));
+      super(Component.literal("Suit"));
    }
 
    public static void open() {
@@ -46,24 +58,82 @@ public final class FlightScreen extends Screen {
    protected void init() {
       x = (width - WIDE) / 2;
       y = (height - TALL) / 2;
-      fly = FlightStyle.fly(minecraft.player).ordinal();
-      land = FlightStyle.land(minecraft.player).ordinal();
-      for (Fly f : Fly.values()) {
-         addRenderableWidget(Sleek.of(f.label, x + 8, y + 32 + f.ordinal() * ROW, SIDE, 16, b -> {
-            fly = f.ordinal();
-            show(false);
-            send("fly:" + fly);
-         }).left().on(() -> fly == f.ordinal()));
+      LocalPlayer p = minecraft.player;
+      fly = FlightStyle.fly(p).ordinal();
+      land = FlightStyle.land(p).ordinal();
+      wing = FlightStyle.wing(p).ordinal();
+      arms = FlightStyle.arms(p);
+      limb = FlightStyle.limb(p).ordinal();
+      shape = Stance.adapts(p) ? Shape.values().length : Stance.shape(p).ordinal();
+      build();
+   }
+
+   private void build() {
+      clearWidgets();
+      int right = x + WIDE - 8 - SIDE;
+      for (int i = 0, at = x + WIDE - 6; i < PAGES.length; i++) {
+         int n = PAGES.length - 1 - i, w = font.width(PAGES[n]) + 12;
+         at -= w + 2;
+         addRenderableWidget(Sleek.of(PAGES[n], at, y + 3, w, 13, b -> {
+            page = n;
+            build();
+         }).on(() -> page == n));
       }
-      for (Land l : Land.values()) {
-         addRenderableWidget(Sleek.of(l.label, x + WIDE - 8 - SIDE, y + 32 + l.ordinal() * ROW, SIDE, 16, b -> {
-            land = l.ordinal();
-            show(true);
-            send("land:" + land);
-         }).left().on(() -> land == l.ordinal()));
+      if (page == 0) {
+         for (Fly f : Fly.values()) {
+            row(f.label, x + 8, f.ordinal(), () -> fly == f.ordinal(), () -> {
+               fly = f.ordinal();
+               show(false);
+               send("fly:" + fly);
+            });
+         }
+         for (Land l : Land.values()) {
+            row(l.label, right, l.ordinal(), () -> land == l.ordinal(), () -> {
+               land = l.ordinal();
+               show(true);
+               send("land:" + land);
+            });
+         }
+      } else if (page == 1) {
+         for (Wing w : Wing.values()) {
+            row(w.label, x + 8, w.ordinal(), () -> wing == w.ordinal(), () -> {
+               wing = w.ordinal();
+               limbs = false;
+               at = 0;
+               send("wing:" + wing);
+            });
+         }
+         for (int i = 0; i < 4; i++) {
+            int n = 2 + i * 2;
+            addRenderableWidget(Sleek.of("" + n, right + i * 25, y + 32, 21, 16, b -> {
+               arms = n;
+               limbs = true;
+               send("arms:" + n);
+            }).on(() -> arms == n));
+         }
+         for (Limb l : Limb.values()) {
+            row(l.label, right, l.ordinal() + 2, () -> limb == l.ordinal(), () -> {
+               limb = l.ordinal();
+               limbs = true;
+               send("limb:" + limb);
+            });
+         }
+         addRenderableWidget(Sleek.of("", right, y + 32 + 6 * ROW + 4, SIDE, 16, b -> send("reach:0")));
+      } else {
+         for (int i = 0; i <= Shape.values().length; i++) {
+            int n = i;
+            row(n == Shape.values().length ? "Adaptive" : Shape.values()[n].label, x + 8, n, () -> shape == n, () -> {
+               shape = n;
+               send("shape:" + n);
+            });
+         }
       }
-      addRenderableWidget(Sleek.of("Done", x + WIDE - 8 - SIDE, y + TALL - 23, SIDE, 16, b -> onClose()).strong());
-      show(landing);
+      addRenderableWidget(Sleek.of("Done", right, y + TALL - 23, SIDE, 16, b -> onClose()).strong());
+      show(false);
+   }
+
+   private void row(String label, int x, int n, java.util.function.BooleanSupplier on, Runnable pick) {
+      addRenderableWidget(Sleek.of(label, x, y + 32 + n * ROW, SIDE, 16, b -> pick.run()).left().on(on));
    }
 
    private void show(boolean landing) {
@@ -73,7 +143,7 @@ public final class FlightScreen extends Screen {
 
    private static void send(String what) {
       if (ForgeClient.ready()) {
-         ForgeClient.ask(-1, "style", what);
+         ForgeClient.ask(what.startsWith("shape") || what.startsWith("reach") ? 0 : -1, "style", what);
       }
    }
 
@@ -84,7 +154,20 @@ public final class FlightScreen extends Screen {
          onClose();
          return;
       }
-      if (landing) {
+      Strider.shown = page == 1 && limbs;
+      Wings.shown = page == 1 && !limbs ? "hover" : null;
+      if (page == 1) {
+         for (var w : children()) {
+            if (w instanceof Sleek b && b.getY() == y + 32 + 6 * ROW + 4) {
+               b.setMessage(Component.literal(Stance.arms(p) ? "Fold arms away" : "Bring arms out"));
+            }
+         }
+      } else if (page == 2 && at > 12) {               // the suit has the last word: siege in the air, an empty core
+         shape = Stance.adapts(p) ? Shape.values().length : Stance.shape(p).ordinal();
+      }
+      if (page == 2 || page == 1 && limbs) {
+         Flight.show("stand", 0, 0);
+      } else if (landing) {
          Land l = Land.values()[land] == Land.AUTO ? at / 70 % 2 == 0 ? Land.STEP : Land.POINT : Land.values()[land];
          int k = at % 70 - 18;
          if (k < 0) {
@@ -103,6 +186,9 @@ public final class FlightScreen extends Screen {
          for (int i = 0; i < SHOW.length; i++) {
             if (k < LONG[i]) {
                Flight.show(SHOW[i], SHOW[i].equals("flare") ? k : at, fly);
+               if (page == 1) {
+                  Wings.shown = SHOW[i].equals("cruise") || SHOW[i].startsWith("bank") ? "cruise" : "hover";
+               }
                break;
             }
             k -= LONG[i];
@@ -114,6 +200,8 @@ public final class FlightScreen extends Screen {
    @Override
    public void removed() {
       Flight.show(null, 0, 0);
+      Wings.shown = null;
+      Strider.shown = false;
    }
 
    @Override
@@ -121,30 +209,42 @@ public final class FlightScreen extends Screen {
       LocalPlayer p = minecraft.player;
       int tint = Sleek.tint = 0xFF000000 | dev.skyforge.client.SuitRender.glowColor(SuitHelper.active(p) == null ? dev.skyforge.suit.Suit.VANGUARD : SuitHelper.active(p));
       Sleek.panel(g, x, y, WIDE, TALL, tint);
-      g.drawString(font, "FLIGHT STYLE", x + 8, y + 6, tint, false);
-      g.drawString(font, "How you fly", x + 9, y + 21, 0xFFB8D8E6, false);
-      g.drawString(font, "How you land", x + WIDE - 7 - SIDE, y + 21, 0xFFB8D8E6, false);
+      g.drawString(font, "SUIT", x + 8, y + 6, tint, false);
+      int right = x + WIDE - 7 - SIDE, soft = 0xFFB8D8E6;
+      g.drawString(font, page == 0 ? "How you fly" : page == 1 ? "Wings" : "Shape", x + 9, y + 21, soft, false);
+      g.drawString(font, page == 0 ? "How you land" : page == 1 ? "Back arms" : "What it does", right, y + 21, soft, false);
+      if (page == 1) {
+         g.drawString(font, "What they do", right, y + 55, soft, false);
+      } else if (page == 2) {
+         int line = y + 34;
+         for (var part : font.split(Component.literal(SHAPES[shape]), SIDE)) {
+            g.drawString(font, part, right, line, 0xFFC4D3DF, false);
+            line += 11;
+         }
+      }
       int l = x + SIDE + 14, r = x + WIDE - SIDE - 14, t = y + 20, b = y + TALL - 28;
       g.fillGradient(l, t, r, b, 0x08FFFFFF, Ink.fade(tint, 0.16F));
       g.fill(l, b - 1, r, b, Ink.fade(tint, 0.6F));
-      g.drawString(font, landing ? Land.values()[land].about : Fly.values()[fly].about, x + 9, y + TALL - 18, 0xFFC4D3DF, false);
+      if (page < 2) {
+         g.drawString(font, page == 1 ? limbs ? Limb.values()[limb].about : Wing.values()[wing].about : landing ? Land.values()[land].about : Fly.values()[fly].about, x + 9, y + TALL - 18, 0xFFC4D3DF, false);
+      }
       g.enableScissor(l, t, r, b);
-      body(g, p, (l + r) / 2, (t + b) / 2);
+      body(g, p, (l + r) / 2, (t + b) / 2, page == 0 ? 57 : 41);
       g.disableScissor();
    }
 
    /** Your own body from the side, turned a little back and forth so every angle comes by. */
-   private static void body(GuiGraphics g, LocalPlayer p, int cx, int cy) {
+   private static void body(GuiGraphics g, LocalPlayer p, int cx, int cy, int size) {
       float body = p.yBodyRot, bodyOld = p.yBodyRotO, yaw = p.getYRot(), yawOld = p.yRotO, pitch = p.getXRot(), pitchOld = p.xRotO, head = p.yHeadRot, headOld = p.yHeadRotO;
       p.yBodyRot = p.yBodyRotO = p.yHeadRot = p.yHeadRotO = 180;
       p.setYRot(180);
       p.setXRot(0);
       p.yRotO = 180;
       p.xRotO = 0;
-      float turn = 62 + 34 * Mth.sin((System.currentTimeMillis() % 9000) / 9000F * Mth.TWO_PI);
+      float turn = (page == 0 ? 62 : 150) + (page == 0 ? 34 : 75) * Mth.sin((System.currentTimeMillis() % 9000) / 9000F * Mth.TWO_PI);
       Quaternionf stand = Axis.ZP.rotationDegrees(180).mul(Axis.XP.rotationDegrees(-8)).mul(Axis.YP.rotationDegrees(turn));
       try {
-         InventoryScreen.renderEntityInInventory(g, cx, cy, 57, new Vector3f(0, p.getBbHeight() / 2, 0), stand, null, p);
+         InventoryScreen.renderEntityInInventory(g, cx, cy, size, new Vector3f(0, p.getBbHeight() / 2, 0), stand, null, p);
       } finally {
          p.yBodyRot = body;
          p.yBodyRotO = bodyOld;

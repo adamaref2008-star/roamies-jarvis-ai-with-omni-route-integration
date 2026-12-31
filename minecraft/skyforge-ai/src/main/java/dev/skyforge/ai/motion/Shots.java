@@ -74,6 +74,7 @@ final class Shots {
       BLASTS.clear();
       TRAILS.clear();
       Puffs.clear();
+      Nanites.clear();
       Flames.clear();
       Wake.clear();
       Lamps.clear();
@@ -94,6 +95,11 @@ final class Shots {
       if (Minecraft.getInstance().level == null) {
          return;
       }
+      if (Nanites.ours(b)) {
+         ClientState.BEAMS.removeIf(k -> k.data() == b);
+         Nanites.begin(b);
+         return;
+      }
       Motion.shot(b);
       if (b.color() == dev.skyforge.ai.gear.Running.ROPE) {
          ClientState.BEAMS.removeIf(k -> k.data() == b); // one taut line, drawn from the hand
@@ -107,10 +113,25 @@ final class Shots {
          SHOTS.removeIf(s -> s.b.width() == 0 && s.b.from().distanceToSqr(b.from()) < 6);
       }
       if (SHOTS.size() < MOST) {
-         SHOTS.add(new Shot(b, b.width() == 0 ? 4 : steady(b) ? 2 : 7));
+         SHOTS.add(new Shot(b, b.width() == 0 ? 4 : steady(b) ? 2 : Charge.of(b.width()) >= 0 ? 9 : 7));
       }
       if (!steady(b) && b.width() > 0.04F && b.impact()) {
-         ring(b.to(), b.from().subtract(b.to()).normalize(), b.color(), 0.1F, 0.7F + b.width() * 7, 8);
+         Vec3 back = b.from().subtract(b.to()).normalize();
+         ring(b.to(), back, b.color(), 0.1F, 0.7F + b.width() * 7, 8);
+         int level = Charge.of(b.width());
+         if (level >= 0) {                                 // white-hot bits thrown back off whatever it hit
+            var dice = Minecraft.getInstance().level.random;
+            for (int i = 0; i < 6 + level * 7; i++) {
+               Vec3 out = new Vec3(dice.nextGaussian(), dice.nextGaussian() + 0.3, dice.nextGaussian()).normalize().add(back.scale(0.9)).scale(0.08 + dice.nextDouble() * (0.1 + level * 0.05));
+               Puffs.spark(b.to().add(back.scale(0.1)), out, b.color());
+            }
+            if (level >= 2) {
+               ring(b.to().add(back.scale(0.25)), back, 0xFFFFFF, 0.05F, 0.5F + level * 0.5F, 5);
+               for (int i = 0; i < level * 2; i++) {
+                  Puffs.add(b.to().add(back.scale(0.15)), back.scale(0.06), 0.05F, 0.12F, 0.5F, 18, 0.2F, 0.5F, 0.4F);
+               }
+            }
+         }
       }
    }
 
@@ -124,7 +145,7 @@ final class Shots {
          listening = true;
          Consumer<BeamPayload> before = ClientState.onBeam;
          ClientState.onBeam = b -> {
-            if (before != null && b.width() > 0 && b.color() != dev.skyforge.ai.gear.Running.ROPE && b.color() != dev.skyforge.ai.gear.Running.CHARGE) {
+            if (before != null && b.width() > 0 && !Nanites.ours(b) && b.color() != dev.skyforge.ai.gear.Running.ROPE && b.color() != dev.skyforge.ai.gear.Running.CHARGE) {
                before.accept(b);
             }
             fired(b);
@@ -134,6 +155,7 @@ final class Shots {
       WAVES.removeIf(w -> ++w.age > w.life);
       BLASTS.removeIf(b -> ++b.age > 16);
       Puffs.tick();
+      Nanites.tick(mc);
       Flames.tick();
       Wake.tick(mc);
       Lamps.tick(mc);
@@ -233,6 +255,7 @@ final class Shots {
       Vec3 cam = e.getCamera().getPosition();
       MultiBufferSource.BufferSource buffers = mc.renderBuffers().bufferSource();
       PoseStack pose = new PoseStack();
+      Nanites.render(buffers, cam, e.getFrustum(), partial);
 
       if (!TRAILS.isEmpty() || !BLASTS.isEmpty() || SHOTS.stream().anyMatch(s -> s.b.width() == 0)) {
          VertexConsumer fire = Gfx.fire(Flames.twice(buffers));
@@ -309,6 +332,10 @@ final class Shots {
          flash(vc, pose, from, face, w * 5, time, b.color(), 0.35F);
          return;
       }
+      if (Charge.of(w) >= 0) {
+         blast(vc, pose, s, from, dir, length, t, time, face);
+         return;
+      }
       // the bolt itself, gone in three ticks, with rings left hanging where it passed
       float at = Math.min(1, t / 3);
       double head = length * at, tail = Math.max(0, head - 2.5 - w * 18);
@@ -343,6 +370,85 @@ final class Shots {
       if (b.impact() && t > 2) {
          flash(vc, pose, from.add(path), face, (0.2F + w * 5) * Math.min(1, (t - 2) / 2), b.to().z * 5, b.color(), fade);
       }
+   }
+
+   /**
+    * The blaster's own shot. A white core the whole way that thins out at once, two ribbons wound round it that come loose and drift apart, and a
+    * ring that rides on the front. From full power lightning jumps along it.
+    */
+   private static void blast(VertexConsumer vc, PoseStack pose, Shot s, Vec3 from, Vec3 dir, double length, float t, float time, org.joml.Quaternionf face) {
+      BeamPayload b = s.b;
+      int level = Charge.of(b.width()), rgb = b.color();
+      float eye = from.lengthSqr() < 2.5 ? 0.3F : 1;       // out of your own palm: it must not hide what you aim at
+      float w = 0.03F + 0.022F * level + (b.width() > 0.2F ? 0.04F : 0), all = s.life + 1, fade = Math.max(0, 1 - t / all), hot = Math.max(0, 1 - t / 4);
+      double head = length * Math.min(1, (t + 0.35F) / 1.8F);
+      Vec3 end = from.add(dir.scale(head)), side = dir.cross(Math.abs(dir.y) > 0.9 ? new Vec3(1, 0, 0) : new Vec3(0, 1, 0)).normalize(), up = dir.cross(side);
+      if (hot > 0) {
+         if (eye == 1) {
+            Draw.beam(vc, pose, from, end, w * 2.6F * hot, rgb, 0.28F * hot);
+         }
+         Draw.beam(vc, pose, from, end, w * 1.2F * hot, rgb, 0.7F * hot);
+         Draw.beam(vc, pose, from, end, w * 0.55F * hot, 0xFFFFFF, hot);
+      }
+      double wound = Math.min(head, 18);                    // further out they have come apart: a long miss must not turn into zigzags
+      int n = (int)(wound * 3);
+      for (int k = 0; k < (level == 0 ? 1 : 2); k++) {
+         Vec3 last = null;
+         for (int i = 0; i <= n; i++) {
+            double d = wound * i / Math.max(1, n), a = d * (2.4 - 0.2 * level) - t * 0.9 + k * Math.PI, r = (w * 1.6 + t * (0.012 + 0.008 * level)) * Math.min(1, d * 1.5);
+            Vec3 at = from.add(dir.scale(d)).add(side.scale(Math.cos(a) * r)).add(up.scale(Math.sin(a) * r));
+            if (last != null) {
+               Draw.beam(vc, pose, last, at, w * 0.3F * fade, k == 0 ? rgb : 0xFFFFFF, fade * fade * 0.75F * (float)Math.min(1, (18.5 - d) / 6));
+            }
+            last = at;
+         }
+      }
+      if (level >= 2 && t < 6) {
+         var dice = new java.util.Random((long)(b.to().x * 91) * 31 + (int)t);     // it jumps to a new path every tick
+         for (int k = 0; k < level; k++) {
+            double d = dice.nextDouble() * head * 0.6, step = Math.min(head * 0.08, 0.9);
+            Vec3 last = from.add(dir.scale(d));
+            for (int i = 0; i < 7 && d < head; i++) {
+               d += step;
+               double r = (0.1 + 0.1 * level) * Math.sin((i + 1) / 7.0 * Math.PI);
+               Vec3 at = from.add(dir.scale(Math.min(d, head))).add(side.scale((dice.nextDouble() * 2 - 1) * r)).add(up.scale((dice.nextDouble() * 2 - 1) * r));
+               Draw.beam(vc, pose, last, at, 0.012F + 0.004F * level, i % 2 == 0 ? 0xFFFFFF : rgb, fade * 0.9F);
+               last = at;
+            }
+         }
+      }
+      for (int i = 0; i <= level; i++) {                  // one ring on the front for each step of power
+         double d = head - 0.25 - i * (0.5 + 0.12 * level);
+         if (d > 0.4 && t < 3.4F) {
+            ringAt(vc, pose, from.add(dir.scale(d)), dir, (0.09F + w * 2.2F) * (1 + t * 0.2F) * (1 - i * 0.14F), rgb, 0.85F * (1 - t / 3.4F) * (d < 1.5 ? eye : 1));
+         }
+      }
+      if (t < 5) {                                         // and one that opens in front of the palm and stays there
+         float k = t / 5;
+         ringAt(vc, pose, from.add(dir.scale(0.25 + k * 0.5)), dir, 0.08F + (0.2F + 0.16F * level) * eye * (1 - (1 - k) * (1 - k)), rgb, (1 - k) * eye);
+      }
+      if (t < 3) {
+         flash(vc, pose, from, face, (0.14F + w * 2.4F + 0.03F * level) * eye, b.from().x * 7, rgb, (1 - t / 3) * (0.55F + 0.45F * eye));
+      }
+      if (b.impact() && t > 1.4F) {
+         float k = Math.min(1, (t - 1.4F) / 1.6F);
+         flash(vc, pose, from.add(dir.scale(length)), face, (0.25F + 0.16F * level) * k, b.to().z * 5 + time * 0.1F, rgb, fade);
+         for (int i = 0; i < 5 + level * 2; i++) {       // spikes lying along the surface it hit
+            double a = i * 2.4 + b.to().x, far = (0.35 + 0.22 * level) * k * (0.6 + 0.4 * Math.sin(i * 7.1));
+            Vec3 at = from.add(dir.scale(length - 0.05)), out = side.scale(Math.cos(a)).add(up.scale(Math.sin(a))).subtract(dir.scale(0.45)).scale(far);
+            Draw.beam(vc, pose, at.add(out.scale(0.35)), at.add(out), 0.014F, i % 2 == 0 ? 0xFFFFFF : rgb, fade * fade);
+         }
+      }
+   }
+
+   private static void ringAt(VertexConsumer vc, PoseStack pose, Vec3 at, Vec3 dir, float r, int rgb, float alpha) {
+      pose.pushPose();
+      pose.translate(at.x, at.y, at.z);
+      pose.mulPose(Shapes.along(dir));
+      pose.mulPose(Axis.XP.rotationDegrees(90));
+      Draw.ring(vc, pose, r * 0.84F, r, 26, 0, 1, rgb, alpha * 0.7F);
+      Draw.ring(vc, pose, r * 0.95F, r, 26, 0, 1, 0xFFFFFF, alpha);
+      pose.popPose();
    }
 
    /** A star of light facing the viewer. */
