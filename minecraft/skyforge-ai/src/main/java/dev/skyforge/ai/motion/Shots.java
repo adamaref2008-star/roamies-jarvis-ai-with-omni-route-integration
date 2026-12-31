@@ -75,6 +75,8 @@ final class Shots {
       TRAILS.clear();
       Puffs.clear();
       Flames.clear();
+      Wake.clear();
+      Lamps.clear();
    }
 
    static void ring(Vec3 at, Vec3 dir, int rgb, float from, float to, int life) {
@@ -133,6 +135,8 @@ final class Shots {
       BLASTS.removeIf(b -> ++b.age > 16);
       Puffs.tick();
       Flames.tick();
+      Wake.tick(mc);
+      Lamps.tick(mc);
       for (Entity e : mc.level.entitiesForRendering()) {
          if (e instanceof MissileEntity m && !TRAILS.containsKey(m.getId())) {
             Trail t = new Trail();
@@ -181,6 +185,7 @@ final class Shots {
       b.at = at;
       b.seed = mc.level.random.nextInt(1000);
       BLASTS.add(b);
+      Lamps.flash(at);
       var dice = mc.level.random;
       for (int i = 0; i < 24; i++) {                    // the ball itself: burning gas that turns to soot
          Vec3 out = new Vec3(dice.nextGaussian(), dice.nextGaussian() * 0.8 + 0.3, dice.nextGaussian()).normalize().scale(0.08 + dice.nextDouble() * 0.2);
@@ -211,6 +216,7 @@ final class Shots {
       if (e.getStage() == RenderLevelStageEvent.Stage.AFTER_PARTICLES) {
          // after the water, which would wash over any fire in front of it
          var all = Minecraft.getInstance().renderBuffers().bufferSource();
+         Wake.render(all, e.getCamera().getPosition(), e.getPartialTick().getGameTimeDeltaPartialTick(false));
          Puffs.render(all, e.getCamera().getPosition(), e.getPartialTick().getGameTimeDeltaPartialTick(false));
          Flames.render(all);
       }

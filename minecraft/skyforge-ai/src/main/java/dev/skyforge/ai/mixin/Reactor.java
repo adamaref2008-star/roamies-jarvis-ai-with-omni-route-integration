@@ -45,8 +45,15 @@ public abstract class Reactor {
       cir.setReturnValue(false);
    }
 
+   @Inject(method = "toggle", at = @At("RETURN"))
+   private static void ai$home(ServerPlayer p, CallbackInfoReturnable<Boolean> cir) {
+      if (cir.getReturnValue()) {
+         dev.skyforge.ai.heart.Heart.home(p);
+      }
+   }
+
    @ModifyConstant(method = "appendHoverText", constant = @Constant(stringValue = "Wear it on your chest, then press the nano key"))
    private String ai$how(String old) {
-      return "Put it in your chest slot. Tap X to suit up, hold X to fold the suit away";
+      return "Put it in your heart slot. X suits up, holding R folds the suit away";
    }
 }

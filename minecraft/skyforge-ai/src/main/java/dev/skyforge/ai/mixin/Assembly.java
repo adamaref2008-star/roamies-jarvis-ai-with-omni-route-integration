@@ -27,6 +27,14 @@ public abstract class Assembly {
       }
    }
 
+   /** A core in the heart slot reaches the hangar as well as a beacon does. */
+   @Inject(method = "canAccess", at = @At("HEAD"), cancellable = true)
+   private static void ai$heart(ServerPlayer p, dev.skyforge.suit.Suit suit, org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable<Boolean> cir) {
+      if (!dev.skyforge.ai.heart.Heart.get(p).isEmpty()) {
+         cir.setReturnValue(true);
+      }
+   }
+
    @ModifyConstant(method = "tick", constant = @Constant(intValue = 26))
    private static int ai$gap(int old) {
       return SuitUp.GAP;

@@ -41,6 +41,12 @@ _SHAPES = {
 {_POWER}""",
     "core": f"""{{"name": "1-3 words", "story": "one short sentence", "tier": 1-4 (3 runs every suit), "colour": colour,
 "capacity": 0.5-4 (times the suit's energy), "recharge": 0.5-5, "cooling": 0-5, "powers": [0 to 2 powers]}}
+Only if they ask for a nano suit in it (or a suit to go with it), add "suit": the nano suit that lives inside this core and pours out of it.
+Make it match: the same idea, and colours built round the core's own. "suit" is {{"name": "1-2 words, not the core's name", "story": "one short sentence",
+"body": "nova" (guards on the shoulders) | "tempest" (fins, fast) | "umbra" (hood and tails, stealth), "primary", "secondary", "accent", "dark", "glow": colours (glow is the core's colour),
+"pattern": "plain" | "stripes" | "panels" | "camo" | "circuit" | "scales" | "fade", "power", "recharge", "speed", "agility", "armour", "damage": 1-10 each (5 is ordinary),
+"punch", "run", "jump": 0-10 extra, "weapons": 1-4 of ["pulse", "beam", "flame", "rotary"], "missiles": 0-16, "homing": bool, "lance": bool, "powers": [1 to 3 powers]}}.
+The core then has to be tier 3 or 4. To change the suit of a core that has one, give "suit" with only the fields that change.
 A core should lean one way: a huge slow one, a small one that refills fast, and so on.
 {_COLOURS}
 {_POWER}""",
@@ -349,6 +355,8 @@ def summary(kind: str, spec: dict) -> str:
     parts = [str(spec["story"])] if spec.get("story") else []
     if spec.get("note"):
         parts.append(str(spec["note"]))
+    if kind == "core" and isinstance(spec.get("suit"), dict):
+        parts.append(f"Its nano suit: {summary('suit', spec['suit'])}")
     if powers:
         parts.append("Powers: " + "; ".join(
             f"{p.get('name')} ({TRIGGERS.get(str(p.get('trigger')), 'on its key')}: {', '.join(map(str, p.get('effects') or []))})" for p in powers))

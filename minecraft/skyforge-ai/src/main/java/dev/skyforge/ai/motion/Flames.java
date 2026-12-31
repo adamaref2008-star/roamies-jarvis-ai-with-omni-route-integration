@@ -37,7 +37,7 @@ public final class Flames extends RenderType {
          .setCullState(NO_CULL).setWriteMaskState(COLOR_WRITE).createCompositeState(false));
    static final int FLAME = 0, SMOKE = 16, HALO = 32;
 
-   private record Jet(Vector3f root, Vector3f way, float length, float wide, int[] heat, float power, float time, float seed, float wild, Vector3f bend) {
+   private record Jet(Vector3f root, Vector3f way, float length, float wide, int[] heat, float power, float time, float seed, float wild, Vector3f bend, boolean palm) {
    }
 
    private static final class Nozzle {
@@ -82,7 +82,7 @@ public final class Flames extends RenderType {
    }
 
    /** Takes a jet to be painted later. False when it has to be drawn the old way: in a menu, or in a mirror. */
-   static boolean jet(PoseStack pose, float length, float wide, int[] heat, float power, float time, float seed, float wild, int nozzle) {
+   static boolean jet(PoseStack pose, float length, float wide, int[] heat, float power, float time, float seed, float wild, int nozzle, boolean palm) {
       if (shadow()) {
          return true;
       }
@@ -108,13 +108,14 @@ public final class Flames extends RenderType {
          if (n.last != null) {                          // the far end hangs behind in a turn
             Vec3 gone = n.last.subtract(n.at);
             double along = gone.x * way.x + gone.y * way.y + gone.z * way.z;
-            bend.set((float)(gone.x - way.x * along), (float)(gone.y - way.y * along), (float)(gone.z - way.z * along)).mul(0.55F);
-            if (bend.length() > length * 0.7F) {
-               bend.normalize(length * 0.7F);
+            bend.set((float)(gone.x - way.x * along), (float)(gone.y - way.y * along), (float)(gone.z - way.z * along)).mul(palm ? 0.2F : 0.55F);
+            float most = length * (palm ? 0.22F : 0.7F);
+            if (bend.length() > most) {
+               bend.normalize(most);
             }
          }
       }
-      JETS.add(new Jet(root, way, length * grown, wide * grown, heat, power, time, seed, wild, bend));
+      JETS.add(new Jet(root, way, length * grown, wide * grown, heat, power, time, seed, wild, bend, palm));
       return true;
    }
 
@@ -133,9 +134,13 @@ public final class Flames extends RenderType {
    static void tick() {
       clock++;
       NOZZLES.values().removeIf(n -> clock - n.seen > 3);
-      for (Nozzle n : NOZZLES.values()) {
+      for (var key : NOZZLES.entrySet()) {
+         Nozzle n = key.getValue();
          if (n.at == null) {
             continue;
+         }
+         if (key.getKey() % 16 == 1) {                  // the right foot shines for both
+            Lamps.jet(key.getKey(), n.at, new Vec3(n.way), n.push);
          }
          Vec3 from = n.last == null || n.last.distanceToSqr(n.at) > 64 ? n.at : n.last;
          n.last = n.at;
@@ -147,7 +152,7 @@ public final class Flames extends RenderType {
          boolean main = n.wide > 0.12F;
          int count = Math.min(main ? 7 : 3, 1 + (int)(far / (main ? 0.32 : 0.8)));
          for (int i = 0; i < count; i++) {
-            Vec3 at = n.at.subtract(step.scale(i / (double)count)).add(way.scale(n.wide * 5));
+            Vec3 at = n.at.subtract(step.scale(i / (double)count)).add(way.scale(n.wide * (main ? 5 : 2)));
             Puffs.fire(at, way.scale(0.1 + 0.16 * n.push), 0.02F, n.wide * (0.9F + 0.4F * n.push), n.wide * 1.2F, main ? 7 : 4, n.heat);
          }
          if (main && far > 0.9 && clock % 2 == 0) {     // thin smoke, well behind
@@ -193,8 +198,8 @@ public final class Flames extends RenderType {
          float t = (i + Mth.frac(run * n)) / n, gone = i - Mth.floor(run * n);     // each lick keeps its face while it travels
          float mine = Mth.frac(Mth.sin(gone * 12.99F + j.seed) * 437.5F);
          Vector3f at = along(j, t, 1.5F);
-         float size = j.wide * (1 + 1.25F * Mth.sin(Math.min(1, t * 1.5F) * Mth.HALF_PI)) * (0.85F + 0.35F * mine) * (1 - 0.35F * t * t);
-         float a = Math.min(1, t * 9 + 0.25F) * (float)Math.pow(1 - t, 0.6) * Math.min(1, j.power * 2.6F);
+         float size = j.wide * ((j.palm ? 0.75F : 1) + 1.25F * Mth.sin(Math.min(1, t * 1.5F) * Mth.HALF_PI)) * (0.85F + 0.35F * mine) * (1 - 0.35F * t * t);
+         float a = Math.min(1, t * 9 + (j.palm ? 0.9F : 0.25F)) * (float)Math.pow(1 - t, 0.6) * Math.min(1, j.power * 2.6F);
          sprite(vc, at, j.way, size, 2.1F, FLAME + (int)(mine * 16 + j.time * 0.5F) % 16, mine * 6.28F, heat(j.heat, 0.1F + t * (1 + 0.3F * mine)), a * near(at));
       }
    }
@@ -205,6 +210,10 @@ public final class Flames extends RenderType {
       sprite(vc, at, j.way, j.wide * 3.4F * beat, 1.3F, HALO, 0, j.heat[1], 0.4F * strong * near(at));
       at = along(j, 0.38F, 1);
       sprite(vc, at, j.way, j.wide * 4, 2, HALO, 0, j.heat[2], 0.2F * strong * near(at));
+      if (j.palm) {                                      // the palm itself is hot
+         sprite(vc, new Vector3f(j.root), null, j.wide * 2.1F * beat, 1, HALO, 0, 0xFFFFFF, strong * near(j.root));
+         sprite(vc, new Vector3f(j.root), null, j.wide * 3.6F, 1, HALO, 0, j.heat[2], 0.8F * strong * near(j.root));
+      }
       int n = j.root.length() > 26 ? 3 : 7;
       float run = j.time * 0.16F;
       for (int i = 0; i < n; i++) {
@@ -234,6 +243,20 @@ public final class Flames extends RenderType {
 
    static float light() {
       return Gfx.shaderPack() ? 0.5F : 0.8F;
+   }
+
+   /** A ring lying on water. */
+   static void flat(VertexConsumer vc, double x, double y, double z, float half, int rgb, float alpha) {
+      int a = (int)(Mth.clamp(alpha, 0, 1) * 255);
+      if (a < 3) {
+         return;
+      }
+      Vector3f at = new Vector3f((float)x, (float)y, (float)z), u = new Vector3f(half, 0, 0), v = new Vector3f(0, 0, half);
+      int c = a << 24 | rgb;
+      corner(vc, at, u, v, -1, -1, c, 0.25F, 0.5F);
+      corner(vc, at, u, v, -1, 1, c, 0.25F, 0.75F);
+      corner(vc, at, u, v, 1, 1, c, 0.5F, 0.75F);
+      corner(vc, at, u, v, 1, -1, c, 0.5F, 0.5F);
    }
 
    /** One painted quad facing the eye, drawn out along {@code way} as far as that is seen from the side. */

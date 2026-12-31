@@ -279,21 +279,50 @@ for n in [n for n in files if n.startswith("data/") and "/tags/item/" in n]:
 # no connection to Create any more
 files = {n: d for n, d in files.items() if not n.startswith("data/skyforge/recipe/create/") and not n.endswith("compat/CreateCompat.class")}
 
-# the fire sheet, the flight moves as a resource pack, and Player Animator (MIT, by KosmX) packed inside
+# the fire sheet, the flight moves as a resource pack, and Player Animator (MIT, by KosmX) and the Curios API (LGPL-3.0) packed inside
 import fire_paint, flight_pack, glob
 files[A + "textures/effect/fire.png"] = fire_paint.sheet()
 files.update(flight_pack.pack())
-pal, = glob.glob("libs/player-animation-lib-forge-*.jar")
-nested = "META-INF/jarjar/player-animation-lib-forge-2.0.4.jar"
-files[nested] = open(pal, "rb").read()
-files["META-INF/jarjar/metadata.json"] = json.dumps({"jars": [{"identifier": {"group": "dev.kosmx.player-anim", "artifact": "player-animation-lib-forge"},
-    "version": {"range": "[2.0.4,3)", "artifactVersion": "2.0.4"}, "path": nested, "isObfuscated": False}]}).encode()
+nested = []
+for look, group, name, low, version_ in (("player-animation-lib-forge-*", "dev.kosmx.player-anim", "player-animation-lib-forge", "[2.0.4,3)", "2.0.4"),
+                                         ("curios-neoforge-*", "top.theillusivec4.curios", "curios-neoforge", "[9.5.1,10)", "9.5.1")):
+    jar, = glob.glob("libs/%s.jar" % look); path = f"META-INF/jarjar/{name}-{version_}.jar"
+    files[path] = open(jar, "rb").read()
+    nested.append({"identifier": {"group": group, "artifact": name}, "version": {"range": low, "artifactVersion": version_}, "path": path, "isObfuscated": False})
+files["META-INF/jarjar/metadata.json"] = json.dumps({"jars": nested}).encode()
+
+# a reactor grown round a designed core shines in that core's colour
+seed = Image.open(io.BytesIO(files[A + "textures/item/nova_seed.png"])).convert("RGBA")
+shine = Image.new("RGBA", seed.size)
+for i, (r, g, b_, al) in enumerate(seed.getdata()):
+    if al and max(r, g, b_) > 70 and max(r, g, b_) - min(r, g, b_) > 40:
+        k = min(255, max(r, g, b_) + 25); shine.putpixel((i % seed.width, i // seed.width), (k, k, k, al))
+files[A + "textures/item/nova_seed_light.png"] = png(shine)
+files[A + "textures/item/nova_seed_light.png.mcmeta"] = files[A + "textures/item/nova_seed.png.mcmeta"]
+files[A + "models/item/nova_seed.json"] = json.dumps({"parent": "minecraft:item/generated", "textures": {
+    "layer0": "skyforge:item/nova_seed", "layer1": "skyforge:item/nova_seed_light"}}).encode()
+
+# the heart slot: every core fits
+CORES = ["scrap_core", "flux_core", "star_core", "prism_core", "nano_core", "guard_core", "nova_seed"] + ["forged_core_%d" % t for t in (1, 2, 3, 4)]
+files["data/skyforge/curios/slots/heart.json"] = json.dumps({"order": 20, "size": 1, "icon": "skyforge:slot/heart", "validators": ["curios:tag"]}).encode()
+files["data/skyforge/curios/entities/heart.json"] = json.dumps({"entities": ["player"], "slots": ["heart"]}).encode()
+files["data/curios/tags/item/heart.json"] = json.dumps({"values": ["skyforge:" + c for c in CORES]}).encode()
+slot = Image.new("RGBA", (16, 16))
+for y, row in enumerate(["", "", "", "...##..##.......", "..#..##..#......", "..#......#......", "..#..##..#......", "...#.##.#.......", "....#..#........", ".....##.........", "", "", ""]):
+    for x, c in enumerate(row):
+        if c == "#": slot.putpixel((x + 2, y + 1), (85, 85, 85, 255))
+files[A + "textures/slot/heart.png"] = png(slot)
+lang = json.loads(files[A + "lang/en_us.json"])
+lang.update({"curios.identifier.heart": "Heart", "curios.modifiers.heart": "In your heart:", "key.skyforge.take_off": "Take the suit off", "key.skyforge.form": "Call suit / nano weapon",
+             "entity.skyforge.parked_suit": "Parked Suit"})
+files[A + "lang/en_us.json"] = json.dumps(lang, indent=1).encode()
 
 toml = files["META-INF/neoforge.mods.toml"].decode()
 toml = re.sub(r'(modId="skyforge"\s+version=)"[^"]+"', rf'\1"{version}"', toml, count=1)
 toml = toml.replace('config="skyforge.mixins.json"', 'config="skyforge.mixins.json"\n\n[[mixins]]\nconfig="skyforge_ai.mixins.json"', 1)
 toml = re.sub(r'\[\[dependencies\.skyforge\]\]\s*modId="create".*?(?=\n\[\[|\Z)', "", toml, flags=re.S)
 toml += '\n[[dependencies.skyforge]]\nmodId="playeranimator"\ntype="required"\nversionRange="[2.0.1,)"\nordering="AFTER"\nside="CLIENT"\n'
+toml += '\n[[dependencies.skyforge]]\nmodId="curios"\ntype="required"\nversionRange="[9,)"\nordering="AFTER"\nside="BOTH"\n'
 assert '"create"' not in toml and "ad_astra" in toml
 assert version in toml and "skyforge_ai" in toml
 files["META-INF/neoforge.mods.toml"] = toml.encode()

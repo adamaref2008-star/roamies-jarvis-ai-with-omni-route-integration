@@ -2,8 +2,8 @@
   "required": true,
   "package": "dev.skyforge.ai.mixin",
   "compatibilityLevel": "JAVA_21",
-  "mixins": ["Assembly", "Climber", "CorePower", "CoreSwap", "MissileSmoke", "NoCreate", "PartsList", "Reactor", "ShotsSeen", "SuitFields", "SuitPiece", "SuitSlots", "WeaponTune"],
-  "client": ["ArmPose", "ChestLight", "CoreLight", "Flames", "FlightBody", "FlightCrash", "FlightGear", "HudName", "HudParts", "HudView", "LatePose", "FireLook", "MapKey", "NoRegrow", "OwnHands", "PieceHidden",
+  "mixins": ["Assembly", "Blaster", "Climber", "CorePower", "CoreSwap", "MissileSmoke", "NoCreate", "CoreName", "PartsList", "Reactor", "ShotsSeen", "SuitFields", "SuitPiece", "SuitSlots", "WeaponTune"],
+  "client": ["ArmPose", "ChestLight", "CoreLight", "Flames", "FlightBody", "FlightCrash", "FlightGear", "HudName", "HudParts", "HudView", "LatePose", "NoFingers", "FireKey", "FireLook", "MapKey", "NoRegrow", "OwnHands", "PieceHidden",
     "PieceIcon", "Scanning", "Shake", "ShieldHand", "SkinFiles", "SuitLook", "SuitShape", "SwiftDisc", "Veiled", "WorkshopList", "WrenLines", "WrenQueue"],
   "injectors": {"defaultRequire": 1}
 }

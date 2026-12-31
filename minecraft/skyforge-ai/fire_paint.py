@@ -1,6 +1,6 @@
 """One sheet of fire: 16 licks of flame, 16 billows of smoke and a soft glow, all in white so the game can heat and colour them.
 
-512 x 512. Flames fill the left half's top 256 rows (4 x 4 frames of 64), smoke the right half's, the glow is 128 x 128 below."""
+512 x 512. Flames fill the left half's top 256 rows (4 x 4 frames of 64), smoke the right half's; below are the glow and a ripple, 128 x 128 each."""
 import io
 import numpy as np
 from PIL import Image
@@ -75,6 +75,10 @@ def sheet():
     gy, gx = (np.mgrid[0:128, 0:128] + .5) / 64 - 1
     r = np.clip(1 - np.hypot(gx, gy), 0, 1)
     out[256:384, 0:128, :3] = 1; out[256:384, 0:128, 3] = r ** 2.2
+    a = np.arctan2(gy, gx); d = np.hypot(gx, gy)
+    d = d + .018 * np.sin(a * 5 + 1) + .012 * np.sin(a * 9 + 3)                     # not quite round
+    waves = sum(k * np.exp(-((d - at) / w) ** 2) for at, w, k in ((.88, .035, 1), (.70, .045, .55), (.52, .05, .28)))
+    out[256:384, 128:256, :3] = 1; out[256:384, 128:256, 3] = np.clip(waves * (.72 + .28 * np.sin(a * 3 + 2)), 0, 1) * (np.hypot(gx, gy) < .98)
     b = io.BytesIO(); Image.fromarray((out * 255).round().astype("uint8"), "RGBA").save(b, "PNG", optimize=True)
     return b.getvalue()
 

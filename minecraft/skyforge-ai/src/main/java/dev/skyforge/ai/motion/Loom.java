@@ -94,7 +94,8 @@ public final class Loom<T extends LivingEntity, M extends HumanoidModel<T>> exte
             s.worn[i] = now;
          }
       }
-      boolean seed = p.getItemBySlot(EquipmentSlot.CHEST).getItem() instanceof NovaSeedItem;
+      boolean seed = p.getItemBySlot(EquipmentSlot.CHEST).getItem() instanceof NovaSeedItem
+         || SuitHelper.worn(p, EquipmentSlot.CHEST) == null && dev.skyforge.ai.heart.Heart.get(p).getItem() instanceof NovaSeedItem;
       if (seed != s.seed) {
          s.seed = seed;
          s.seedSince = s.known ? p.tickCount : -1000;
@@ -160,6 +161,15 @@ public final class Loom<T extends LivingEntity, M extends HumanoidModel<T>> exte
       M body = getParentModel();
       int chest = EquipmentSlot.CHEST.getIndex();
       float on = p.tickCount - s.since[chest] + partial, off = s.ghost[chest] == null ? 1000 : p.tickCount - s.gone[chest] + partial;
+      if (SuitHelper.worn(p, EquipmentSlot.CHEST) == null && !dev.skyforge.ai.heart.Heart.get(p).isEmpty()) {
+         int tier = dev.skyforge.ai.heart.Heart.get(p).getItem() instanceof dev.skyforge.power.CoreItem c ? c.tier : 3;
+         int glow = tier == 1 ? 0xFFA04A : tier == 2 ? 0x58E0FF : tier == 3 ? 0x9FD4FF : 0xD8A0FF;
+         pose.pushPose();
+         body.body.translateAndRotate(pose);
+         pose.translate(0, 3.5F / 16, (p.getItemBySlot(EquipmentSlot.CHEST).isEmpty() ? -2.35F : -3.3F) / 16);
+         light(Gfx.energy(buffers), pose, 0.1F, age * 0.05F, 1, 0xFFFFFF, glow, 0.9F);
+         pose.popPose();
+      }
       if (s.seed) {
          seat(pose, buffers, light, body.body, Math.min(p.tickCount - s.seedSince + partial, 1000), off, age);
       }

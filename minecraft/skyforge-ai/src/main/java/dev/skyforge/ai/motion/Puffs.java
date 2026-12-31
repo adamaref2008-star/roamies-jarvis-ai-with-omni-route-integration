@@ -87,6 +87,7 @@ final class Puffs {
       if (ALL.isEmpty()) {
          return;
       }
+      boolean pack = dev.skyforge.client.gfx.Gfx.shaderPack();
       Vector3f at = new Vector3f();
       for (boolean light : new boolean[]{false, true}) {
          VertexConsumer vc = buffers.getBuffer(light ? Flames.GLOW : Flames.BODY);
@@ -115,6 +116,9 @@ final class Puffs {
             }
             if (burn < 0.75F && p.heat == null) {
                int grey = (int)Mth.lerp(p.shade, 84 + 60 * t, 232 + 20 * t);
+               if (pack && grey > 120) {                       // a pack lights smoke as if it were the sky: pale steam turns into a lamp
+                  grey = 120 + (int)((grey - 120) * 0.3F);
+               }
                Flames.sprite(vc, at, null, size * 1.35F, 1, Flames.SMOKE + p.seed % 16, turn, grey << 16 | grey << 8 | Math.min(255, grey + 5), a * 0.95F * (1 - burn));
             }
             if (burn > 0) {

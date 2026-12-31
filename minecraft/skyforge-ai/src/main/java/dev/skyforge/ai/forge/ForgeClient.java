@@ -198,5 +198,9 @@ public final class ForgeClient {
          CoreSpec c = Forge.core(stack);
          return layer == 0 ? -1 : 0xFF000000 | (c == null ? 0x6A7078 : c.colour);
       }, Forge.CORE_ITEMS.toArray(ItemLike[]::new));
+      e.register((ItemStack stack, int layer) -> {              // the light of a reactor takes the colour of the core it was grown round
+         CoreSpec c = layer == 0 ? null : Forge.heartOf(stack);
+         return layer == 0 ? -1 : c == null ? 0x00FFFFFF : 0xFF000000 | c.colour;
+      }, ModContent.NOVA_SEED.get());
    }
 }

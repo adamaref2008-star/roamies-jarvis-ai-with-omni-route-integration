@@ -53,8 +53,8 @@ public final class NanoKey {
             spent = true;
             if (nano || p.getItemBySlot(EquipmentSlot.CHEST).getItem() instanceof NovaSeedItem) {
                FlightController.send(Action.NANO);
-            } else if (worn == null && p.getInventory().hasAnyMatching(s -> s.getItem() instanceof NovaSeedItem)) {
-               p.displayClientMessage(Component.literal("Put the Nano Reactor in your chest slot first"), true);
+            } else if (SuitHelper.active(p) == null) {
+               dev.skyforge.ai.heart.HeartClient.call();
             }
          } else if (!down) {                       // down and up again within one tick
             FlightController.send(Action.CYCLE_FORM);
@@ -82,16 +82,18 @@ public final class NanoKey {
 
    /** Four short strokes closing in under the crosshair while the key is held. */
    public static void draw(GuiGraphics g, DeltaTracker delta) {
-      if (held < 3 || spent) {
+      int off = dev.skyforge.ai.heart.HeartClient.held();
+      boolean out = off > 1;
+      if (!out && (held < 3 || spent)) {
          return;
       }
       Minecraft mc = Minecraft.getInstance();
-      float t = Math.min(1, (held - 3 + delta.getGameTimeDeltaPartialTick(false)) / (LONG - 3));
+      float part = delta.getGameTimeDeltaPartialTick(false), t = Math.min(1, out ? (off - 1 + part) / (dev.skyforge.ai.heart.HeartClient.LONG - 1) : (held - 3 + part) / (LONG - 3));
       int x = g.guiWidth() / 2, y = g.guiHeight() / 2 + 18, wide = 34, done = Math.round(wide * t);
       g.fill(x - wide, y, x + wide, y + 2, 0x50102040);
       g.fill(x - wide, y, x - wide + done, y + 2, 0xFF9FD4FF);
       g.fill(x + wide - done, y, x + wide, y + 2, 0xFF9FD4FF);
-      Component text = Component.literal(FlightController.flying(mc.player) ? "Land to fold the suit away" : "Folding away");
+      Component text = Component.literal(FlightController.flying(mc.player) ? "Land to get out of the suit" : dev.skyforge.suit.SuitHelper.active(mc.player) instanceof Suit worn && worn.nano() ? "Folding away" : "Opening up");
       g.drawString(mc.font, text, x - mc.font.width(text) / 2, y + 6, 0xFFD8ECFF, true);
    }
 }

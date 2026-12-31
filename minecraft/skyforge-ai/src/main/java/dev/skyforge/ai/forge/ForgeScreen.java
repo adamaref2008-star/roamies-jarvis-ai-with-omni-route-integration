@@ -203,6 +203,10 @@ public class ForgeScreen extends Screen {
       build.setMessage(Component.literal(tab == 0 ? "Wear" : tab == 1 ? "Make" : "Fit"));
       remove.setMessage(Component.literal(sure ? "Sure?" : "Delete"));
       Suit suit = tab == 0 ? suits().stream().filter(s -> s.displayName.equals(picked)).findFirst().orElse(null) : null;
+      if (tab == 1) {                                   // a core with a suit inside shows the suit
+         int inner = Forge.cores().values().stream().filter(k -> k.name.equals(picked)).findFirst().map(Forge::living).orElse(-1);
+         suit = inner < 0 ? null : Forge.suit(inner);
+      }
       stand = null;
       if (suit != null && minecraft != null && minecraft.level != null) {
          stand = new ArmorStand(minecraft.level, 0, 0, 0);
@@ -231,6 +235,16 @@ public class ForgeScreen extends Screen {
          int cx = x + 190, cy = y + 118;
          InventoryScreen.renderEntityInInventoryFollowsMouse(g, x + 130, y + 42, x + 250, y + TALL - 30, b != null && b.size > 1.2F ? 56 : 62, 0.0625F,
             cx + Mth.sin(turn) * 90, cy - 20, stand);
+         if (c != null) {
+            g.flush();
+            g.pose().pushPose();
+            g.pose().translate(x + 147, y + 58, 200);
+            g.pose().scale(1, 1, 0.2F);
+            Heart.show(g.pose(), g.bufferSource().getBuffer(SuitTypes.ENERGY), c, 11, (System.currentTimeMillis() % 1000000) / 50F);
+            g.pose().popPose();
+            g.flush();
+            g.drawCenteredString(font, "NANO SUIT INSIDE", x + 190, y + TALL - 40, tint);
+         }
       } else if (c != null) {
          float time = (System.currentTimeMillis() % 1000000) / 50F;
          Ink.band(g, x + 190, y + 112, 0, 54, 0, 1, 0x70000000 | Skins.mix(0, c.colour, 0.35F), 0x00000000, 1, 1);

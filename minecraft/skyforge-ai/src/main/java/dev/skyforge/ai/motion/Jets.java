@@ -33,7 +33,7 @@ public final class Jets {
    /** A flame that isn't a thruster's. */
    public static boolean other(PoseStack pose, float radius, float length, int[] ramp, float alpha, float time, float seed, float wild) {
       int[] heat = ramp == dev.skyforge.client.Draw.BASE ? new int[]{0xE8F6FF, 0x8CC8FF, 0x3E7CFF, 0x1E3CC8} : new int[]{0xFFF6D8, 0xFFC04A, 0xFF7418, 0xA81E06};
-      return Flames.jet(pose, length, radius * 1.15F, heat, alpha, time, seed, wild, 0);
+      return Flames.jet(pose, length, radius * 1.15F, heat, alpha, time, seed, wild, 0, false);
    }
 
    public static void plume(PoseStack pose, VertexConsumer vc, float throttle, float size, float time) {
@@ -43,7 +43,14 @@ public final class Jets {
       float wide = Mth.lerp(push, 0.088F, 0.106F) * size;
       int[] heat = flame >= 0 ? new int[]{0xFFFFFF, mix(flame, 0xFFFFFF, 0.5F), flame, mix(flame, 0x300008, 0.45F)}
          : new int[]{0xE6F6FF, warm(0x86C6FF, 0xFFD070, push), warm(0x3C82FF, 0xFF7E1C, push), warm(0x1A3CC8, 0xC02606, push)};
-      if (Flames.jet(pose, length * 1.45F, wide * 1.3F, heat, 0.35F + 0.65F * push, time, count, 0.5F, who * 16 + ++count)) {
+      boolean palm = size == 0.6F;                  // the size the suits ask for at a hand
+      pose.pushPose();
+      if (palm) {
+         pose.translate(0, -1.1F / 16, 0);          // starts inside the hand, not under it
+      }
+      boolean taken = Flames.jet(pose, length * 1.45F, wide * 1.3F, heat, 0.35F + 0.65F * push, time, count, 0.5F, who * 16 + ++count, palm);
+      pose.popPose();
+      if (taken) {
          return;
       }
       if (flame >= 0) {                             // its own: a longer white needle in a coloured sheath, blue only at the very end

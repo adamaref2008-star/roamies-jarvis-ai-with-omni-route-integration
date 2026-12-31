@@ -38,6 +38,8 @@ public final class Gear {
    public static final DeferredItem<Item> GUARD_CORE = ITEMS.register("guard_core", () -> new Tools.GuardCore(new Item.Properties().stacksTo(4)));
 
    public static final Supplier<EntityType<Decoy>> DECOY = ENTITIES.register("decoy", () -> EntityType.Builder.of(Decoy::new, MobCategory.MISC).sized(0.6F, 1.95F).eyeHeight(1.62F).clientTrackingRange(10).noSave().noSummon().build("skyforge:decoy"));
+   public static final Supplier<EntityType<dev.skyforge.ai.heart.ParkedSuit>> PARKED = ENTITIES.register("parked_suit", () -> EntityType.Builder.<dev.skyforge.ai.heart.ParkedSuit>of(dev.skyforge.ai.heart.ParkedSuit::new, MobCategory.MISC)
+      .sized(0.6F, 1.95F).eyeHeight(1.62F).clientTrackingRange(10).updateInterval(1).noSummon().build("skyforge:parked_suit"));
    public static final Supplier<DataComponentType<Integer>> LEVEL = PARTS.register("suit_level",
       () -> DataComponentType.<Integer>builder().persistent(Codec.INT).networkSynchronized(ByteBufCodecs.VAR_INT).build());
    public static final int TOP = 4;
@@ -113,8 +115,10 @@ public final class Gear {
       bus.addListener((net.neoforged.neoforge.event.entity.EntityAttributeCreationEvent e) -> {
          e.put(GUARD.get(), Guard.stats().build());
          e.put(DECOY.get(), Guard.stats().build());
+         e.put(PARKED.get(), net.minecraft.world.entity.decoration.ArmorStand.createAttributes().build());
       });
       Body.register(bus);
+      dev.skyforge.ai.heart.Heart.register(bus);
       Running.listen();
    }
 

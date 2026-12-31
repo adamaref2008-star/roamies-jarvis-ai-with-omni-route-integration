@@ -335,6 +335,16 @@ public final class Visor {
       if (s.charge() > 0) {
          float k = Math.min(1, s.charge() / 30F);
          Ink.glow(g, cx, cy, 22, 2, -0.25F, k, k >= 1 ? AMBER : WHITE, 2);
+         dev.skyforge.suit.Suit suit = dev.skyforge.suit.SuitHelper.active(Minecraft.getInstance().player);
+         if (suit == null || s.form() != dev.skyforge.suit.NanoForm.CANNON.ordinal() && suit.weapons.get(s.weapon() % suit.weapons.size()) != dev.skyforge.suit.Weapon.PULSE) {
+            return;
+         }
+         for (int i = 1; i < 4; i++) {                          // where 75, 100 and 200 percent begin
+            float a = (dev.skyforge.ai.motion.Charge.mark(i) - 0.25F) * Mth.TWO_PI;
+            Ink.line(g, cx + Mth.cos(a) * 19, cy + Mth.sin(a) * 19, cx + Mth.cos(a) * 25, cy + Mth.sin(a) * 25, 1, k >= dev.skyforge.ai.motion.Charge.mark(i) ? AMBER : 0x80F2FAFF);
+         }
+         String percent = dev.skyforge.ai.motion.Charge.PERCENT[dev.skyforge.ai.motion.Charge.level(s.charge())] + "%";
+         g.drawCenteredString(Minecraft.getInstance().font, percent, w / 2, h / 2 + 29, k >= 1 ? AMBER : WHITE);
       }
    }
 

@@ -501,6 +501,17 @@ public final class Forge {
             return "All " + SUITS.length + " design slots are full. Remove one first. " + list();
          }
       }
+      if (edit && !same(b.name, SUITS[i].name)) {                // a core that holds it follows it to its new name
+         String was = SUITS[i].name;
+         CORES.replaceAll((k, c) -> {
+            if (c.suit.isEmpty() || !same(c.suit, was)) {
+               return c;
+            }
+            JsonObject o = c.write();
+            o.addProperty("suit", b.name);
+            return new CoreSpec(o);
+         });
+      }
       put(i, b);
       changed(p);
       if (edit) {
@@ -536,11 +547,31 @@ public final class Forge {
       }
       if (id != null) {
          JsonObject was = CORES.get(id).write();
+         JsonObject inner = inside(spec);
          JsonObject o = merged(was, spec);
          o.add("tier", was.get("tier"));          // the item in people's pockets is made for its tier
+         CoreSpec c = new CoreSpec(o);
+         String also = "";
+         if (inner != null) {
+            if (c.tier < 3) {
+               return c.name + " is too weak to run a nano suit. Design a new core of tier 3 or 4 with the suit inside.";
+            }
+            boolean had = living(c) >= 0;
+            int at = grow(c, inner);
+            if (at < 0) {
+               return "All " + SUITS.length + " design slots are full, so there is no room for its suit. Remove one first. " + list();
+            }
+            o.addProperty("suit", SUITS[at].name);
+            refit(p.server, suit(at));
+            also = had ? " So has the " + SUITS[at].name + " inside it." : " The " + SUITS[at].name + " nano suit now lives inside it; make the core again to get one that holds it.";
+         }
          CORES.put(id, new CoreSpec(o));
          changed(p);
-         return CORES.get(id).name + " has been changed.";
+         return CORES.get(id).name + " has been changed." + also;
+      }
+      JsonObject inner = inside(spec);
+      if (inner != null) {
+         spec.addProperty("tier", Math.max(3, (int)new Spec(spec).number("tier", 3, 1, 4)));     // weaker ones can't run a nano suit
       }
       CoreSpec c = new CoreSpec(spec);
       if (CORES.size() >= MOST) {
@@ -549,9 +580,90 @@ public final class Forge {
       if (CORES.values().stream().anyMatch(k -> same(k.name, c.name))) {
          return "There is already a core called " + c.name + ". Change that one, or pick another name.";
       }
-      CORES.put(fresh(CORES), c);
+      if (inner != null) {
+         int at = grow(c, inner);
+         if (at < 0) {
+            return "All " + SUITS.length + " design slots are full, so there is no room for its suit. Remove one first. " + list();
+         }
+         spec.addProperty("suit", SUITS[at].name);
+      }
+      CORES.put(fresh(CORES), inner == null ? c : new CoreSpec(spec));
       changed(p);
       return "Designed " + c.name + ". " + (build ? build(p, c.name) : "It is in the forge, ready to build.");
+   }
+
+   /** The nano suit asked for inside a core, taken out of the core's own fields. A name only counts if such a suit is there. */
+   private static JsonObject inside(JsonObject spec) {
+      if (!spec.has("suit")) {
+         return null;
+      }
+      if (spec.get("suit").isJsonObject()) {
+         return spec.remove("suit").getAsJsonObject().deepCopy();
+      }
+      int i = spec.get("suit").isJsonPrimitive() ? findSuit(spec.get("suit").getAsString()) : -1;
+      if (i < 0 || !same(SUITS[i].name, spec.get("suit").getAsString()) || !SUITS[i].base.nano()) {
+         spec.remove("suit");
+      }
+      return null;
+   }
+
+   /** The slot of the nano suit that lives in this core, or -1. */
+   public static int living(CoreSpec c) {
+      int i = c == null || c.suit.isEmpty() ? -1 : findSuit(c.suit);
+      return i >= 0 && same(SUITS[i].name, c.suit) && SUITS[i].base.nano() ? i : -1;
+   }
+
+   /** Designs or changes the suit inside a core, in the core's own light unless something else was asked for. */
+   private static int grow(CoreSpec c, JsonObject want) {
+      int at = living(c);
+      JsonObject o = at >= 0 ? merged(SUITS[at].write(), want) : want;
+      Suit body = Suit.byId(new Spec(o).word("body", ""));
+      if (body == null || !body.nano() || slot(body) >= 0) {
+         o.addProperty("body", c.name.hashCode() % 2 == 0 ? "nova" : "tempest");
+      }
+      o.addProperty("arrival", "nano");
+      o.addProperty("core", 3);
+      if (!o.has("glow")) {
+         o.addProperty("glow", Spec.hex(c.colour));
+      }
+      for (int k = 0; k < SUITS.length && at < 0; k++) {
+         at = SUITS[k] == null ? k : -1;
+      }
+      if (at < 0) {
+         return -1;
+      }
+      String name = new Spec(o).title("name", c.name, 24), free = name;
+      for (int n = 2; ; n++) {
+         int other = findSuit(free);
+         if (other < 0 || other == at || !same(SUITS[other].name, free)) {
+            break;
+         }
+         free = name.substring(0, Math.min(name.length(), 21)) + " " + n;
+      }
+      o.addProperty("name", free);
+      put(at, new Blueprint(o));
+      return at;
+   }
+
+   /** A reactor grown round this core, with its nano suit folded up inside. */
+   static ItemStack holding(String id, CoreSpec c, int slot) {
+      Map<EquipmentSlot, ItemStack> set = pieces(suit(slot));
+      ItemStack chest = set.get(EquipmentSlot.CHEST), seed = new ItemStack(ModContent.NOVA_SEED.get());
+      chest.set(ModContent.CORE.get(), c.tier);
+      chest.set(CORE_ID.get(), id);
+      seed.set(DataComponents.CONTAINER, net.minecraft.world.item.component.ItemContainerContents.fromItems(java.util.stream.Stream.of(SuitHelper.ARMOR).map(set::get).toList()));
+      return seed;
+   }
+
+   /** The designed core a loaded reactor was grown round, or null. */
+   public static CoreSpec heartOf(ItemStack seed) {
+      for (ItemStack s : dev.skyforge.deploy.NovaSeedItem.contents(seed)) {
+         if (s.has(CORE_ID.get())) {
+            CoreSpec c = core(s);
+            return living(c) >= 0 ? c : null;
+         }
+      }
+      return null;
    }
 
    private static String mechanic(ServerPlayer p, String change, JsonObject spec, boolean build) {
@@ -584,6 +696,16 @@ public final class Forge {
          CoreSpec c = CORES.get(core);
          if (core.equals(NANO) && !p.getAbilities().instabuild) {
             return "In survival the Nano Core is crafted: four nanoweave round a star core.";
+         }
+         int inner = living(c);
+         if (inner >= 0) {
+            String missing = pay(p, SUITS[inner]);
+            if (missing != null) {
+               return missing;
+            }
+            PowerSystem.data(p).setEnergy(suit(inner), 1000000, suit(inner).capacity);
+            give(p, holding(core, c, inner));
+            return c.name + " is in the inventory with the " + SUITS[inner].name + " nano suit inside it. Right-click it to wear it as a heart, then press X to suit up and hold R to fold it away.";
          }
          ItemStack stack = coreItem(core, c.tier);
          if (SuitHelper.active(p) != null && !SuitHelper.socket(p).isEmpty() && CoreFit.install(p, stack)) {

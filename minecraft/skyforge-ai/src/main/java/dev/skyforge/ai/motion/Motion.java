@@ -50,11 +50,13 @@ public final class Motion {
    public static void clear() {
       ALL.clear();
       Crash.clear();
+      Blow.clear();
       Shots.clear();
       Scan.clear();
    }
 
    static void tick(Minecraft mc) {
+      Blow.tick();
       for (Player p : mc.level.players()) {
          of(p).player(mc, p);
       }
@@ -199,6 +201,11 @@ public final class Motion {
          }
          float w = b.width();
          float k = w == 0 ? 0.1F : w <= 0.021F ? 0.42F : w <= 0.036F ? 0.12F : w >= 0.29F ? 0.3F : w > 0.2F ? 1.7F : 0.65F + w * 5;
+         int level = Charge.of(w);
+         if (level >= 0) {
+            k = new float[]{0.55F, 0.8F, 1.1F, 1.7F}[level] + (w > 0.2F ? 0.3F : 0);
+            Blow.shot(who, b, level);
+         }
          m.kick = Math.max(m.kick, k);
       }
    }
@@ -363,6 +370,16 @@ public final class Motion {
          }
          m.head.xRot -= snap * 0.09F;
          m.body.xRot -= still ? snap * 0.07F : 0;
+      }
+
+      float jolt = Blow.recoil(e, partial);
+      if (still && Math.abs(jolt) > 0.02F && form != NanoForm.SHIELD) {      // one foot slides back to catch it, the off arm swings out
+         float hold = Math.min(1, Math.abs(jolt) * 1.6F);
+         set(left ? m.rightLeg : m.leftLeg, hold, -0.42F * Math.min(1, jolt * 1.4F), 0, 0);
+         set(left ? m.leftLeg : m.rightLeg, hold, 0.55F * Math.min(1, jolt * 1.4F), 0, 0);
+         if (form != NanoForm.CANNON && jolt < 0.9F) {
+            other.zRot += s * 0.5F * jolt;
+         }
       }
 
       if (up > 0.02F && !left) {

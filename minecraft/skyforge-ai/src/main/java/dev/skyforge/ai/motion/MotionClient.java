@@ -23,6 +23,8 @@ public final class MotionClient {
 
    public static void start(IEventBus bus) {
       Clips.start(bus);
+      dev.skyforge.ai.heart.HeartClient.start(bus);
+      Blow.start();
       dev.skyforge.ai.gear.Running.airborne = FlightController::flying;
       bus.addListener((EntityRenderersEvent.RegisterRenderers e) -> e.registerEntityRenderer(dev.skyforge.ai.gear.Gear.GUARD.get(), dev.skyforge.ai.gear.GuardLook::new));
       bus.addListener((EntityRenderersEvent.RegisterRenderers e) -> e.registerEntityRenderer(dev.skyforge.ai.gear.Gear.DECOY.get(), dev.skyforge.ai.gear.GuardLook::new));
@@ -32,7 +34,10 @@ public final class MotionClient {
       bus.addListener(EventPriority.LOWEST, MotionClient::layers);
       bus.addListener((RegisterGuiLayersEvent e) -> e.registerAboveAll(ResourceLocation.fromNamespaceAndPath("skyforge", "scan"), Scan::hud));
       bus.addListener((RegisterGuiLayersEvent e) -> e.registerAboveAll(ResourceLocation.fromNamespaceAndPath("skyforge", "nano_key"), dev.skyforge.ai.NanoKey::draw));
-      NeoForge.EVENT_BUS.addListener(EventPriority.HIGHEST, (ClientTickEvent.Pre e) -> dev.skyforge.ai.NanoKey.tick(Minecraft.getInstance()));
+      NeoForge.EVENT_BUS.addListener(EventPriority.HIGHEST, (ClientTickEvent.Pre e) -> {
+         dev.skyforge.ai.heart.HeartClient.tick(Minecraft.getInstance());
+         dev.skyforge.ai.NanoKey.tick(Minecraft.getInstance());
+      });
       bus.addListener((RegisterGuiLayersEvent e) -> e.registerAboveAll(ResourceLocation.fromNamespaceAndPath("skyforge", "warp"), dev.skyforge.ai.Trip::draw));
       NeoForge.EVENT_BUS.addListener(EventPriority.LOWEST, (ClientTickEvent.Post e) -> {
          Minecraft mc = Minecraft.getInstance();
