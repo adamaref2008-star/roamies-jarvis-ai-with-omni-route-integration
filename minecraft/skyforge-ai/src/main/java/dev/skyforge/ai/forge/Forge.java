@@ -113,6 +113,7 @@ public final class Forge {
       BLOCKS.register(bus);
       MACHINES.register(bus);
       dev.skyforge.ai.gear.Gear.register(bus);
+      dev.skyforge.ai.care.Care.register(bus, container);
       container.registerConfig(ModConfig.Type.COMMON, SPEC, "skyforge-forge.toml");
       bus.addListener((RegisterPayloadHandlersEvent e) -> e.registrar("1").playBidirectional(Note.TYPE, Note.CODEC, (note, ctx) -> {
          JsonObject o = parse(note.json());
@@ -142,6 +143,7 @@ public final class Forge {
             });
             e.remove(new ItemStack(ModContent.NOVA_SEED.get()), net.minecraft.world.item.CreativeModeTab.TabVisibility.PARENT_AND_SEARCH_TABS);
             e.accept(PRINTER_ITEM.get());
+            e.accept(dev.skyforge.ai.care.Care.BAY_ITEM.get());
             e.accept(NANO_CORE.get());
             dev.skyforge.ai.gear.Gear.items().forEach(e::accept);
          }

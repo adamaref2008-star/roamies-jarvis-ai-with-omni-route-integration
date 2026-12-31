@@ -56,6 +56,7 @@ public final class MotionClient {
          Shots.tick(mc);
          Scan.tick(mc);
          Weather.tick(mc);
+         Hurt.tick(mc);
          SuitUp.tick(mc);
          Seam.tick(mc);
          Loom.tick(mc);
@@ -80,6 +81,7 @@ public final class MotionClient {
       NeoForge.EVENT_BUS.addListener((ClientPlayerNetworkEvent.LoggingOut e) -> {
          Motion.clear();
          Weather.clear();
+         Hurt.clear();
          SuitUp.clear();
          Seam.clear();
          Loom.clear();

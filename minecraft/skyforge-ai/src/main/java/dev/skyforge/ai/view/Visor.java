@@ -1,6 +1,7 @@
 package dev.skyforge.ai.view;
 
 import dev.skyforge.Config;
+import dev.skyforge.ai.care.Care;
 import dev.skyforge.ai.Link;
 import dev.skyforge.ai.NanoPilot;
 import dev.skyforge.ai.mixin.HudParts;
@@ -34,12 +35,18 @@ import net.minecraft.world.entity.monster.Monster;
  * amber arcs, big numbers, a lit console along the bottom. The glass lags behind the head a little, so it has depth.
  */
 public final class Visor {
-   private static final int WHITE = 0xFFF2FAFF, CYAN = 0xFF63D8FF, BLUE = 0xFF2F9BFF, DIM = 0xB063D8FF, AMBER = 0xFFFFA14A, RED = 0xFFFF4A3D, GREEN = 0xFF55F07A, ICE = 0xFFD5F2FF;
+   private static final int WHITE = 0xFFF2FAFF, AMBER = 0xFFFFA14A, RED = 0xFFFF4A3D, GREEN = 0xFF55F07A, ICE = 0xFFD5F2FF;
    private static final String[] COMPASS = {"N", "NE", "E", "SE", "S", "SW", "W", "NW"};
+   /** The suit's own light, set afresh every frame. */
+   private static int hue = 0x63D8FF, CYAN = 0xFF63D8FF, BLUE = 0xFF2F9BFF, DIM = 0xB063D8FF;
    private static float swayX, swayY, lastYaw, lastPitch, fast;
    private static double lastTime;
 
    private Visor() {
+   }
+
+   private static int tone(int alpha) {
+      return alpha << 24 | hue;
    }
 
 
@@ -64,6 +71,10 @@ public final class Visor {
       StatusPayload s = ClientState.status;
       float partial = delta.getGameTimeDeltaPartialTick(false), time = p.tickCount + partial;
       int w = g.guiWidth(), h = g.guiHeight();
+      hue = Look.colour(suit);
+      CYAN = tone(255);
+      DIM = tone(0xB0);
+      BLUE = Look.OWN.get() ? CYAN : 0xFF2F9BFF;
       sway(p, partial, time);
       if (p.tickCount < HudParts.ai$bootedAt()) {
          HudParts.ai$bootedAt(p.tickCount - 100);   // a new world counts from nothing; the helmet was on already
@@ -78,17 +89,38 @@ public final class Visor {
          frost(g, w, h, s.frost(), time);
       }
       markers(g, mc, p, s, w, h, time);
+      float broken = Look.BROKEN.get() ? Care.wear(p.getItemBySlot(EquipmentSlot.HEAD)) : 0;
+      Glass.Fit fit = Glass.fit(broken, time);
       g.pose().pushPose();
-      g.pose().translate(swayX, swayY, 0);
-      left(g, p, suit, s, h, time, on);
-      right(g, p, suit, s, w, h, time, on);
-      top(g, p, w);
+      g.pose().translate(swayX + fit.x(), swayY + fit.y(), 0);
+      if (Look.FLIGHT.get() && !fit.left()) {
+         left(g, p, suit, s, h, time, on);
+      }
+      if (Look.CORE.get() && !fit.right()) {
+         right(g, p, suit, s, w, h, time, on);
+      }
+      if (Look.RADAR.get()) {
+         radar(g, p, 30, 27, 15, time, HudParts.ai$hostiles().stream().filter(e -> e instanceof Monster && e.isAlive()).count());
+      }
+      if (Look.COMPASS.get()) {
+         top(g, p, w);
+      }
       g.pose().popPose();
       g.pose().pushPose();
       g.pose().translate(swayX * 0.4F, swayY * 0.4F, 0);
       console(g, p, suit, s, w, h, time, on, inside);
+      if (Look.BODY.get()) {
+         Glass.body(g, p, 14, h - 56, WHITE, CYAN, DIM, AMBER, RED);
+      }
+      if (Look.PLACE.get()) {
+         Ink.text(g, p.getBlockX() + "  " + p.getBlockY() + "  " + p.getBlockZ(), Look.BODY.get() ? 46 : 14, h - 14, 0.7F, CYAN);
+      }
       g.pose().popPose();
       reticle(g, s, w, h, time);
+      Glass.incoming(g, p, partial, w, h, RED);
+      if (inside) {
+         Glass.cracks(g, w, h, broken, time);
+      }
       words(g, mc, p, s, w, h, boot);
       return true;
    }
@@ -132,7 +164,7 @@ public final class Visor {
       Ink.glow(g, cx, cy, r + 6, 1.4F, -0.135F, 0.15F * on, AMBER, 3);
       Ink.arc(g, cx, cy, r + 11, 0.8F, -0.02F, 0.13F * on, DIM);
       float spin = time * 0.0012F;
-      Ink.ticks(g, cx, cy, r - 9, 4, -0.11F + spin % 0.0125F, 0.2F, 16, 0x6063D8FF, 0.7F);
+      Ink.ticks(g, cx, cy, r - 9, 4, -0.11F + spin % 0.0125F, 0.2F, 16, tone(0x60), 0.7F);
 
       double speed = p.position().subtract(p.xo, p.yo, p.zo).length() * 20 * 3.6;
       fast += ((float)speed - fast) * 0.12F;
@@ -152,8 +184,8 @@ public final class Visor {
          float bx = x + i * 17;
          for (int k = 0; k < 7; k++) {
             boolean lit = stack[i] * on * 7 > k + 0.02F;
-            Ink.quad(g, bx, y + 73 - k * 3.4F, lit ? tint[i] : 0x3063D8FF, bx + 11, y + 71 - k * 3.4F, lit ? tint[i] : 0x3063D8FF,
-               bx + 11, y + 73 - k * 3.4F, lit ? tint[i] : 0x3063D8FF, bx, y + 75 - k * 3.4F, lit ? tint[i] : 0x3063D8FF);
+            Ink.quad(g, bx, y + 73 - k * 3.4F, lit ? tint[i] : tone(0x30), bx + 11, y + 71 - k * 3.4F, lit ? tint[i] : tone(0x30),
+               bx + 11, y + 73 - k * 3.4F, lit ? tint[i] : tone(0x30), bx, y + 75 - k * 3.4F, lit ? tint[i] : tone(0x30));
          }
          Ink.text(g, name[i], bx, y + 78, 0.5F, DIM);
       }
@@ -177,7 +209,7 @@ public final class Visor {
       float cx = w + h * 0.02F, cy = h * 0.83F, r = h * 0.26F;
       Ink.band(g, cx, cy, r * 0.3F, r - 4, 0.5F, 0.25F, 0x90103A5A, 0x900A2032, 1, 1);
       Ink.glow(g, cx, cy, r, 2.6F, 0.485F, 0.27F * on, 0xFFFFF4E6, 5);
-      Ink.arc(g, cx, cy, r - 9, 5, 0.5F, 0.25F, 0x3063D8FF);
+      Ink.arc(g, cx, cy, r - 9, 5, 0.5F, 0.25F, tone(0x30));
       Ink.arc(g, cx, cy, r - 9, 5, 0.5F, 0.25F * Mth.clamp(power, 0.001F, 1) * on, power < 0.15F ? RED : BLUE);
       Ink.arc(g, cx, cy, r - 17, 1.5F, 0.5F, 0.25F * on, DIM);
       Ink.ticks(g, cx, cy, r + 4, 4, 0.5F, 0.25F, 14, 0x90FFA14A, 0.8F);
@@ -213,16 +245,14 @@ public final class Visor {
          }
          Ink.right(g, "MISSILES " + s.missiles(), right, y + (suit.missiles > 8 ? 19 : 10), 0.55F, DIM);
       }
-      long threats = HudParts.ai$hostiles().stream().filter(e -> e instanceof Monster && e.isAlive()).count();
-      radar(g, p, 30, 27, 15, time, threats);
    }
 
    private static void radar(GuiGraphics g, LocalPlayer p, float cx, float cy, float r, float time, long threats) {
       Ink.band(g, cx, cy, 0, r, 0, 1, 0x900A2A44, 0xA00A1C2C, 1, 1);
       Ink.arc(g, cx, cy, r, 1, 0, 1, DIM);
-      Ink.arc(g, cx, cy, r * 0.55F, 0.6F, 0, 1, 0x4063D8FF);
+      Ink.arc(g, cx, cy, r * 0.55F, 0.6F, 0, 1, tone(0x40));
       float turn = time * 0.012F;
-      Ink.band(g, cx, cy, 0, r, turn, 0.14F, 0x5063D8FF, 0x5063D8FF, 0, 1);
+      Ink.band(g, cx, cy, 0, r, turn, 0.14F, tone(0x50), tone(0x50), 0, 1);
       Ink.glow(g, cx, cy, r + 4, 1.6F, -turn * 0.4F, 0.3F, threats > 0 ? RED : AMBER, 2);
       Ink.arc(g, cx, cy, r + 4, 0.8F, -turn * 0.4F + 0.4F, 0.45F, DIM);
       for (Entity e : HudParts.ai$hostiles()) {
@@ -266,7 +296,7 @@ public final class Visor {
          float x1 = w / 2F * (1 + a), x2 = w / 2F * (1 + b), y1 = h - 42 + bow(a), y2 = h - 42 + bow(b);
          Ink.quad(g, x1, y1, 0x90051423, x2, y2, 0x90051423, x2, y2 + 60, 0xD0020810, x1, y1 + 60, 0xD0020810);
          Ink.line(g, x1, y1, x2, y2, 1.1F, Ink.fade(0xFFBFE9FF, on * (0.35F + 0.65F * Math.abs(a))));
-         Ink.quad(g, x1, y1 - 5, 0x0063D8FF, x2, y2 - 5, 0x0063D8FF, x2, y2, 0x4A63D8FF, x1, y1, 0x4A63D8FF);
+         Ink.quad(g, x1, y1 - 5, hue, x2, y2 - 5, hue, x2, y2, tone(0x4A), x1, y1, tone(0x4A));
          if (i % 2 == 0 && Math.abs(a) > 0.42F) {
             Ink.quad(g, x1 + 2, y1 + 4, 0x702F9BFF, x2 - 2, y2 + 4, 0x702F9BFF, x2 - 2, y2 + 6, 0x702F9BFF, x1 + 2, y1 + 6, 0x702F9BFF);
          }
@@ -275,7 +305,7 @@ public final class Visor {
       if (inside) {
          Ink.line(g, w / 2F * (1 + glint) - 14, h - 42 + bow(glint), w / 2F * (1 + glint) + 14, h - 42 + bow(glint), 1.6F, 0xA0FFFFFF);
       }
-      if (!SuitHelper.hasWeapons(p)) {
+      if (!SuitHelper.hasWeapons(p) || !Look.KEYS.get()) {
          return;
       }
       float left = w / 2F + 98, x = left, y = h - 44;
@@ -325,8 +355,20 @@ public final class Visor {
 
    private static void reticle(GuiGraphics g, StatusPayload s, int w, int h, float time) {
       float cx = w / 2F, cy = h / 2F, spin = time * 0.004F;
-      Ink.arc(g, cx, cy, 10, 0.7F, 0, 1, 0x6063D8FF);
-      for (int i = 0; i < 3; i++) {
+      Ink.arc(g, cx, cy, 10, 0.7F, 0, 1, tone(0x60));
+      Suit worn = SuitHelper.active(Minecraft.getInstance().player);
+      if (worn == Suit.COLOSSUS || worn == Suit.ANVIL || worn == Suit.WARDEN) {      // the heavy ones aim through a gun sight
+         for (int i = 0; i < 4; i++) {
+            float sx = i % 2 == 0 ? -15 : 15, sy = i < 2 ? -15 : 15;
+            Ink.line(g, cx + sx, cy + sy, cx + sx * 0.5F, cy + sy, 1.2F, CYAN);
+            Ink.line(g, cx + sx, cy + sy, cx + sx, cy + sy * 0.5F, 1.2F, CYAN);
+         }
+      } else if (worn != null && worn.nano()) {                                      // the nano ones through a cell of the mesh
+         for (int i = 0; i < 6; i++) {
+            float a = (i / 6F + spin) * Mth.TWO_PI, b = a + Mth.TWO_PI / 7.5F;
+            Ink.line(g, cx + Mth.cos(a) * 15, cy + Mth.sin(a) * 15, cx + Mth.cos(b) * 15, cy + Mth.sin(b) * 15, 1.1F, CYAN);
+         }
+      } else for (int i = 0; i < 3; i++) {
          Ink.arc(g, cx, cy, 14.5F, 1.1F, spin + i / 3F, 0.14F, CYAN);
          float a = (spin + i / 3F + 0.07F) * Mth.TWO_PI;
          Ink.line(g, cx + Mth.cos(a) * 5, cy + Mth.sin(a) * 5, cx + Mth.cos(a) * 9, cy + Mth.sin(a) * 9, 0.7F, 0xA0F2FAFF);
@@ -358,7 +400,7 @@ public final class Visor {
             if (at == null) {
                continue;
             }
-            int c = e instanceof Monster ? 0xD0FFA14A : 0xB063D8FF;
+            int c = e instanceof Monster ? 0xD0FFA14A : tone(0xB0);
             for (int i = 0; i < 4; i++) {
                Ink.arc(g, at[0], at[1], 7, 1, i / 4F + 0.085F, 0.08F, c);
             }
@@ -425,7 +467,7 @@ public final class Visor {
    private static void words(GuiGraphics g, Minecraft mc, LocalPlayer p, StatusPayload s, int w, int h, float boot) {
       if (boot < 1) {
          float y = h * boot;
-         Ink.quad(g, 0, y - 18, 0x0063D8FF, w, y - 18, 0x0063D8FF, w, y, 0x5063D8FF, 0, y, 0x5063D8FF);
+         Ink.quad(g, 0, y - 18, hue, w, y - 18, hue, w, y, tone(0x50), 0, y, tone(0x50));
          Ink.centre(g, "SYSTEMS ONLINE", w / 2F, h / 2F - 40, 1, WHITE);
       }
       String said = Wren.text();
@@ -456,6 +498,12 @@ public final class Visor {
          bad.add("THRUSTERS FROZEN");
       } else if (s.frost() > 55) {
          bad.add("ICE BUILDING UP");
+      }
+      if (Care.wear(p.getItemBySlot(EquipmentSlot.FEET)) > Care.FAILING) {
+         bad.add("THRUSTERS DAMAGED");
+      }
+      if (Care.wear(p.getItemBySlot(EquipmentSlot.HEAD)) > Care.FAILING) {
+         bad.add("HELMET BREACHED");
       }
       if (Fx.integrity(p) < 0.25F) {
          bad.add("PLATING FAILING");

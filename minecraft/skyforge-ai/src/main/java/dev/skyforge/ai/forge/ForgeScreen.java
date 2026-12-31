@@ -80,6 +80,7 @@ public class ForgeScreen extends Screen {
       }));
       addRenderableWidget(Sleek.of("Design by hand", x + 256, y + TALL - 62, 118, 16, b -> minecraft.setScreen(new BenchScreen())));
       addRenderableWidget(Sleek.of("Schematics", x + WIDE - 132, y + 3, 66, 13, b -> minecraft.setScreen(new dev.skyforge.ai.house.Drafts())));
+      addRenderableWidget(Sleek.of("Display", x + WIDE - 182, y + 3, 47, 13, b -> minecraft.setScreen(new dev.skyforge.ai.view.LookScreen())));
       connect = addRenderableWidget(Sleek.of("Connect", x + WIDE - 62, y + 3, 56, 13, b -> Link.retry()));
       refresh();
    }

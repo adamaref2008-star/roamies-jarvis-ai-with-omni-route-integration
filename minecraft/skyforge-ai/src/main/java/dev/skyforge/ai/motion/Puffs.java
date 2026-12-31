@@ -33,7 +33,11 @@ final class Puffs {
 
    /** hot: how much of its life it burns; shade: 0 is soot, 1 is steam. */
    static void add(Vec3 at, Vec3 push, float spread, float size, float grow, int life, float hot, float shade, float thick) {
-      if (ALL.size() >= MOST) {
+      float much = dev.skyforge.ai.view.Look.much();
+      if (much < 1 && RANDOM.nextFloat() > much) {
+         return;
+      }
+      if (ALL.size() >= MOST * Math.max(1, much)) {
          ALL.remove(0);
       }
       Puff p = new Puff();

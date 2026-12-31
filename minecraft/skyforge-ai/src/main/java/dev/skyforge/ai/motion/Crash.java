@@ -31,6 +31,11 @@ public final class Crash {
       return stun > 0;
    }
 
+   /** The jets cut out for half a second. Not a tumble: the flyer keeps their pose and sinks. */
+   public static void cough() {
+      stun = Math.max(stun, 12);
+   }
+
    public static void clear() {
       stun = 0;
    }

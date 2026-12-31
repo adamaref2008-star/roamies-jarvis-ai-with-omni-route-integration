@@ -266,6 +266,38 @@ for n in [n for n in files if n.startswith("data/") and "/tags/block/" in n]:
     if b"assembly_cradle" in files[n]:
         t = json.loads(files[n]); t["values"].append("skyforge:suit_printer"); files[n] = json.dumps(t, indent=1).encode()
 
+# the Repair Bay: a low pad with two arms' worth of rails across it, amber where the printer is blue
+for n in ("assets/skyforge/blockstates/%s.json", "assets/skyforge/models/item/%s.json", "data/skyforge/loot_table/blocks/%s.json"):
+    files[n % "repair_bay"] = files[n % "assembly_cradle"].replace(b"assembly_cradle", b"repair_bay")
+pad = Image.new("RGBA", (64, 64)); wall = Image.new("RGBA", (64, 64))
+for y in range(64):
+    for x in range(64):
+        k = 44 + (x * 7 + y * 13) % 5 + (9 if (x // 8 + y // 8) % 2 else 0); c = (k, k + 3, k + 8)
+        edge = min(x, y, 63 - x, 63 - y)
+        if edge < 5: c = (235, 160, 40) if (x + y) // 5 % 2 else (28, 28, 32)
+        if 12 < x < 16 or 47 < x < 51: c = (120, 128, 140) if x % 2 else (84, 90, 100)
+        dx, dy = abs(x - 31.5), abs(y - 31.5)
+        if max(dx, dy) < 12 and (dx < 3.6 or dy < 3.6): c = (255, 176, 66) if min(dx, dy) < 2.4 and max(dx, dy) < 10.8 else (60, 40, 16)
+        pad.putpixel((x, y), c + (255,))
+        k = 52 + (x * 5 + y * 3) % 6 - (16 if x % 16 == 0 else 0)
+        wall.putpixel((x, y), ((255, 170, 60) if y % 16 in (13, 14) and x % 16 > 3 else (k, k + 3, k + 9)) + (255,))
+files[A + "textures/block/repair_bay_top.png"], files[A + "textures/block/repair_bay_side.png"] = png(pad), png(wall)
+files[A + "models/block/repair_bay.json"] = json.dumps({"parent": "minecraft:block/block", "textures": {
+    "top": "skyforge:block/repair_bay_top", "side": "skyforge:block/repair_bay_side", "particle": "skyforge:block/repair_bay_side"},
+    "elements": [slab(0, 0, 16, 16, 0, 2), slab(1, 1, 15, 15, 2, 3)]}).encode()
+files[A + "models/item/repair_bay.json"] = json.dumps({"parent": "skyforge:block/repair_bay"}).encode()
+recipe = json.loads(files["data/skyforge/recipe/assembly_cradle.json"])
+recipe["pattern"] = ["S S", "ABA", "AAA"]
+recipe["key"] = {"S": recipe["key"]["S"], "A": recipe["key"]["A"], "B": {"item": "minecraft:iron_block"}}
+recipe["result"]["id"] = "skyforge:repair_bay"
+files["data/skyforge/recipe/repair_bay.json"] = json.dumps(recipe, indent=1).encode()
+for n in [n for n in files if n.startswith("data/") and "/tags/block/" in n]:
+    if b"suit_printer" in files[n]:
+        t = json.loads(files[n]); t["values"].append("skyforge:repair_bay"); files[n] = json.dumps(t, indent=1).encode()
+lang = json.loads(files[A + "lang/en_us.json"])
+lang.update({"block.skyforge.repair_bay": "Repair Bay", "key.skyforge.display_settings": "Helmet display settings"})
+files[A + "lang/en_us.json"] = json.dumps(lang, indent=1).encode()
+
 # armour the game treats as armour: the stock suits' tags decide which ones ours belong in
 for n in [n for n in files if n.startswith("data/") and "/tags/item/" in n]:
     t = json.loads(files[n]); more = []

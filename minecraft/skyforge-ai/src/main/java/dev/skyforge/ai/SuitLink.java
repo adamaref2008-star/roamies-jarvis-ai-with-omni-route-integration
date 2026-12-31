@@ -20,11 +20,12 @@ import net.neoforged.neoforge.common.NeoForge;
 
 @Mod(value = "skyforge", dist = Dist.CLIENT)
 public class SuitLink {
-   static final String VERSION = "1.15.0";
+   static final String VERSION = "1.16.0";
    /** "jarvis, status" in the ordinary chat box goes to the assistant and not to the server. */
    private static final Pattern CALL = Pattern.compile("(?i)^\\s*(?:hey |ok |okay |yo )?(jarvis|ultron|friday|ev|e\\.v\\.?)(?:[\\s,:!?.]+.*|)$");
 
-   public SuitLink(IEventBus bus) {
+   public SuitLink(IEventBus bus, net.neoforged.fml.ModContainer container) {
+      container.registerConfig(net.neoforged.fml.config.ModConfig.Type.CLIENT, dev.skyforge.ai.view.Look.SPEC, "skyforge-display.toml");
       ForgeClient.start(bus);
       dev.skyforge.ai.motion.MotionClient.start(bus);
       NanoPilot.start(bus);
