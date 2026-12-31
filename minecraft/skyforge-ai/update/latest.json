@@ -1,7 +1,12 @@
 {
- "version": "1.18.1",
+ "version": "1.18.2",
  "base": "1.18.1",
- "file": "none.zip",
- "sha256": "",
- "news": []
+ "file": "skyforge-1.18.2-changes.zip",
+ "sha256": "87d25e89b62127b46aa60ffe0d6c51259eaf007b7af7fdd8bf0f5c9c0bf74ec6",
+ "news": [
+  "Brand new flight animations: take-off, hover, every direction, turns, top speed, stopping and landing",
+  "Flight blends from one move to the next and is as smooth as your screen",
+  "Walking and jumping are Minecraft's own again the moment you land",
+  "Eating, bows and sword swings work properly in the air"
+ ]
 }

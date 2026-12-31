@@ -15,8 +15,8 @@ import net.neoforged.neoforge.common.NeoForge;
 
 /** /skyforge_moves: holds any move of the animation pack on your own body, on the ground or in the air. "tour" goes through all of them. Only you see it. */
 final class Moves {
-   static final List<String> ALL = List.of("hover", "forward", "backward", "reverse", "lunge", "up", "down", "strafe_left", "strafe_right", "turn_left", "turn_right", "boost", "bank_left", "bank_right",
-      "ignite", "brake", "stop", "takeoff", "land", "land_soft", "fall", "idle_hand", "idle_recline", "idle_tip");
+   static final List<String> ALL = List.of("hover", "glide", "back", "side_left", "side_right", "rise", "descend", "turn_left", "turn_right", "cruise", "bank_left", "bank_right", "needle",
+      "liftoff", "surge", "flare", "airbrake", "freefall", "touchdown", "touchdown_hard", "idle_recline", "idle_drift");
    private static final int EACH = 50;
    private static int tour = -1;
 

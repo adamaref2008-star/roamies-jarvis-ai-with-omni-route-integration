@@ -65,6 +65,13 @@ public final class Clips {
       return out;
    }
 
+   /** For looking at: a move that is over starts again after a moment. */
+   static float[] again(String name, int time) {
+      at(name, 0);
+      Clip clip = READ.get(name);
+      return at(name, clip == null || clip.from.isInfinite() ? time : time % (clip.ticks.length + 12));
+   }
+
    /** Lets Player Animator play it once through and writes down every tick. */
    private static Clip read(KeyframeAnimation from) {
       KeyframeAnimationPlayer play = new KeyframeAnimationPlayer(from);
@@ -106,6 +113,9 @@ public final class Clips {
          }
          for (int k = 0; k < 4; k++) {
             if (LIMBS[k].equals(part)) {
+               if (k < 2) {
+                  w *= 1 - f.free(k, partial);
+               }
                return new Vec3f(Mth.lerp(w, was.getX(), f.at(k * 3, partial)), Mth.lerp(w, was.getY(), f.at(k * 3 + 1, partial)), Mth.lerp(w, was.getZ(), f.at(k * 3 + 2, partial)));
             }
          }
