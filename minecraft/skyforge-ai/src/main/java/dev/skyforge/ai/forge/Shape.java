@@ -21,6 +21,8 @@ public final class Shape {
    public final java.util.Map<String, List<String>> skin = new java.util.HashMap<>();
    /** Straight Minecraft boxes instead of a body with curves. */
    public final boolean square;
+   /** Whose small parts it wears, when it is one of the suits that come with the mod. */
+   public final String kit;
    private final JsonObject shell = new JsonObject();
    private final String frame;
 
@@ -38,6 +40,7 @@ public final class Shape {
       chest = grid(in, "chest");
       back = grid(in, "back");
       square = s.flag("square");
+      kit = in.has("kit") && in.get("kit").isJsonPrimitive() ? in.get("kit").getAsString() : "";
       if (in.has("skin") && in.get("skin").isJsonObject()) {
          for (String part : new String[]{"head", "body", "arm", "leg"}) {
             for (String side : new String[]{"_front", "_side", "_back"}) {
@@ -154,6 +157,7 @@ public final class Shape {
       o.add("chest", lines(chest));
       o.add("back", lines(back));
       o.addProperty("square", square);
+      o.addProperty("kit", kit);
       JsonObject k = new JsonObject();
       skin.forEach((name, g) -> k.add(name, lines(g)));
       o.add("skin", k);

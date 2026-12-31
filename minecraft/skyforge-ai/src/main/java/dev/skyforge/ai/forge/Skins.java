@@ -171,6 +171,10 @@ public final class Skins {
                   case '3' -> b.more[2];
                   default -> pattern(b, gx, gy);
                };
+               if (!s.kit.isEmpty() && gy >= 32 && gy < 48) {          // plates made of small tiles, lit from above, dark in the grooves
+                  int tile = 2 * k, tx = x % tile, ty = y % tile;
+                  grain *= (0.88F + 0.22F * ((x / tile * 7 + y / tile * 13) % 5) / 4) * (tx == tile - 1 || ty == tile - 1 ? 0.7F : tx == 0 || ty == 0 ? 1.18F : 1);
+               }
                out.setPixelRGBA(x, y, 0xFF000000 | lit(want, paint == 'g' ? 1.15F : shade * grain));
             }
          }

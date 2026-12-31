@@ -55,6 +55,10 @@ public final class MotionClient {
          }
       });
       NeoForge.EVENT_BUS.addListener((RenderLevelStageEvent e) -> Shots.render(e));
+      NeoForge.EVENT_BUS.addListener((net.neoforged.neoforge.client.event.RenderFrameEvent.Pre e) -> dev.skyforge.ai.view.Icons.frame());
+      NeoForge.EVENT_BUS.addListener((ClientPlayerNetworkEvent.LoggingOut e) -> dev.skyforge.ai.view.Icons.clear());
+      bus.addListener((net.neoforged.neoforge.client.event.RegisterClientReloadListenersEvent e) -> e.registerReloadListener(
+         (net.minecraft.server.packs.resources.ResourceManagerReloadListener)k -> dev.skyforge.ai.view.Icons.clear()));
       NeoForge.EVENT_BUS.addListener((RenderLevelStageEvent e) -> dev.skyforge.ai.house.Drafts.draw(e));
       NeoForge.EVENT_BUS.addListener((RenderHandEvent e) -> {
          if (Minecraft.getInstance().player != null && !FlightController.flying(Minecraft.getInstance().player)) {

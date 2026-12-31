@@ -156,7 +156,9 @@ public final class Forge {
                   if (s.nano()) {                  // and all four folded into a reactor
                      ItemStack seed = new ItemStack(ModContent.NOVA_SEED.get());
                      seed.set(net.minecraft.core.component.DataComponents.CONTAINER, net.minecraft.world.item.component.ItemContainerContents.fromItems(java.util.stream.Stream.of(SuitHelper.ARMOR).map(set::get).toList()));
-                     e.accept(seed);
+                     if (!e.getParentEntries().contains(seed)) {      // the stock tab may have folded the same one already
+                        e.accept(seed);
+                     }
                   }
                }
             }
@@ -422,6 +424,9 @@ public final class Forge {
 
    private static JsonObject merged(JsonObject old, JsonObject change) {
       JsonObject o = old.deepCopy();
+      if (change.has("parts")) {
+         o.addProperty("kit", "");                    // the small parts were made to fit the plates it had
+      }
       change.entrySet().forEach(e -> o.add(e.getKey(), e.getValue()));
       return o;
    }

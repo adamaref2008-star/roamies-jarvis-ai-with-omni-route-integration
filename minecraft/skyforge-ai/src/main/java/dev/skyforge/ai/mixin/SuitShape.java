@@ -29,7 +29,19 @@ public abstract class SuitShape {
    private static void ai$dress(Suit suit, net.minecraft.world.entity.EquipmentSlot slot, org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable<SuitModel> cir) {
       if (suit.nano()) {
          dev.skyforge.ai.forge.NanoBody.dress(cir.getReturnValue(), suit, slot, ai$art);
+      } else {
+         dev.skyforge.ai.forge.Detail.dress(cir.getReturnValue(), suit.id, slot, lights(suit), shape(suit));
       }
+   }
+
+   @org.spongepowered.asm.mixin.Shadow
+   private static dev.skyforge.client.HardSurface.Lights lights(Suit suit) {
+      return null;
+   }
+
+   @org.spongepowered.asm.mixin.Shadow
+   public static float shape(Suit suit) {
+      return 0;
    }
 
    /** Nano suits are square blocks: no curves in the body and no rounded edges. */

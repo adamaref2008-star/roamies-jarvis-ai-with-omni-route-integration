@@ -204,6 +204,12 @@ for i, (suit, mark) in enumerate(zip(presets, ("clock", "copper_block", "cauldro
 # the nano suits: new paint, and pictures of them being woven
 import nano_paint
 nano_paint.paint(files, A)
+import item_icons
+for name, data in item_icons.everything().items():
+    assert A + f"textures/item/{name}.png" in files, name
+    files[A + f"textures/item/{name}.png"] = data
+import suit_detail
+files["skyforge_suits/detail.json"] = json.dumps(suit_detail.everything(json.loads(files["skyforge_suits/builtin.json"])), separators=(",", ":")).encode()
 
 # the Suit Printer
 for n in ("assets/skyforge/blockstates/%s.json", "assets/skyforge/models/block/%s.json", "assets/skyforge/models/item/%s.json", "data/skyforge/loot_table/blocks/%s.json"):

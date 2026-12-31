@@ -35,25 +35,24 @@ TONES = {"p": (158, 24, 38), "s": (224, 166, 58), "a": (246, 206, 118), "d": (17
 
 
 def sky(x, y):
-    """Deep space, one pixel at a time."""
-    k = (x * 73 + y * 151 + x * y * 31) % 29
-    return "w" if k < 3 else "n" if k < 9 else "d"
+    """Deep space, half a pixel at a time."""
+    k = (x * 73 + y * 151 + x * y * 31) % 61
+    cloud = math.sin(x * 0.55 + y * 0.3) + math.sin(y * 0.7 - x * 0.2)
+    return "w" if k < 3 else "n" if cloud > 0.7 or k < 8 else "d"
 
 
 def orbit(part, x, y, side, m):
-    """Apogee: crimson and gold armour with the night sky showing between the plates."""
-    around = x + {0: 0, 2: 16, 1: 32}[side]
-    if part == "head":
-        return "s" if y == 5 or side == 1 and m == 3 else sky(around, y) if y < 2 else "p"
+    """Apogee under its plates, two steps to a pixel: night sky wherever a joint lets it show, crimson where armour lies flat."""
+    around = x + {0: 0, 2: 32, 1: 64}[side]
+    if part == "visor":
+        return VISOR["apogee"][y // 2][x // 2] if VISOR["apogee"][y // 2][x // 2] in "gps" else sky(x, y)
     if part == "waist":
-        return "g" if side == 0 and m == 3 and y == 1 else "s" if y == 1 else "p"
-    if part == "body":
-        return APOGEE[y][x] if side == 0 else sky(around, y) if 1 < y < 9 else "s" if y == 9 else "p"
-    if part == "boot":
-        return "d" if y == 5 else "s" if y in (0, 4) else "p"
-    if part == "arm":
-        return sky(around, y) if 6 <= y <= 9 else "s" if y == 11 else "p"
-    return sky(around, y + 5) if y < 4 else "s" if y == 6 else "p"
+        return "s" if y == 0 else "p" if y < 5 else "d"
+    if part == "body" and side == 0 and m >= 5 and 3 <= y <= 11:
+        return "d"                                 # the bed the core sits in
+    if part == "boot" and y >= 10:
+        return "d"
+    return sky(around, y + {"head": 0, "body": 7, "arm": 3, "leg": 11, "boot": 23}[part])
 
 
 def design(suit, part, x, y, side, w):
@@ -61,8 +60,6 @@ def design(suit, part, x, y, side, w):
     m = min(x, w - 1 - x)                          # 0 at an edge
     if part == "visor":
         return VISOR[suit][y][x] if side == 0 else "p"
-    if suit == "apogee":
-        return orbit(part, x, y, side, m)
     if part == "head":
         return "d" if y == 7 else "s" if side == 1 and m == 3 and suit != "umbra" else "p"
     if part == "waist":
@@ -113,13 +110,21 @@ def paint(files, A):
                     side, fx = (2, gx / d) if gx < d else (0, (gx - d) / w) if gx < d + w else (2, (gx - d - w) / d) if gx < 2 * d + w else (1, (gx - 2 * d - w) / w)
                     fx, fy = fx * 2 - 1, gy / h
                     px, wide = int(gx - (0 if gx < d else d if gx < d + w else d + w if gx < 2 * d + w else 2 * d + w)), d if side == 2 else w
-                    letters[y, x] = design(suit, part, px, int(gy), side, wide)
+                    if suit == "apogee":
+                        tx, ty = min(int(gx * 2) % (2 * (2 * d + 2 * w)) - 2 * (0 if gx < d else d if gx < d + w else d + w if gx < 2 * d + w else 2 * d + w), 2 * wide - 1), int(gy * 2)
+                        letters[y, x] = "p" if part == "visor" and side else orbit(part, tx, ty, side, min(tx, 2 * wide - 1 - tx))
+                    else:
+                        letters[y, x] = design(suit, part, px, int(gy), side, wide)
                     fx, fy = (px + 0.5) / wide * 2 - 1, (int(gy) + 0.5) / h
                     when[y, x] = grow(part, fx, fy, side)
                     shade[y, x] = (1.1 - 0.22 * fy) * (0.86 if px in (0, wide - 1) and wide > 1 else 1.04)
         yy, xx = np.mgrid[0:SIZE, 0:SIZE]
         grain = np.random.default_rng(len(suit) * 7 + ord(suit[0])).uniform(0.9, 1.1, (SIZE // K, SIZE // K))
         weave = np.kron(grain, np.ones((K, K)))
+        # every plate is made of small tiles, lit from above and dark in the grooves
+        tx, ty = xx % (2 * K), yy % (2 * K)
+        each = np.kron(np.random.default_rng(11).uniform(0.86, 1.12, (SIZE // K // 2, SIZE // K // 2)), np.ones((2 * K, 2 * K)))
+        weave = (0.55 * weave + 0.45) * each * np.where((tx == 2 * K - 1) | (ty == 2 * K - 1), 0.66, np.where((tx == 0) | (ty == 0), 1.2, 1))
         swatch = (yy >= 32 * K) & (yy < 64 * K)
         when = np.where(swatch, (yy % (16 * K)) / (16 * K), when)
         when = 0.68 * when + 0.32 * np.kron(np.random.default_rng(5).random((SIZE // K, SIZE // K)), np.ones((K, K)))
@@ -141,6 +146,8 @@ def paint(files, A):
             for k, rgb in tone.items():
                 at = ours & (letters == k)
                 f = np.ones((SIZE, SIZE)) if k == "g" else shade * weave
+                if k in "dnw":
+                    f = np.ones((SIZE, SIZE))      # no tiles in the sky
                 a[at, :3] = (rgb[None] * f[at][:, None]) + (0 if k == "g" else 6)
             for i, k in enumerate("psad"):
                 box = np.s_[32 * K:48 * K, i * 32 * K:(i + 1) * 32 * K]

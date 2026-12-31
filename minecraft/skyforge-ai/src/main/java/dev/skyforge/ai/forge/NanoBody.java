@@ -26,7 +26,7 @@ public final class NanoBody {
       // Nova: square guards and a small pack
       add(NOVA, "head", -5.4, -6, -2, 1, 4, 4, 's', true);
       add(NOVA, "head", -4, -9.4, -5, 3, 1, 3, 'p', true);
-      add(NOVA, "arms", -2.8, -3, -2.5, 4.5, 2, 5, 's', true);
+      add(NOVA, "arms", -3.1, -0.9, -2.8, 4.8, 2, 5.6, 's', true);
       add(NOVA, "arms", -3.2, 4, -2, 1, 4, 4, 's', true);
       add(NOVA, "body", -3.5, 1, 2.2, 2, 6, 1, 's', true);
       add(NOVA, "body", -1, 1, 2.2, 2, 8, 1.5, 'p', false);
@@ -34,8 +34,8 @@ public final class NanoBody {
       // Tempest: fins, all pointing back
       add(TEMPEST, "head", -0.5, -10.4, -3, 1, 2, 8, 's', false);
       add(TEMPEST, "head", -5.4, -6, 0, 1, 2, 6, 'a', true);
-      add(TEMPEST, "arms", -3.2, -3, -2, 1, 3, 6, 's', true);
-      add(TEMPEST, "arms", -2.2, -3, -2.5, 4, 1, 5, 'p', true);
+      add(TEMPEST, "arms", -3.6, -1.4, -2, 1, 3, 6, 's', true);
+      add(TEMPEST, "arms", -2.8, -1.1, -2.7, 4.4, 1, 5.4, 'p', true);
       add(TEMPEST, "arms", -3, 4, 1, 1, 5, 3, 's', true);
       add(TEMPEST, "body", -3.5, 1, 2.2, 1, 7, 3, 's', true);
       add(TEMPEST, "body", -0.5, 1, 2.2, 1, 8, 2, 'a', false);
@@ -44,29 +44,156 @@ public final class NanoBody {
       add(UMBRA, "head", -5, -9.5, -5.5, 10, 1, 6, 'p', false);
       add(UMBRA, "head", -5.5, -9, -5.5, 1, 9, 6, 'p', true);
       add(UMBRA, "head", -4, -9, 4.2, 8, 9, 1, 's', false);
-      add(UMBRA, "arms", -3, -3, -2.5, 5, 1, 5, 's', true);
+      add(UMBRA, "arms", -3.1, -1.2, -2.7, 4.6, 1, 5.4, 's', true);
       add(UMBRA, "arms", -3, 5, -2, 1, 4, 4, 's', true);
       add(UMBRA, "body", -4, 11, 2.3, 3, 8, 0.5, 'p', true);
-      // Apogee: an orbit round the crown with a small moon on it, bands on the limbs and a ringed planet on the back
-      add(APOGEE, "body", -2.5, 1, -3.7, 1.5, 1.5, 1, 'p', true);
-      add(APOGEE, "body", -2.5, 4, -3.7, 1.5, 1.5, 1, 'p', true);
+      // Apogee: plates in tiers over a body of night sky, which shows at every joint, with thin lights between them.
+      // The orbit round the crown and its small moon
       add(APOGEE, "head", -6, -11, -6.2, 12, 0.8, 0.8, 's', false);
       add(APOGEE, "head", -6, -11, 5.4, 12, 0.8, 0.8, 's', false);
-      add(APOGEE, "head", -6, -11, -5.4, 0.8, 0.8, 10.8, 's', true);
-      add(APOGEE, "head", 4.9, -11.7, -6.9, 2.2, 2.2, 2.2, 'g', false);
-      add(APOGEE, "arms", -2.8, -3, -2.5, 4.5, 2, 5, 'p', true);
-      add(APOGEE, "arms", -3.2, -3.8, -1.5, 3, 1, 3, 's', true);
-      add(APOGEE, "arms", -2.7, 3, -2.7, 5.4, 1, 5.4, 's', true);
-      add(APOGEE, "arms", -2.7, 8, -2.7, 5.4, 1, 5.4, 's', true);
-      add(APOGEE, "body", -2, 1.5, 2.6, 4, 5, 1.6, 'a', false);
-      add(APOGEE, "body", -2.5, 2, 2.6, 5, 4, 1.4, 'a', false);
-      add(APOGEE, "body", -5, 3.6, 2.8, 10, 0.8, 2, 's', false);
-      add(APOGEE, "legs", -1.5, 4, -3, 3, 2, 1, 's', true);
-      add(APOGEE, "legs", -1.5, 7, -3, 3, 4, 1, 'p', true);
-      add(APOGEE, "legs", -0.5, 7, -3.4, 1, 4, 1, 's', true);
+      add(APOGEE, "head", 5.2, -11, -5.4, 0.8, 0.8, 10.8, 's', true);
+      add(APOGEE, "head", 5, -11.3, -6.5, 1.4, 1.4, 1.4, 'a', true);
+      add(APOGEE, "head", 5, -11.3, 5.1, 1.4, 1.4, 1.4, 'a', true);
+      add(APOGEE, "head", 4.6, -12, -7, 2.4, 2.4, 2.4, 'g', false);
+      // Helmet: a brow with a crest, open cheeks round the visor, swept sides
+      add(APOGEE, "head", -4.2, -9.2, -5.6, 8.4, 1.3, 1.2, 'p', false);
+      add(APOGEE, "head", -1, -9.8, -6, 2, 2.3, 1.4, 's', false);
+      add(APOGEE, "head", -0.5, -9.1, -6.2, 1, 1, 0.4, 'g', false);
+      add(APOGEE, "head", 2.4, -8.6, -5.9, 1.6, 0.7, 0.8, 's', true);
+      add(APOGEE, "head", 3.4, -4.6, -5.7, 1.5, 3, 1.2, 'p', true);
+      add(APOGEE, "head", 2.2, -2, -5.8, 2.4, 1.7, 1.2, 'p', true);
+      add(APOGEE, "head", -1.3, -1.6, -6, 2.6, 1.6, 1.2, 's', false);
+      add(APOGEE, "head", 1.5, -0.9, -6.1, 0.5, 0.5, 0.5, 'g', true);
+      add(APOGEE, "head", 4.4, -7.8, -4.4, 0.9, 1.5, 9, 'p', true);
+      add(APOGEE, "head", 4.4, -5.9, -1.6, 1, 3.1, 3, 'p', true);
+      add(APOGEE, "head", 4.4, -5.9, 1.8, 0.9, 2.2, 2.6, 'p', true);
+      add(APOGEE, "head", 4.8, -6.4, -3, 0.8, 0.6, 8, 's', true);
+      add(APOGEE, "head", 4.8, -5.2, -1, 0.9, 1.7, 0.6, 'g', true);
+      add(APOGEE, "head", 4.8, -5.2, 0.2, 0.9, 1.7, 0.6, 'g', true);
+      add(APOGEE, "head", 4.4, -2.4, -3.4, 0.9, 2, 7.6, 'p', true);
+      add(APOGEE, "head", 4.7, -1.9, -2.4, 0.8, 0.9, 3.4, 's', true);
+      add(APOGEE, "head", -1, -9.8, -4.4, 2, 1.1, 9.4, 's', false);
+      add(APOGEE, "head", -0.4, -10.05, -2.6, 0.8, 0.5, 1.8, 'g', false);
+      add(APOGEE, "head", -0.4, -10.05, 0.8, 0.8, 0.5, 1.8, 'g', false);
+      add(APOGEE, "head", 1.5, -9.35, -4, 2.7, 0.8, 2.4, 'p', true);
+      add(APOGEE, "head", 1.5, -9.35, -1.2, 2.7, 0.8, 2.4, 'p', true);
+      add(APOGEE, "head", 1.5, -9.35, 1.6, 2.7, 0.8, 2.4, 'p', true);
+      add(APOGEE, "head", -1, -8.8, 4.3, 2, 4.4, 1.1, 's', false);
+      add(APOGEE, "head", 1.4, -8.4, 4.3, 2.9, 2, 0.9, 'p', true);
+      add(APOGEE, "head", 1.4, -6, 4.3, 2.9, 1.9, 0.9, 'p', true);
+      add(APOGEE, "head", 1, -3.7, 4.3, 3, 1.7, 1, 'p', true);
+      add(APOGEE, "head", 1.4, -1.7, 4.3, 2.4, 1.4, 0.8, 's', true);
+      add(APOGEE, "head", -0.4, -3.8, 4.3, 0.8, 2.8, 0.9, 'g', false);
+      // Chest: four studs round the core, a plated breast, ribs that narrow to the waist
+      add(APOGEE, "body", 1.1, 1, -3.9, 1.5, 1.5, 1.2, 's', true);
+      add(APOGEE, "body", 1.1, 4.6, -3.9, 1.5, 1.5, 1.2, 's', true);
+      add(APOGEE, "body", 1.2, -0.4, -3.5, 2.9, 1.2, 1.2, 'p', true);
+      add(APOGEE, "body", 2.8, 1, -3.7, 1.6, 1.9, 1.2, 'p', true);
+      add(APOGEE, "body", 2.8, 3.1, -3.6, 1.6, 1.7, 1.1, 'p', true);
+      add(APOGEE, "body", 2.7, 5, -3.5, 1.5, 1.1, 1, 'p', true);
+      add(APOGEE, "body", 3.5, 1.4, -4, 0.7, 3, 0.6, 's', true);
+      add(APOGEE, "body", 1.3, 2.9, -3.5, 1.1, 0.35, 0.8, 'g', true);
+      add(APOGEE, "body", 1.3, 4, -3.5, 1.1, 0.35, 0.8, 'g', true);
+      add(APOGEE, "body", 0.9, 6.4, -3.4, 3.1, 1, 1, 'p', true);
+      add(APOGEE, "body", -0.7, 6.3, -3.7, 1.4, 1.15, 1, 's', false);
+      add(APOGEE, "body", 1.4, 7.4, -3.05, 2, 0.3, 0.6, 'g', true);
+      add(APOGEE, "body", 0.9, 7.7, -3.3, 2.8, 1, 1, 'p', true);
+      add(APOGEE, "body", -0.6, 7.6, -3.6, 1.2, 1.15, 1, 's', false);
+      add(APOGEE, "body", 1.4, 8.7, -3.05, 1.6, 0.3, 0.6, 'g', true);
+      add(APOGEE, "body", 0.9, 9, -3.2, 2.5, 1, 1, 'p', true);
+      add(APOGEE, "body", -0.5, 8.9, -3.5, 1, 1.15, 1, 's', false);
+      add(APOGEE, "body", 3.8, 1.2, -1.8, 0.75, 2.6, 3.6, 'p', true);
+      add(APOGEE, "body", 3.8, 4.1, -1.8, 0.75, 2, 3.6, 'p', true);
+      add(APOGEE, "body", 3.8, 6.4, -1.8, 0.75, 1.4, 3.6, 'p', true);
+      add(APOGEE, "body", 3.8, 8.1, -1.8, 0.75, 1.4, 3.6, 'p', true);
+      // Belt, buckle and hip boxes
+      add(APOGEE, "body", -4.4, 10.4, -3.2, 8.8, 1.2, 6.4, 'p', false);
+      add(APOGEE, "body", -1.2, 10, -3.8, 2.4, 2, 1.2, 's', false);
+      add(APOGEE, "body", -0.5, 10.5, -4, 1, 1, 0.5, 'g', false);
+      add(APOGEE, "body", 1.7, 10.6, -3.5, 1.6, 0.8, 0.6, 's', true);
+      add(APOGEE, "body", 3.7, 9.9, -1.4, 1.3, 2.3, 2.8, 's', true);
+      add(APOGEE, "body", 4.8, 10.6, -0.5, 0.4, 0.9, 1, 'g', true);
+      add(APOGEE, "body", -1.2, 10.1, 2.6, 2.4, 1.8, 1, 's', false);
+      // A round planet in its ring for a pack, shoulder blades and a spine
+      add(APOGEE, "body", -2, 1.2, 2.4, 4, 5.6, 1.8, 'a', false);
+      add(APOGEE, "body", -2.8, 2, 2.4, 5.6, 4, 1.8, 'a', false);
+      add(APOGEE, "body", -2, 2, 4, 4, 4, 0.9, 'a', false);
+      add(APOGEE, "body", -1.2, 2.8, 4.7, 2.4, 2.4, 0.7, 's', false);
+      add(APOGEE, "body", -0.6, 3.4, 5.2, 1.2, 1.2, 0.5, 'g', false);
+      add(APOGEE, "body", -5.4, 3.6, 3, 2.4, 0.8, 1.4, 's', false);
+      add(APOGEE, "body", 3, 3.6, 3, 2.4, 0.8, 1.4, 's', false);
+      add(APOGEE, "body", -4.6, 3.6, 4.2, 9.2, 0.8, 1.6, 's', false);
+      add(APOGEE, "body", 2.9, 0.4, 2.3, 1.4, 2.6, 1.1, 'p', true);
+      add(APOGEE, "body", 2.9, 4.8, 2.3, 1.4, 1.5, 1, 'p', true);
+      add(APOGEE, "body", 2.2, 0.6, 2.4, 0.5, 0.5, 1.1, 'g', true);
+      add(APOGEE, "body", -0.8, 7.1, 2.3, 1.6, 1, 1.4, 's', false);
+      add(APOGEE, "body", 1, 7.1, 2.3, 3, 1, 1, 'p', true);
+      add(APOGEE, "body", -0.8, 8.3, 2.3, 1.6, 1, 1.4, 's', false);
+      add(APOGEE, "body", 1, 8.3, 2.3, 2.7, 1, 1, 'p', true);
+      add(APOGEE, "body", 1.4, 9.4, 2.3, 1.8, 0.35, 0.8, 'g', true);
+      // Arms: a shoulder in three tiers, split upper arm, bare elbow, a cuff with rings of light, a lamp in the palm
+      add(APOGEE, "arms", -3.1, -0.9, -2.9, 4.5, 2.4, 5.8, 'p', true);
+      add(APOGEE, "arms", -3.6, -1.4, -2.1, 3.2, 1.2, 4.2, 's', true);
+      add(APOGEE, "arms", -3.5, 1.6, -2.6, 3, 1.1, 5.2, 'p', true);
+      add(APOGEE, "arms", -3.7, 0.1, -1.6, 0.8, 1.1, 3.2, 's', true);
+      add(APOGEE, "arms", -3.9, 0.4, -0.5, 0.5, 0.6, 1, 'g', true);
+      add(APOGEE, "arms", -2.2, -0.3, -3.2, 2.6, 1.2, 0.6, 's', true);
+      add(APOGEE, "arms", -2.2, -0.3, 2.6, 2.6, 1.2, 0.6, 's', true);
+      add(APOGEE, "arms", -1.9, 3, -3.05, 1.7, 1.9, 0.9, 's', true);
+      add(APOGEE, "arms", 0.1, 3, -3.05, 1.7, 1.9, 0.9, 'p', true);
+      add(APOGEE, "arms", -1.9, 3, 2.15, 1.7, 1.9, 0.9, 's', true);
+      add(APOGEE, "arms", 0.1, 3, 2.15, 1.7, 1.9, 0.9, 'p', true);
+      add(APOGEE, "arms", -3, 3, -1.9, 0.9, 1.9, 1.8, 's', true);
+      add(APOGEE, "arms", -3, 3, 0.1, 0.9, 1.9, 1.8, 's', true);
+      add(APOGEE, "arms", -1.1, 5.1, 2.2, 2.2, 1.5, 1.2, 'p', true);
+      add(APOGEE, "arms", -0.4, 5.5, 3.1, 0.8, 0.7, 0.5, 'g', true);
+      add(APOGEE, "arms", -2.95, 6.9, -2.9, 5.4, 1.2, 5.8, 'p', true);
+      add(APOGEE, "arms", -2.75, 8.1, -2.7, 5.2, 0.35, 5.4, 'g', true);
+      add(APOGEE, "arms", -3.1, 8.45, -3, 5.5, 1.1, 6, 'p', true);
+      add(APOGEE, "arms", -2.75, 9.55, -2.7, 5.2, 0.35, 5.4, 'g', true);
+      add(APOGEE, "arms", -2.95, 9.9, -2.9, 5.4, 0.9, 5.8, 's', true);
+      add(APOGEE, "arms", -3.8, 6.6, -0.9, 1.1, 3.9, 1.8, 's', true);
+      add(APOGEE, "arms", -4, 7.3, -0.3, 0.4, 2.2, 0.6, 'g', true);
+      add(APOGEE, "arms", -1, 7.1, -3.4, 2, 2.3, 0.7, 's', true);
+      add(APOGEE, "arms", -1, 7.1, 2.7, 2, 2.3, 0.7, 's', true);
+      add(APOGEE, "arms", -3, 11, -2.5, 0.8, 1.4, 1.5, 'p', true);
+      add(APOGEE, "arms", -3, 11, -0.8, 0.8, 1.4, 1.5, 'p', true);
+      add(APOGEE, "arms", -3, 11, 0.9, 0.8, 1.4, 1.5, 'p', true);
+      add(APOGEE, "arms", -0.9, 12, -0.9, 1.8, 0.5, 1.8, 'g', true);
+      // Legs: split thighs, a stepped knee, ribbed shins and calves, heavy boots with a light in each sole
+      add(APOGEE, "legs", -1.8, 0.8, -3.1, 1.6, 2, 1, 's', true);
+      add(APOGEE, "legs", 0, 0.8, -3.1, 1.7, 2, 1, 'p', true);
+      add(APOGEE, "legs", -1.7, 3, -3.2, 3.3, 1, 1, 'p', true);
+      add(APOGEE, "legs", -2.95, 0.5, -2, 0.9, 1.6, 4, 'p', true);
+      add(APOGEE, "legs", -2.95, 2.3, -1.7, 0.9, 1.6, 3.4, 's', true);
+      add(APOGEE, "legs", -3.1, 1.1, -0.4, 0.4, 0.5, 0.8, 'g', true);
+      add(APOGEE, "legs", -1.7, 0.8, 2.1, 3.3, 1.5, 1, 'p', true);
+      add(APOGEE, "legs", -1.7, 2.5, 2.1, 3.3, 1.3, 1, 's', true);
+      add(APOGEE, "legs", -1.6, 4.2, -3.5, 3.1, 1.8, 1.4, 's', true);
+      add(APOGEE, "legs", -0.8, 4.5, -3.9, 1.5, 1.2, 0.6, 'a', true);
+      add(APOGEE, "legs", -2.9, 4.4, -0.8, 0.8, 1.4, 1.6, 's', true);
+      add(APOGEE, "legs", -3, 4.8, -0.3, 0.3, 0.6, 0.6, 'g', true);
+      add(APOGEE, "legs", -1.8, 6.4, -3.1, 3.5, 1, 1.1, 'p', true);
+      add(APOGEE, "legs", -1.7, 7.6, -3.15, 3.3, 1, 1.1, 'p', true);
+      add(APOGEE, "legs", -1.6, 8.8, -3.2, 3.1, 1, 1.1, 'p', true);
+      add(APOGEE, "legs", -0.5, 6.3, -3.6, 1, 3.6, 0.9, 's', true);
+      add(APOGEE, "legs", -2.95, 6.4, -2, 0.9, 1.5, 4, 'p', true);
+      add(APOGEE, "legs", -2.95, 8.1, -1.8, 0.9, 1.5, 3.6, 'p', true);
+      add(APOGEE, "legs", -3.2, 6.9, -0.8, 0.6, 2.2, 1.6, 's', true);
+      add(APOGEE, "legs", -1.7, 6.3, 2, 3.3, 1.5, 1.5, 'p', true);
+      add(APOGEE, "legs", -1.4, 8.2, 2, 2.7, 1.3, 1.2, 's', true);
+      add(APOGEE, "legs", -1, 7.8, 2, 1.9, 0.4, 1.1, 'g', true);
+      add(APOGEE, "legs", -2.75, 10.1, -3, 4.6, 1.2, 5.9, 'p', true);
+      add(APOGEE, "legs", -1.7, 10.7, -3.9, 3.4, 1.5, 1.4, 's', true);
+      add(APOGEE, "legs", -1, 10.2, 2.6, 2, 1.7, 0.9, 's', true);
+      add(APOGEE, "legs", -3, 10.4, -0.7, 0.4, 0.6, 1.4, 'g', true);
+      add(APOGEE, "legs", -1, 12.1, -1.2, 1.9, 0.45, 2.4, 'g', true);
    }
 
    public static void dress(SuitModel m, Suit suit, EquipmentSlot slot, String art) {
+      if (art.isEmpty()) {
+         Detail.dress(m, suit.id, slot, null, -1);
+      }
       ScratchModel.dress(m, slot, art.equals("apogee") ? APOGEE : suit == Suit.TEMPEST ? TEMPEST : suit == Suit.UMBRA ? UMBRA : NOVA, null);
    }
 

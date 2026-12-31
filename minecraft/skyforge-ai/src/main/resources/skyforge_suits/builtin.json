@@ -579,7 +579,9 @@
     "cooldown": 4,
     "energy": 20
    }
-  ]
+  ],
+  "square": true,
+  "kit": "Meridian"
  },
  {
   "name": "Tinpot",
@@ -927,7 +929,9 @@
     "cooldown": 8,
     "energy": 30
    }
-  ]
+  ],
+  "square": true,
+  "kit": "Tinpot"
  },
  {
   "name": "Carryall",
@@ -1245,7 +1249,9 @@
     "cooldown": 40,
     "energy": 40
    }
-  ]
+  ],
+  "square": true,
+  "kit": "Carryall"
  },
  {
   "name": "Overbright",
@@ -1618,7 +1624,9 @@
     "cooldown": 3,
     "energy": 6
    }
-  ]
+  ],
+  "square": true,
+  "kit": "Overbright"
  },
  {
   "name": "Armiger",
@@ -2010,7 +2018,9 @@
     "cooldown": 14,
     "energy": 130
    }
-  ]
+  ],
+  "square": true,
+  "kit": "Armiger"
  },
  {
   "name": "Halyard",
@@ -2399,7 +2409,9 @@
     "cooldown": 2,
     "energy": 25
    }
-  ]
+  ],
+  "square": true,
+  "kit": "Halyard"
  },
  {
   "name": "Lanternmoth",
@@ -2964,7 +2976,9 @@
     "cooldown": 2,
     "energy": 1
    }
-  ]
+  ],
+  "square": true,
+  "kit": "Lanternmoth"
  },
  {
   "name": "Duskglass",
@@ -3300,7 +3314,9 @@
     "cooldown": 2,
     "energy": 5
    }
-  ]
+  ],
+  "square": true,
+  "kit": "Duskglass"
  },
  {
   "name": "Broadside",
@@ -3694,7 +3710,9 @@
     "cooldown": 4,
     "energy": 8
    }
-  ]
+  ],
+  "square": true,
+  "kit": "Broadside"
  },
  {
   "name": "Swiftlet",
@@ -4023,7 +4041,9 @@
     "cooldown": 4,
     "energy": 1
    }
-  ]
+  ],
+  "square": true,
+  "kit": "Swiftlet"
  },
  {
   "name": "Farside",
@@ -4375,7 +4395,9 @@
     "cooldown": 2,
     "energy": 30
    }
-  ]
+  ],
+  "square": true,
+  "kit": "Farside"
  },
  {
   "name": "Patchwork",
@@ -4733,7 +4755,9 @@
     "cooldown": 10,
     "energy": 60
    }
-  ]
+  ],
+  "square": true,
+  "kit": "Patchwork"
  },
  {
   "name": "Monolith",
@@ -5071,6 +5095,8 @@
     "cooldown": 12,
     "energy": 30
    }
-  ]
+  ],
+  "square": true,
+  "kit": "Monolith"
  }
 ]

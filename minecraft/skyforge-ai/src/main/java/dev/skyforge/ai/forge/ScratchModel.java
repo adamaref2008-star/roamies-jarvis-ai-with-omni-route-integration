@@ -126,6 +126,9 @@ public final class ScratchModel {
       }
       wings(s, slot, m);
       dress(m, slot, s.plates, null);
+      if (!s.kit.isEmpty()) {
+         Detail.dress(m, s.kit, slot, null, -1);
+      }
       return m;
    }
 
@@ -148,6 +151,21 @@ public final class ScratchModel {
 
    /** Puts the plates that belong to this piece on a body. */
    public static void dress(SuitModel m, EquipmentSlot slot, Iterable<Shape.Plate> plates, HardSurface.Lights lights) {
+      dress(m, slot, plates, lights, "made", -1);
+   }
+
+   /** One piece of a suit that nobody wears or moves, for its picture. */
+   public static SuitModel fresh(Suit suit, EquipmentSlot slot) {
+      Blueprint b = Forge.of(suit);
+      SuitModel m = b != null && b.shape != null ? build(b.shape, slot, lights(suit)) : SuitModel.create(b == null || !b.art.isEmpty() ? suit : b.from(slot), slot);
+      if (suit.nano() && slot == EquipmentSlot.CHEST) {
+         m.form(dev.skyforge.suit.NanoForm.values()[0], 1);
+      }
+      m.articulate(0, 0.45F, 0.45F, 0);
+      return m;
+   }
+
+   static void dress(SuitModel m, EquipmentSlot slot, Iterable<Shape.Plate> plates, HardSurface.Lights lights, String name, float curve) {
       int n = 0;
       for (Shape.Plate p : plates) {
          float mid = p.y() + p.h() / 2;
@@ -161,24 +179,24 @@ public final class ScratchModel {
          switch (on) {
             case "head", "body" -> {
                ModelPart to = on.equals("head") ? m.head : m.body;
-               plate(to, "made" + n, p, 0, 0, false, lights);
+               plate(to, name + n, p, 0, 0, false, lights, bend(on, false, curve));
                if (p.mirror()) {
-                  plate(to, "made" + n + "m", p, 0, 0, true, lights);
+                  plate(to, name + n + "m", p, 0, 0, true, lights, bend(on, true, curve));
                }
             }
             case "wings", "wingtips" -> {
                for (int side = 1; side >= -1; side -= 2) {
                   ModelPart wing = ((ModelPartAccessor)(Object)m.body).skyforge$children().get("wing" + side);
-                  plate(on.equals("wings") ? wing : wing.getChild("tip"), "made" + n, p, 0, 0, side < 0, lights);
+                  plate(on.equals("wings") ? wing : wing.getChild("tip"), name + n, p, 0, 0, side < 0, lights, null);
                }
             }
             default -> {
                boolean arm = on.contains("arm");
                if (!on.startsWith("left")) {
-                  plate(arm ? m.rightArm : m.rightLeg, "made" + n, p, arm ? -1 : 0, arm ? -2 : 0, false, lights);
+                  plate(arm ? m.rightArm : m.rightLeg, name + n, p, arm ? -1 : 0, arm ? -2 : 0, false, lights, bend(on, false, curve));
                }
                if (!on.startsWith("right")) {
-                  plate(arm ? m.leftArm : m.leftLeg, "made" + n, p, arm ? 1 : 0, arm ? -2 : 0, true, lights);
+                  plate(arm ? m.leftArm : m.leftLeg, name + n, p, arm ? 1 : 0, arm ? -2 : 0, true, lights, bend(on, true, curve));
                }
             }
          }
@@ -186,7 +204,7 @@ public final class ScratchModel {
    }
 
    static void leaf(ModelPart to, Shape.Plate p) {
-      plate(to, "leaf" + ((ModelPartAccessor)(Object)to).skyforge$children().size(), p, 0, 0, false, null);
+      plate(to, "leaf" + ((ModelPartAccessor)(Object)to).skyforge$children().size(), p, 0, 0, false, null, null);
    }
 
    private static void strip(ModelPart part) {
@@ -215,7 +233,15 @@ public final class ScratchModel {
       ((ModelPartAccessor)(Object)to).skyforge$setCubes(new ArrayList<>(((ModelPartAccessor)(Object)p).skyforge$cubes()));
    }
 
-   private static void plate(ModelPart to, String name, Shape.Plate p, float dx, float dy, boolean flip, HardSurface.Lights lights) {
+   private static HardSurface.Profile bend(String on, boolean left, float curve) {
+      if (curve < 0) {
+         return null;
+      }
+      float limb = Math.min(curve, 1.25F);
+      return on.equals("head") ? HardSurface.HELMET.blend(limb) : on.equals("body") ? HardSurface.TORSO.blend(curve) : on.contains("arm") ? HardSurface.arm(!left).blend(limb) : HardSurface.LEG.blend(limb);
+   }
+
+   private static void plate(ModelPart to, String name, Shape.Plate p, float dx, float dy, boolean flip, HardSurface.Lights lights, HardSurface.Profile bend) {
       float cx = p.x() + p.w() / 2, cy = p.y() + p.h() / 2, cz = p.z() + p.d() / 2, side = flip ? -1 : 1;
       int[] paint = switch (p.paint()) {
          case 's' -> new int[]{32, 32};
@@ -227,6 +253,13 @@ public final class ScratchModel {
          case '3' -> new int[]{96, 48};
          default -> new int[]{0, 32};
       };
+      if (bend != null && p.rx() == 0 && p.ry() == 0 && p.rz() == 0) {
+         // where the body curves in or out, whatever lies on it does too
+         ModelPart on = bake(CubeListBuilder.create().texOffs(paint[0], paint[1]).addBox(cx * side + dx - p.w() / 2, p.y() + dy, p.z(), p.w(), p.h(), p.d()), PartPose.ZERO);
+         HardSurface.apply(on, bend, lights, false);
+         ((ModelPartAccessor)(Object)to).skyforge$children().put(name, on);
+         return;
+      }
       ModelPart made = bake(CubeListBuilder.create().texOffs(paint[0], paint[1]).addBox(-p.w() / 2, -p.h() / 2, -p.d() / 2, p.w(), p.h(), p.d()),
          PartPose.offsetAndRotation(cx * side + dx, cy + dy, cz, p.rx() * Mth.DEG_TO_RAD, p.ry() * side * Mth.DEG_TO_RAD, p.rz() * side * Mth.DEG_TO_RAD));
       if (lights != null) {
