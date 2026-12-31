@@ -1,12 +1,11 @@
 {
- "version": "1.18.2",
+ "version": "1.18.3",
  "base": "1.18.1",
- "file": "skyforge-1.18.2-changes.zip",
- "sha256": "87d25e89b62127b46aa60ffe0d6c51259eaf007b7af7fdd8bf0f5c9c0bf74ec6",
+ "file": "skyforge-1.18.3-changes.zip",
+ "sha256": "c25ba63cb6329e9a3cb51116e42977b17654ccb2a53342e13cb4957d72aec449",
  "news": [
-  "Brand new flight animations: take-off, hover, every direction, turns, top speed, stopping and landing",
-  "Flight blends from one move to the next and is as smooth as your screen",
-  "Walking and jumping are Minecraft's own again the moment you land",
-  "Eating, bows and sword swings work properly in the air"
+  "Pick how you fly: seven flight styles, in a menu on the = key.",
+  "Six landings to pick from, or leave it on Automatic.",
+  "Landings now always play, even when you cut the jets high up."
  ]
 }

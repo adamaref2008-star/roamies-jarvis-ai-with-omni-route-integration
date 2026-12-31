@@ -1,5 +1,6 @@
 package dev.skyforge.ai.motion;
 
+import dev.skyforge.ai.gear.FlightStyle;
 import dev.skyforge.net.PosePayload;
 import dev.skyforge.suit.Suit;
 import dev.skyforge.suit.SuitHelper;
@@ -23,15 +24,23 @@ public final class Flight {
    public static boolean late;
    /** A move being looked at with /skyforge_moves, or null. */
    static String trial;
+   /** The same from the menu: which move, how far into it, and in whose style. */
+   private static String shown;
+   private static int shownAt;
+   private static FlightStyle.Fly shownStyle = FlightStyle.Fly.CLASSIC;
 
    private final Spring[] joint = new Spring[SIZE];
    private final Spring air = new Spring(), fast = new Spring(), bank = new Spring(), needle = new Spring();
    private final Spring[] free = {new Spring(), new Spring()};
    private final float[] share = new float[LOOPS.length];
-   private float spin, spinOld, lastPace, push, power, yawWas = Float.NaN, fell, landed;
+   private float spin, spinOld, lastPace, push, power, yawWas = Float.NaN, fell, near, twirl, twirlOld;
    private int liftoff = LIFTOFF, surge = SURGE, flare = FLARE, rolling, rollDir = 1, calm;
    private int crash, crashFor, turns, crashDir, adrift, falling;
-   private boolean flew, boosted, dropping, hard, walked;
+   private boolean flew, boosted, dropping, hard;
+   private FlightStyle.Fly style = FlightStyle.Fly.CLASSIC;
+   private FlightStyle.Land landing;
+   private int landed, aloft;
+   private double floor;
    private float open, openOld, beat, beatOld, sweep = 0.3F, sweepOld = 0.3F, reach;
 
    public Flight() {
@@ -93,12 +102,21 @@ public final class Flight {
       dropping = true;
    }
 
+   /** Shows a move on your own body for as long as this keeps being called; null stops. */
+   public static void show(String move, int at, int style) {
+      shown = move;
+      shownAt = at;
+      shownStyle = FlightStyle.Fly.values()[style];
+   }
+
    public boolean crashing() {
       return crash > 0;
    }
 
-   public void tick(Player p, PosePayload state, boolean braking, float landing) {
-      boolean me = p == Minecraft.getInstance().player, shown = trial != null && me;
+   public void tick(Player p, PosePayload state, boolean braking, float touched) {
+      boolean me = p == Minecraft.getInstance().player, shown = (trial != null || Flight.shown != null) && me;
+      twirlOld = twirl;
+      style = me && Flight.shown != null ? shownStyle : FlightStyle.fly(p);
       spinOld = spin;
       // only ever this suit's own flight
       boolean ours = SuitHelper.active(p) != null, others = p.getAbilities().flying || p.isFallFlying() || p.isPassenger() || p.isSleeping();
@@ -115,6 +133,7 @@ public final class Flight {
       // measured from last tick, not from yRotO: the mouse moves that along with the view, so it never shows a turn
       float turn = Float.isNaN(yawWas) ? 0 : Mth.clamp(Mth.wrapDegrees(p.getYRot() - yawWas), -20, 20);
       yawWas = p.getYRot();
+      boolean falls = dropping || flew;
       dropping |= flew && !flying;               // jets cut: a fall, until there is ground
       adrift = dropping && dy > -0.04 ? adrift + 1 : 0;   // not coming down: something else is holding them up
       falling = dropping ? falling + 1 : 0;
@@ -146,38 +165,72 @@ public final class Flight {
          mix(want, race(t, dx, dy, dz, p.getXRot()), smooth(fast.now));
          want[TILT] += Mth.clamp(push * 60, -7, 7) * (1 - fast.now);     // leans into speeding up, sits back from slowing down
          float line = want[LEAN];
+         approach(p, want, t, (float)dy, 1 - fast.now);
          play(want, "liftoff", liftoff, LIFTOFF, 1);
          play(want, "surge", surge, SURGE, 0.85F);
          play(want, "flare", flare, FLARE, 1);
          want[LEAN] = line;                      // whichever way it was leaning, it goes on leaning
          limp(p, want, t);
-         walked = false;
+         landing = null;
       } else {
-         want = dropping ? Clips.at("freefall", t) : new float[SIZE];
-         if (landing > 0.02F && ours) {
-            if (landing > landed) {
-               hard = fell > 0.62F;
-               walked = false;
-               touch(p);
+         want = new float[SIZE];
+         if (dropping) {
+            want = Clips.at("freefall", t);
+            approach(p, want, t, (float)dy, 1);
+         }
+         if (falls && aloft > 4 && ours && !others && p.onGround() && p.isAlive() && crash == 0) {
+            hard = fell > 0.35F;                 // down, whether on the jets or long after they were cut
+            landing = FlightStyle.land(p);
+            landing = landing != FlightStyle.Land.AUTO ? landing : hard ? FlightStyle.Land.POINT : FlightStyle.Land.STEP;
+            landed = 0;
+            floor = p.getY();
+            if (touched < 0.9F) {
+               Motion.sound(p, dev.skyforge.registry.ModContent.LAND.get(), 1, 1);
             }
-            float since = (1 - landing) * 22;
-            // setting off again takes the body back at once: walking and jumping are the game's own
-            walked |= !p.onGround() && since > 1 || since > 2 && dx * dx + dz * dz > 0.002 || others || p.swinging || p.isUsingItem() || p.isCrouching();
-            landingNow = !walked && since < (hard ? 18 : 12);
-            if (landingNow) {
-               want = Clips.at(hard ? "touchdown_hard" : "touchdown", since);
+         }
+         if (landing != null) {
+            // setting off again gives the body back at once: walking and jumping are the game's own. Sliding on from the flight is not setting off.
+            boolean off = p instanceof net.minecraft.client.player.LocalPlayer l ? l.input.forwardImpulse != 0 || l.input.leftImpulse != 0 || l.input.jumping : landed > 6 && dx * dx + dz * dz > 0.008;
+            if (!ours || others || landed >= landing.ticks || Math.abs(p.getY() - floor) > 0.45 || off && landed > 2 || p.swinging || p.isUsingItem() || p.isCrouching() || p.isInWater()) {
+               landing = null;
+            } else {
+               want = Clips.at(landing.clip, landed);
+               want[SINK] -= (float)Math.max(0, p.getY() - floor);     // slamming down kicks the wearer up a hand's width; the suit stays on the floor
+               landingNow = true;
+               if (landed == (landing == FlightStyle.Land.STOMP ? 9 : landing == FlightStyle.Land.FLIP ? 17 : landing == FlightStyle.Land.FEATHER ? 13 : 1)) {
+                  hard |= landing == FlightStyle.Land.STOMP;
+                  touch(p);
+               } else if (landing == FlightStyle.Land.SLIDE && landed < 16 && landed % 2 == 0) {
+                  Puffs.add(p.position().add(-Mth.sin(yaw) * 0.5, 0.12, Mth.cos(yaw) * 0.5), new net.minecraft.world.phys.Vec3(-Mth.sin(yaw) * 0.08, 0.03, Mth.cos(yaw) * 0.08), 0.01F, 0.2F, 0.5F, 16, 0, 0.75F, 0.3F);
+               }
             }
          }
       }
-      landed = flying ? 0 : landing;
-      fell = p.onGround() || landing > 0.02F ? 0 : Math.max(fell * 0.86F, (float)-dy);
+      aloft = flying || dropping ? p.onGround() ? 0 : aloft + 1 : 0;
+      fell = p.onGround() ? 0 : Math.max(fell * 0.86F, (float)-dy);
       if (shown) {
-         want = Clips.again(trial, p.tickCount);
+         want = trial != null ? Clips.again(trial, p.tickCount) : Clips.at(style, Flight.shown, shownAt);
       }
       if (crash > 0) {
          tumble(want, t);
       } else {
-         spin = spinOld = 0;
+         int over = landingNow && landing == FlightStyle.Land.FLIP ? landed : me && "land_flip".equals(Flight.shown) ? shownAt : -1;
+         spin = over < 0 || over > 16 ? 0 : -360 * smooth((over - 1) / 15F);
+         if (over == 17 || over < 0) {
+            spinOld = 0;                         // all the way round is where it began
+         }
+      }
+      if (landingNow) {
+         landed++;
+      }
+      // round and round at top speed, and always on to upright before it stops
+      boolean whirl = style == FlightStyle.Fly.SPIRAL && (boosting && crash == 0 && Math.abs(bank.now) < 0.5F || me && "cruise".equals(Flight.shown));
+      if (whirl || twirl != 0) {
+         twirl += 11;
+         if (twirl >= 360) {
+            twirl = whirl ? twirl - 360 : 0;
+            twirlOld = whirl ? twirlOld - 360 : 0;
+         }
       }
 
       if (flying && crash == 0) {                // the feet are the last to hear about it
@@ -192,7 +245,7 @@ public final class Flight {
          joint[i].to(want[i], loose ? 0.8F : i < 6 ? 0.55F : i < 12 ? 0.44F : i == HEAD ? 0.6F : i == SINK ? 0.6F : 0.5F);
       }
       boolean on = flying || dropping || landingNow || crash > 0 || shown;
-      air.to(on ? 1 : 0, on ? 0.6F : walked ? 1.3F : 0.75F);
+      air.to(on ? 1 : 0, on ? 0.6F : 0.9F);
       if (!on && air.now < 0.004F) {
          air.now = air.speed = 0;
       }
@@ -208,6 +261,24 @@ public final class Flight {
       } else if (flying && crash == 0 && (state.has(PosePayload.ROLL_LEFT) || state.has(PosePayload.ROLL_RIGHT))) {
          rolling = 1;
          rollDir = state.has(PosePayload.ROLL_RIGHT) ? 1 : -1;
+      }
+   }
+
+   /** Coming down onto something: the nearer it is, the more the feet reach for it. */
+   private void approach(Player p, float[] want, float t, float dy, float most) {
+      float to = 0;
+      if (dy < -0.06F && most > 0.05F) {
+         var from = p.position();
+         var hit = p.level().clip(new net.minecraft.world.level.ClipContext(from, from.add(0, -4.5, 0), net.minecraft.world.level.ClipContext.Block.COLLIDER, net.minecraft.world.level.ClipContext.Fluid.NONE, p));
+         if (hit.getType() != net.minecraft.world.phys.HitResult.Type.MISS) {
+            to = 1 - (float)(from.y - hit.getLocation().y) / 4.5F;
+         }
+      }
+      near += (to - near) * 0.4F;
+      if (near > 0.01F) {
+         float line = want[LEAN];
+         mix(want, Clips.at("approach", t), smooth(near * 1.5F) * most);
+         want[LEAN] = line;
       }
    }
 
@@ -228,14 +299,14 @@ public final class Flight {
          share[i] += (Mth.clamp(aim[i], 0, 1.6F) - share[i]) * 0.3F;
          sum += share[i];
       }
-      float[] out = Clips.at("hover", t);
+      float[] out = Clips.at(style, "hover", t);
       float rest = Math.max(0, 1 - sum), all = rest + sum;
       for (int k = 0; k < SIZE; k++) {
          out[k] *= rest / all;
       }
       for (int i = 0; i < share.length; i++) {
          if (share[i] > 0.004F) {
-            float[] one = Clips.at(LOOPS[i], t);
+            float[] one = Clips.at(style, LOOPS[i], t);
             for (int k = 0; k < SIZE; k++) {
                out[k] += one[k] * share[i] / all;
             }
@@ -250,10 +321,10 @@ public final class Flight {
       float along = Mth.clamp(90 - (float)Math.toDegrees(Math.atan2(dy, Math.max(0.01, Math.hypot(dx, dz)))), 0, 172);
       // hardly moving, the way it moves says nothing: point where the flyer looks
       along = Mth.lerp(smooth((float)Math.sqrt(dx * dx + dy * dy + dz * dz) * 1.4F), Mth.clamp(90 + look, 0, 172), along);
-      float[] w = Clips.at("cruise", t);
+      float[] w = Clips.at(style, "cruise", t);
       needle.to(smooth((along - 122) / 40), 0.4F);
-      mix(w, Clips.at("needle", t), Mth.clamp(needle.now, 0, 1));
-      mix(w, Clips.at(bank.now > 0 ? "bank_right" : "bank_left", t), Math.min(1, Math.abs(bank.now)));
+      mix(w, Clips.at(style, "needle", t), Mth.clamp(needle.now, 0, 1));
+      mix(w, Clips.at(style, bank.now > 0 ? "bank_right" : "bank_left", t), Math.min(1, Math.abs(bank.now)));
       w[TILT] += along - 90;
       return w;
    }
@@ -350,7 +421,7 @@ public final class Flight {
 
    /** Nothing to do with this suit's flight right now. */
    public boolean still(float partial) {
-      return weight(partial) == 0 && rolling == 0 && spin == 0 && spinOld == 0;
+      return weight(partial) == 0 && rolling == 0 && spin == 0 && spinOld == 0 && twirl == 0;
    }
 
    float weight(float partial) {
@@ -363,7 +434,7 @@ public final class Flight {
 
    public float lean(float partial) {
       float k = rolling == 0 ? 0 : (rolling - 1 + partial) / ROLL;
-      return at(LEAN, partial) * weight(partial) + rollDir * 360 * k * k * k * (k * (6 * k - 15) + 10);
+      return at(LEAN, partial) * weight(partial) + rollDir * 360 * k * k * k * (k * (6 * k - 15) + 10) + Mth.lerp(partial, twirlOld, twirl);
    }
 
    public float sink(float partial) {

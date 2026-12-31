@@ -14,6 +14,11 @@ SIGNS = {"right_arm": (1, 1, 1), "left_arm": (1, 1, 1), "right_leg": (1, 1, 1), 
 NEAR = .02, .075                                           # one foot a hair ahead, so the boots never fight over the same spot; both leaning in
 
 
+def hands(p, ra, la):
+    """The same move with the arms somewhere else."""
+    return {**p, "right_arm": ra, "left_arm": la}
+
+
 def pose(ra=(0, 0, 0), la=(0, 0, 0), legs=(0, 0), head=0.0, tilt=0.0, lean=0.0, sink=0.0, knee=None, close=True):
     left = legs if knee is None else knee                  # only a landing puts one foot ahead of the other
     legs, left = ((legs[0] + NEAR[0], legs[1] - NEAR[1]), (left[0] - NEAR[0], left[1] + NEAR[1])) if close and knee is None else (legs, left)
@@ -101,6 +106,51 @@ MOVES = {
 for name in ("side", "turn", "bank"):
     again, keys = MOVES[name + "_right"]
     MOVES[name + "_left"] = again, [(t, flip(p)) for t, p in keys]
+
+
+# Setting down on purpose. Short enough to like, and walking off ends any of them.
+STAND = pose(close=False)
+MOVES.update({
+    # the ground is coming: feet reach for it, hands spread to feel the air
+    "approach": loop(40, lambda a: pose(*arms(-.12, .34 + s(a) * .02), (-.3, 0), .42, -9 + s(a), 0, 0)),
+    "stand": loop(40, lambda a: STAND),
+    "land_step": once((0, pose(*arms(-.1, .3), (-.28, 0), .36, -7)), (5, pose(*arms(.42, .42), (-.72, .02), .4, 24, 0, -.3)), (9, pose(*arms(.36, .36), (-.6, .02), .2, 19, 0, -.24)), (18, STAND)),
+    "land_feather": once((0, pose(*arms(-.15, .45), (.1, 0), .3, -4, 0, .22)), (8, pose(*arms(-.05, .62), (.16, 0), .25, 0, 0, .15)), (16, pose(*arms(.05, .34), (-.1, 0), .2, 4, 0, -.03)), (26, STAND)),
+    # down on one knee behind a fist, a beat to look up, and up
+    "land_point": once((0, pose((-.5, 0, .4), (-.3, 0, -.6), (-.3, 0), .3, 2)), (5, pose((-.95, 0, .06), (.85, 0, -.7), (-1.3, .1), .5, 34, 0, -.5, knee=(.55, -.12))), (9, pose((-.92, 0, .06), (.95, 0, -.75), (-1.26, .1), .45, 32, 0, -.47, knee=(.58, -.12))),
+                       (20, pose((-.92, 0, .06), (.95, 0, -.75), (-1.26, .1), -.55, 32, 0, -.47, knee=(.58, -.12))), (27, pose((-.35, 0, .1), (.3, 0, -.25), (-.55, .04), -.15, 13, 0, -.16, knee=(.25, -.05))), (34, STAND)),
+    "land_stomp": once((0, pose(*arms(-.2, .4), (-.3, 0), .2, -4, 0, .1)), (6, pose((-2.3, 0, .35), (-2.3, 0, -.35), (-1.35, .05), .1, -10, 0, .22, knee=(.05, -.03))), (10, pose((.35, 0, .6), (.35, 0, -.6), (-.5, .16), .45, 16, 0, -.13, knee=(.35, -.16))),
+                       (17, pose((.3, 0, .5), (.3, 0, -.5), (-.45, .14), .1, 12, 0, -.1, knee=(.3, -.14))), (26, STAND)),
+    "land_slide": once((0, pose(*arms(-.1, .3), (-.3, 0), .3, -8)), (5, pose((.75, 0, .5), (-.75, 0, -.5), (-.95, .05), .25, -20, 6, -.26, knee=(.62, -.1))), (17, pose((.7, 0, .55), (-.6, 0, -.6), (-.9, .05), .2, -17, 4, -.23, knee=(.6, -.1))), (28, STAND)),
+    # tucked for the turn (Flight.java turns the body), opened to land
+    "land_flip": once((0, pose(*arms(-.4, .3), (-.3, 0), .2, 0, 0, .1)), (5, pose(*arms(-1.7, .1), (-1.35, 0), .5, 0, 0, .75)), (12, pose(*arms(-1.2, .2), (-1.2, 0), .4, 0, 0, .7)), (18, pose(*arms(.3, .5), (-.5, 0), .4, 14, 0, -.16)), (22, pose(*arms(.2, .35), (-.4, 0), .2, 11, 0, -.12)), (30, STAND)),
+})
+del MOVES["touchdown"], MOVES["touchdown_hard"]
+
+# Other ways of flying (gear/FlightStyle.java). A style holds only the moves it does differently; the rest are the ones above.
+UP = -2.97                                                 # an arm stretched out past the head
+def restyle(style, make, *names):
+    for n in names:
+        again, keys = MOVES[n]
+        MOVES[style + "_" + n] = again, [(t, make(n, p)) for t, p in keys]
+
+PULL = ("cruise", "needle", "bank_right", "bank_left")
+lead = lambda n, p: hands(p, (UP if n in PULL else -2.35, 0, .06), p["left_arm"])
+restyle("ace", lead, "glide", "turn_right", "turn_left", *PULL)
+restyle("ace", lambda n, p: hands(p, (-.3, 0, .12), (.12, 0, -.2)), "hover")
+restyle("arrow", lambda n, p: hands(p, (UP if n in PULL else -2.5, 0, -.1), (UP if n in PULL else -2.5, 0, .1)), "glide", *PULL)
+restyle("arrow", lambda n, p: hands(p, (-.12, 0, .1), (-.12, 0, -.1)), "hover")
+wing = lambda n, p: hands(p, (.42, 0, {"hover": .4, "needle": .3}.get(n, .72)), (.42, 0, -{"hover": .4, "needle": .3}.get(n, .72)))
+restyle("delta", wing, "hover", "glide", "side_right", "side_left", "turn_right", "turn_left", "rise", *PULL)
+rest = lambda p: hands(p, (-2.72, 0, -.42), (-2.72, 0, .42))
+MOVES["drifter_hover"] = loop(110, lambda a: rest(pose(legs=(-.32 + s(a - 1.5) * .05, 0), head=.18, tilt=-24 + s(a) * 2, lean=c(a) * 4, sink=s(a + .6) * .06)))
+MOVES["drifter_glide"] = loop(100, lambda a: rest(pose(legs=(.05 + s(a - 1.5) * .05, 0), head=-.35, tilt=30 + s(a) * 2, lean=8 + c(a) * 4, sink=s(a + .6) * .04)))
+MOVES["drifter_cruise"] = loop(120, lambda a: rest(pose(legs=(.03 + s(a - 1.5) * .04, 0), head=-1.0, tilt=84 + s(a) * 1.5, lean=26 * s(a))))
+restyle("drifter", lambda n, p: rest(p), "rise", "turn_right", "turn_left", "bank_right", "bank_left")
+def heavy(n, p):
+    tilt, lean = {"glide": 24, "cruise": 62, "bank_right": 66, "bank_left": 66}.get(n, p["body"][0]), p["body"][2] * .7
+    return {**hands(p, (.2, 0, .36), (.2, 0, -.36)), "head": (p["head"][0] * tilt / max(tilt, p["body"][0], 1), 0, 0), "body": (tilt, 0, lean)}
+restyle("titan", heavy, "hover", "glide", "side_right", "side_left", "rise", "turn_right", "turn_left", "cruise", "bank_right", "bank_left")
 
 
 def animations():

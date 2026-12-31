@@ -19,6 +19,14 @@ public abstract class Flames {
       Jets.flame = own == null ? -1 : own.flame;
    }
 
+   /** A palm that points ahead is reaching, not pushing. */
+   @Inject(method = "flame", at = @At("HEAD"), cancellable = true)
+   private void ai$reach(PoseStack pose, VertexConsumer vc, net.minecraft.client.model.geom.ModelPart part, float x, float y, float throttle, float size, float time, CallbackInfo ci) {
+      if (size == 0.6F && part.xRot < -1.5F) {
+         ci.cancel();
+      }
+   }
+
    @Inject(method = "plume", at = @At("HEAD"), cancellable = true)
    private void ai$jet(PoseStack pose, VertexConsumer vc, float throttle, float size, float time, CallbackInfo ci) {
       Jets.plume(pose, vc, throttle, size, time);

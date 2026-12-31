@@ -365,6 +365,7 @@ public final class Forge {
       try {
          said = word(o, "op").equals("power") ? Powers.press(p, word(o, "name"))
             : word(o, "op").equals("shape") ? dev.skyforge.ai.gear.Stance.next(p)
+            : word(o, "op").equals("style") ? dev.skyforge.ai.gear.FlightStyle.pick(p, word(o, "name"))
             : word(o, "op").equals("voyage") ? dev.skyforge.ai.space.Voyage.asked(p, word(o, "stage"), word(o, "name"))
             : word(o, "op").equals("house") ? dev.skyforge.ai.house.Builder.asked(p, word(o, "name"), word(o, "size"), word(o, "material"), o.has("count") ? o.get("count").getAsInt() : 1)
             : word(o, "op").equals("schematic") ? dev.skyforge.ai.house.Builder.drawn(p, o)

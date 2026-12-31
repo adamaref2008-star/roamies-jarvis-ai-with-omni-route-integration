@@ -81,6 +81,7 @@ public final class Stance {
 
    static void register(IEventBus bus) {
       PARTS.register(bus);
+      FlightStyle.register(bus);
       NeoForge.EVENT_BUS.addListener((PlayerTickEvent.Post e) -> {
          if (e.getEntity() instanceof ServerPlayer p) {
             tick(p);

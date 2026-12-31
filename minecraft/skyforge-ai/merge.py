@@ -305,7 +305,7 @@ for n in [n for n in files if n.startswith("data/") and "/tags/block/" in n]:
     if b"suit_printer" in files[n]:
         t = json.loads(files[n]); t["values"].append("skyforge:repair_bay"); files[n] = json.dumps(t, indent=1).encode()
 lang = json.loads(files[A + "lang/en_us.json"])
-lang.update({"key.skyforge.suit_shape": "Change suit shape", "block.skyforge.repair_bay": "Repair Bay", "key.skyforge.display_settings": "Helmet display settings"})
+lang.update({"key.skyforge.suit_shape": "Change suit shape", "block.skyforge.repair_bay": "Repair Bay", "key.skyforge.display_settings": "Helmet display settings", "key.skyforge.flight_style": "Flight and landing style"})
 files[A + "lang/en_us.json"] = json.dumps(lang, indent=1).encode()
 
 # armour the game treats as armour: the stock suits' tags decide which ones ours belong in

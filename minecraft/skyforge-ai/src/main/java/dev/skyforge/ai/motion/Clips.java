@@ -45,6 +45,12 @@ public final class Clips {
       PlayerAnimationFactory.ANIMATION_DATA_FACTORY.registerFactory(ResourceLocation.fromNamespaceAndPath("skyforge", "flight"), 900, Layer::new);
    }
 
+   /** The way this style does a move, or everybody's way if it has none of its own. */
+   static float[] at(dev.skyforge.ai.gear.FlightStyle.Fly style, String name, float time) {
+      String own = style.clips + name;
+      return at(!style.clips.isEmpty() && PlayerAnimationRegistry.getAnimation(ResourceLocation.fromNamespaceAndPath("skyforge", "flight_" + own)) != null ? own : name, time);
+   }
+
    /** A move at a time in ticks, laid out like {@link Flight}'s own numbers. Loops go round; the others hold their last pose. */
    static float[] at(String name, float time) {
       if (!(PlayerAnimationRegistry.getAnimation(ResourceLocation.fromNamespaceAndPath("skyforge", "flight_" + name)) instanceof KeyframeAnimation now)) {
