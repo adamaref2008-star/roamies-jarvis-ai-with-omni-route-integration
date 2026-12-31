@@ -162,6 +162,10 @@ public final class Visor {
       float out = Climate.outside(p);
       Ink.text(g, "Outside", x + 48, y + 88, 0.6F, CYAN);
       Ink.text(g, Climate.words(out), x + 48, y + 96, 1.1F, out > Climate.HOT ? 0xFFFF8A4A : out < Climate.COLD ? ICE : WHITE);
+      int toxin = dev.skyforge.ai.gear.Body.toxin;
+      if (toxin > 0) {
+         Ink.text(g, "Core toxin " + toxin + "%", x + 48, y + 109, 0.6F, toxin >= 75 ? RED : toxin >= 50 ? AMBER : DIM);
+      }
       if (Space.sealed(p)) {
          Ink.text(g, "Sealed, air is good" + (Space.isOrbit(p.level()) ? " / in orbit" : ""), x, y + 109, 0.6F, GREEN);
       }

@@ -421,6 +421,12 @@ final class Commands {
             o.addProperty("target", describe(p, target));
          }
       }
+      if (dev.skyforge.ai.gear.Body.resized(p)) {
+         o.addProperty("size", p.getScale() < 1 ? "shrunk by the Scale module" : "giant from the Scale module");
+      }
+      if (dev.skyforge.ai.gear.Body.toxin > 0) {
+         o.addProperty("core_toxin_percent", dev.skyforge.ai.gear.Body.toxin);
+      }
       if (suit != null) {
          o.addProperty("suit_powers", String.join(", ", Forge.powers(p).stream().map(k -> k.name() + " (" + k.when() + ")").toList()));
       }

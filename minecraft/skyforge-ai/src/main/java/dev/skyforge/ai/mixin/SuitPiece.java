@@ -59,6 +59,10 @@ public abstract class SuitPiece extends ArmorItem {
             lines.add(ai$line(p));
          }
       }
+      int level = stack.getOrDefault(dev.skyforge.ai.gear.Gear.LEVEL.get(), 0);
+      if (level > 0) {
+         lines.add(Component.literal("Upgraded to level " + level + " of " + dev.skyforge.ai.gear.Gear.TOP).withStyle(ChatFormatting.GREEN));
+      }
       for (var m : dev.skyforge.ai.gear.Gear.in(stack)) {
          lines.add(Component.literal(m.name()).withStyle(ChatFormatting.LIGHT_PURPLE));
       }

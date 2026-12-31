@@ -14,10 +14,10 @@ public record Power(String name, String trigger, String where, List<String> effe
    public static final Set<String> MOMENTS = Set.of("key", "hit", "hurt", "kill", "landing", "jump", "low_health");
    public static final Set<String> HARM = Set.of("shockwave", "lightning", "explosion", "freeze", "burn", "drain", "poison", "wither",
       "weaken", "blind", "slow", "lift", "pull", "push", "missiles", "reveal",
-      "blackout", "hush", "flares", "scatter", "hurl", "sunbeam");
+      "blackout", "hush", "flares", "scatter", "hurl", "sunbeam", "grip", "edge");
    public static final Set<String> HELP = Set.of("heal", "shield", "regeneration", "speed", "haste", "strength", "resistance", "high_jump",
       "invisible", "night_vision", "water_breathing", "fireproof", "slow_fall", "blink", "dash", "repair", "recharge", "cool", "magnet",
-      "deflect", "guardian", "mine", "grow", "veil", "tether", "torch", "cutter", "swing", "climb", "laststand");
+      "deflect", "guardian", "mine", "grow", "veil", "tether", "torch", "cutter", "swing", "climb", "laststand", "resize", "mirage");
 
    static Power read(JsonObject in) {
       Spec s = new Spec(in);

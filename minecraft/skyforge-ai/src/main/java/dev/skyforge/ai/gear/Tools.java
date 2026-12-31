@@ -25,6 +25,10 @@ import net.minecraft.world.phys.Vec3;
 
 /** The things held in the hand. */
 final class Tools {
+   /** A little better than diamond. */
+   static final net.minecraft.world.item.Tier HARDSTEEL = new net.neoforged.neoforge.common.SimpleTier(net.minecraft.tags.BlockTags.INCORRECT_FOR_DIAMOND_TOOL, 1800, 8.6F, 3.4F, 14,
+      () -> net.minecraft.world.item.crafting.Ingredient.of(net.minecraft.core.registries.BuiltInRegistries.ITEM.get(net.minecraft.resources.ResourceLocation.fromNamespaceAndPath("skyforge", "hardsteel_ingot"))));
+
    private Tools() {
    }
 
@@ -74,6 +78,74 @@ final class Tools {
       @Override
       boolean use(ServerPlayer p, ItemStack held, InteractionHand hand) {
          return Guard.send(p, held);
+      }
+   }
+
+   static final class UpgradeKit extends Used {
+      UpgradeKit(Properties props) {
+         super(props, "Raises the suit you wear by one level, up to " + Gear.TOP, "Level 1 takes one kit, level 2 takes two, and so on");
+      }
+
+      @Override
+      boolean use(ServerPlayer p, ItemStack held, InteractionHand hand) {
+         return Gear.upgrade(p, held);
+      }
+   }
+
+   /** A glass phial and what is in it. */
+   static final class Dose extends Used {
+      private final java.util.function.Predicate<ServerPlayer> work;
+
+      Dose(String about, java.util.function.Predicate<ServerPlayer> work, Properties props) {
+         super(props, about);
+         this.work = work;
+      }
+
+      @Override
+      boolean use(ServerPlayer p, ItemStack held, InteractionHand hand) {
+         if (!work.test(p)) {
+            return false;
+         }
+         held.consume(1, p);
+         p.getCooldowns().addCooldown(this, 20);
+         return true;
+      }
+   }
+
+   /** Heavy in the hand, heavier on the ground. */
+   static final class Breaker extends Used {
+      Breaker(Properties props) {
+         super(props, "Use it to strike the ground and throw back everything near you");
+      }
+
+      @Override
+      boolean use(ServerPlayer p, ItemStack held, InteractionHand hand) {
+         if (!p.onGround()) {
+            PowerSystem.message(p, "Stand on the ground first");
+            return false;
+         }
+         Running.pulse(p, 5, 8, 1.3);
+         var under = p.serverLevel().getBlockState(p.getOnPos());
+         p.serverLevel().sendParticles(new net.minecraft.core.particles.BlockParticleOption(net.minecraft.core.particles.ParticleTypes.BLOCK, under), p.getX(), p.getY() + 0.1, p.getZ(), 90, 1.8, 0.1, 1.8, 0.3);
+         held.hurtAndBreak(3, p, LivingEntity.getSlotForHand(hand));
+         p.getCooldowns().addCooldown(this, 80);
+         p.swing(hand, true);
+         return true;
+      }
+
+      @Override
+      public boolean hurtEnemy(ItemStack stack, LivingEntity foe, LivingEntity by) {
+         return true;
+      }
+
+      @Override
+      public void postHurtEnemy(ItemStack stack, LivingEntity foe, LivingEntity by) {
+         stack.hurtAndBreak(1, by, net.minecraft.world.entity.EquipmentSlot.MAINHAND);
+      }
+
+      @Override
+      public int getEnchantmentValue() {
+         return 12;
       }
    }
 

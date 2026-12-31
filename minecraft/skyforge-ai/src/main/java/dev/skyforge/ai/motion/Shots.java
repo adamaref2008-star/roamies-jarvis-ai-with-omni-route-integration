@@ -389,6 +389,14 @@ final class Shots {
       if (!mc.options.getCameraType().isFirstPerson() || !SuitHelper.powered(p)) {
          return;
       }
+      float out = Edges.out(p, partial);
+      if (out > 0) {
+         pose.pushPose();
+         pose.mulPose(e.getCamera().rotation());
+         pose.scale(-1, -1, 1);
+         Edges.own(vc, pose, out, p.getAttackAnim(partial), time);
+         pose.popPose();
+      }
       Motion m = Motion.of(p);
       float up = Mth.lerp(partial, m.raiseOld, m.raise);
       if (m.swing == 0 && up < 0.45F) {

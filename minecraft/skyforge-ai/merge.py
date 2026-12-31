@@ -186,6 +186,23 @@ for y in range(64):
 for x in (10, 13): skin.putpixel((x, 12), (255, 214, 140, 255))
 files[A + "textures/entity/guard.png"] = png(skin)
 gear("service_key", "Service Key", "key", [], (214, 190, 120), (["H ", "SH"], {"H": "hardsteel_ingot", "S": "servo_motor"}))
+for name, label, heart, chip in (("scale", "Scale", "slime_block", "advanced_chip"), ("mirage", "Mirage", "armor_stand", "advanced_chip"), ("grip", "Grip", "ender_eye", "advanced_chip"),
+                                 ("edge", "Edge", "diamond_sword", "advanced_chip"), ("blink", "Blink", "ender_pearl", "control_chip")):
+    gear(name + "_module", label + " Module", "", [], (0, 0, 0), (["HWH", "XCX", "HEH"], {"H": "hardsteel_ingot", "W": "carbon_weave", "X": M + heart, "C": chip, "E": "pulse_emitter"}))
+gear("mender_disc", "Mender Disc", "", [], (0, 0, 0), ([" H ", "XCX", " H "], {"H": "hardsteel_ingot", "X": "nanoweave", "C": "advanced_chip"}))
+gear("upgrade_kit", "Upgrade Kit", "", [], (0, 0, 0), (["HDH", "WCW", "HSH"], {"H": "hardsteel_ingot", "D": M + "diamond", "W": "carbon_weave", "C": "advanced_chip", "S": "servo_motor"}))
+gear("core_flush", "Core Flush", "", [], (0, 0, 0), ([" K ", "CBC", " Q "], {"K": M + "dried_kelp", "C": M + "charcoal", "B": M + "glass_bottle", "Q": M + "quartz"}, 2))
+gear("ember_serum", "Ember Serum", "", [], (0, 0, 0), ([" M ", "PBP", " T "], {"M": M + "magma_cream", "P": M + "blaze_powder", "B": M + "glass_bottle", "T": M + "ghast_tear"}))
+gear("glazed_doughnut", "Glazed Doughnut", "", [], (0, 0, 0), ([" S ", "W W", " H "], {"S": M + "sugar", "W": M + "wheat", "H": M + "honey_bottle"}, 3))
+gear("breaker_hammer", "Breaker Hammer", "", [], (0, 0, 0), (["HBH", "HRH", " R "], {"H": "hardsteel_ingot", "B": M + "iron_block", "R": M + "blaze_rod"}))
+for name, rows in (("sword", ["H", "H", "R"]), ("pickaxe", ["HHH", " R ", " R "]), ("axe", ["HH", "HR", " R"]), ("shovel", ["H", "R", "R"]), ("hoe", ["HH", " R", " R"])):
+    gear("hardsteel_" + name, "Hardsteel " + name.title(), "", [], (0, 0, 0), (rows, {"H": "hardsteel_ingot", "R": M + "stick"}))
+    files[f"data/minecraft/tags/item/{name}s.json"] = json.dumps({"values": ["skyforge:hardsteel_" + name]}).encode()
+for name in ("hardsteel_sword", "hardsteel_pickaxe", "hardsteel_axe", "hardsteel_shovel", "hardsteel_hoe", "breaker_hammer"):
+    files[A + f"models/item/{name}.json"] = json.dumps({"parent": "minecraft:item/handheld", "textures": {"layer0": "skyforge:item/" + name}}).encode()
+for kind in ("sharp_weapon", "weapon", "durability"):       # what the hammer can be enchanted with
+    files[f"data/minecraft/tags/item/enchantable/{kind}.json"] = json.dumps({"values": ["skyforge:breaker_hammer"]}).encode()
+lang.update({"entity.skyforge.decoy": "Decoy", "effect.skyforge.core_sickness": "Core Sickness", "effect.skyforge.ember": "Ember", "gamerule.skyforgeCorePoison": "Cheap suit cores make you ill"})
 lang.update({f"key.skyforge.suit_power{i}": f"Suit power {i}" for i in range(4, 7)})
 files[A + "lang/en_us.json"] = json.dumps(lang, indent=1).encode()
 
@@ -208,6 +225,8 @@ import item_icons
 for name, data in item_icons.everything().items():
     assert A + f"textures/item/{name}.png" in files, name
     files[A + f"textures/item/{name}.png"] = data
+for name, data in item_icons.effects().items():
+    files[A + f"textures/mob_effect/{name}.png"] = data
 import suit_detail
 files["skyforge_suits/detail.json"] = json.dumps(suit_detail.everything(json.loads(files["skyforge_suits/builtin.json"])), separators=(",", ":")).encode()
 

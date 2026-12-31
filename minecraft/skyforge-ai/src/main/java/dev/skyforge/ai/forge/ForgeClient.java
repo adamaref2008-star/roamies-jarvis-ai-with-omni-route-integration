@@ -58,6 +58,8 @@ public final class ForgeClient {
       PrinterBlock.open = () -> Minecraft.getInstance().setScreen(new BenchScreen());
       NeoForge.EVENT_BUS.addListener((ClientTickEvent.Post e) -> tick());
       NeoForge.EVENT_BUS.addListener((ClientPlayerNetworkEvent.LoggingOut e) -> {
+         dev.skyforge.ai.gear.Body.toxin = 0;
+         dev.skyforge.ai.motion.Edges.clear();
          WAIT.clear();
          if (net.neoforged.neoforge.server.ServerLifecycleHooks.getCurrentServer() == null) {
             Forge.clear();
@@ -84,6 +86,8 @@ public final class ForgeClient {
                mc.player.displayClientMessage(Component.literal(text), true);
             }
          }
+         case "edge" -> dev.skyforge.ai.motion.Edges.keep(o.get("id").getAsInt(), o.get("ticks").getAsInt());
+         case "toxin" -> dev.skyforge.ai.gear.Body.toxin = o.get("v").getAsInt();
          case "site" -> dev.skyforge.ai.NanoPilot.site(o);
          case "printed" -> dev.skyforge.ai.Link.tell("arrived", o.get("name").getAsString() + " is finished in the Suit Printer. They step into the machine to put it on.");
          case "all" -> {

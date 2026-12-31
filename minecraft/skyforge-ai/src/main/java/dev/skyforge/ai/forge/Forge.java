@@ -377,6 +377,11 @@ public final class Forge {
       PacketDistributor.sendToPlayer(p, Note.of(back));
    }
 
+   /** To the player and everyone who sees them. */
+   public static void show(ServerPlayer p, JsonObject o) {
+      PacketDistributor.sendToPlayersTrackingEntityAndSelf(p, Note.of(o));
+   }
+
    public static void send(ServerPlayer p, JsonObject o) {
       PacketDistributor.sendToPlayer(p, Note.of(o));
    }

@@ -28,6 +28,14 @@ final class ArmLayer<T extends LivingEntity, M extends HumanoidModel<T>> extends
       if (!(e instanceof Player) || e.isInvisible() || !SuitHelper.powered(e)) {
          return;
       }
+      float out = Edges.out(e, partial);
+      if (out > 0) {
+         VertexConsumer lit = Gfx.energy(buffers);
+         for (int side = -1; side <= 1; side += 2) {
+            float x = side * 0.17F;
+            on(pose, side < 0 ? getParentModel().rightArm : getParentModel().leftArm, () -> Edges.blade(lit, pose, new Vec3(x, 0.42, -0.06), new Vec3(0, 1, -0.12), out, age));
+         }
+      }
       Motion m = Motion.of(e);
       PosePayload state = ClientState.POSES.get(e.getId());
       float up = Mth.lerp(partial, m.raiseOld, m.raise);

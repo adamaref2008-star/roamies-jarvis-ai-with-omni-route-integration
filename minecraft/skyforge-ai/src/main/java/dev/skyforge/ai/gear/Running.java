@@ -196,6 +196,33 @@ public final class Running {
                PowerSystem.message(p, "Nothing close enough to grab");
             }
          }
+         case "resize" -> Body.resize(p);
+         case "mirage" -> {
+            Decoy.send(p, ticks, radius);
+            PowerSystem.sound(p, SoundEvents.ILLUSIONER_PREPARE_MIRROR, 1, 1.2F);
+         }
+         case "grip" -> {
+            Job on = JOBS.getOrDefault(p.getUUID(), List.of()).stream().filter(k -> k.what.equals(what)).findFirst().orElse(null);
+            if (on != null) {
+               on.done = 1;                         // pressed again: let fly
+               return true;
+            }
+            if (!(look(p, 24) instanceof EntityHitResult e && e.getEntity() instanceof LivingEntity foe)) {
+               PowerSystem.message(p, "Nothing to grip there");
+            } else if (foe.getAttributeValue(Attributes.KNOCKBACK_RESISTANCE) >= 1) {
+               PowerSystem.message(p, "Too heavy to lift");
+            } else {
+               Job j = new Job(what, strength, ticks);
+               j.foe = foe;
+               add(p, j);
+               PowerSystem.sound(p, SoundEvents.BEACON_ACTIVATE, 0.8F, 1.6F);
+            }
+         }
+         case "edge" -> {
+            add(p, new Job(what, strength, ticks));
+            blades(p, true);
+            PowerSystem.sound(p, SoundEvents.AMETHYST_BLOCK_RESONATE, 1, 1.6F);
+         }
          case "sunbeam" -> {
             add(p, new Job(what, strength, GATHER + Math.min(ticks, 60)));
             PowerSystem.sound(p, SoundEvents.BEACON_ACTIVATE, 1, 1.7F);
@@ -324,6 +351,16 @@ public final class Running {
          mark(p, Attributes.ARMOR, guard * 4);
          mark(p, Attributes.ARMOR_TOUGHNESS, guard * 2);
       }
+      if (p.tickCount % 60 == 0 && Gear.working(p).stream().anyMatch(m -> m.id().equals("mender_disc"))) {
+         Suit suit = SuitHelper.active(p);
+         int cap = SuitHelper.capacity(p, suit);
+         for (var slot : SuitHelper.ARMOR) {
+            var piece = p.getItemBySlot(slot);
+            if (piece.isDamaged() && PowerSystem.data(p).spend(suit, cap * 0.002F, cap)) {
+               piece.setDamageValue(piece.getDamageValue() - 2);
+            }
+         }
+      }
       List<Job> all = JOBS.get(p.getUUID());
       if (all == null) {
          return;
@@ -359,7 +396,7 @@ public final class Running {
    }
 
    /** Throws back and hurts every enemy close by. */
-   private static void pulse(ServerPlayer p, double reach, float harm, double push) {
+   static void pulse(ServerPlayer p, double reach, float harm, double push) {
       ServerLevel level = p.serverLevel();
       for (LivingEntity t : level.getEntitiesOfClass(LivingEntity.class, p.getBoundingBox().inflate(reach), k -> Weapons.isTarget(p, k)
          && (k instanceof net.minecraft.world.entity.monster.Enemy || k == p.getLastHurtByMob() || k instanceof Mob m && m.getTarget() == p))) {
@@ -374,6 +411,15 @@ public final class Running {
          level.sendParticles(ParticleTypes.FLAME, p.getX(), p.getY() + 0.3, p.getZ(), 0, Math.cos(a), 0.05, Math.sin(a), 0.45);
       }
       PowerSystem.sound(p, ModContent.BOOM.get(), 0.6F, 1.2F);
+   }
+
+   /** Tells everyone who can see them to draw the blades for a little longer. */
+   private static void blades(ServerPlayer p, boolean on) {
+      var o = new com.google.gson.JsonObject();
+      o.addProperty("t", "edge");
+      o.addProperty("id", p.getId());
+      o.addProperty("ticks", on ? 14 : 0);
+      dev.skyforge.ai.forge.Forge.show(p, o);
    }
 
    private static Vec3 seam(ServerPlayer p) {
@@ -434,6 +480,44 @@ public final class Running {
                      t.igniteForSeconds(3);
                   }
                }
+            }
+         }
+         case "grip" -> {
+            if (!j.foe.isAlive() || j.foe.level() != level || p.isShiftKeyDown() || j.foe.distanceToSqr(p) > 1600) {
+               return false;
+            }
+            j.foe.fallDistance = 0;
+            Vec3 heart = j.foe.getBoundingBox().getCenter();
+            if (j.done > 0 || j.left <= 0 || p.swinging && p.swingTime == 1) {
+               Vec3 to = look.scale(1.5 + j.strength * 0.1);
+               j.foe.setDeltaMovement(to.x, to.y + 0.2, to.z);
+               j.foe.hurtMarked = true;
+               j.foe.invulnerableTime = 0;
+               j.foe.hurt(p.damageSources().playerAttack(p), 3 + j.strength * 0.5F);
+               PowerSystem.sound(p, SoundEvents.WARDEN_SONIC_BOOM, 0.4F, 1.7F);
+               return false;
+            }
+            Vec3 to = p.getEyePosition().add(look.scale(4 + j.foe.getBbWidth())).subtract(heart).scale(0.3);
+            j.foe.setDeltaMovement(to.length() > 1.6 ? to.normalize().scale(1.6) : to);
+            j.foe.hurtMarked = true;
+            PowerSystem.broadcast(p, new BeamPayload(palm(p, 1), heart, 0x9FD8FF, 0.02F, false));
+            level.sendParticles(ParticleTypes.ELECTRIC_SPARK, heart.x, heart.y, heart.z, 2, j.foe.getBbWidth() * 0.5, j.foe.getBbHeight() * 0.4, j.foe.getBbWidth() * 0.5, 0.02);
+         }
+         case "edge" -> {
+            float size = p.getScale();
+            if (j.left % 10 == 0) {
+               blades(p, j.left > 0);
+            }
+            boolean cut = p.swinging && p.swingTime == 1;
+            if (cut) {
+               for (LivingEntity t : level.getEntitiesOfClass(LivingEntity.class, p.getBoundingBox().inflate(3.4 * size), k -> Weapons.isTarget(p, k) && p.hasLineOfSight(k))) {
+                  if (t.getBoundingBox().getCenter().subtract(p.getEyePosition()).normalize().dot(look) > 0.55) {
+                     t.invulnerableTime = 0;
+                     t.hurt(p.damageSources().playerAttack(p), 5 + j.strength * 0.5F);
+                     level.sendParticles(ParticleTypes.SWEEP_ATTACK, t.getX(), t.getY() + t.getBbHeight() / 2, t.getZ(), 1, 0, 0, 0, 0);
+                  }
+               }
+               PowerSystem.sound(p, SoundEvents.PLAYER_ATTACK_SWEEP, 0.8F, 1.5F);
             }
          }
          case "laststand" -> {

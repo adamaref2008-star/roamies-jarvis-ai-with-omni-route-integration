@@ -453,6 +453,106 @@ def seed():
     return b.getvalue()
 
 
+def sizes(i, g):
+    man = lambda x, y, k: disc(x, y, 1.5 * k) | rect(x - 1.7 * k, y + 1.7 * k, x + 1.7 * k, y + 5 * k) | rect(x - 1.4 * k, y + 5 * k, x + 1.4 * k, y + 8 * k)
+    i.light(man(18.6, 8.4, 1.55), g, False).light(man(11, 15.4, 0.75), (255, 255, 255), False)
+
+
+def copies(i, g):
+    man = lambda x, y: disc(x, y, 2.4) | rect(x - 2.8, y + 2.8, x + 2.8, y + 11)
+    for x, k in ((11.4, 0.42), (20.6, 0.42), (16, 1)):
+        i.light(man(x, 9.4 if k < 1 else 8.8), tuple(c * k for c in g), False)
+
+
+def grab(i, g):
+    i.put(rect(12, 16.6, 20, 21.6, 1), STEEL)
+    for x, y in ((10.4, 13.6), (13.2, 11.6), (16.4, 11.6), (19.4, 13)):
+        i.put(rect(x, y, x + 2.2, 18), STEEL)
+    i.light(disc(16, 8.4, 2.6), g).light(ring(16, 8.4, 4.6, 3.7) & (yy < 9), g, False)
+
+
+def edges(i, g):
+    i.light(poly((9, 6.4), (11.4, 7.4), (15, 18), (13, 19)), g).light(poly((23, 6.4), (20.6, 7.4), (17, 18), (19, 19)), g)
+    i.put(rect(11.4, 18, 15, 21.6), BRASS).put(rect(17, 18, 20.6, 21.6), BRASS)
+
+
+def jump(i, g):
+    for x in (9.4, 12):
+        i.light(rect(x, 11 + (x > 10), x + 1.4, 18 - (x > 10)), tuple(c * 0.5 for c in g), False)
+    i.light(rect(14, 12.6, 18, 15.4) | poly((17.6, 9), (23, 14), (17.6, 19)), g, False)
+
+
+def wrench(i, g):
+    i.light(line(12.4, 19.6, 19, 13, 2.6), g, False).light(ring(19.8, 12.2, 3.6, 1.7) & ~poly((19.8, 12.2), (25, 8.6), (22, 6)), g, False)
+
+
+def phial(tone, mark):
+    i = Icon(47)
+    i.put(rect(12, 1, 20, 5, 1), COPPER).put(rect(13, 5, 19, 10), (176, 206, 220)).put(disc(16, 20, 10.4), (176, 206, 220), True, 0.2)
+    i.hole(disc(16, 20, 8.8), (30, 38, 50)).light(disc(16, 20, 8.2) & (yy > 15), tone)
+    i.light(mark, tuple(c + (255 - c) * 0.75 for c in tone), False)
+    i.a[14:20, 9, :3] = 236, 246, 252
+    return i.put(rect(10, 9, 22, 11, 0.6), BRASS).done()
+
+
+def crate():
+    i = Icon(49)
+    i.put(ring(16, 8, 6, 4) & (yy < 9), STEEL).put(rect(2, 8, 30, 29, 2), (70, 96, 132)).put(rect(2, 14, 30, 17), DARK).put(rect(5, 19, 27, 27, 1), (92, 122, 164))
+    i.light(poly((16, 18.4), (21, 23), (18.2, 23), (18.2, 26.4), (13.8, 26.4), (13.8, 23), (11, 23)), (120, 255, 150), False)
+    screw(i, (4, 10), (26, 10), (4, 25), (26, 25))
+    return i.put(rect(13.4, 13, 18.6, 18, 0.6), BRASS).done()
+
+
+def doughnut():
+    i = Icon(51)
+    i.put(disc(16, 17, 14.4, 12.6), (206, 146, 78)).put(disc(16, 15.6, 13, 10.6), (240, 128, 168), True, 0.2)
+    i.put(disc(16, 15.4, 4.6, 3.6), (176, 116, 58), True, 0.2, True)
+    i.a[disc(16, 15.6, 3.2, 2.2)] = 0
+    for k, (x, y) in enumerate(((7, 11), (11, 8), (17, 7), (22, 9), (25, 13), (24, 18), (19, 21), (12, 21), (7, 17), (9, 14), (21, 12), (14, 10))):
+        i.dots([(x, y), (x + 1, y)], ((110, 220, 255), (255, 232, 110), (255, 255, 255), (140, 240, 150))[k % 4])
+    return i.done((70, 40, 28))
+
+
+def grip(i, x0, y0, x1, y1):
+    i.put(line(x0, y0, x1, y1, 3), (112, 78, 50))
+    n = 4
+    for k in range(1, n):
+        x, y = x0 + (x1 - x0) * k / n, y0 + (y1 - y0) * k / n
+        i.put(line(x - 1.2, y - 1.2, x + 1.2, y + 1.2, 1.2), (64, 44, 32), False)
+
+
+def tool(kind):
+    i, blade, lit = Icon(53), (150, 164, 190), (90, 220, 255)
+    if kind == "sword":
+        i.put(poly((29, 3), (30, 8), (13, 23), (9, 19), (24, 2.6)), blade).light(line(12.6, 19.4, 26, 6, 1), lit, False)
+        i.put(line(6, 17, 15, 26, 3), BRASS)
+        grip(i, 9.6, 22.4, 4, 28)
+        return i.put(disc(4, 28, 2.4), BRASS).done()
+    if kind == "hammer":
+        grip(i, 18, 14, 3.4, 28.6)
+        i.put(poly((12, 7), (19, 0.8), (31.2, 13), (25, 20)), GRAPHITE).put(poly((10.4, 8.6), (13.6, 5.4), (26.6, 18.4), (23.4, 21.6)), blade).put(poly((17.6, 2), (20.4, 0.8), (31.2, 11.6), (30, 14.4)), blade)
+        return i.light(line(17.6, 7.6, 24.4, 14.4, 2.2), (255, 150, 50)).done()
+    grip(i, 21, 11, 3.4, 28.6)
+    if kind == "pickaxe":
+        i.put(poly((7, 4), (16, 3), (25, 7), (29, 16), (28, 25), (25.6, 17), (21, 11), (15, 6.4)), blade).light(line(17, 5.6, 26.4, 15, 1), lit, False)
+    elif kind == "axe":
+        i.put(poly((11, 5), (18, 1.6), (26, 8), (22, 13), (17, 17), (11, 15)), blade).light(line(12.4, 6, 12.4, 14.4, 1), lit, False)
+    elif kind == "shovel":
+        i.put(poly((19, 6), (24, 2), (30, 2), (30, 8), (26, 13), (19.6, 12.4)), blade).light(line(21.6, 10.4, 27.6, 4.4, 1), lit, False)
+    else:
+        i.put(poly((10, 5), (22, 3), (27, 8), (26, 12), (20, 9.4), (10, 9)), blade).light(line(12, 6.6, 21, 5.6, 1), lit, False)
+    return i.put(line(18.6, 9.4, 22.6, 13.4, 3), BRASS).done()
+
+
+def effects():
+    """The two little pictures beside the inventory."""
+    sick, ember = Icon(55), Icon(57)
+    sick.put(ring(16, 16, 14, 11), (96, 120, 60)).light(poly((16, 5), (24, 17), (23, 23), (16, 26.6), (9, 23), (8, 17)), (155, 214, 58))
+    sick.hole(rect(12, 16, 14.6, 19.6)).hole(rect(17.4, 16, 20, 19.6)).hole(rect(13, 21.6, 19, 23))
+    ember.light(poly((16, 1), (25, 13), (26, 22), (20, 30), (12, 30), (6, 22), (7, 14), (11.6, 15)), (255, 122, 42)).light(poly((16, 13), (21, 21), (18.6, 29), (13.4, 29), (11, 21)), (255, 230, 130))
+    return {"core_sickness": sick.done(), "ember": ember.done()}
+
+
 def everything():
     metal, light = petals((190, 190, 190), (226, 226, 226))
     solid = light.a[..., 3] > 0
@@ -469,4 +569,12 @@ def everything():
     for name, glow, draw in (("blackout", (90, 226, 255), bolt), ("cutter", (255, 74, 58), blade), ("dazzle", (255, 236, 130), burst), ("hornet", (255, 196, 60), hornets), ("hush", (196, 150, 255), waves),
                              ("lodestone", (238, 72, 84), magnet), ("rime", (150, 226, 255), flake), ("shade", (150, 130, 232), ghost), ("tether", (214, 230, 244), hook), ("torch", (255, 140, 44), flame)):
         out[name + "_module"] = module(glow, draw)
+    for name, glow, draw in (("scale", (120, 255, 170), sizes), ("mirage", (150, 200, 255), copies), ("grip", (160, 216, 255), grab), ("edge", (120, 240, 255), edges), ("blink", (214, 130, 255), jump)):
+        out[name + "_module"] = module(glow, draw)
+    out["mender_disc"] = plate_disc((120, 240, 220), wrench)
+    out["upgrade_kit"], out["glazed_doughnut"], out["breaker_hammer"] = crate(), doughnut(), tool("hammer")
+    out["core_flush"] = phial((120, 226, 255), rect(15, 17, 17, 25) | rect(12, 20, 20, 22))
+    out["ember_serum"] = phial((255, 124, 40), poly((16, 15.6), (19.6, 20.6), (18.4, 25), (13.6, 25), (12.4, 20.6)))
+    for kind in ("sword", "pickaxe", "axe", "shovel", "hoe"):
+        out["hardsteel_" + kind] = tool(kind)
     return out

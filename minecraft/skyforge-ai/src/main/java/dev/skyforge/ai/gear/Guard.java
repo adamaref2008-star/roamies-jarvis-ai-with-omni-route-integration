@@ -35,7 +35,7 @@ import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.network.PacketDistributor;
 
 /** A suit with nobody in it: walks with its owner, shoots what is hostile, and hands the pieces back when asked. */
-public final class Guard extends PathfinderMob implements OwnableEntity {
+public class Guard extends PathfinderMob implements OwnableEntity {
    private UUID owner;
    private int reload;
 

@@ -82,6 +82,11 @@ final class Notices {
       }
       when(p.level().getEntitiesOfClass(Creeper.class, p.getBoundingBox().inflate(7), c -> c.isAlive() && behind(p, c)).size() > 0, "creeper", 25,
          "Creeper behind you!", "Behind you. Creeper.", "Turn round, there's a creeper!");
+      int toxin = dev.skyforge.ai.gear.Body.toxin;
+      when(toxin >= 25, "toxin1", 120, "That core is leaking into your blood. A quarter of the way to trouble.", "Core toxin is building up. A Star or Prism core runs clean.");
+      when(toxin >= 50, "toxin2", 120, "Core sickness is setting in. Take the suit off for a while, or drink a Core Flush.", "Half way to poisoned. I'd swap that core soon.");
+      when(toxin >= 75, "toxin3", 90, "Your blood is three quarters core toxin. Flush it out, now.", "This core is making you really ill. Suit off, please.");
+      when(toxin >= 100, "toxin4", 60, "Toxin is at its worst. Core Flush, or get out of the suit!");
       if (suited) {
          float t = Climate.outside(p);
          when(t < Climate.COLD, "cold", 180, "It's " + Climate.words(t) + " out there. Ice is forming on the plates.", Climate.words(t) + ". I'm running the heaters.", "Freezing out here, " + Climate.words(t) + ". Watch the thrusters.");

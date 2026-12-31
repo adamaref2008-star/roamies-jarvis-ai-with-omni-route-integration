@@ -24,6 +24,7 @@ public final class MotionClient {
    public static void start(IEventBus bus) {
       dev.skyforge.ai.gear.Running.airborne = FlightController::flying;
       bus.addListener((EntityRenderersEvent.RegisterRenderers e) -> e.registerEntityRenderer(dev.skyforge.ai.gear.Gear.GUARD.get(), dev.skyforge.ai.gear.GuardLook::new));
+      bus.addListener((EntityRenderersEvent.RegisterRenderers e) -> e.registerEntityRenderer(dev.skyforge.ai.gear.Gear.DECOY.get(), dev.skyforge.ai.gear.GuardLook::new));
       net.neoforged.neoforge.common.NeoForge.EVENT_BUS.addListener((net.neoforged.neoforge.client.event.ClientTickEvent.Post e) -> Trail.tick());
       // last, so ours is the one that stays
       bus.addListener(EventPriority.LOWEST, (EntityRenderersEvent.RegisterRenderers e) -> e.registerEntityRenderer(ModContent.MISSILE_ENTITY.get(), MissileRenderer::new));

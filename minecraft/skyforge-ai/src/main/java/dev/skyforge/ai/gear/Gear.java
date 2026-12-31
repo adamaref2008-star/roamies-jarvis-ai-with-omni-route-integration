@@ -37,6 +37,11 @@ public final class Gear {
    public static final Supplier<EntityType<Guard>> GUARD = ENTITIES.register("guard", () -> EntityType.Builder.of(Guard::new, MobCategory.MISC).sized(0.6F, 1.95F).eyeHeight(1.62F).clientTrackingRange(10).build("skyforge:guard"));
    public static final DeferredItem<Item> GUARD_CORE = ITEMS.register("guard_core", () -> new Tools.GuardCore(new Item.Properties().stacksTo(4)));
 
+   public static final Supplier<EntityType<Decoy>> DECOY = ENTITIES.register("decoy", () -> EntityType.Builder.of(Decoy::new, MobCategory.MISC).sized(0.6F, 1.95F).eyeHeight(1.62F).clientTrackingRange(10).noSave().noSummon().build("skyforge:decoy"));
+   public static final Supplier<DataComponentType<Integer>> LEVEL = PARTS.register("suit_level",
+      () -> DataComponentType.<Integer>builder().persistent(Codec.INT).networkSynchronized(ByteBufCodecs.VAR_INT).build());
+   public static final int TOP = 4;
+
    /** One module: a power on a key, or a disc that is always at work. */
    public record Module(String id, String name, String about, Power power, float force, float swift, float guard) {
    }
@@ -56,15 +61,32 @@ public final class Gear {
       module("cutter", "Cutter", "A red beam that mines whatever you point at", "aim", 6, 1, 4, 5, 90, "cutter");
       module("dazzle", "Dazzle", "Throws bright flares that blind foes and turn shots away", "around", 5, 12, 5, 18, 70, "flares", "deflect");
       module("hornet", "Hornet Rack", "Six small missiles from the shoulders that split between targets", "aim", 10, 14, 1, 15, 140, "missiles");
+      module("scale", "Scale", "Shrinks you to slip through a gap; crouch as you use it to grow into a giant", "self", 1, 1, 1, 1.5F, 20, "resize");
+      module("mirage", "Mirage", "Sends out three copies of you that mobs chase instead", "around", 5, 20, 10, 25, 120, "mirage");
+      module("grip", "Grip", "Lifts a creature in front of you. Swing or use it again to throw it", "self", 6, 1, 6, 0.5F, 60, "grip");
+      module("edge", "Edge", "Blades of light from both wrists that cut everything in front of you", "self", 6, 1, 15, 25, 90, "edge");
+      module("blink", "Blink", "Jumps you to where you look in an instant", "self", 7, 1, 1, 6, 70, "blink");
       disc("force_disc", "Force Disc", "+3 punch and 15% harder weapons", 1, 0, 0);
       disc("swift_disc", "Swift Disc", "15% faster flight", 0, 1, 0);
       disc("guard_disc", "Guard Disc", "+4 armour and +2 toughness", 0, 0, 1);
+      disc("mender_disc", "Mender Disc", "Slowly repairs every piece of the suit you wear", 0, 0, 0);
       for (String part : new String[]{"hardsteel_blend", "hardsteel_ingot", "carbon_weave", "control_chip", "advanced_chip"}) {
          OTHERS.add(ITEMS.registerSimpleItem(part));
       }
       OTHERS.add(ITEMS.register("field_cell", () -> new Tools.FieldCell(new Item.Properties().stacksTo(16))));
       OTHERS.add(ITEMS.register("wrist_emitter", () -> new Tools.WristEmitter(new Item.Properties().durability(300))));
       OTHERS.add(GUARD_CORE);
+      OTHERS.add(ITEMS.register("upgrade_kit", () -> new Tools.UpgradeKit(new Item.Properties().stacksTo(16))));
+      OTHERS.add(ITEMS.register("core_flush", () -> new Tools.Dose("Clears core sickness and the Ember Serum", Body::flush, new Item.Properties().stacksTo(16))));
+      OTHERS.add(ITEMS.register("ember_serum", () -> new Tools.Dose("Three minutes of healing, fire in your fists and no fear of flames. Stay out of water", Body::ember, new Item.Properties().stacksTo(16))));
+      OTHERS.add(ITEMS.register("glazed_doughnut", () -> new Item(new Item.Properties().food(new net.minecraft.world.food.FoodProperties.Builder().nutrition(6).saturationModifier(0.7F).fast()
+         .effect(() -> new net.minecraft.world.effect.MobEffectInstance(net.minecraft.world.effect.MobEffects.MOVEMENT_SPEED, 200), 1).build()))));
+      OTHERS.add(ITEMS.register("breaker_hammer", () -> new Tools.Breaker(new Item.Properties().durability(900).attributes(net.minecraft.world.item.SwordItem.createAttributes(Tools.HARDSTEEL, 7, -3.1F)))));
+      OTHERS.add(ITEMS.register("hardsteel_sword", () -> new net.minecraft.world.item.SwordItem(Tools.HARDSTEEL, new Item.Properties().attributes(net.minecraft.world.item.SwordItem.createAttributes(Tools.HARDSTEEL, 3, -2.4F)))));
+      OTHERS.add(ITEMS.register("hardsteel_pickaxe", () -> new net.minecraft.world.item.PickaxeItem(Tools.HARDSTEEL, new Item.Properties().attributes(net.minecraft.world.item.PickaxeItem.createAttributes(Tools.HARDSTEEL, 1, -2.8F)))));
+      OTHERS.add(ITEMS.register("hardsteel_axe", () -> new net.minecraft.world.item.AxeItem(Tools.HARDSTEEL, new Item.Properties().attributes(net.minecraft.world.item.AxeItem.createAttributes(Tools.HARDSTEEL, 5, -3)))));
+      OTHERS.add(ITEMS.register("hardsteel_shovel", () -> new net.minecraft.world.item.ShovelItem(Tools.HARDSTEEL, new Item.Properties().attributes(net.minecraft.world.item.ShovelItem.createAttributes(Tools.HARDSTEEL, 1.5F, -3)))));
+      OTHERS.add(ITEMS.register("hardsteel_hoe", () -> new net.minecraft.world.item.HoeItem(Tools.HARDSTEEL, new Item.Properties().attributes(net.minecraft.world.item.HoeItem.createAttributes(Tools.HARDSTEEL, -3, 0)))));
       OTHERS.add(ITEMS.register("service_key", () -> new Tools.ServiceKey(new Item.Properties().stacksTo(1))));
    }
 
@@ -88,7 +110,11 @@ public final class Gear {
       ITEMS.register(bus);
       PARTS.register(bus);
       ENTITIES.register(bus);
-      bus.addListener((net.neoforged.neoforge.event.entity.EntityAttributeCreationEvent e) -> e.put(GUARD.get(), Guard.stats().build()));
+      bus.addListener((net.neoforged.neoforge.event.entity.EntityAttributeCreationEvent e) -> {
+         e.put(GUARD.get(), Guard.stats().build());
+         e.put(DECOY.get(), Guard.stats().build());
+      });
+      Body.register(bus);
       Running.listen();
    }
 
@@ -109,7 +135,7 @@ public final class Gear {
    }
 
    public static float force(LivingEntity e) {
-      return (float)working(e).stream().mapToDouble(Module::force).sum();
+      return (float)working(e).stream().mapToDouble(Module::force).sum() + level(e) / 3F;
    }
 
    public static int swift(LivingEntity e) {
@@ -117,7 +143,36 @@ public final class Gear {
    }
 
    public static float guard(LivingEntity e) {
-      return (float)working(e).stream().mapToDouble(Module::guard).sum();
+      return (float)working(e).stream().mapToDouble(Module::guard).sum() + level(e) / 2F;
+   }
+
+   /** How often this suit was upgraded; nothing while it has no power. */
+   private static int level(LivingEntity e) {
+      return SuitHelper.powered(e) ? SuitHelper.socket(e).getOrDefault(LEVEL.get(), 0) : 0;
+   }
+
+   /** One kit for the first level, two for the second, and so on. */
+   static boolean upgrade(ServerPlayer p, ItemStack held) {
+      ItemStack chest = SuitHelper.socket(p);
+      if (SuitHelper.active(p) == null || chest.isEmpty()) {
+         PowerSystem.message(p, "Put on a suit first");
+         return false;
+      }
+      int next = chest.getOrDefault(LEVEL.get(), 0) + 1;
+      if (next > TOP) {
+         PowerSystem.message(p, "This suit is already at its best");
+         return false;
+      }
+      if (held.getCount() < next && !p.getAbilities().instabuild) {
+         PowerSystem.message(p, "Level " + next + " takes " + next + " kits in one hand");
+         return false;
+      }
+      held.consume(next, p);
+      chest.set(LEVEL.get(), next);
+      p.serverLevel().sendParticles(net.minecraft.core.particles.ParticleTypes.ELECTRIC_SPARK, p.getX(), p.getY() + 1, p.getZ(), 50, 0.4, 0.8, 0.4, 0.15);
+      PowerSystem.sound(p, net.minecraft.sounds.SoundEvents.SMITHING_TABLE_USE, 1, 1.1F);
+      PowerSystem.message(p, "Suit level " + next + " of " + TOP + ": tougher plates, harder hits");
+      return true;
    }
 
    static boolean fit(ServerPlayer p, ItemStack held, Module m) {
