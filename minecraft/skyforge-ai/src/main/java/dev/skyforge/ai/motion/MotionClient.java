@@ -22,6 +22,7 @@ public final class MotionClient {
    }
 
    public static void start(IEventBus bus) {
+      Clips.start(bus);
       dev.skyforge.ai.gear.Running.airborne = FlightController::flying;
       bus.addListener((EntityRenderersEvent.RegisterRenderers e) -> e.registerEntityRenderer(dev.skyforge.ai.gear.Gear.GUARD.get(), dev.skyforge.ai.gear.GuardLook::new));
       bus.addListener((EntityRenderersEvent.RegisterRenderers e) -> e.registerEntityRenderer(dev.skyforge.ai.gear.Gear.DECOY.get(), dev.skyforge.ai.gear.GuardLook::new));

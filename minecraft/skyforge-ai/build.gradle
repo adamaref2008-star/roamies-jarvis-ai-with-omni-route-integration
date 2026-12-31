@@ -1,12 +1,12 @@
 // Adds the assistant and the in-game forge to Skyforge, as one jar.
-// Put skyforge-0.9.0.jar and the Ad Astra jar (with its Resourceful Lib) in libs/, then: gradle fullJar   ->  build/full/skyforge-1.12.0.jar
+// Put skyforge-0.9.0.jar and the Ad Astra jar (with its Resourceful Lib) and player-animation-lib-forge-2.0.4+1.21.1.jar in libs/, then: gradle fullJar   ->  build/full/skyforge-1.13.0.jar
 plugins { id 'java-library'; id 'net.neoforged.moddev' version '2.0.152' }
-version = '1.12.0'
+version = '1.13.0'
 group = 'dev.skyforge'
 base { archivesName = 'skyforge-ai-parts' }
 java.toolchain.languageVersion = JavaLanguageVersion.of(21)
 neoForge { version = '21.1.269' }
-dependencies { compileOnly fileTree('libs') { include 'skyforge-0*.jar', 'adastra*.jar', 'resourcefullib*.jar' } }
+dependencies { compileOnly fileTree('libs') { include 'skyforge-0*.jar', 'adastra*.jar', 'resourcefullib*.jar', 'player-animation-lib*.jar' } }
 tasks.withType(JavaCompile).configureEach { options.encoding = 'UTF-8' }
 tasks.register('fullJar', Exec) {
     dependsOn 'jar'

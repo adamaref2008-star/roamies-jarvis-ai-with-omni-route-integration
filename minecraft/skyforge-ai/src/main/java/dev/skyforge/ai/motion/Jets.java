@@ -17,14 +17,35 @@ public final class Jets {
    /** The colour of the suit being drawn, or -1 for the usual blue and gold. */
    public static int flame = -1;
 
+   /** Whose flames are being drawn, and how many so far. */
+   public static int who, count;
+
    private Jets() {
    }
 
+   /** Blue to orange by way of a pale violet: straight across would turn green. */
+   private static int warm(int cold, int hot, float push) {
+      int between = mix(mix(cold, hot, 0.5F), 0xFFD8E8, 0.6F);
+      float k = Mth.clamp(push * 1.6F, 0, 1);
+      return k < 0.5F ? mix(cold, between, k * 2) : mix(between, hot, k * 2 - 1);
+   }
+
+   /** A flame that isn't a thruster's. */
+   public static boolean other(PoseStack pose, float radius, float length, int[] ramp, float alpha, float time, float seed, float wild) {
+      int[] heat = ramp == dev.skyforge.client.Draw.BASE ? new int[]{0xE8F6FF, 0x8CC8FF, 0x3E7CFF, 0x1E3CC8} : new int[]{0xFFF6D8, 0xFFC04A, 0xFF7418, 0xA81E06};
+      return Flames.jet(pose, length, radius * 1.15F, heat, alpha, time, seed, wild, 0);
+   }
+
    public static void plume(PoseStack pose, VertexConsumer vc, float throttle, float size, float time) {
-      float push = Mth.clamp((throttle - 0.3F) / 0.75F, 0, 1);
+      float push = Mth.clamp((throttle - 0.3F) / 0.6F, 0, 1);
       float beat = 1 + 0.05F * Mth.sin(time * 2.9F) + 0.04F * Mth.sin(time * 5.3F + 1);
       float length = (Mth.lerp(push, 0.55F, 1.7F) * Math.min(1, throttle * 4) + Math.max(0, throttle - 1) * 0.9F) * size * beat;
       float wide = Mth.lerp(push, 0.088F, 0.106F) * size;
+      int[] heat = flame >= 0 ? new int[]{0xFFFFFF, mix(flame, 0xFFFFFF, 0.5F), flame, mix(flame, 0x300008, 0.45F)}
+         : new int[]{0xE6F6FF, warm(0x86C6FF, 0xFFD070, push), warm(0x3C82FF, 0xFF7E1C, push), warm(0x1A3CC8, 0xC02606, push)};
+      if (Flames.jet(pose, length * 1.45F, wide * 1.3F, heat, 0.35F + 0.65F * push, time, count, 0.5F, who * 16 + ++count)) {
+         return;
+      }
       if (flame >= 0) {                             // its own: a longer white needle in a coloured sheath, blue only at the very end
          length *= 1.25F;
          int deep = mix(flame, 0x2A3FC0, 0.6F);

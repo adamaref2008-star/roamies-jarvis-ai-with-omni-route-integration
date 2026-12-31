@@ -74,6 +74,7 @@ final class Shots {
       BLASTS.clear();
       TRAILS.clear();
       Puffs.clear();
+      Flames.clear();
    }
 
    static void ring(Vec3 at, Vec3 dir, int rgb, float from, float to, int life) {
@@ -131,6 +132,7 @@ final class Shots {
       WAVES.removeIf(w -> ++w.age > w.life);
       BLASTS.removeIf(b -> ++b.age > 16);
       Puffs.tick();
+      Flames.tick();
       for (Entity e : mc.level.entitiesForRendering()) {
          if (e instanceof MissileEntity m && !TRAILS.containsKey(m.getId())) {
             Trail t = new Trail();
@@ -179,6 +181,14 @@ final class Shots {
       b.at = at;
       b.seed = mc.level.random.nextInt(1000);
       BLASTS.add(b);
+      var dice = mc.level.random;
+      for (int i = 0; i < 24; i++) {                    // the ball itself: burning gas that turns to soot
+         Vec3 out = new Vec3(dice.nextGaussian(), dice.nextGaussian() * 0.8 + 0.3, dice.nextGaussian()).normalize().scale(0.08 + dice.nextDouble() * 0.2);
+         Puffs.add(at.add(out.scale(2)), out, 0.02F, 0.45F, 1.0F, 20, 0.6F, 0.05F, 0.95F);
+      }
+      for (int i = 0; i < 14; i++) {
+         Puffs.spark(at, new Vec3(dice.nextGaussian(), dice.nextGaussian() + 0.5, dice.nextGaussian()).scale(0.3), 0xFFB040);
+      }
       ring(at, new Vec3(0, 1, 0), 0xFFB060, 0.3F, 4.2F, 10);
       var r = mc.level.random;
       for (int i = 0; i < 16; i++) {
@@ -195,6 +205,15 @@ final class Shots {
    // ── drawing ──
 
    static void render(RenderLevelStageEvent e) {
+      if (e.getStage() == RenderLevelStageEvent.Stage.AFTER_SKY) {
+         Flames.begin(e.getCamera().getPosition());
+      }
+      if (e.getStage() == RenderLevelStageEvent.Stage.AFTER_PARTICLES) {
+         // after the water, which would wash over any fire in front of it
+         var all = Minecraft.getInstance().renderBuffers().bufferSource();
+         Puffs.render(all, e.getCamera().getPosition(), e.getPartialTick().getGameTimeDeltaPartialTick(false));
+         Flames.render(all);
+      }
       if (e.getStage() != RenderLevelStageEvent.Stage.AFTER_ENTITIES) {
          return;
       }
@@ -223,7 +242,6 @@ final class Shots {
          buffers.endLastBatch();
       }
 
-      Puffs.render(buffers, cam, e.getCamera().rotation(), partial);
 
       VertexConsumer vc = Gfx.energy(buffers);
       for (Shot s : SHOTS) {
@@ -365,13 +383,6 @@ final class Shots {
       float t = (b.age + partial) / 17F, fade = Math.max(0, 1 - t), grow = 1 - (1 - t) * (1 - t) * (1 - t);
       pose.pushPose();
       to(pose, b.at, cam);
-      for (int i = 0; i < 6; i++) {
-         float a = i * 1.047F + b.seed, r = grow * (0.7F + 0.25F * Mth.sin(i * 3.1F + b.seed));
-         pose.pushPose();
-         pose.translate(Mth.cos(a) * r, Mth.sin(a * 2.3F) * r * 0.6F + t * 0.7F, Mth.sin(a) * r);
-         Draw.orb(vc, pose, 0.35F + grow * 1.05F, t > 0.5F ? 0x504846 : i % 2 == 0 ? 0xFF7A1E : 0xF0400E, fade * (t > 0.5F ? 0.55F : 0.95F));
-         pose.popPose();
-      }
       // tongues thrown out of the middle
       for (int i = 0; i < 9 && t < 0.7F; i++) {
          pose.pushPose();

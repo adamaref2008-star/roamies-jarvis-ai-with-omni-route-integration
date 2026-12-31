@@ -279,10 +279,21 @@ for n in [n for n in files if n.startswith("data/") and "/tags/item/" in n]:
 # no connection to Create any more
 files = {n: d for n, d in files.items() if not n.startswith("data/skyforge/recipe/create/") and not n.endswith("compat/CreateCompat.class")}
 
+# the fire sheet, the flight moves as a resource pack, and Player Animator (MIT, by KosmX) packed inside
+import fire_paint, flight_pack, glob
+files[A + "textures/effect/fire.png"] = fire_paint.sheet()
+files.update(flight_pack.pack())
+pal, = glob.glob("libs/player-animation-lib-forge-*.jar")
+nested = "META-INF/jarjar/player-animation-lib-forge-2.0.4.jar"
+files[nested] = open(pal, "rb").read()
+files["META-INF/jarjar/metadata.json"] = json.dumps({"jars": [{"identifier": {"group": "dev.kosmx.player-anim", "artifact": "player-animation-lib-forge"},
+    "version": {"range": "[2.0.4,3)", "artifactVersion": "2.0.4"}, "path": nested, "isObfuscated": False}]}).encode()
+
 toml = files["META-INF/neoforge.mods.toml"].decode()
 toml = re.sub(r'(modId="skyforge"\s+version=)"[^"]+"', rf'\1"{version}"', toml, count=1)
 toml = toml.replace('config="skyforge.mixins.json"', 'config="skyforge.mixins.json"\n\n[[mixins]]\nconfig="skyforge_ai.mixins.json"', 1)
 toml = re.sub(r'\[\[dependencies\.skyforge\]\]\s*modId="create".*?(?=\n\[\[|\Z)', "", toml, flags=re.S)
+toml += '\n[[dependencies.skyforge]]\nmodId="playeranimator"\ntype="required"\nversionRange="[2.0.1,)"\nordering="AFTER"\nside="CLIENT"\n'
 assert '"create"' not in toml and "ad_astra" in toml
 assert version in toml and "skyforge_ai" in toml
 files["META-INF/neoforge.mods.toml"] = toml.encode()

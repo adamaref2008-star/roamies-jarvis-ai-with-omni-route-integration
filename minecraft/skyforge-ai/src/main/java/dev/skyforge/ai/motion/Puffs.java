@@ -1,20 +1,18 @@
 package dev.skyforge.ai.motion;
 
 import com.mojang.blaze3d.vertex.VertexConsumer;
-import dev.skyforge.client.SuitTypes;
-import dev.skyforge.client.gfx.Gfx;
 import java.util.ArrayList;
 import java.util.List;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.util.Mth;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.phys.Vec3;
-import org.joml.Quaternionf;
 import org.joml.Vector3f;
 
 /** Soft round smoke. A puff can start as fire; it swells, greys, drifts up and thins out, and never covers the viewer's eyes. */
 final class Puffs {
-   private static final int MOST = 500, SIDES = 10;
+   private static final int MOST = 700;
+   private static final int[] BLAZE = {0xFFF2C8, 0xFFB040, 0xFF6A14, 0x9A1C04};
    private static final RandomSource RANDOM = RandomSource.create();
    private static final List<Puff> ALL = new ArrayList<>();
 
@@ -22,6 +20,8 @@ final class Puffs {
       double x, y, z, xo, yo, zo, vx, vy, vz;
       float size, grow, hot, thick, shade;
       int age, life, seed;
+      int[] heat;
+      boolean spark;
    }
 
    private Puffs() {
@@ -63,57 +63,65 @@ final class Puffs {
          p.y += p.vy;
          p.z += p.vz;
          p.vx *= 0.88;
-         p.vy = p.vy * 0.88 + 0.0022;
+         p.vy = p.vy * 0.88 + (p.spark ? -0.012 : 0.0022);
          p.vz *= 0.88;
       }
    }
 
-   static void render(MultiBufferSource.BufferSource buffers, Vec3 cam, Quaternionf face, float partial) {
+   /** A scrap of burning gas in a flame's own colours. */
+   static void fire(Vec3 at, Vec3 push, float spread, float size, float grow, int life, int[] heat) {
+      add(at, push, spread, size, grow, life, 1, 0, 0.75F);
+      Puff p = ALL.get(ALL.size() - 1);
+      p.heat = heat;
+   }
+
+   /** A bright speck that flies out and falls. */
+   static void spark(Vec3 at, Vec3 push, int rgb) {
+      add(at, push, 0.05F, 0.022F, 0, 16, 1, 0, 1);
+      Puff p = ALL.get(ALL.size() - 1);
+      p.spark = true;
+      p.heat = new int[]{0xFFFFFF, rgb, rgb, Jets.mix(rgb, 0x801000, 0.7F)};
+   }
+
+   static void render(MultiBufferSource.BufferSource buffers, Vec3 cam, float partial) {
       if (ALL.isEmpty()) {
          return;
       }
-      VertexConsumer vc = Gfx.shaderPack() ? Gfx.fire(buffers) : buffers.getBuffer(SuitTypes.FIRE);
-      Vector3f right = new Vector3f(1, 0, 0).rotate(face), up = new Vector3f(0, 1, 0).rotate(face);
-      for (Puff p : ALL) {
-         float x = (float)(Mth.lerp(partial, p.xo, p.x) - cam.x), y = (float)(Mth.lerp(partial, p.yo, p.y) - cam.y), z = (float)(Mth.lerp(partial, p.zo, p.z) - cam.z);
-         float far = Mth.sqrt(x * x + y * y + z * z), t = (p.age + partial) / p.life, size = p.size + p.grow * (1 - (1 - t) * (1 - t));
-         float near = Mth.clamp((far - size - 0.8F) / 2.4F, 0, 1);
-         if (near <= 0 || far > 140) {
-            continue;
-         }
-         float burn = p.hot <= 0 ? 0 : Mth.clamp(1 - t / p.hot, 0, 1), a = p.thick * near * Math.min(1, t * 8 + 0.35F) * (1 - t) * (burn > 0 ? 1 : 0.9F);
-         int grey = (int)Mth.lerp(p.shade, 62 + 55 * t, 226 + 24 * t), smoke = grey << 16 | grey << 8 | Math.min(255, grey + 5);
-         int body = mix(smoke, 0xFF7A22, burn), heart = mix(mix(smoke, 0xFFFFFF, 0.16F), 0xFFE9A8, burn), low = mix(mix(smoke, 0, 0.3F), 0xE03A08, burn);
-         float lx = 0, ly = 0, lr = 0;
-         for (int i = 0; i <= SIDES; i++) {
-            float turn = i * Mth.TWO_PI / SIDES + p.seed + t * 0.7F * (p.seed % 2 == 0 ? 1 : -1), c = Mth.cos(turn), s = Mth.sin(turn);
-            float r = size * (1 + 0.13F * Mth.sin(i % SIDES * 2.4F + p.seed));
-            if (i > 0) {
-               // the heart, then a rim that melts away
-               four(vc, x, y, z, right, up, 0, 0, heart, a, lx * lr * 0.5F, ly * lr * 0.5F, ly < 0 ? low : body, a * 0.72F, c * r * 0.5F, s * r * 0.5F, s < 0 ? low : body, a * 0.72F, 0, 0, heart, a);
-               four(vc, x, y, z, right, up, lx * lr * 0.5F, ly * lr * 0.5F, ly < 0 ? low : body, a * 0.72F, lx * lr, ly * lr, body, 0, c * r, s * r, body, 0, c * r * 0.5F, s * r * 0.5F, s < 0 ? low : body, a * 0.72F);
+      Vector3f at = new Vector3f();
+      for (boolean light : new boolean[]{false, true}) {
+         VertexConsumer vc = buffers.getBuffer(light ? Flames.GLOW : Flames.BODY);
+         for (Puff p : ALL) {
+            at.set(Mth.lerp(partial, p.xo, p.x) - cam.x, Mth.lerp(partial, p.yo, p.y) - cam.y, Mth.lerp(partial, p.zo, p.z) - cam.z);
+            float far = at.length(), t = (p.age + partial) / p.life, size = p.size + p.grow * (1 - (1 - t) * (1 - t));
+            float near = Mth.clamp((far - size - 0.8F) / 2.4F, 0, 1), a = p.thick * near * Math.min(1, t * 8 + 0.35F) * (1 - t);
+            if (near <= 0 || far > 140) {
+               continue;
             }
-            lx = c;
-            ly = s;
-            lr = r;
+            if (p.spark) {
+               if (light) {
+                  Vector3f way = new Vector3f((float)p.vx, (float)p.vy, (float)p.vz);
+                  Flames.sprite(vc, at, way.lengthSquared() < 1.0E-6F ? null : way.normalize(), p.size, 3, Flames.HALO, 0, Flames.heat(p.heat, 0.3F + 0.7F * t), 1 - t * t);
+               }
+               continue;
+            }
+            float turn = p.seed + t * 0.8F * (p.seed % 2 == 0 ? 1 : -1), burn = p.hot <= 0 ? 0 : Mth.clamp(1 - t / p.hot, 0, 1);
+            int lick = Flames.FLAME + (p.seed + p.age / 2) % 16;
+            int[] heat = p.heat == null ? BLAZE : p.heat;
+            if (light) {
+               if (burn > 0.3F) {
+                  Flames.sprite(vc, at, null, size * 0.75F, 1, lick, turn, Flames.heat(heat, 0.55F - 0.4F * burn), a * (burn - 0.3F) * Flames.light());
+               }
+               continue;
+            }
+            if (burn < 0.75F && p.heat == null) {
+               int grey = (int)Mth.lerp(p.shade, 84 + 60 * t, 232 + 20 * t);
+               Flames.sprite(vc, at, null, size * 1.35F, 1, Flames.SMOKE + p.seed % 16, turn, grey << 16 | grey << 8 | Math.min(255, grey + 5), a * 0.95F * (1 - burn));
+            }
+            if (burn > 0) {
+               Flames.sprite(vc, at, null, size * 1.25F, 1, lick, turn, Flames.heat(heat, 0.45F + 0.55F * (1 - burn)), a * Math.min(1, burn * 2));
+            }
          }
+         buffers.endBatch(light ? Flames.GLOW : Flames.BODY);
       }
-      buffers.endLastBatch();
-   }
-
-   private static void four(VertexConsumer vc, float x, float y, float z, Vector3f r, Vector3f u, float ax, float ay, int ac, float aa, float bx, float by, int bc, float ba, float cx, float cy, int cc,
-      float ca, float dx, float dy, int dc, float da) {
-      one(vc, x, y, z, r, u, ax, ay, ac, aa);
-      one(vc, x, y, z, r, u, bx, by, bc, ba);
-      one(vc, x, y, z, r, u, cx, cy, cc, ca);
-      one(vc, x, y, z, r, u, dx, dy, dc, da);
-   }
-
-   private static void one(VertexConsumer vc, float x, float y, float z, Vector3f r, Vector3f u, float a, float b, int rgb, float alpha) {
-      vc.addVertex(x + r.x * a + u.x * b, y + r.y * a + u.y * b, z + r.z * a + u.z * b).setColor(rgb >> 16 & 255, rgb >> 8 & 255, rgb & 255, (int)(Mth.clamp(alpha, 0, 1) * 255));
-   }
-
-   private static int mix(int a, int b, float k) {
-      return Jets.mix(a, b, k);
    }
 }

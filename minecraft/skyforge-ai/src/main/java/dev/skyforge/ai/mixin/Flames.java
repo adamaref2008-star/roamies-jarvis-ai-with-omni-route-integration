@@ -14,6 +14,8 @@ public abstract class Flames {
    @Inject(method = "render(Lcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/MultiBufferSource;ILnet/minecraft/world/entity/LivingEntity;FFFFFF)V", at = @At("HEAD"))
    private void ai$whose(PoseStack pose, net.minecraft.client.renderer.MultiBufferSource buffers, int light, net.minecraft.world.entity.LivingEntity e, float a, float b, float c, float d, float f, float g, CallbackInfo ci) {
       var own = dev.skyforge.ai.forge.Forge.of(dev.skyforge.suit.SuitHelper.active(e));
+      Jets.who = e.getId() + 1;
+      Jets.count = 0;
       Jets.flame = own == null ? -1 : own.flame;
    }
 
