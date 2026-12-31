@@ -175,7 +175,7 @@ public final class Visor {
       Ink.line(g, x, y + 26, x + 62, y + 26, 0.8F, DIM);
       boolean flying = FlightController.flying(p);
       Ink.text(g, "FLIGHT LOAD", x, y + 31, 0.95F, WHITE);
-      Ink.text(g, !flying ? "On the ground" : FlightController.gear() > 0 ? "Boost, gear " + FlightController.gear() : speed < 6 ? "Holding hover" : "Cruising", x, y + 41, 0.6F, AMBER);
+      Ink.text(g, !flying ? "On the ground" : dev.skyforge.ai.motion.Sonic.past(p) ? "SUPERSONIC, gear " + FlightController.gear() : FlightController.gear() > 0 ? "Boost, gear " + FlightController.gear() : speed < 6 ? "Holding hover" : "Cruising", x, y + 41, 0.6F, AMBER);
       // four little stacks: gear, heat, frost, plating
       float[] stack = {FlightController.gear() / 4F, s.heat() / 100, s.frost() / 100, Fx.integrity(p)};
       int[] tint = {AMBER, stack[1] > 0.75F ? RED : 0xFFFF7A4A, ICE, stack[3] < 0.25F ? RED : CYAN};

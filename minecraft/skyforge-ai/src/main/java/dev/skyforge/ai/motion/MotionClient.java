@@ -57,6 +57,9 @@ public final class MotionClient {
          Scan.tick(mc);
          Weather.tick(mc);
          Hurt.tick(mc);
+         Strider.tick(mc);
+         Kit.tick(mc);
+         Sonic.tick(mc);
          SuitUp.tick(mc);
          Seam.tick(mc);
          Loom.tick(mc);
@@ -68,6 +71,16 @@ public final class MotionClient {
          }
       });
       NeoForge.EVENT_BUS.addListener((RenderLevelStageEvent e) -> Shots.render(e));
+      NeoForge.EVENT_BUS.addListener((net.neoforged.neoforge.client.event.ComputeFovModifierEvent e) -> Kit.view(e));
+      NeoForge.EVENT_BUS.addListener((RenderLevelStageEvent e) -> {
+         Minecraft mc = Minecraft.getInstance();
+         if (e.getStage() == RenderLevelStageEvent.Stage.AFTER_ENTITIES && mc.player != null && mc.options.getCameraType().isFirstPerson() && mc.getCameraEntity() == mc.player
+            && mc.getEntityRenderDispatcher().getRenderer(mc.player) instanceof net.minecraft.client.renderer.entity.player.PlayerRenderer r) {
+            var all = mc.renderBuffers().bufferSource();
+            Strider.own(e.getPoseStack(), all, mc.player, r.getModel(), e.getPartialTick().getGameTimeDeltaPartialTick(false));
+            all.endLastBatch();
+         }
+      });
       NeoForge.EVENT_BUS.addListener((net.neoforged.neoforge.client.event.RenderFrameEvent.Pre e) -> dev.skyforge.ai.view.Icons.frame());
       NeoForge.EVENT_BUS.addListener((ClientPlayerNetworkEvent.LoggingOut e) -> dev.skyforge.ai.view.Icons.clear());
       bus.addListener((net.neoforged.neoforge.client.event.RegisterClientReloadListenersEvent e) -> e.registerReloadListener(
@@ -82,6 +95,9 @@ public final class MotionClient {
          Motion.clear();
          Weather.clear();
          Hurt.clear();
+         Strider.clear();
+         Kit.clear();
+         Sonic.clear();
          SuitUp.clear();
          Seam.clear();
          Loom.clear();
@@ -94,6 +110,7 @@ public final class MotionClient {
          if (e.getSkin(skin) instanceof LivingEntityRenderer r) {
             r.addLayer(new ArmLayer(r));
             r.addLayer(new Weather(r));
+            r.addLayer(new Kit(r));
             r.addLayer(new SuitUp(r));
             r.addLayer(new Loom(r));
          }

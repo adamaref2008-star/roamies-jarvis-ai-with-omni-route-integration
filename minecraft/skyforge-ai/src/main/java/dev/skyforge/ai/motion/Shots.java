@@ -218,6 +218,7 @@ final class Shots {
          var all = Minecraft.getInstance().renderBuffers().bufferSource();
          Wake.render(all, e.getCamera().getPosition(), e.getPartialTick().getGameTimeDeltaPartialTick(false));
          Puffs.render(all, e.getCamera().getPosition(), e.getPartialTick().getGameTimeDeltaPartialTick(false));
+         Sonic.render(all, e.getCamera().getPosition(), e.getPartialTick().getGameTimeDeltaPartialTick(false));
          Flames.render(all);
       }
       // packs light the world between the two: anything see-through drawn before that is lost against the sky

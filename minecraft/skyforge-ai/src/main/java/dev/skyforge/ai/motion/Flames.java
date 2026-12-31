@@ -367,7 +367,7 @@ public final class Flames extends RenderType {
       corner(vc, at, u, v, 1, -1, c, u0 + wide, v0);
    }
 
-   private static void corner(VertexConsumer vc, Vector3f at, Vector3f u, Vector3f v, float a, float b, int c, float tu, float tv) {
+   static void corner(VertexConsumer vc, Vector3f at, Vector3f u, Vector3f v, float a, float b, int c, float tu, float tv) {
       vc.addVertex(at.x + u.x * a + v.x * b, at.y + u.y * a + v.y * b, at.z + u.z * a + v.z * b, c, tu, tv, OverlayTexture.NO_OVERLAY, lamp, 0, 1, 0);
    }
 }

@@ -33,7 +33,7 @@ import net.neoforged.neoforge.network.PacketDistributor;
 /** The forge on the player's own screen: keys, the power list, icon colours and answers coming back. */
 public final class ForgeClient {
    private static final KeyMapping[] USE = {key("suit_power1", 91), key("suit_power2", 93), key("suit_power3", 92), key("suit_power4", 321), key("suit_power5", 322), key("suit_power6", 323)};
-   private static final KeyMapping OPEN = key("forge", 77), LOOK = key("display_settings", 39);
+   private static final KeyMapping OPEN = key("forge", 77), LOOK = key("display_settings", 39), SHAPE = key("suit_shape", 73);
    private static final Map<String, long[]> WAIT = new HashMap<>();
    /** Hears every answer the forge gives, with the number the question went out under. */
    public static BiConsumer<Integer, String> answers = (id, text) -> { };
@@ -49,6 +49,7 @@ public final class ForgeClient {
       bus.addListener((RegisterKeyMappingsEvent e) -> {
          e.register(OPEN);
          e.register(LOOK);
+         e.register(SHAPE);
          for (KeyMapping k : USE) {
             e.register(k);
          }
@@ -88,6 +89,7 @@ public final class ForgeClient {
             }
          }
          case "edge" -> dev.skyforge.ai.motion.Edges.keep(o.get("id").getAsInt(), o.get("ticks").getAsInt());
+         case "limb" -> dev.skyforge.ai.motion.Strider.strike(o);
          case "cough" -> dev.skyforge.ai.motion.Hurt.cough(o);
          case "toxin" -> dev.skyforge.ai.gear.Body.toxin = o.get("v").getAsInt();
          case "site" -> dev.skyforge.ai.NanoPilot.site(o);
@@ -131,6 +133,9 @@ public final class ForgeClient {
       Minecraft mc = Minecraft.getInstance();
       if (mc.player == null) {
          return;
+      }
+      while (SHAPE.consumeClick()) {
+         ask(0, "shape", "");
       }
       while (LOOK.consumeClick()) {
          mc.setScreen(new dev.skyforge.ai.view.LookScreen());

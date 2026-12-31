@@ -283,6 +283,10 @@ public final class Flight {
       w[3] -= buffet;
       w[2] -= tight;
       w[5] += tight;
+      if (along > 138) {
+         mix(w, Clips.at("dive", t), (along - 138) / 22);          // head first and thin as a needle
+         w[TILT] = 90;
+      }
       steer(turn, 6);
       mix(w, Clips.at(steer > 0 ? "bank_right" : "bank_left", t), Math.abs(steer) * 1.1F);
       w[TILT] += along - 90;

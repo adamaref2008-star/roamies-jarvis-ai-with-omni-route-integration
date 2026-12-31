@@ -20,10 +20,11 @@ Visor display with radar, lock-on, heat, ice and warnings. Worn textures at 30% 
 
 ## Stages (each one is a finished, tested release)
 1. **1.16 Damage and display**: sparks, smoke, flicker, cracked glass, display interference, thruster cut-outs, field repair, repair bay, incoming-shot warning, per-piece condition, display colours per suit, display settings, effect quality.
-2. **1.17 Helmet and transformations**: helmet that opens in stages, forearm housings and launchers that unfold, weapon cooling, moving shoulder and back plates, reactor rings, suit-up styles.
-3. **1.18 Suit experience and combat**: experience per suit, roles, charged and aerial punches, counter, blade combos, throws, shot interception, ultimates.
-4. **1.19 Assistant drone and reactor**: companion drone working alongside the Guard, its upgrades, overload, emergency power, stabilisers.
-5. **1.20 Customising**: colours, lights, visor, trail and thruster effects, materials, mixed pieces, saved loadouts.
-6. **1.21 Enemies and bosses**: factions built on the drone, sentinel and walker; bosses with phases and weaknesses.
-7. **1.22 Missions and events**: optional events, mission screen, space missions through Ad Astra when it is installed.
-8. **2.0 Headquarters**: suit bays, repair, core making, hologram displays, drone docks, teleport pads, control computer; then a balance and multiplayer pass over everything.
+2. **1.17 Shapes, arms and the sound barrier** (first half of the "Visual Evolution" list): four suit shapes with their own plates and strengths, adaptive shape, Strider Arms, supersonic flight with cone and boom, dive pose.
+3. **1.18 Exoskeleton, liquid metal, world**: a giant frame that builds itself round the suit, liquid-metal suit-up and repair for nano suits, lifting and carrying blocks and creatures, block scan readout, building preview, reactor rings and vents, helmet that opens in stages.
+4. **1.19 Suit experience and combat**: experience per suit, roles, charged and aerial punches, counter, blade combos, throws, ultimates.
+5. **1.20 Assistant drone and reactor**: companion drone working alongside the Guard, its upgrades, overload, emergency power, stabilisers.
+6. **1.21 Customising**: colours, lights, visor, trail and thruster effects, materials, mixed pieces, saved loadouts.
+7. **1.22 Enemies and bosses**: factions built on the drone, sentinel and walker; bosses with phases and weaknesses.
+8. **1.23 Missions and events**: optional events, mission screen, space missions through Ad Astra when it is installed.
+9. **2.0 Headquarters**: suit bays, repair, core making, hologram displays, drone docks, teleport pads, control computer; then a balance and multiplayer pass over everything.

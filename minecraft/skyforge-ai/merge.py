@@ -187,8 +187,8 @@ for x in (10, 13): skin.putpixel((x, 12), (255, 214, 140, 255))
 files[A + "textures/entity/guard.png"] = png(skin)
 gear("service_key", "Service Key", "key", [], (214, 190, 120), (["H ", "SH"], {"H": "hardsteel_ingot", "S": "servo_motor"}))
 for name, label, heart, chip in (("scale", "Scale", "slime_block", "advanced_chip"), ("mirage", "Mirage", "armor_stand", "advanced_chip"), ("grip", "Grip", "ender_eye", "advanced_chip"),
-                                 ("edge", "Edge", "diamond_sword", "advanced_chip"), ("blink", "Blink", "ender_pearl", "control_chip")):
-    gear(name + "_module", label + " Module", "", [], (0, 0, 0), (["HWH", "XCX", "HEH"], {"H": "hardsteel_ingot", "W": "carbon_weave", "X": M + heart, "C": chip, "E": "pulse_emitter"}))
+                                 ("edge", "Edge", "diamond_sword", "advanced_chip"), ("blink", "Blink", "ender_pearl", "control_chip"), ("strider", "Strider Arms", "piston", "advanced_chip")):
+    gear(name + "_module", label + (" Module" if name != "strider" else ""), "", [], (0, 0, 0), (["HWH", "XCX", "HEH"], {"H": "hardsteel_ingot", "W": "carbon_weave", "X": M + heart, "C": chip, "E": "pulse_emitter"}))
 gear("mender_disc", "Mender Disc", "", [], (0, 0, 0), ([" H ", "XCX", " H "], {"H": "hardsteel_ingot", "X": "nanoweave", "C": "advanced_chip"}))
 gear("upgrade_kit", "Upgrade Kit", "", [], (0, 0, 0), (["HDH", "WCW", "HSH"], {"H": "hardsteel_ingot", "D": M + "diamond", "W": "carbon_weave", "C": "advanced_chip", "S": "servo_motor"}))
 gear("core_flush", "Core Flush", "", [], (0, 0, 0), ([" K ", "CBC", " Q "], {"K": M + "dried_kelp", "C": M + "charcoal", "B": M + "glass_bottle", "Q": M + "quartz"}, 2))
@@ -266,6 +266,16 @@ for n in [n for n in files if n.startswith("data/") and "/tags/block/" in n]:
     if b"assembly_cradle" in files[n]:
         t = json.loads(files[n]); t["values"].append("skyforge:suit_printer"); files[n] = json.dumps(t, indent=1).encode()
 
+# plain machined metal, tinted in the game: brushed, with a panel seam and a bolt in each corner
+mech = Image.new("RGBA", (32, 32))
+for y in range(32):
+    for x in range(32):
+        k = 214 + (x * 3 + y * 11) % 9 - (y % 3) * 4
+        if x % 16 in (0, 15) or y % 16 in (0, 15): k = 150
+        elif x % 16 == 1 or y % 16 == 1: k = 248
+        if x % 16 in (3, 12) and y % 16 in (3, 12): k = 120
+        mech.putpixel((x, y), (k, k, min(255, k + 4), 255))
+files[A + "textures/entity/mech.png"] = png(mech)
 # the Repair Bay: a low pad with two arms' worth of rails across it, amber where the printer is blue
 for n in ("assets/skyforge/blockstates/%s.json", "assets/skyforge/models/item/%s.json", "data/skyforge/loot_table/blocks/%s.json"):
     files[n % "repair_bay"] = files[n % "assembly_cradle"].replace(b"assembly_cradle", b"repair_bay")
@@ -295,7 +305,7 @@ for n in [n for n in files if n.startswith("data/") and "/tags/block/" in n]:
     if b"suit_printer" in files[n]:
         t = json.loads(files[n]); t["values"].append("skyforge:repair_bay"); files[n] = json.dumps(t, indent=1).encode()
 lang = json.loads(files[A + "lang/en_us.json"])
-lang.update({"block.skyforge.repair_bay": "Repair Bay", "key.skyforge.display_settings": "Helmet display settings"})
+lang.update({"key.skyforge.suit_shape": "Change suit shape", "block.skyforge.repair_bay": "Repair Bay", "key.skyforge.display_settings": "Helmet display settings"})
 files[A + "lang/en_us.json"] = json.dumps(lang, indent=1).encode()
 
 # armour the game treats as armour: the stock suits' tags decide which ones ours belong in

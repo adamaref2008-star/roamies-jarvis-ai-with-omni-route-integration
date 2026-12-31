@@ -69,6 +69,8 @@ MOVES = {
     "turn_right": loop(32, lambda a: pose((.16 + s(a) * .02, 0, .03), (-.1 + c(a) * .02, 0, -.03), (.16 + s(a) * .03, .17), .08, 8, 36 + c(a) * 2.5)),
     # flat out: one straight line from helmet to boots
     "boost": loop(24, lambda a: pose(*arms(x=.04, out=.02, sway=s(a) * .008), (.04 + s(2 * a) * .018, s(a - .8) * .012), -1.15, 90 + s(2 * a), c(a) * 2.5, 0)),
+    # straight down: arms pinned, chin in, a slow twist
+    "dive": loop(40, lambda a: pose(*arms(x=.1, out=-.03, sway=s(2 * a) * .006), (.02 + s(2 * a) * .01, 0), -1.35, 90, s(a) * 14, 0)),
     "bank_right": loop(24, lambda a: pose((.12 + s(a) * .02, 0, .02), (-.05, 0, -.02), (-.13 + s(2 * a) * .025, .13), -1.0, 97, 68 + c(a) * 3)),
     "brake": loop(12, lambda a: pose((-1.3 + s(a) * .05, .15, .24), (-1.2 - s(a) * .05, -.15, -.24), (-.8, 0), .5, -40, 0, 0)),
     "fall": loop(24, lambda a: pose((-.35 + s(a) * .1, 0, .62), (-.35 - s(a) * .1, 0, -.62), (-.3 + c(a) * .05, 0), .35, 8, s(a) * 5)),
