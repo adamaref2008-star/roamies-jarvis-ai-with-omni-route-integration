@@ -59,12 +59,20 @@ public final class MotionClient {
          Hurt.tick(mc);
          Strider.tick(mc);
          Kit.tick(mc);
+         GoliathLook.tick(mc);
          Sonic.tick(mc);
          SuitUp.tick(mc);
          Seam.tick(mc);
          Loom.tick(mc);
+         Liquid.tick(mc);
          dev.skyforge.ai.Copilot.tick(mc);
       });
+      // the frame carries its wearer a little way off the ground
+      NeoForge.EVENT_BUS.addListener(EventPriority.LOWEST, (net.neoforged.neoforge.client.event.RenderPlayerEvent.Pre e) -> {
+         e.getPoseStack().pushPose();
+         e.getPoseStack().translate(0, dev.skyforge.client.gfx.Gfx.inLevel() ? GoliathLook.lift(e.getEntity(), e.getPartialTick()) : 0, 0);
+      });
+      NeoForge.EVENT_BUS.addListener(EventPriority.HIGHEST, (net.neoforged.neoforge.client.event.RenderPlayerEvent.Post e) -> e.getPoseStack().popPose());
       NeoForge.EVENT_BUS.addListener((net.neoforged.neoforge.client.event.CustomizeGuiOverlayEvent.Chat e) -> {
          if (dev.skyforge.ai.view.Visor.up()) {
             e.setPosY(e.getPosY() - 26);
@@ -97,10 +105,12 @@ public final class MotionClient {
          Hurt.clear();
          Strider.clear();
          Kit.clear();
+         GoliathLook.clear();
          Sonic.clear();
          SuitUp.clear();
          Seam.clear();
          Loom.clear();
+         Liquid.clear();
       });
    }
 

@@ -69,6 +69,7 @@ public final class Gear {
       module("edge", "Edge", "Blades of light from both wrists that cut everything in front of you", "self", 6, 1, 15, 25, 90, "edge");
       module("blink", "Blink", "Jumps you to where you look in an instant", "self", 7, 1, 1, 6, 70, "blink");
       module("strider", "Strider Arms", "Four mechanical arms unfold from your back. They hit what comes close, knock arrows away and break falls", "self", 1, 1, 1, 1.5F, 20, "strider");
+      module("goliath", "Goliath Frame", "A giant walking frame builds itself round your suit. Hits hard, breaks any fall, lifts blocks and creatures. Can't fly", "self", 1, 1, 1, 2.5F, 60, "goliath");
       disc("force_disc", "Force Disc", "+3 punch and 15% harder weapons", 1, 0, 0);
       disc("swift_disc", "Swift Disc", "15% faster flight", 0, 1, 0);
       disc("guard_disc", "Guard Disc", "+4 armour and +2 toughness", 0, 0, 1);
@@ -97,7 +98,7 @@ public final class Gear {
    }
 
    private static void module(String id, String name, String about, String where, int strength, int radius, int seconds, float cooldown, int energy, String... effects) {
-      add(new Module(id + "_module", name.endsWith("Arms") ? name : name + " Module", about, new Power(name, "key", where, List.of(effects), strength, radius, seconds, cooldown, energy), 0, 0, 0));
+      add(new Module(id + "_module", name.endsWith("Arms") || name.endsWith("Frame") ? name : name + " Module", about, new Power(name, "key", where, List.of(effects), strength, radius, seconds, cooldown, energy), 0, 0, 0));
    }
 
    private static void disc(String id, String name, String about, float force, float swift, float guard) {
@@ -120,6 +121,7 @@ public final class Gear {
       });
       Body.register(bus);
       Stance.register(bus);
+      Goliath.register(bus);
       dev.skyforge.ai.heart.Heart.register(bus);
       Running.listen();
    }
@@ -141,7 +143,7 @@ public final class Gear {
    }
 
    public static float force(LivingEntity e) {
-      return (float)working(e).stream().mapToDouble(Module::force).sum() + level(e) / 3F + Stance.shape(e).force;
+      return (float)working(e).stream().mapToDouble(Module::force).sum() + level(e) / 3F + Stance.shape(e).force + (Goliath.on(e) ? 2 : 0);
    }
 
    public static int swift(LivingEntity e) {
@@ -149,7 +151,7 @@ public final class Gear {
    }
 
    public static float guard(LivingEntity e) {
-      return (float)working(e).stream().mapToDouble(Module::guard).sum() + level(e) / 2F + Stance.shape(e).guard;
+      return (float)working(e).stream().mapToDouble(Module::guard).sum() + level(e) / 2F + Stance.shape(e).guard + (Goliath.on(e) ? 3 : 0);
    }
 
    /** How often this suit was upgraded; nothing while it has no power. */

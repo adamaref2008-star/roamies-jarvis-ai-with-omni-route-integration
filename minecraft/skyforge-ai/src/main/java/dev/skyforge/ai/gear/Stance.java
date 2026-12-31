@@ -64,7 +64,7 @@ public final class Stance {
       }
    }
 
-   private static final int ADAPT = 16, ARMS = 32, HOLD = 40;
+   private static final int ADAPT = 16, ARMS = 32, FRAME = 64, HOLD = 40;
    private static final ResourceLocation MARK = ResourceLocation.fromNamespaceAndPath("skyforge", "suit_shape");
    private static final DeferredRegister<DataComponentType<?>> PARTS = DeferredRegister.create(Registries.DATA_COMPONENT_TYPE, "skyforge");
    private static final Supplier<DataComponentType<Integer>> STATE = PARTS.register("suit_shape",
@@ -126,6 +126,16 @@ public final class Stance {
       return (state(e) & ARMS) != 0;
    }
 
+   /** The Goliath Frame is out. It takes the place of the shapes' plates and of the arms. */
+   static boolean framed(LivingEntity e) {
+      return (state(e) & FRAME) != 0;
+   }
+
+   static void frame(ServerPlayer p, boolean on) {
+      int s = state(p);
+      write(p, on ? s & ADAPT | FRAME : s & ~FRAME);
+   }
+
    private static void write(ServerPlayer p, int state) {
       ItemStack chest = SuitHelper.socket(p);
       if (state == 0) {
@@ -139,6 +149,9 @@ public final class Stance {
    public static String next(ServerPlayer p) {
       if (SuitHelper.active(p) == null || !SuitHelper.powered(p)) {
          return "Put a powered suit on first";
+      }
+      if (framed(p)) {
+         return "Fold the Goliath Frame away first";
       }
       int s = state(p), at = adapts(p) ? Shape.values().length : s & 15;
       at = (at + 1) % (Shape.values().length + 1);
@@ -168,20 +181,25 @@ public final class Stance {
 
    /** The module's key: arms out, or folded away. */
    static void reach(ServerPlayer p) {
+      if (framed(p)) {
+         PowerSystem.message(p, "Fold the Goliath Frame away first");
+         return;
+      }
       write(p, state(p) ^ ARMS);
       PowerSystem.sound(p, ModContent.SERVO.get(), 1, arms(p) ? 0.65F : 1.2F);
       PowerSystem.sound(p, SoundEvents.PISTON_EXTEND, 0.5F, 1.6F);
    }
 
    private static void tick(ServerPlayer p) {
+      Goliath.tick(p);
       int s = state(p);
       Shape shape = shape(p);
       if (p.tickCount % 10 == 0) {
-         mark(p, Attributes.MOVEMENT_SPEED, shape.walk, AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL);
+         mark(p, Attributes.MOVEMENT_SPEED, framed(p) ? -0.25F : shape.walk, AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL);
          mark(p, Attributes.JUMP_STRENGTH, shape == Shape.SIEGE ? -1 : 0, AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL);
-         mark(p, Attributes.KNOCKBACK_RESISTANCE, shape == Shape.SIEGE ? 1 : shape == Shape.GUARDIAN ? 0.6F : 0, AttributeModifier.Operation.ADD_VALUE);
+         mark(p, Attributes.KNOCKBACK_RESISTANCE, shape == Shape.SIEGE || framed(p) ? 1 : shape == Shape.GUARDIAN ? 0.6F : 0, AttributeModifier.Operation.ADD_VALUE);
       }
-      if (s == 0) {
+      if (s == 0 || framed(p)) {
          return;
       }
       Now n = of(p);
@@ -210,7 +228,7 @@ public final class Stance {
       }
    }
 
-   private static void mark(ServerPlayer p, net.minecraft.core.Holder<net.minecraft.world.entity.ai.attributes.Attribute> what, float amount, AttributeModifier.Operation how) {
+   static void mark(ServerPlayer p, net.minecraft.core.Holder<net.minecraft.world.entity.ai.attributes.Attribute> what, float amount, AttributeModifier.Operation how) {
       var a = p.getAttribute(what);
       if (a == null) {
          return;

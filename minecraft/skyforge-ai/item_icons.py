@@ -484,6 +484,14 @@ def claws(i, g):
     i.light(disc(16, 16, 2.2), g)
 
 
+def giant(i, g):
+    for a, b in ((9, 1), (23, -1)):
+        i.put(poly((a - 2, 9), (a + 2, 9), (a + 2, 14), (a - 2, 14)), BRASS).put(poly((a - 1.4, 14), (a + 1.4, 14), (a + 1.8, 21), (a - 1.8, 21)), STEEL)
+        i.put(poly((16 - b * 4, 17), (16 - b * 1, 17), (16 - b * 1.4, 24), (16 - b * 5.4, 24)), STEEL)
+    i.put(poly((11.4, 9), (20.6, 9), (19, 17.6), (13, 17.6)), STEEL).put(poly((13.6, 5.4), (18.4, 5.4), (18.4, 8.8), (13.6, 8.8)), BRASS)
+    i.light(disc(16, 13, 2.2), g)
+
+
 def jump(i, g):
     for x in (9.4, 12):
         i.light(rect(x, 11 + (x > 10), x + 1.4, 18 - (x > 10)), tuple(c * 0.5 for c in g), False)
@@ -577,7 +585,7 @@ def everything():
     for name, glow, draw in (("blackout", (90, 226, 255), bolt), ("cutter", (255, 74, 58), blade), ("dazzle", (255, 236, 130), burst), ("hornet", (255, 196, 60), hornets), ("hush", (196, 150, 255), waves),
                              ("lodestone", (238, 72, 84), magnet), ("rime", (150, 226, 255), flake), ("shade", (150, 130, 232), ghost), ("tether", (214, 230, 244), hook), ("torch", (255, 140, 44), flame)):
         out[name + "_module"] = module(glow, draw)
-    for name, glow, draw in (("scale", (120, 255, 170), sizes), ("mirage", (150, 200, 255), copies), ("grip", (160, 216, 255), grab), ("edge", (120, 240, 255), edges), ("blink", (214, 130, 255), jump), ("strider", (255, 170, 80), claws)):
+    for name, glow, draw in (("scale", (120, 255, 170), sizes), ("mirage", (150, 200, 255), copies), ("grip", (160, 216, 255), grab), ("edge", (120, 240, 255), edges), ("blink", (214, 130, 255), jump), ("strider", (255, 170, 80), claws), ("goliath", (255, 196, 90), giant)):
         out[name + "_module"] = module(glow, draw)
     out["mender_disc"] = plate_disc((120, 240, 220), wrench)
     out["upgrade_kit"], out["glazed_doughnut"], out["breaker_hammer"] = crate(), doughnut(), tool("hammer")

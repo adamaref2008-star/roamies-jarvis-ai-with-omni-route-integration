@@ -243,12 +243,9 @@ public final class Strider {
 
    /** The wearer's own view: the same arms, hung on a body that is not drawn. */
    static void own(PoseStack pose, MultiBufferSource buffers, Player p, HumanoidModel<?> body, float partial) {
-      if (!ALL.containsKey(p.getId())) {
-         return;
-      }
       Vec3 cam = Minecraft.getInstance().gameRenderer.getMainCamera().getPosition(), at = p.getPosition(partial).subtract(cam);
       pose.pushPose();
-      pose.translate(at.x, at.y, at.z);
+      pose.translate(at.x, at.y + GoliathLook.lift(p, partial), at.z);
       pose.scale(p.getScale(), p.getScale(), p.getScale());
       pose.mulPose(Axis.YP.rotationDegrees(180 - Mth.rotLerp(partial, p.yBodyRotO, p.yBodyRot)));
       pose.scale(-0.9375F, -0.9375F, 0.9375F);
@@ -256,7 +253,13 @@ public final class Strider {
       int light = Minecraft.getInstance().getEntityRenderDispatcher().getPackedLightCoords(p, partial);
       body.body.xRot = body.body.yRot = body.body.zRot = 0;
       body.body.setPos(0, 0, 0);
+      for (int side = -1; side <= 1; side += 2) {          // nobody posed these: the game doesn't draw your body from inside
+         var arm = side < 0 ? body.rightArm : body.leftArm;
+         arm.setPos(side * 5, 2, 0);
+         arm.setRotation(-0.55F - 0.4F * Mth.clamp(p.getViewXRot(partial) / -60, -1, 1), 0, 0);
+      }
       draw(pose, buffers, light, p, body, partial, p.tickCount + partial);
+      GoliathLook.draw(pose, buffers, light, p, body, partial, p.tickCount + partial, true);
       pose.popPose();
    }
 }

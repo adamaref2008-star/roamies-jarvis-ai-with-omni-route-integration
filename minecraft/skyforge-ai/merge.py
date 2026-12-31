@@ -187,8 +187,8 @@ for x in (10, 13): skin.putpixel((x, 12), (255, 214, 140, 255))
 files[A + "textures/entity/guard.png"] = png(skin)
 gear("service_key", "Service Key", "key", [], (214, 190, 120), (["H ", "SH"], {"H": "hardsteel_ingot", "S": "servo_motor"}))
 for name, label, heart, chip in (("scale", "Scale", "slime_block", "advanced_chip"), ("mirage", "Mirage", "armor_stand", "advanced_chip"), ("grip", "Grip", "ender_eye", "advanced_chip"),
-                                 ("edge", "Edge", "diamond_sword", "advanced_chip"), ("blink", "Blink", "ender_pearl", "control_chip"), ("strider", "Strider Arms", "piston", "advanced_chip")):
-    gear(name + "_module", label + (" Module" if name != "strider" else ""), "", [], (0, 0, 0), (["HWH", "XCX", "HEH"], {"H": "hardsteel_ingot", "W": "carbon_weave", "X": M + heart, "C": chip, "E": "pulse_emitter"}))
+                                 ("edge", "Edge", "diamond_sword", "advanced_chip"), ("blink", "Blink", "ender_pearl", "control_chip"), ("strider", "Strider Arms", "piston", "advanced_chip"), ("goliath", "Goliath Frame", "iron_block", "advanced_chip")):
+    gear(name + "_module", label + (" Module" if name not in ("strider", "goliath") else ""), "", [], (0, 0, 0), (["HWH", "XCX", "HEH"], {"H": "hardsteel_ingot", "W": "carbon_weave", "X": M + heart, "C": chip, "E": "pulse_emitter"}))
 gear("mender_disc", "Mender Disc", "", [], (0, 0, 0), ([" H ", "XCX", " H "], {"H": "hardsteel_ingot", "X": "nanoweave", "C": "advanced_chip"}))
 gear("upgrade_kit", "Upgrade Kit", "", [], (0, 0, 0), (["HDH", "WCW", "HSH"], {"H": "hardsteel_ingot", "D": M + "diamond", "W": "carbon_weave", "C": "advanced_chip", "S": "servo_motor"}))
 gear("core_flush", "Core Flush", "", [], (0, 0, 0), ([" K ", "CBC", " Q "], {"K": M + "dried_kelp", "C": M + "charcoal", "B": M + "glass_bottle", "Q": M + "quartz"}, 2))

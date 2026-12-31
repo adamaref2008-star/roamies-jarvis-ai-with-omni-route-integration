@@ -195,9 +195,15 @@ public final class Loom<T extends LivingEntity, M extends HumanoidModel<T>> exte
          m.renderToBuffer(pose, buffers.getBuffer(SuitTypes.glow(SuitArmorItem.file(name + "_glow"))), LightTexture.FULL_BRIGHT, OverlayTexture.NO_OVERLAY);
       }
       if (on >= 0 && on < ALL_ON) {
+         Liquid.weave(pose, buffers, light, body, on, Motion.color(e), age);
+         Liquid.motes(pose, buffers, light, on, age, false);
          threads(pose, Gfx.energy(buffers), body, on, Motion.color(e), age);
       } else if (off < ALL_OFF) {
+         Liquid.weave(pose, buffers, light, body, (1 - off / ALL_OFF) * ALL_ON, 0x9FD4FF, age);
+         Liquid.motes(pose, buffers, light, off * 1.35F, age, true);
          threads(pose, Gfx.energy(buffers), body, (1 - off / ALL_OFF) * ALL_ON, 0x9FD4FF, age);
+      } else {
+         Liquid.draw(pose, buffers, light, body, p, partial, age);
       }
    }
 

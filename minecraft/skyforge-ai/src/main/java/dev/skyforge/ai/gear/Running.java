@@ -198,6 +198,7 @@ public final class Running {
          }
          case "resize" -> Body.resize(p);
          case "strider" -> Stance.reach(p);
+         case "goliath" -> Goliath.toggle(p);
          case "mirage" -> {
             Decoy.send(p, ticks, radius);
             PowerSystem.sound(p, SoundEvents.ILLUSIONER_PREPARE_MIRROR, 1, 1.2F);

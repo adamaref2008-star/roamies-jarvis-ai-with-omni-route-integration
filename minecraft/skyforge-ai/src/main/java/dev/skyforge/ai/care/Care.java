@@ -39,7 +39,9 @@ public final class Care {
    public static final DeferredItem<BlockItem> BAY_ITEM = ITEMS.registerSimpleBlockItem(BAY);
    private static final ModConfigSpec SPEC;
    private static final ModConfigSpec.BooleanValue FIELD, FAULTS;
-   private static final ModConfigSpec.DoubleValue FIELD_COST;
+   private static final ModConfigSpec.DoubleValue FIELD_COST, PLATE_COST, FRAME_COST;
+   private static final Map<ServerPlayer, Integer> PLATED = new WeakHashMap<>();
+   private static final int PLATE = 200, AGAIN = 1200;
    private static final Map<ServerPlayer, Integer> HIT = new WeakHashMap<>();
 
    static {
@@ -47,6 +49,9 @@ public final class Care {
       FIELD = b.comment("Suits patch themselves up to half with core energy, while you stand still-ish on the ground out of a fight.").define("fieldRepair", true);
       FIELD_COST = b.comment("Core energy for each percent of a piece that field repair mends.").defineInRange("fieldRepairEnergy", 30.0, 0, 1000);
       FAULTS = b.comment("Badly damaged boots now and then cut out for half a second in flight.").define("thrusterFaults", true);
+      PLATE_COST = b.comment("Core energy a nano suit spends on emergency plating when you are nearly dead (four extra hearts for ten seconds, once a minute). 0 turns it off.")
+         .defineInRange("emergencyPlatingEnergy", 400.0, 0, 100000);
+      FRAME_COST = b.comment("Percent of the core the Goliath Frame uses up each second, on top of what the core makes in that time.").defineInRange("goliathFrameDrain", 0.6, 0, 100);
       SPEC = b.build();
    }
 
@@ -65,6 +70,7 @@ public final class Care {
       NeoForge.EVENT_BUS.addListener((LivingDamageEvent.Post e) -> {
          if (e.getEntity() instanceof ServerPlayer p) {
             HIT.put(p, p.server.getTickCount());
+            brace(p);
          }
       });
    }
@@ -87,6 +93,14 @@ public final class Care {
          }
          return;
       }
+      if (suit.nano() && FIELD.get() && p.server.getTickCount() - HIT.getOrDefault(p, -REST) >= REST / 2) {
+         // liquid metal needs no rest: all the way to new, on the move, three parts in a hundred a second
+         ItemStack s = worst(p);
+         if (wear(s) > 0 && d.energy(suit, cap) > cap * 0.25F && d.spend(suit, FIELD_COST.get().floatValue() * 2, cap)) {
+            s.setDamageValue(s.getDamageValue() - Math.max(1, s.getMaxDamage() * 3 / 100));
+         }
+         return;
+      }
       if (!FIELD.get() || !p.onGround() || p.server.getTickCount() - HIT.getOrDefault(p, -REST) < REST || d.energy(suit, cap) < cap * 0.4F) {
          return;
       }
@@ -94,6 +108,30 @@ public final class Care {
       if (wear(s) > 0.5F && d.spend(suit, FIELD_COST.get().floatValue(), cap)) {
          s.setDamageValue(s.getDamageValue() - Math.max(1, s.getMaxDamage() / 100));
       }
+   }
+
+   public static float frame() {
+      return FRAME_COST.get().floatValue() / 100;
+   }
+
+   /** A nano suit pours itself thick over the chest when its wearer is nearly dead. */
+   private static void brace(ServerPlayer p) {
+      Suit suit = SuitHelper.powered(p) ? SuitHelper.active(p) : null;
+      int time = p.server.getTickCount();
+      float cost = PLATE_COST.get().floatValue();
+      if (suit == null || !suit.nano() || cost <= 0 || !p.isAlive() || p.getHealth() > p.getMaxHealth() * 0.3F || time - PLATED.getOrDefault(p, -AGAIN) < AGAIN
+         || !p.getAbilities().instabuild && !PowerSystem.data(p).spend(suit, cost, SuitHelper.capacity(p, suit))) {
+         return;
+      }
+      PLATED.put(p, time);
+      p.addEffect(new net.minecraft.world.effect.MobEffectInstance(net.minecraft.world.effect.MobEffects.ABSORPTION, PLATE, 1, false, false, true));
+      JsonObject o = new JsonObject();
+      o.addProperty("t", "plate");
+      o.addProperty("who", p.getId());
+      o.addProperty("ticks", PLATE);
+      Forge.show(p, o);
+      PowerSystem.sound(p, net.minecraft.sounds.SoundEvents.AMETHYST_BLOCK_RESONATE, 1, 0.6F);
+      PowerSystem.message(p, "Emergency plating");
    }
 
    public static void fault(ServerPlayer p) {

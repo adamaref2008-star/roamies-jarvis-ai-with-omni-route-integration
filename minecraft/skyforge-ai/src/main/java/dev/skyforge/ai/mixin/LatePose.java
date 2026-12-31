@@ -19,5 +19,11 @@ public abstract class LatePose {
       } finally {
          dev.skyforge.ai.motion.Flight.late = false;
       }
+      if (e instanceof net.minecraft.world.entity.player.Player p) {
+         PlayerModel<?> m = (PlayerModel<?>)(Object)this;
+         dev.skyforge.ai.motion.GoliathLook.ride(m, p);
+         m.rightPants.copyFrom(m.rightLeg);
+         m.leftPants.copyFrom(m.leftLeg);
+      }
    }
 }

@@ -97,6 +97,7 @@ final class Kit<T extends LivingEntity, M extends HumanoidModel<T>> extends Rend
          return;
       }
       Strider.draw(pose, buffers, light, p, getParentModel(), partial, age);
+      GoliathLook.draw(pose, buffers, light, p, getParentModel(), partial, age, false);
       Now n = ALL.get(p.getId());
       if (n == null) {
          return;

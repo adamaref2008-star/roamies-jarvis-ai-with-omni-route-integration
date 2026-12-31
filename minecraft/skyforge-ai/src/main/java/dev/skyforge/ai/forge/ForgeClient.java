@@ -90,6 +90,8 @@ public final class ForgeClient {
          }
          case "edge" -> dev.skyforge.ai.motion.Edges.keep(o.get("id").getAsInt(), o.get("ticks").getAsInt());
          case "limb" -> dev.skyforge.ai.motion.Strider.strike(o);
+         case "plate" -> dev.skyforge.ai.motion.Liquid.plated(o);
+         case "goliath" -> dev.skyforge.ai.motion.GoliathLook.told(o);
          case "cough" -> dev.skyforge.ai.motion.Hurt.cough(o);
          case "toxin" -> dev.skyforge.ai.gear.Body.toxin = o.get("v").getAsInt();
          case "site" -> dev.skyforge.ai.NanoPilot.site(o);
