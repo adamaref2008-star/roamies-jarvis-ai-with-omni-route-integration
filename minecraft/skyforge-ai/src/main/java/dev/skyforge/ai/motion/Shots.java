@@ -220,7 +220,8 @@ final class Shots {
          Puffs.render(all, e.getCamera().getPosition(), e.getPartialTick().getGameTimeDeltaPartialTick(false));
          Flames.render(all);
       }
-      if (e.getStage() != RenderLevelStageEvent.Stage.AFTER_ENTITIES) {
+      // packs light the world between the two: anything see-through drawn before that is lost against the sky
+      if (e.getStage() != (Gfx.shaderPack() ? RenderLevelStageEvent.Stage.AFTER_PARTICLES : RenderLevelStageEvent.Stage.AFTER_ENTITIES)) {
          return;
       }
       Minecraft mc = Minecraft.getInstance();
@@ -233,7 +234,7 @@ final class Shots {
       PoseStack pose = new PoseStack();
 
       if (!TRAILS.isEmpty() || !BLASTS.isEmpty() || SHOTS.stream().anyMatch(s -> s.b.width() == 0)) {
-         VertexConsumer fire = Gfx.fire(buffers);
+         VertexConsumer fire = Gfx.fire(Flames.twice(buffers));
          for (Trail t : TRAILS.values()) {
             smoke(fire, pose, t, cam);
          }
@@ -249,7 +250,7 @@ final class Shots {
       }
 
 
-      VertexConsumer vc = Gfx.energy(buffers);
+      VertexConsumer vc = Gfx.energy(Flames.twice(buffers));
       for (Shot s : SHOTS) {
          if (s.b.width() > 0) {
             bolt(vc, pose, s, partial, time, cam, e.getCamera().rotation());
@@ -279,6 +280,7 @@ final class Shots {
       Scan.render(vc, pose, cam, partial, mc);
       own(vc, pose, mc, e, partial, time);
       Gfx.endEnergy(buffers);
+      Flames.settle();
    }
 
    private static void to(PoseStack pose, Vec3 at, Vec3 cam) {

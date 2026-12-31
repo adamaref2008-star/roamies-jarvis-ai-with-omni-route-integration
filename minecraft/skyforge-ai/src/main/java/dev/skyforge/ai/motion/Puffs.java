@@ -90,7 +90,7 @@ final class Puffs {
       boolean pack = dev.skyforge.client.gfx.Gfx.shaderPack();
       Vector3f at = new Vector3f();
       for (boolean light : new boolean[]{false, true}) {
-         VertexConsumer vc = buffers.getBuffer(light ? Flames.GLOW : Flames.BODY);
+         VertexConsumer vc = Flames.twice(buffers).getBuffer(light ? Flames.gleam() : Flames.coat());
          for (Puff p : ALL) {
             at.set(Mth.lerp(partial, p.xo, p.x) - cam.x, Mth.lerp(partial, p.yo, p.y) - cam.y, Mth.lerp(partial, p.zo, p.z) - cam.z);
             float far = at.length(), t = (p.age + partial) / p.life, size = p.size + p.grow * (1 - (1 - t) * (1 - t));
@@ -116,16 +116,15 @@ final class Puffs {
             }
             if (burn < 0.75F && p.heat == null) {
                int grey = (int)Mth.lerp(p.shade, 84 + 60 * t, 232 + 20 * t);
-               if (pack && grey > 120) {                       // a pack lights smoke as if it were the sky: pale steam turns into a lamp
-                  grey = 120 + (int)((grey - 120) * 0.3F);
-               }
+               Flames.lamp = pack ? 0xF00000 : 0xF000F0;                // or a pack lights it like a torch, and steam turns pink
                Flames.sprite(vc, at, null, size * 1.35F, 1, Flames.SMOKE + p.seed % 16, turn, grey << 16 | grey << 8 | Math.min(255, grey + 5), a * 0.95F * (1 - burn));
+               Flames.lamp = 0xF000F0;
             }
             if (burn > 0) {
                Flames.sprite(vc, at, null, size * 1.25F, 1, lick, turn, Flames.heat(heat, 0.45F + 0.55F * (1 - burn)), a * Math.min(1, burn * 2));
             }
          }
-         buffers.endBatch(light ? Flames.GLOW : Flames.BODY);
+         buffers.endBatch(light ? Flames.gleam() : Flames.coat());
       }
    }
 }

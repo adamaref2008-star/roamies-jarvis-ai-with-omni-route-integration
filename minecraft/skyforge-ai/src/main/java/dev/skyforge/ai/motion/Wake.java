@@ -171,14 +171,16 @@ final class Wake {
       if (RINGS.isEmpty() || level == null) {
          return;
       }
-      VertexConsumer vc = buffers.getBuffer(Flames.BODY);
+      VertexConsumer vc = Flames.twice(buffers).getBuffer(Flames.coat());
       float day = Lamps.day(level);
+      Flames.lamp = dev.skyforge.client.gfx.Gfx.shaderPack() ? 0xF00000 : 0xF000F0;
       for (Ring r : RINGS) {
          float t = (r.age + partial) / r.life; double rx = r.x + r.vx * partial, rz = r.z + r.vz * partial;
          float size = Mth.lerp(1 - (1 - t) * (1 - t), r.from, r.to), fade = (1 - t) * Math.min(1, t * 6);
          int lit = (int)(Mth.lerp(day, 95, 235));
          Flames.flat(vc, rx - cam.x, r.y + 0.03 - cam.y, rz - cam.z, size, (lit * 9 / 10) << 16 | lit << 8 | Math.min(255, lit + 18), fade * r.power * 0.85F);
       }
-      buffers.endBatch(Flames.BODY);
+      Flames.lamp = 0xF000F0;
+      buffers.endBatch(Flames.coat());
    }
 }

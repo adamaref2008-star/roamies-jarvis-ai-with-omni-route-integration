@@ -39,7 +39,7 @@ public final class Jets {
    public static void plume(PoseStack pose, VertexConsumer vc, float throttle, float size, float time) {
       float push = Mth.clamp((throttle - 0.3F) / 0.6F, 0, 1);
       float beat = 1 + 0.05F * Mth.sin(time * 2.9F) + 0.04F * Mth.sin(time * 5.3F + 1);
-      float length = (Mth.lerp(push, 0.55F, 1.7F) * Math.min(1, throttle * 4) + Math.max(0, throttle - 1) * 0.9F) * size * beat;
+      float length = (Mth.lerp(push, 0.5F, 1.25F) * Math.min(1, throttle * 4) + Math.max(0, throttle - 1) * 0.7F) * size * beat;
       float wide = Mth.lerp(push, 0.088F, 0.106F) * size;
       int[] heat = flame >= 0 ? new int[]{0xFFFFFF, mix(flame, 0xFFFFFF, 0.5F), flame, mix(flame, 0x300008, 0.45F)}
          : new int[]{0xE6F6FF, warm(0x86C6FF, 0xFFD070, push), warm(0x3C82FF, 0xFF7E1C, push), warm(0x1A3CC8, 0xC02606, push)};
@@ -48,7 +48,7 @@ public final class Jets {
       if (palm) {
          pose.translate(0, -1.1F / 16, 0);          // starts inside the hand, not under it
       }
-      boolean taken = Flames.jet(pose, length * 1.45F, wide * 1.3F, heat, 0.35F + 0.65F * push, time, count, 0.5F, who * 16 + ++count, palm);
+      boolean taken = Flames.jet(pose, length * 1.45F, wide * (palm ? 1.15F : 1.2F), heat, 0.35F + 0.65F * push, time, count, 0.5F, who * 16 + ++count, palm);
       pose.popPose();
       if (taken) {
          return;

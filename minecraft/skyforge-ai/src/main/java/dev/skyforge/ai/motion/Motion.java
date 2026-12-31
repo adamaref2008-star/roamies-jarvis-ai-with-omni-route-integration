@@ -274,6 +274,11 @@ public final class Motion {
       m.leftArm.x = Mth.cos(y) * 5;
    }
 
+   /** In the middle of a weapon move, a climb or anything else of the suit's that uses the limbs. */
+   boolean acting() {
+      return swing > 0 || grow > 0 || rocket > 0 || touch > 0 || fold > 0 || engage > 0 || aim > 0.05F || raise > 0.05F || kick > 0.05F || hang > 0.02F || climb > 0.02F || ready > 0.05F;
+   }
+
    public void apply(PlayerModel<?> m, LivingEntity e, float partial) {
       PosePayload pose = ClientState.POSES.get(e.getId());
       if (pose == null || !SuitHelper.powered(e) || flight.crashing()) {

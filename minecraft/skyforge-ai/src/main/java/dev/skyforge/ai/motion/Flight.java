@@ -20,6 +20,11 @@ public final class Flight {
    private int launch, ignite, shift, gear, rollLeft, rollDir, crash, crashFor, turns, crashDir;
    /** Set while the arms may be posed: after Player Animator, not before. */
    public static boolean late;
+   private int adrift, falling;
+   private float fell, landed;
+   private boolean hard;
+   /** A move being looked at with /skyforge_moves, or null. */
+   static String trial;
    private float power, settle, steer, yawWas = Float.NaN;
    private boolean flew, boosted, dropping;
    private int halt, calm, back, off;
@@ -67,7 +72,9 @@ public final class Flight {
       airOld = air;
       rollOld = roll;
       spinOld = spin;
-      boolean flying = state != null && state.flying(), boosting = flying && state.boosting();
+      // only ever this suit's own flight: with the suit off, or another mod doing the flying, every number here runs back to nothing
+      boolean ours = SuitHelper.active(p) != null, others = p.getAbilities().flying || p.isFallFlying() || p.isPassenger() || p.isSleeping();
+      boolean flying = ours && state != null && state.flying(), boosting = flying && state.boosting();
       if (flying && crash == 0) {
          p.yBodyRot = Mth.rotLerp(boosting ? 0.6F : 0.3F, p.yBodyRot, p.getYHeadRot());
       }
@@ -82,6 +89,9 @@ public final class Flight {
       if (flew && !flying) {
          dropping = true;                       // jets cut: a fall, until there is ground
       }
+      adrift = dropping && dy > -0.04 ? adrift + 1 : 0;   // not coming down: something else is holding them up
+      falling = dropping ? falling + 1 : 0;
+      dropping &= ours && !others && adrift < 8 && falling < 300;
       dropping &= !flying && !p.onGround() && !p.isInWater() && !p.onClimbable() && p.isAlive();
       if (boosted && flying && !boosting && pace > 0.5F && crash == 0) {
          halt = HALT;
@@ -116,7 +126,7 @@ public final class Flight {
 
       float[] want;
       if (flying) {
-         want = boosting ? boost(t, dx, dy, dz, turn, p.getXRot()) : hover(t, ahead, right, (float)dy, turn);
+         want = boosting ? boost(t, dx, dy, dz, turn, p.getXRot()) : hover(t, ahead, right, (float)dy, turn, surge);
          // changing direction is a move of its own
          boolean astern = !boosting && ahead < (backing ? -0.05F : -0.1F), onward = !boosting && ahead > (going ? 0.08F : 0.16F);
          back = astern && !backing ? REVERSE : astern ? Math.max(0, back - 1) : 0;
@@ -151,9 +161,18 @@ public final class Flight {
          if (dropping) {
             want = Clips.at("fall", t);
          }
-         if (landing > 0.02F) {
-            mix(want, Clips.at("land", (1 - landing) * 20), 1);
+         if (landing > 0.02F && ours) {
+            if (landing > landed) {
+               hard = fell > 0.62F;
+               touch(p);
+            }
+            mix(want, Clips.at(hard ? "land" : "land_soft", (1 - landing) * 22), 1);
          }
+      }
+      landed = flying ? 0 : landing;
+      fell = p.onGround() || landing > 0.02F ? 0 : Math.max(fell * 0.86F, (float)-dy);
+      if (trial != null && p == net.minecraft.client.Minecraft.getInstance().player) {
+         want = Clips.at(trial, t);
       }
       if (crash > 0) {
          tumble(want, t);
@@ -167,7 +186,7 @@ public final class Flight {
          float keep = i < 6 ? 0.64F : i < 12 ? 0.7F : i == HEAD ? 0.5F : i == STRETCH ? 0.66F : 0.6F;
          if (flying && i < 12 && crash == 0) {
             // limbs drag against whatever the hips just did
-            want[i] += i % 3 == 0 ? speed[TILT] * (i < 6 ? 0.03F : 0.022F) : i % 3 == 2 ? speed[LEAN] * -0.012F : 0;
+            want[i] += i % 3 == 0 ? speed[TILT] * (i < 6 ? 0.016F : 0.02F) : i % 3 == 2 && i >= 6 ? speed[LEAN] * -0.01F : 0;    // the hands stay by the hips
          }
          if (flying && i == STRETCH) {
             want[i] += Mth.clamp(surge * 0.5F, -0.12F, 0.14F);
@@ -176,7 +195,10 @@ public final class Flight {
          now[i] += speed[i];
       }
       now[STRETCH] = Mth.clamp(now[STRETCH], -0.22F, 0.24F);
-      air += ((flying || dropping || landing > 0.02F ? 1 : 0) - air) * 0.35F;
+      air += ((flying || dropping || landing > 0.02F && ours || crash > 0 || trial != null && p == net.minecraft.client.Minecraft.getInstance().player ? 1 : 0) - air) * 0.35F;
+      if (air < 0.004F) {
+         air = 0;
+      }
 
       if (rollLeft == 0 && crash == 0 && state != null && (state.has(PosePayload.ROLL_LEFT) || state.has(PosePayload.ROLL_RIGHT))) {
          rollLeft = 15;
@@ -196,10 +218,10 @@ public final class Flight {
       beatOld = beat;
       sweepOld = sweep;
       open += ((flying || dropping ? 1 : 0) - open) * 0.2F;
-      boolean hard = launch > 0 || dy > 0.12F || halt > 0;
-      reach += ((dropping ? 0.05F : hard ? 0.62F : boosting ? 0.16F : 0.4F) - reach) * 0.2F;
+      boolean effort = launch > 0 || dy > 0.12F || halt > 0;
+      reach += ((dropping ? 0.05F : effort ? 0.62F : boosting ? 0.16F : 0.4F) - reach) * 0.2F;
       sweep += ((dropping ? 0.1F : halt > 0 ? -0.1F : boosting ? 0.95F : 0.32F) - sweep) * 0.18F;
-      beat += hard ? 0.95F : boosting ? 0.6F : 0.42F;
+      beat += effort ? 0.95F : boosting ? 0.6F : 0.42F;
    }
 
    /** Wings: how far each is swept back, how far raised, and how far the tip trails behind. */
@@ -226,14 +248,14 @@ public final class Flight {
    }
 
    /** Balancing, drifting and cruising: upright to a deep forward lean. */
-   private float[] hover(float t, float ahead, float right, float dy, float turn) {
+   private float[] hover(float t, float ahead, float right, float dy, float turn, float surge) {
       float[] w = Clips.at("hover", t);
       // small corrections with the palms that come in bursts, as if finding balance
-      float unsure = settle * settle, burst = Math.max(0, Mth.sin(t * 0.043F)) * Mth.sin(t * 0.55F) * 0.09F + unsure * Mth.sin(t * 0.62F) * 0.2F;
+      float unsure = settle * settle, burst = Math.max(0, Mth.sin(t * 0.043F)) * Mth.sin(t * 0.55F) * 0.035F + unsure * Mth.sin(t * 0.62F) * 0.09F;
       w[0] += burst;
       w[3] -= burst;
-      w[TILT] += unsure * Mth.sin(t * 0.41F) * 7;
-      w[LEAN] += unsure * Mth.sin(t * 0.53F) * 11;
+      w[TILT] += unsure * Mth.sin(t * 0.41F) * 5 + Mth.clamp(surge * 70, -9, 12);     // leans into speeding up, rocks back from slowing down
+      w[LEAN] += unsure * Mth.sin(t * 0.53F) * 7;
       // left alone for a while, the flyer finds something to do
       int act = calm / 150;
       if (act > 0) {
@@ -256,7 +278,7 @@ public final class Flight {
       // hardly moving, the way it moves says nothing: point where the flyer looks
       along = Mth.lerp(Mth.clamp((float)Math.sqrt(dx * dx + dy * dy + dz * dz) * 1.6F, 0, 1), 90 + look, along);
       float[] w = Clips.at("boost", t);
-      float tight = gear * 0.03F, buffet = Mth.sin(t * 1.9F) * 0.007F * gear;
+      float tight = gear * 0.008F, buffet = Mth.sin(t * 1.9F) * 0.007F * gear;
       w[0] += buffet;
       w[3] -= buffet;
       w[2] -= tight;
@@ -274,8 +296,8 @@ public final class Flight {
       }
       if (shift > 0) {
          float k = Mth.sin(shift / (float)SHIFT * Mth.PI);
-         w[2] += k * 0.55F;
-         w[5] -= k * 0.55F;
+         w[2] += k * 0.14F;
+         w[5] -= k * 0.14F;
          w[LEAN] += Mth.sin(shift * 1.4F) * 14 * k;
       }
       w[LEAN] = Mth.clamp(w[LEAN], -78, 78);
@@ -326,6 +348,33 @@ public final class Flight {
 
    float at(int i, float partial) {
       return Mth.lerp(partial, old[i], now[i]);
+   }
+
+   /** Dust off the ground, more of it the harder they came down. */
+   private void touch(Player p) {
+      var dice = p.level().random;
+      var under = p.level().getBlockState(p.getOnPos());
+      int n = hard ? 40 : 14;
+      for (int i = 0; i < n; i++) {
+         double a = i / (double)n * Math.PI * 2, out = (hard ? 0.34 : 0.14) * (0.7 + dice.nextDouble() * 0.6), x = p.getX() + Math.cos(a) * 0.5, z = p.getZ() + Math.sin(a) * 0.5;
+         if (!under.isAir()) {
+            p.level().addParticle(new net.minecraft.core.particles.BlockParticleOption(net.minecraft.core.particles.ParticleTypes.BLOCK, under), x, p.getY() + 0.1, z, Math.cos(a) * out * 8, 0.2, Math.sin(a) * out * 8);
+         }
+         if (i % 2 == 0) {
+            Puffs.add(new net.minecraft.world.phys.Vec3(x, p.getY() + 0.15, z), new net.minecraft.world.phys.Vec3(Math.cos(a) * out, 0.02 + dice.nextDouble() * 0.03, Math.sin(a) * out), 0.01F, 0.22F, hard ? 0.85F : 0.45F, hard ? 26 : 16, 0, 0.75F, hard ? 0.4F : 0.25F);
+         }
+      }
+      if (hard) {
+         Shots.ring(p.position().add(0, 0.12, 0), new net.minecraft.world.phys.Vec3(0, 1, 0), 0xD8D0C4, 0.4F, 3.4F, 10);
+         if (p == net.minecraft.client.Minecraft.getInstance().player) {
+            dev.skyforge.ai.mixin.Shake.ai$shake(0.8F);
+         }
+      }
+   }
+
+   /** Nothing to do with this suit's flight right now. */
+   public boolean still(float partial) {
+      return weight(partial) == 0 && roll == 0 && rollOld == 0 && spin == 0 && spinOld == 0;
    }
 
    float weight(float partial) {
