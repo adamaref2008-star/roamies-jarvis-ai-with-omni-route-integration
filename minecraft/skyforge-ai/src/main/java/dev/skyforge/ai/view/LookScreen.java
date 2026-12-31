@@ -25,6 +25,7 @@ public final class LookScreen extends Screen {
          addRenderableWidget(Sleek.of(part.getKey(), x + 8 + i % 2 * 118, y + 20 + i / 2 * 19, 114, 16, b -> flip(part.getValue())).on(part.getValue()::get));
          i++;
       }
+      addRenderableWidget(Sleek.of("Update by itself", x + 126, y + 168, 114, 16, b -> flip(Look.UPDATES)).on(Look.UPDATES::get));
       Look.Quality[] all = Look.Quality.values();
       for (int k = 0; k < all.length; k++) {
          Look.Quality q = all[k];

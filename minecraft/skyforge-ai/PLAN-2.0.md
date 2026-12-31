@@ -48,3 +48,10 @@ Visor display with radar, lock-on, heat, ice and warnings. Worn textures at 30% 
 
 Everything that changes the game is decided on the server. Suit shape, arms, frame and the block it holds are written on the chest piece, so they are saved and everyone sees them. No outside models are needed: the parts are drawn from code in each suit's own colours.
 Fingers are left out on purpose; the frame has two-jawed grabs instead.
+
+## Sending out a new version
+
+From 1.18.1 the mod updates itself when the game starts (`Updater.java`). After building and testing a version:
+`python3 publish.py patch build/full/skyforge-<version>.jar "what's new" "..."`, then commit and push `update/`.
+It ships only our own files; the player's own copy supplies the rest. It stops if a file of the original Skyforge or another mod's jar would have to go out.
+Keep the 1.18.1 jar's `update/base.json`: every later version is built on it.

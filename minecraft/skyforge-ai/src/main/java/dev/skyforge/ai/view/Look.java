@@ -23,7 +23,7 @@ public final class Look {
 
    public static final ModConfigSpec SPEC;
    public static final Map<String, ModConfigSpec.BooleanValue> PARTS = new LinkedHashMap<>();
-   public static final ModConfigSpec.BooleanValue FLIGHT, CORE, RADAR, COMPASS, KEYS, BODY, PLACE, INCOMING, BROKEN, OWN;
+   public static final ModConfigSpec.BooleanValue FLIGHT, CORE, RADAR, COMPASS, KEYS, BODY, PLACE, INCOMING, BROKEN, OWN, UPDATES;
    public static final ModConfigSpec.EnumValue<Quality> QUALITY;
 
    static {
@@ -39,6 +39,7 @@ public final class Look {
       BROKEN = part(b, "damageOnGlass", "Cracks and static");
       OWN = part(b, "suitColours", "Suit's own colours");
       QUALITY = b.comment("How many sparks, puffs and scraps: LOW, MEDIUM, HIGH or CINEMATIC").defineEnum("effects", Quality.HIGH);
+      UPDATES = b.comment("Look for a newer Skyforge when the game starts and get it ready for the next start").define("automaticUpdates", true);
       SPEC = b.build();
    }
 

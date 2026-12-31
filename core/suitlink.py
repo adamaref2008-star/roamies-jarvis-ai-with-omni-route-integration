@@ -180,7 +180,13 @@ def _downloaded() -> Path | None:
             found += [f for f in d.glob("skyforge-*.jar") if _whole(f)]
         except OSError:
             pass
-    return max(found, key=lambda f: f.stat().st_mtime, default=None)
+    return max(found, key=lambda f: (_version(f), f.stat().st_mtime), default=None)
+
+
+def _version(jar: Path) -> tuple:
+    """1.18.0 as numbers. The mod updates itself, so an older copy in Downloads must never win."""
+    m = re.match(r"skyforge-(\d+(?:\.\d+)*)", jar.name)
+    return tuple(int(n) for n in m.group(1).split(".")) if m else ()
 
 
 def install(folder: str = "") -> str:
@@ -197,7 +203,7 @@ def install(folder: str = "") -> str:
         try:
             have = list(f.glob("skyforge-*.jar"))
             whole = [j for j in have if _whole(j)]
-            if fresh and not any(j.stat().st_size == fresh.stat().st_size for j in whole):
+            if fresh and not any(_version(j) >= _version(fresh) for j in whole):
                 part = f / (fresh.name + ".part")
                 shutil.copyfile(fresh, part)
                 try:
