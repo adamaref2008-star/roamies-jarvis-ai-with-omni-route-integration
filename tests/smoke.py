@@ -51,6 +51,19 @@ def _():
     assert not bad, bad
 
 
+@check("a spoken file: the question is recognised and any answer is made safe")
+def _():
+    from core import dossier
+    assert dossier.asked("hey Jarvis, what do we know about")
+    assert dossier.topic_of("Jarvis, what do we know about the Eiffel Tower?") == "the Eiffel Tower"
+    for other in ("what do you know about me", "what's the weather", "what do we know about this", "open my files"):
+        assert not dossier.topic_of(other), other
+    text = "The tower is a wrought iron lattice in Paris. It was finished in 1889 for a world fair. It was meant to stand for twenty years."
+    alone = dossier.clean(None, "Eiffel Tower", "Eiffel Tower", text)
+    assert alone["cards"] and dossier.beats(alone)[0]["card"] == "hero"
+    assert dossier.clean({"intro": 3, "cards": "no", "number": []}, "x") is None
+
+
 @check("every Holo Lab experience survives random hand input and drawing")
 def _():
     from PyQt6.QtGui import QImage, QPainter

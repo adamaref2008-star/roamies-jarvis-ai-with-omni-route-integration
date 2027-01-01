@@ -179,6 +179,7 @@ class MainWindow(QMainWindow):
     _pilot_sig      = pyqtSignal(bool)       # the AI has the mouse: coloured cursor + aura
     _reactors_sig   = pyqtSignal()           # open the reactor designs
     _suit_sig       = pyqtSignal(bool)       # connect or disconnect the Minecraft suit
+    _dossier_sig    = pyqtSignal(object)     # the spoken file on a subject: one step of it
     _rundown_sig    = pyqtSignal(object)     # "give me an update": the data, or None to close
     _fx_sig         = pyqtSignal(str)        # the takeover scene: "ultron" seizes / "jarvis" takes back
     _cc_sig         = pyqtSignal(str)        # open the Command Center at a section
@@ -517,6 +518,8 @@ class MainWindow(QMainWindow):
         self._fx = None
         self._fx_sig.connect(self._play_takeover_fx)
         self._rundown_sig.connect(self._show_rundown)
+        self._dossier = None
+        self._dossier_sig.connect(self._on_dossier)
         self._reactors_sig.connect(self._open_reactors)
         self._reactors = None
         self._suit_sig.connect(self._set_suit)
@@ -3766,6 +3769,27 @@ class MainWindow(QMainWindow):
             view.closed.connect(lambda v=view: self._rundown is v and setattr(self, "_rundown", None))
         except Exception as e:
             self._log.append_log(f"ERR: Update screen — {e}")
+
+    def _on_dossier(self, msg: dict) -> None:
+        """"What do we know about …?": the scene opens over this same window and is fed step by step."""
+        view = self._dossier
+        if "listen" in msg and (self._in_mini or self.isMinimized() or not self.isVisible()):
+            return                                            # the small window is left alone until there is something to show
+        if view is None:
+            if not ({"listen", "think", "show"} & msg.keys()):
+                return
+            try:
+                from gui.dossier_view import DossierView
+                if self._in_mini or self.isMinimized() or not self.isVisible():
+                    self._set_size_mode("full")
+                if self._rundown is not None:
+                    self._rundown.close_view(now=True)
+                view = self._dossier = DossierView(self.centralWidget(), self._current_ai(), self._rundown_player, self.hud)
+                view.closed.connect(lambda v=view: self._dossier is v and setattr(self, "_dossier", None))
+            except Exception as e:
+                self._log.append_log(f"ERR: File screen — {e}")
+                return
+        view.feed(msg)
 
     def _play_takeover_fx(self, kind: str) -> None:
         """Ultron seizing JARVIS (kind='ultron'), or JARVIS taking back (kind='jarvis')."""

@@ -1085,6 +1085,28 @@ class JarvisLive:
             print(f"[ToolCatalog] {e}")
             return []
 
+    def _file_hearing(self, words: str) -> None:
+        """"What do we know about…" is being said: the scene opens and listens before the sentence is over."""
+        from core import dossier
+        if dossier.asked(words) and callable(getattr(self.ui, "dossier", None)):
+            self._file_open = time.monotonic()
+            self.ui.dossier({"listen": words})
+
+    def _file_heard(self, question: str, answer: str) -> None:
+        """The sentence is over. If the model did not open the file itself, do it, or put the screen back."""
+        opened = getattr(self, "_file_open", 0.0)
+        self._file_open = 0.0
+        from core import dossier
+        if not opened or dossier.last_call >= opened:
+            return
+        topic = dossier.topic_of(question)
+        if topic and len(answer.split()) < 8:                # not answered out loud already
+            dossier.last_call = time.monotonic()
+            threading.Thread(target=self._run_tool_for_plugin, args=("dossier", {"topic": topic, "question": question}),
+                             daemon=True, name="dossier").start()
+        else:
+            self.ui.dossier({"close": True})
+
     def _run_tool_for_plugin(self, name: str, parameters: dict) -> str:
         """Run one of the assistant's tools on behalf of an orchestrating plugin.
 
@@ -2549,6 +2571,7 @@ class JarvisLive:
                             if txt:
                                 in_buf.append(txt)
                                 self.ui.live_notes("hearing", txt)   # notes follow mid-sentence
+                                self._file_hearing(" ".join(in_buf))
                                 self._last_user_speech = time.monotonic()
 
                         if sc.turn_complete:
@@ -2568,6 +2591,7 @@ class JarvisLive:
                             if full_in:
                                 self._last_out_logged = ""   # new exchange
                                 self.ui.write_log(f"You: {full_in}")
+                                self._file_heard(full_in, " ".join(out_buf))
                                 if not self._shortcut(full_in):
                                     self.ui.live_notes("heard", full_in)
                                     self.ui.debate(full_in)

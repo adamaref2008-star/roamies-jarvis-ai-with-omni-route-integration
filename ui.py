@@ -423,6 +423,11 @@ class JarvisUI:
         self._win._rundown_player = self
         self._win._rundown_sig.emit(data)
 
+    def dossier(self, msg: dict) -> None:
+        """Thread-safe: one step of the spoken file (listen, think, show, picture, clip or close)."""
+        self._win._rundown_player = self
+        self._win._dossier_sig.emit(dict(msg))
+
     def takeover_fx(self, kind: str) -> None:
         """Thread-safe: play Ultron seizing JARVIS ('ultron') or JARVIS taking back ('jarvis')."""
         self._win._fx_sig.emit(str(kind))

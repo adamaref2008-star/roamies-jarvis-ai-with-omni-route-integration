@@ -323,6 +323,7 @@ Switching to Ultron is now a scene, from the ULTRON button, "Ultron, take over",
 - **Ask while screen sharing:** a text box under the floating companion lets you type a question about what you're doing.
 
 ### New in this update
+- **"What do we know about …?"**: ask JARVIS, Friday, EV or Ultron about any person, place, thing or idea. The reactor turns into an orb that opens while you talk and becomes a globe while it thinks; then cards, pictures and a silent clip fly in and each one comes forward as it is spoken about. Pick one of the directions offered to go further, say "that'll be all", or press Esc.
 - **Ultron's looks:** the blob is a **golden holographic neural sphere** (a wireframe globe, a mesh of nodes and chords, orbit rings and a burning eye at its core). The face is the **armoured Ultron**: a tall metal head with looping cheek bands, burning red eyes, a grille mouth that opens as he speaks, and heavy plated shoulders.
 - **Ultron's interface** borrows a little from JARVIS's, but stays Ultron's: a turning bearing scale with degree numbers round the core, connector lines with pulses from the cards, numbered card tabs, a faint HUD grid, and the bracketed status with an oscilloscope line.
 - **Live screen share:** SHARE / VISION MODE now streams your screen straight into the conversation (changed frames up to 2 a second, at least 1 a second), so the assistant sees what you are doing as you do it, with no extra model call per look.

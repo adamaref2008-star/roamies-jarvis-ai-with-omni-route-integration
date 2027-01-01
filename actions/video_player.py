@@ -225,7 +225,7 @@ def _show_local(player, path: Path) -> str:
     return f"status=playing file={path.name} where=display sound=muted"
 
 
-def _resolve_youtube(url_or_query: str) -> tuple[str, str, str, str]:
+def _resolve_youtube(url_or_query: str, max_height: int = 720) -> tuple[str, str, str, str]:
     """(video_url, audio_url, title, error). Needs yt-dlp; says so when absent.
 
     TWO urls, because YouTube no longer offers one.
@@ -299,7 +299,7 @@ def _resolve_youtube(url_or_query: str) -> tuple[str, str, str, str]:
     # smaller stream starts sooner and drifts less.
     video = best([f for f in formats
                   if has(f, "vcodec") and not has(f, "acodec")
-                  and f.get("ext") == "mp4" and (f.get("height") or 0) <= 720])
+                  and f.get("ext") == "mp4" and (f.get("height") or 0) <= max_height])
     if not video:
         video = best([f for f in formats
                       if has(f, "vcodec") and not has(f, "acodec")])
