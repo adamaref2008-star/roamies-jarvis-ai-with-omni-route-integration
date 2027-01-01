@@ -1,14 +1,10 @@
-"""The flight moves, as a resource pack that ships inside the mod.
+"""The flight moves. They are part of the mod: merge.py writes them into the jar as plain numbers and Flight.java puts them on the suit itself.
 
-Every move is one Bedrock-style animation that Player Animator plays (and Blockbench opens). Run `python3 flight_pack.py out/`
-to write the pack on its own; merge.py puts the same files in the jar. Both legs get the same keys and lean in on each other until the boots
-touch, and the hands stay beside the hips: only stopping, falling and landing open the arms.
-Angles below are in radians for limbs (pitch, yaw, roll) and degrees for the body (tilt forward, lean right); sink is in blocks.
+Both legs get the same keys and lean in on each other until the boots touch, and the hands stay beside the hips: only stopping, falling and
+landing open the arms. Angles are in radians for limbs (pitch, yaw, roll) and degrees for the body (tilt forward, lean right); sink is in blocks.
 """
 import json, math
 
-HOME = "resourcepacks/flight_animations/"
-SIGNS = {"right_arm": (1, 1, 1), "left_arm": (1, 1, 1), "right_leg": (1, 1, 1), "left_leg": (1, 1, 1), "head": (1, 1, 1), "body": (1, 1, 1)}
 
 
 NEAR = .02, .075                                           # one foot a hair ahead, so the boots never fight over the same spot; both leaning in
@@ -153,28 +149,21 @@ def heavy(n, p):
 restyle("titan", heavy, "hover", "glide", "side_right", "side_left", "rise", "turn_right", "turn_left", "cruise", "bank_right", "bank_left")
 
 
-def animations():
+def moves():
+    """One row of numbers per tick, in the order Flight.java keeps them: both arms, both legs, head, tilt, lean, sink."""
     out = {}
     for name, (again, keys) in MOVES.items():
-        bones = {b: {"rotation": {}} for b in SIGNS}
-        bones["body"]["position"] = {}
-        for t, p in keys:
-            at = f"{t / 20:.4f}"
-            for b, sign in SIGNS.items():
-                deg = p[b] if b == "body" else [math.degrees(v) for v in p[b]]
-                bones[b]["rotation"][at] = {"vector": [round(v * k, 3) + 0.0 for v, k in zip(deg, sign)], "easing": "linear"}
-            bones["body"]["position"][at] = {"vector": [0, round(p["sink"] * 16, 3) + 0.0, 0], "easing": "linear"}
-        out["flight_" + name] = {"loop": again, "animation_length": keys[-1][0] / 20, "bones": bones}
-    return {"format_version": "1.8.0", "animations": out}
+        rows = []
+        for t in range(round(keys[-1][0]) + (0 if again else 1)):
+            i = max(k for k in range(len(keys) - 1) if keys[k][0] <= t)
+            (t0, a), (t1, b) = keys[i], keys[i + 1]
+            k = (t - t0) / (t1 - t0)
+            row = lambda p: [*p["right_arm"], *p["left_arm"], *p["right_leg"], *p["left_leg"], p["head"][0], p["body"][0], p["body"][2], p["sink"]]
+            rows.append([round(x + (y - x) * k, 4) + 0.0 for x, y in zip(row(a), row(b))])
+        out[name] = {"loop": again, "ticks": rows}
+    return out
 
 
-def pack():
+def files():
     """Path inside the jar -> bytes."""
-    return {HOME + "pack.mcmeta": json.dumps({"pack": {"pack_format": 34, "description": "Skyforge flight moves, played by Player Animator"}}).encode(),
-            HOME + "assets/skyforge/player_animations/flight.json": json.dumps(animations(), indent=1).encode()}
-
-
-if __name__ == "__main__":
-    import os, sys
-    for path, data in pack().items():
-        to = os.path.join(sys.argv[1], path[len(HOME):]); os.makedirs(os.path.dirname(to), exist_ok=True); open(to, "wb").write(data)
+    return {"skyforge_flight/moves.json": json.dumps(moves(), separators=(",", ":")).encode()}

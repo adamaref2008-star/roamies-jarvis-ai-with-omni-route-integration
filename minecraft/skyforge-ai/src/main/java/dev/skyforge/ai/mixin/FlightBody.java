@@ -51,6 +51,6 @@ public abstract class FlightBody {
    /** @author Suit Link @reason new flight animation */
    @Overwrite
    public void apply(PlayerModel<?> m, LivingEntity e, float partial) {
-      // Player Animator has put it on already, through Clips
+      // LatePose has put it on already
    }
 }

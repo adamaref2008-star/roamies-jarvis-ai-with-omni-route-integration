@@ -22,7 +22,6 @@ public final class MotionClient {
    }
 
    public static void start(IEventBus bus) {
-      Clips.start(bus);
       Moves.start();
       bus.addListener((net.neoforged.fml.event.lifecycle.FMLClientSetupEvent e) -> e.enqueueWork(() -> {
          Flames.start();

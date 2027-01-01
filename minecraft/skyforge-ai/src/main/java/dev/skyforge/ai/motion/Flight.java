@@ -11,7 +11,7 @@ import net.minecraft.world.entity.player.Player;
 
 /**
  * How a body flies on this suit's jets, and nothing else: with the feet on the ground or another mod doing the flying every number here is nought.
- * Each move of the animation pack ({@link Clips}) has a share in the pose that swells and fades with what the flyer is really doing, so there is
+ * Each move ({@link Clips}) has a share in the pose that swells and fades with what the flyer is really doing, so there is
  * never a switch from one to the next. Every joint then follows on a spring that cannot overshoot, hips first and feet last, and between two
  * ticks it is drawn along a curve that keeps its speed, so it is as smooth as the screen is fast.
  */
@@ -21,7 +21,7 @@ public final class Flight {
    private static final int LIFTOFF = 22, SURGE = 18, FLARE = 28, ROLL = 18;
    private static final String[] LOOPS = {"glide", "back", "side_right", "side_left", "rise", "descend", "turn_right", "turn_left", "airbrake", "idle_recline", "idle_drift"};
 
-   /** Set while the arms may be posed: after Player Animator, not before. */
+   /** Set while the arms may be posed: once the game and every other mod are done with the body, not before. */
    public static boolean late;
    /** A move being looked at with /skyforge_moves, or null. */
    static String trial;
@@ -415,6 +415,76 @@ public final class Flight {
          }
          want[LEAN] += SuitHelper.imbalance(p) * -16 + Mth.sin(t * 0.3F) * 5 * (4 - n);
          want[TILT] += Mth.sin(t * 0.23F) * 4 * (4 - n);
+      }
+   }
+
+   /** Puts the flight on the body. In the air nothing of the game's walk is left in it, whoever put it there. */
+   public void put(net.minecraft.client.model.PlayerModel<?> m, float partial) {
+      float w = weight(partial);
+      if (w < 0.004F) {
+         return;
+      }
+      w = w > 0.985F ? 1 : w;
+      var limbs = new net.minecraft.client.model.geom.ModelPart[]{m.rightArm, m.leftArm, m.rightLeg, m.leftLeg};
+      for (int k = 0; k < 4; k++) {
+         var l = limbs[k];
+         float mine = k < 2 ? w * (1 - free(k, partial)) : w, side = k % 2 == 0 ? -1 : 1;
+         l.xRot = Mth.lerp(mine, l.xRot, at(k * 3, partial));
+         l.yRot = Mth.lerp(mine, l.yRot, at(k * 3 + 1, partial));
+         l.zRot = Mth.lerp(mine, l.zRot, at(k * 3 + 2, partial));
+         // the joints too: crouching, swimming and other mods' walks move them
+         l.x = Mth.lerp(mine, l.x, side * (k < 2 ? 5 : 1.9F));
+         l.y = Mth.lerp(mine, l.y, k < 2 ? 2 : 12);
+         l.z = Mth.lerp(mine, l.z, 0);
+      }
+      m.body.xRot *= 1 - w;
+      m.body.yRot *= 1 - w * (1 - Math.max(free(0, partial), free(1, partial)));
+      m.body.zRot *= 1 - w;
+      m.body.y *= 1 - w;
+      m.head.y *= 1 - w;
+      m.head.xRot += at(HEAD, partial) * w;
+   }
+
+   private final float[] kept = new float[36];
+   private boolean keeps;
+
+   private static net.minecraft.client.model.geom.ModelPart[] parts(net.minecraft.client.model.PlayerModel<?> m) {
+      return new net.minecraft.client.model.geom.ModelPart[]{m.head, m.body, m.rightArm, m.leftArm, m.rightLeg, m.leftLeg};
+   }
+
+   /** Remembers the finished pose, so that {@link #hold} can put it back if anything moves the body between here and the drawing. */
+   public void keep(net.minecraft.client.model.PlayerModel<?> m, float partial) {
+      keeps = weight(partial) > 0.01F;
+      if (keeps) {
+         int i = 0;
+         for (var p : parts(m)) {
+            kept[i++] = p.xRot;
+            kept[i++] = p.yRot;
+            kept[i++] = p.zRot;
+            kept[i++] = p.x;
+            kept[i++] = p.y;
+            kept[i++] = p.z;
+         }
+      }
+   }
+
+   public void hold(net.minecraft.client.model.PlayerModel<?> m) {
+      if (keeps) {
+         int i = 0;
+         for (var p : parts(m)) {
+            p.xRot = kept[i++];
+            p.yRot = kept[i++];
+            p.zRot = kept[i++];
+            p.x = kept[i++];
+            p.y = kept[i++];
+            p.z = kept[i++];
+         }
+         m.hat.copyFrom(m.head);
+         m.jacket.copyFrom(m.body);
+         m.rightSleeve.copyFrom(m.rightArm);
+         m.leftSleeve.copyFrom(m.leftArm);
+         m.rightPants.copyFrom(m.rightLeg);
+         m.leftPants.copyFrom(m.leftLeg);
       }
    }
 

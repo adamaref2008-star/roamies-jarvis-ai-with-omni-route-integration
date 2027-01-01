@@ -1,13 +1,11 @@
 {
- "version": "1.21.0",
+ "version": "1.21.1",
  "base": "1.18.1",
- "file": "skyforge-1.21.0-changes.zip",
- "sha256": "a536a637419533756a4463ba69dc7fa707f124ec2901e854ab245d16fe68ad9b",
+ "file": "skyforge-1.21.1-changes.zip",
+ "sha256": "e06d7ae244e64451a7c2297c94973d35e89281ed3a3c5ea9d9fcd12f3c402c2a",
  "news": [
-  "Hold R takes off every suit, the nano suit too, and the reactor stays in your heart",
-  "Blasters turn into an arm cannon, energy blade, twin blasters, rotary barrels or floating guns: hold the blaster key",
-  "Shoulder weapons: missile racks, blaster, cannon, turret, interceptor",
-  "Fix page in the Suit menu for flight trouble",
-  "G only fires missiles in a suit, it no longer opens the inventory"
+  "Flight is part of the suit itself: no animation pack and no Player Animator any more",
+  "Legs stay together in flight, whatever other animation mods do",
+  "Without a suit, Skyforge doesn't touch how you walk"
  ]
 }

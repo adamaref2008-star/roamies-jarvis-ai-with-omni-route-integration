@@ -321,13 +321,12 @@ for n in [n for n in files if n.startswith("data/") and "/tags/item/" in n]:
 # no connection to Create any more
 files = {n: d for n, d in files.items() if not n.startswith("data/skyforge/recipe/create/") and not n.endswith("compat/CreateCompat.class")}
 
-# the fire sheet, the flight moves as a resource pack, and Player Animator (MIT, by KosmX) and the Curios API (LGPL-3.0) packed inside
+# the fire sheet, the flight moves, and the Curios API (LGPL-3.0) packed inside
 import fire_paint, flight_pack, glob
 files[A + "textures/effect/fire.png"] = fire_paint.sheet()
-files.update(flight_pack.pack())
+files.update(flight_pack.files())
 nested = []
-for look, group, name, low, version_ in (("player-animation-lib-forge-*", "dev.kosmx.player-anim", "player-animation-lib-forge", "[2.0.4,3)", "2.0.4"),
-                                         ("curios-neoforge-*", "top.theillusivec4.curios", "curios-neoforge", "[9.5.1,10)", "9.5.1")):
+for look, group, name, low, version_ in (("curios-neoforge-*", "top.theillusivec4.curios", "curios-neoforge", "[9.5.1,10)", "9.5.1"),):
     jar, = glob.glob("libs/%s.jar" % look); path = f"META-INF/jarjar/{name}-{version_}.jar"
     files[path] = open(jar, "rb").read()
     nested.append({"identifier": {"group": group, "artifact": name}, "version": {"range": low, "artifactVersion": version_}, "path": path, "isObfuscated": False})
@@ -364,7 +363,6 @@ toml = files["META-INF/neoforge.mods.toml"].decode()
 toml = re.sub(r'(modId="skyforge"\s+version=)"[^"]+"', rf'\1"{version}"', toml, count=1)
 toml = toml.replace('config="skyforge.mixins.json"', 'config="skyforge.mixins.json"\n\n[[mixins]]\nconfig="skyforge_ai.mixins.json"', 1)
 toml = re.sub(r'\[\[dependencies\.skyforge\]\]\s*modId="create".*?(?=\n\[\[|\Z)', "", toml, flags=re.S)
-toml += '\n[[dependencies.skyforge]]\nmodId="playeranimator"\ntype="required"\nversionRange="[2.0.1,)"\nordering="AFTER"\nside="CLIENT"\n'
 toml += '\n[[dependencies.skyforge]]\nmodId="curios"\ntype="required"\nversionRange="[9,)"\nordering="AFTER"\nside="BOTH"\n'
 assert '"create"' not in toml and "ad_astra" in toml
 assert version in toml and "skyforge_ai" in toml
