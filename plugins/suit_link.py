@@ -13,7 +13,7 @@ PLUGIN = {
         "mark (what=name: save this spot, e.g. home) | places | stop (stop autopilot and firing) | "
         "suit_up (what=suit name, empty for the last stored) | store (take the suit off) | core (fit or remove the power core) | "
         "nano (nano suit on or off) | visor (what=open/close) | night_vision (what=on/off) | scan (what=on/off) | "
-        "lock (target what they look at) | fire (amount=seconds) | missile | lance | weapon (what=pulse, cutting, flame, rotary, or an arm blaster: palm, precision, plasma, rapid, particle, burst, beam) | "
+        "lock (target what they look at) | fire (amount=seconds) | missile | lance | weapon (what=pulse, cutting, flame, rotary, or an arm blaster: palm, precision, plasma, rapid, particle, burst, beam; what it turns into: arm cannon, blade, twin blasters, rotary barrels, floating guns; transform; or on the shoulder: shoulder missiles, shoulder blaster, shoulder cannon, shoulder turret, shoulder interceptor, shoulder none) | "
         "form (what=blade, shield, cannon, maul, pods, standard) | roll (what=left/right) | "
         "autopilot (what=on/off: the NANO suit plays by itself: hunts hostile mobs, eats, picks things up, patrols. Nano suits only: Nova, Tempest, Umbra) | "
         "planet (what=Moon, Mars, Venus, Mercury, Glacio or Earth: flies them there by itself, take-off to landing; needs Ad Astra) | map (open the star map). "

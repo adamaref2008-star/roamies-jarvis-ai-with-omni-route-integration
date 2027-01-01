@@ -1,5 +1,7 @@
 package dev.skyforge.ai.view;
 
+import java.util.ArrayList;
+import java.util.List;
 import com.mojang.math.Axis;
 import dev.skyforge.ai.forge.ForgeClient;
 import dev.skyforge.ai.gear.FlightStyle;
@@ -29,7 +31,7 @@ public final class FlightScreen extends Screen {
    /** What the suit goes through to show off a way of flying, and for how many ticks each. */
    private static final String[] SHOW = {"hover", "glide", "cruise", "bank_right", "cruise", "flare"};
    private static final int[] LONG = {34, 30, 46, 34, 24, 28};
-   private static final String[] PAGES = {"Flight", "Wings & arms", "Shape", "Blasters"};
+   private static final String[] PAGES = {"Flight", "Wings", "Shape", "Blasters", "Shoulder", "Fix"};
    private static final String[] SHAPES = {"The suit as it is.", "Launchers and hot forearms. Hits harder, thinner armour.", "Fins and drawn-in plates. Flies and runs faster, thinner armour.",
       "Slabs, chest doors and light shields. Much more armour, slower.", "Struts in the ground, two cannons. Hold fire to use them. You can't walk.",
       "Lights out, matt black. Mobs notice you late; sneak and you vanish. Uses energy.", "Coils out, vents open. Everything hits and flies at full power until the core runs low.",
@@ -37,7 +39,14 @@ public final class FlightScreen extends Screen {
    private static int page;
    private int x, y, fly, land, at, wing, arms, limb, shape;
    private boolean landing, limbs;
-   private int gun;
+   private int gun, form, shoulder;
+   private boolean formed;
+   private boolean checks;
+   private List<Check> found = List.of();
+
+   /** One thing that can stand in the way of flying, and whether it does. */
+   private record Check(boolean fine, String what) {
+   }
    private final dev.skyforge.ai.motion.GunShow show = new dev.skyforge.ai.motion.GunShow();
 
    private FlightScreen() {
@@ -67,7 +76,10 @@ public final class FlightScreen extends Screen {
       arms = FlightStyle.arms(p);
       limb = FlightStyle.limb(p).ordinal();
       shape = Stance.adapts(p) ? Shape.values().length : Stance.shape(p).ordinal();
-      gun = dev.skyforge.ai.arms.Guns.of(p).ordinal();
+      gun = dev.skyforge.ai.arms.Guns.base(p).ordinal();
+      formed = dev.skyforge.ai.arms.Guns.of(p).form();
+      form = dev.skyforge.ai.arms.Guns.into(p).ordinal();
+      shoulder = dev.skyforge.ai.arms.Guns.shoulder(p);
       build();
    }
 
@@ -124,12 +136,63 @@ public final class FlightScreen extends Screen {
          addRenderableWidget(Sleek.of("", right, y + 32 + 6 * ROW + 4, SIDE, 16, b -> send("reach:0")));
       } else if (page == 3) {
          for (var k : dev.skyforge.ai.arms.Gun.values()) {
-            row(k.label, x + 8, k.ordinal(), () -> gun == k.ordinal(), () -> {
-               gun = k.ordinal();
-               show.restart();
-               send("gun:" + gun);
+            if (k.form()) {
+               row(k.label, right, k.ordinal() - dev.skyforge.ai.arms.Gun.OWN, () -> formed && form == k.ordinal(), () -> {
+                  formed = !formed || form != k.ordinal();                 // the one it already is: back to the blaster
+                  form = k.ordinal();
+                  show.restart();
+                  send(formed ? "gun:" + form : "turn:-1");
+               });
+            } else {
+               row(k.label, x + 8, k.ordinal(), () -> gun == k.ordinal(), () -> {
+                  gun = k.ordinal();
+                  formed = false;
+                  show.restart();
+                  send("gun:" + gun);
+               });
+            }
+         }
+      } else if (page == 4) {
+         for (var k : dev.skyforge.ai.arms.Shoulder.Kind.values()) {
+            row(k.label, x + 8, k.ordinal(), () -> shoulder == k.ordinal(), () -> {
+               shoulder = k.ordinal();
+               send("shoulder:" + shoulder);
             });
          }
+      } else if (page == 5) {
+         java.util.function.DoubleFunction<String> deg = v -> Math.round(v) == 0 ? "usual" : Math.round(v) + "\u00b0", pct = v -> Math.round(v * 100) + "%";
+         Object[][] all = {{"Legs apart", Look.LEGS, -10.0, 20.0, deg}, {"Arms out", Look.ARMS, -20.0, 40.0, deg}, {"Lean", Look.TILT, 0.0, 1.3, pct},
+            {"Turns", Look.BANK, 0.0, 2.0, pct}, {"Flames", Look.FIRE, 0.2, 2.0, pct}, {"Quickness", Look.SOFT, 0.4, 2.0, pct}};
+         int at = y + 32;
+         for (Object[] o : all) {
+            @SuppressWarnings("unchecked")
+            var say = (java.util.function.DoubleFunction<String>)o[4];
+            addRenderableWidget(new Slide((String)o[0], x + 8, at, SIDE, (net.neoforged.neoforge.common.ModConfigSpec.DoubleValue)o[1], (Double)o[2], (Double)o[3], say));
+            at += ROW;
+         }
+         addRenderableWidget(Sleek.of("Animation", x + 8, at + 4, SIDE, 16, b -> {
+            Look.MOVES.set(!Look.MOVES.get());
+            Look.MOVES.save();
+         }).left().on(Look.MOVES::get));
+         addRenderableWidget(Sleek.of("What's wrong?", right, y + 32, SIDE, 16, b -> {
+            checks = !checks;
+            found = look(minecraft);
+         }).left().on(() -> checks));
+         addRenderableWidget(Sleek.of("Reset flight", right, y + 32 + ROW, SIDE, 16, b -> {
+            send("reset:0");
+            dev.skyforge.ai.motion.Motion.of(minecraft.player).flight.forget();
+            minecraft.player.setNoGravity(false);
+            minecraft.player.displayClientMessage(Component.literal("Flight reset. Double-tap jump to take off"), true);
+         }).left());
+         addRenderableWidget(Sleek.of("Usual settings", right, y + 32 + 2 * ROW, SIDE, 16, b -> {
+            for (Object[] o : all) {
+               var v = (net.neoforged.neoforge.common.ModConfigSpec.DoubleValue)o[1];
+               v.set(v.getDefault());
+            }
+            Look.MOVES.set(true);
+            Look.SPEC.save();
+            build();
+         }).left());
       } else {
          for (int i = 0; i <= Shape.values().length; i++) {
             int n = i;
@@ -145,6 +208,45 @@ public final class FlightScreen extends Screen {
 
    private void row(String label, int x, int n, java.util.function.BooleanSupplier on, Runnable pick) {
       addRenderableWidget(Sleek.of(label, x, y + 32 + n * ROW, SIDE, 16, b -> pick.run()).left().on(on));
+   }
+
+   /** Everything that can keep a suit on the ground or pull at its flight, looked at right now. */
+   private static List<Check> look(Minecraft mc) {
+      LocalPlayer p = mc.player;
+      List<Check> out = new ArrayList<>();
+      var st = dev.skyforge.client.ClientState.status;
+      boolean can = SuitHelper.canFly(p), power = st.energy() >= 20, other = p.getAbilities().flying || p.isFallFlying();
+      out.add(new Check(can, can ? "Suit is able to fly" : SuitHelper.powered(p) ? "No boots: put the whole suit on" : "No core in the suit"));
+      out.add(new Check(power, power ? "Enough power" : "Not enough power. Let it charge on the ground"));
+      if (st.iced()) {
+         out.add(new Check(false, "Thrusters are iced over. Go lower"));
+      }
+      if (st.overheated()) {
+         out.add(new Check(false, "Too hot for top speed. Slow down a little"));
+      }
+      if (p.isPassenger()) {
+         out.add(new Check(false, "You're riding something"));
+      }
+      out.add(new Check(!other, other ? p.isFallFlying() ? "An elytra is flying you" : "Creative mode or another mod is flying you, so the suit keeps out of it" : "No other flight in the way"));
+      if (!Look.moves()) {
+         out.add(new Check(false, "Flight animation is switched off"));
+      }
+      int shared = 0;
+      for (var k : mc.options.keyMappings) {
+         String id = k.getName();
+         if (k.isUnbound() || !(id.equals("key.skyforge.flight") || id.equals("key.skyforge.take_off") || id.equals("key.skyforge.form"))) {
+            continue;
+         }
+         for (var o : mc.options.keyMappings) {
+            if (o != k && !o.isUnbound() && o.getKey().equals(k.getKey()) && o.getKeyModifier() == k.getKeyModifier() && shared++ < 2) {
+               out.add(new Check(false, k.getTranslatedKeyMessage().getString() + " is also \"" + Component.translatable(o.getName()).getString() + "\""));
+            }
+         }
+      }
+      if (shared == 0) {
+         out.add(new Check(true, "No key is used twice"));
+      }
+      return out;
    }
 
    private void show(boolean landing) {
@@ -177,9 +279,14 @@ public final class FlightScreen extends Screen {
          shape = Stance.adapts(p) ? Shape.values().length : Stance.shape(p).ordinal();
       }
       if (page == 3) {
-         show.tick(dev.skyforge.ai.arms.Gun.values()[gun]);
+         show.from = dev.skyforge.ai.arms.Gun.values()[gun];
+         show.tick(dev.skyforge.ai.arms.Gun.values()[formed ? form : gun]);
       }
-      if (page >= 2 || page == 1 && limbs) {
+      dev.skyforge.ai.motion.ShoulderLook.shown = page == 4;
+      if (page == 5 && checks && at % 10 == 0) {
+         found = look(minecraft);
+      }
+      if (page >= 2 && page < 5 || page == 1 && limbs) {
          Flight.show("stand", 0, 0);
       } else if (landing) {
          Land l = Land.values()[land] == Land.AUTO ? at / 70 % 2 == 0 ? Land.STEP : Land.POINT : Land.values()[land];
@@ -216,6 +323,7 @@ public final class FlightScreen extends Screen {
       Flight.show(null, 0, 0);
       Wings.shown = null;
       Strider.shown = false;
+      dev.skyforge.ai.motion.ShoulderLook.shown = false;
    }
 
    @Override
@@ -225,33 +333,44 @@ public final class FlightScreen extends Screen {
       Sleek.panel(g, x, y, WIDE, TALL, tint);
       g.drawString(font, "SUIT", x + 8, y + 6, tint, false);
       int right = x + WIDE - 7 - SIDE, soft = 0xFFB8D8E6;
-      g.drawString(font, page == 0 ? "How you fly" : page == 1 ? "Wings" : page == 2 ? "Shape" : "Blaster", x + 9, y + 21, soft, false);
-      g.drawString(font, page == 0 ? "How you land" : page == 1 ? "Back arms" : page == 2 ? "What it does" : "", right, y + 21, soft, false);
+      g.drawString(font, page == 0 ? "How you fly" : page == 1 ? "Wings" : page == 2 ? "Shape" : page == 3 ? "Blaster" : page == 4 ? "On your shoulder" : "How it looks to you", x + 9, y + 21, soft, false);
+      g.drawString(font, page == 0 ? "How you land" : page == 1 ? "Back arms" : page == 2 || page == 4 ? "What it does" : page == 3 ? "Turns into" : "Help", right, y + 21, soft, false);
       if (page == 1) {
          g.drawString(font, "What they do", right, y + 55, soft, false);
-      } else if (page == 2) {
+      } else if (page == 2 || page == 4) {
          int line = y + 34;
-         for (var part : font.split(Component.literal(SHAPES[shape]), SIDE)) {
+         for (var part : font.split(Component.literal(page == 2 ? SHAPES[shape] : dev.skyforge.ai.arms.Shoulder.Kind.values()[shoulder].about), SIDE)) {
             g.drawString(font, part, right, line, 0xFFC4D3DF, false);
             line += 11;
          }
       }
-      int l = x + SIDE + 14, r = page == 3 ? x + WIDE - 8 : x + WIDE - SIDE - 14, t = y + 20, b = y + TALL - 28;
+      int l = x + SIDE + 14, r = x + WIDE - SIDE - 14, t = y + 20, b = y + TALL - 28;
       g.fillGradient(l, t, r, b, 0x08FFFFFF, Ink.fade(tint, 0.16F));
       g.fill(l, b - 1, r, b, Ink.fade(tint, 0.6F));
       if (page < 2) {
          g.drawString(font, page == 1 ? limbs ? Limb.values()[limb].about : Wing.values()[wing].about : landing ? Land.values()[land].about : Fly.values()[fly].about, x + 9, y + TALL - 18, 0xFFC4D3DF, false);
       }
       g.enableScissor(l, t, r, b);
-      if (page < 3 || gun == 0) {
-         body(g, p, (l + r) / 2, (t + b) / 2 + (page == 3 ? 10 : 0), page == 0 ? 57 : page == 3 ? 52 : 41);
+      if (page == 5 && checks) {
+         int line = t + 7;
+         for (Check k : found) {
+            int c = k.fine ? 0xFF7CE0A0 : 0xFFFFB060;
+            g.fill(l + 6, line + 2, l + 9, line + 5, c);
+            for (var part : font.split(Component.literal(k.what), r - l - 20)) {
+               g.drawString(font, part, l + 14, line, k.fine ? 0xFFC4D3DF : c, false);
+               line += 10;
+            }
+            line += 4;
+         }
+      } else if (page != 3 || gun == 0 && !formed) {
+         body(g, p, (l + r) / 2, (t + b) / 2 + (page == 3 ? 10 : 0), page == 0 || page == 5 ? 57 : page == 3 ? 52 : 46);
       } else {
-         show.draw(g, p, (l + r) / 2F - 4, (t + b) / 2F + 16, 176, partial);
+         show.draw(g, p, (l + r) / 2F - 6, (t + b) / 2F + 16, form == dev.skyforge.ai.arms.Gun.BLADE.ordinal() && formed ? 72 : 112, partial);
          g.drawString(font, show.doing(), l + 5, b - 12, Ink.fade(tint, 0.9F), false);
       }
       g.disableScissor();
       if (page == 3) {
-         g.drawWordWrap(font, Component.literal(dev.skyforge.ai.arms.Gun.values()[gun].about), l + 6, t + 6, r - l - 12, 0xFFC4D3DF);
+         g.drawWordWrap(font, Component.literal(dev.skyforge.ai.arms.Gun.values()[formed ? form : gun].about), l + 6, t + 6, r - l - 12, 0xFFC4D3DF);
       }
    }
 
@@ -263,7 +382,7 @@ public final class FlightScreen extends Screen {
       p.setXRot(0);
       p.yRotO = 180;
       p.xRotO = 0;
-      float turn = (page == 0 ? 62 : 150) + (page == 0 ? 34 : 75) * Mth.sin((System.currentTimeMillis() % 9000) / 9000F * Mth.TWO_PI);
+      float turn = (page == 0 || page == 5 ? 62 : 150) + (page == 0 || page == 5 ? 34 : 75) * Mth.sin((System.currentTimeMillis() % 9000) / 9000F * Mth.TWO_PI);
       Quaternionf stand = Axis.ZP.rotationDegrees(180).mul(Axis.XP.rotationDegrees(-8)).mul(Axis.YP.rotationDegrees(turn));
       try {
          InventoryScreen.renderEntityInInventory(g, cx, cy, size, new Vector3f(0, p.getBbHeight() / 2, 0), stand, null, p);

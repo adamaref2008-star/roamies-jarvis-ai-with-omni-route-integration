@@ -20,23 +20,48 @@ public final class GunShow {
    }
 
    public void tick(Gun gun) {
+      if (gun.form()) {
+         form(gun);
+         return;
+      }
       int t = at++ % ROUND;
       boolean firing = t >= 34 && t < (gun.steady() ? 96 : 78);
-      it.step(gun, firing, (t - 34) / 32F, gun != Gun.PALM && t < 168);
+      it.step(gun, null, firing, (t - 34) / 32F, gun != Gun.PALM && t < 168);
       if (gun.steady() ? firing && t > 42 && t % (gun == Gun.RAPID ? 3 : 1) == 0 : gun == Gun.BURST ? t == 78 || t == 81 || t == 84 : t == 78) {
-         it.fired(gun, 3);
+         it.fired(gun, 3, 0);
       }
    }
+
+   /** Unfolds as the blaster it is, turns, works for a while, and turns back. */
+   private void form(Gun gun) {
+      int t = at++ % 230;
+      boolean firing = t >= 66 && t < (gun == Gun.CANNON ? 100 : 130);
+      it.step(from, t >= 22 && t < 176 ? gun : null, firing && gun != Gun.BLADE, (t - 66) / 30F, t < 212);
+      boolean shot = switch (gun) {
+         case CANNON -> t == 100;
+         case DUAL -> firing && t % 5 == 0;
+         case BARRELS -> firing && t > 78 && t % 2 == 0;
+         case FLOAT -> firing && t % 4 == 0;
+         default -> false;
+      };
+      if (shot) {
+         it.fired(gun, 3, gun == Gun.DUAL ? t / 5 % 2 : gun == Gun.FLOAT ? t / 4 % 3 : 0);
+      }
+   }
+
+   /** Which blaster it starts out as. */
+   public Gun from = Gun.PALM;
 
    public String doing() {
       return switch (it.state) {
          case STORED -> "Folded";
          case DEPLOYING -> "Unfolding";
-         case CHARGING -> it.gun.steady() ? "Firing" : "Charging";
-         case FULL -> it.gun.steady() ? "Firing" : "Full";
+         case CHARGING -> it.acting().steady() ? "Firing" : "Charging";
+         case FULL -> it.acting().steady() ? "Firing" : "Full";
          case FIRING -> "Firing";
          case COOLING -> "Cooling";
-         case RETRACTING, TRANSFORMING -> "Folding";
+         case RETRACTING -> "Folding";
+         case TRANSFORMING -> it.form == null ? "Folding" : "Transforming";
          default -> "Ready";
       };
    }
@@ -57,7 +82,16 @@ public final class GunShow {
       var buffers = Minecraft.getInstance().renderBuffers().bufferSource();
       Mech.Paint paint = Mech.paint(p);
       for (int round = 0; round < 2; round++) {
-         it.draw(new Mech(pose, buffers, 0xF000F0, round == 1), pose, paint, partial, time, 0);
+         Mech m = new Mech(pose, buffers, 0xF000F0, round == 1);
+         it.draw(m, pose, paint, partial, time, 0, 0);
+         if (it.form == Gun.DUAL) {
+            pose.pushPose();
+            pose.translate(0, 0, 0.34F);
+            it.draw(m, pose, paint, partial, time, 0, 1);
+            pose.popPose();
+         } else if (it.form == Gun.FLOAT) {
+            Hover.show(m, it, paint, partial, time);
+         }
          buffers.endBatch();
       }
       pose.popPose();

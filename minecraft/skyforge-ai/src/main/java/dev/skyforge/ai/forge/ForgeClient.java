@@ -35,6 +35,7 @@ import net.neoforged.neoforge.network.PacketDistributor;
 public final class ForgeClient {
    private static final KeyMapping[] USE = {key("suit_power1", 91), key("suit_power2", 93), key("suit_power3", 92), key("suit_power4", 321), key("suit_power5", 322), key("suit_power6", 323)};
    private static final KeyMapping OPEN = key("forge", 77), LOOK = key("display_settings", 39), SHAPE = key("suit_shape", 73), STYLE = key("flight_style", 61), NEXT = key("next_blaster", 96), INSPECT = key("look_blaster", 45);
+   private static int holding;
    private static final Map<String, long[]> WAIT = new HashMap<>();
    /** Hears every answer the forge gives, with the number the question went out under. */
    public static BiConsumer<Integer, String> answers = (id, text) -> { };
@@ -62,6 +63,7 @@ public final class ForgeClient {
       bus.addListener(ForgeClient::colours);
       bus.addListener((EntityRenderersEvent.RegisterRenderers e) -> e.registerBlockEntityRenderer(Forge.PRINTER_ENTITY.get(), c -> new PrinterRenderer()));
       PrinterBlock.open = () -> Minecraft.getInstance().setScreen(new BenchScreen());
+      NeoForge.EVENT_BUS.addListener(net.neoforged.bus.api.EventPriority.HIGHEST, (ClientTickEvent.Post e) -> mine());
       NeoForge.EVENT_BUS.addListener((ClientTickEvent.Post e) -> tick());
       NeoForge.EVENT_BUS.addListener((ClientPlayerNetworkEvent.LoggingOut e) -> {
          dev.skyforge.ai.gear.Body.toxin = 0;
@@ -146,13 +148,26 @@ public final class ForgeClient {
       while (STYLE.consumeClick()) {
          dev.skyforge.ai.view.FlightScreen.open();
       }
+      boolean tapped = false, able = ready() && SuitHelper.powered(mc.player);
       while (NEXT.consumeClick()) {
-         if (ready() && SuitHelper.powered(mc.player)) {
-            var all = dev.skyforge.ai.arms.Gun.values();
-            var next = all[(dev.skyforge.ai.arms.Guns.of(mc.player).ordinal() + 1) % all.length];
+         tapped = true;
+      }
+      if (NEXT.isDown() && mc.screen == null) {                          // held: it turns into its other form, or back
+         if (holding >= 0 && ++holding >= 8) {
+            holding = -1;
+            if (able) {
+               var out = dev.skyforge.ai.arms.Guns.of(mc.player);
+               ask(-1, "style", "turn:-1");
+               mc.player.displayClientMessage(net.minecraft.network.chat.Component.literal((out.form() ? dev.skyforge.ai.arms.Guns.base(mc.player) : dev.skyforge.ai.arms.Guns.into(mc.player)).label), true);
+            }
+         }
+      } else {
+         if (able && holding >= 0 && (tapped || holding > 0)) {
+            var next = dev.skyforge.ai.arms.Gun.values()[(dev.skyforge.ai.arms.Guns.base(mc.player).ordinal() + 1) % dev.skyforge.ai.arms.Gun.OWN];
             ask(-1, "style", "gun:" + next.ordinal());
             mc.player.displayClientMessage(net.minecraft.network.chat.Component.literal(next.label), true);
          }
+         holding = 0;
       }
       while (INSPECT.consumeClick()) {
          if (ready() && SuitHelper.powered(mc.player)) {
@@ -234,5 +249,25 @@ public final class ForgeClient {
          CoreSpec c = layer == 0 ? null : Forge.heartOf(stack);
          return layer == 0 ? -1 : c == null ? 0x00FFFFFF : 0xFF000000 | c.colour;
       }, ModContent.NOVA_SEED.get());
+   }
+
+   /** The heart slot's own screen opens with G, and so do the missiles. In a suit that key is the suit's. */
+   private static void mine() {
+      Minecraft mc = Minecraft.getInstance();
+      if (mc.player == null || mc.screen != null || !SuitHelper.powered(mc.player)) {
+         return;
+      }
+      net.minecraft.client.KeyMapping theirs = null, ours = null;
+      for (var k : mc.options.keyMappings) {
+         if (k.getName().equals("key.curios.open.desc")) {
+            theirs = k;
+         } else if (k.getName().equals("key.skyforge.missile")) {
+            ours = k;
+         }
+      }
+      if (theirs != null && ours != null && theirs.getKey().equals(ours.getKey())) {
+         while (theirs.consumeClick()) {
+         }
+      }
    }
 }

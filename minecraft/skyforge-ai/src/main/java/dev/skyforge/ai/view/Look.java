@@ -23,7 +23,9 @@ public final class Look {
 
    public static final ModConfigSpec SPEC;
    public static final Map<String, ModConfigSpec.BooleanValue> PARTS = new LinkedHashMap<>();
-   public static final ModConfigSpec.BooleanValue FLIGHT, CORE, RADAR, COMPASS, KEYS, BODY, PLACE, INCOMING, BROKEN, OWN, UPDATES;
+   public static final ModConfigSpec.BooleanValue FLIGHT, CORE, RADAR, COMPASS, KEYS, BODY, PLACE, INCOMING, BROKEN, OWN, UPDATES, MOVES;
+   /** How the flight looks on this screen: changes to the pose, never to how fast anyone flies. */
+   public static final ModConfigSpec.DoubleValue LEGS, ARMS, TILT, BANK, FIRE, SOFT;
    public static final ModConfigSpec.EnumValue<Quality> QUALITY;
 
    static {
@@ -40,6 +42,13 @@ public final class Look {
       OWN = part(b, "suitColours", "Suit's own colours");
       QUALITY = b.comment("How many sparks, puffs and scraps: LOW, MEDIUM, HIGH or CINEMATIC").defineEnum("effects", Quality.HIGH);
       UPDATES = b.comment("Look for a newer Skyforge when the game starts and get it ready for the next start").define("automaticUpdates", true);
+      MOVES = b.comment("Play the suits' own flight animation. Off leaves the body to the game and to other mods").define("flightAnimation", true);
+      LEGS = b.comment("Degrees each leg is moved outwards in flight").defineInRange("flightLegs", 0.0, -10, 20);
+      ARMS = b.comment("Degrees each arm is moved outwards in flight").defineInRange("flightArms", 0.0, -20, 40);
+      TILT = b.comment("How far the body leans forward in flight, 1 is the usual").defineInRange("flightTilt", 1.0, 0, 1.3);
+      BANK = b.comment("How far the body leans into turns, 1 is the usual").defineInRange("flightBank", 1.0, 0, 2);
+      FIRE = b.comment("Size of the jet flames, 1 is the usual").defineInRange("flightFire", 1.0, 0.2, 2);
+      SOFT = b.comment("How quickly the body follows, 1 is the usual, less is softer").defineInRange("flightQuickness", 1.0, 0.4, 2);
       SPEC = b.build();
    }
 
@@ -54,6 +63,14 @@ public final class Look {
 
    public static float much() {
       return SPEC.isLoaded() ? QUALITY.get().much : 1;
+   }
+
+   public static float of(ModConfigSpec.DoubleValue v) {
+      return SPEC.isLoaded() ? v.get().floatValue() : v.getDefault().floatValue();
+   }
+
+   public static boolean moves() {
+      return !SPEC.isLoaded() || MOVES.get();
    }
 
    /** The display's main colour in this suit: its own light, pale enough to read. */

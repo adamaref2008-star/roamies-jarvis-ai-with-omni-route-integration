@@ -37,7 +37,8 @@ import net.minecraft.world.phys.Vec3;
  * folding away is the same thing backwards, ending in the reactor on the chest.
  */
 public final class Loom<T extends LivingEntity, M extends HumanoidModel<T>> extends RenderLayer<T, M> {
-   private static final int FRAMES = 10, WEAVE = 22, FOLD = 15, ALL_ON = 40, ALL_OFF = 25;
+   private static final int FRAMES = 10, WEAVE = 22, FOLD = 15, ALL_OFF = 25;
+   static final int ALL_ON = 40;
 
    private static final class State {
       final Suit[] worn = new Suit[4], ghost = new Suit[4];
@@ -55,6 +56,20 @@ public final class Loom<T extends LivingEntity, M extends HumanoidModel<T>> exte
 
    static void clear() {
       ALL.clear();
+   }
+
+   /** Ticks into a nano suit coming on, a few past the end as well; -1 when none is. */
+   static float on(Player p, float partial) {
+      State s = ALL.get(p.getId());
+      float t = s == null ? -1 : p.tickCount - s.since[EquipmentSlot.CHEST.getIndex()] + partial;
+      return t < 0 || t > ALL_ON + 8 || s.worn[EquipmentSlot.CHEST.getIndex()] == null ? -1 : t;
+   }
+
+   /** The same for one on its way back into the reactor. */
+   static float off(Player p, float partial) {
+      State s = ALL.get(p.getId());
+      float t = s == null || s.worn[EquipmentSlot.CHEST.getIndex()] != null ? -1 : p.tickCount - s.gone[EquipmentSlot.CHEST.getIndex()] + partial;
+      return t < 0 || t > ALL_OFF + 7 ? -1 : t;
    }
 
    private static int wait(EquipmentSlot slot) {
@@ -172,6 +187,18 @@ public final class Loom<T extends LivingEntity, M extends HumanoidModel<T>> exte
       }
       if (s.seed) {
          seat(pose, buffers, light, body.body, Math.min(p.tickCount - s.seedSince + partial, 1000), off, age);
+      } else if (on >= 0 && on < 22 && dev.skyforge.ai.heart.Heart.get(p).getItem() instanceof NovaSeedItem) {
+         seat(pose, buffers, light, body.body, 1000, on < 12 ? 0 : ALL_OFF + (on - 12) * 0.6F, age);           // it opens, and the suit comes out of it
+      }
+      // the core flares as it lets the suit go, and again when it has it back
+      float flare = on >= 0 && on < 16 ? Mth.sin(on / 16 * Mth.PI) : off > ALL_OFF - 7 && off < ALL_OFF + 6 ? Mth.sin((off - ALL_OFF + 7) / 13 * Mth.PI) : 0;
+      if (flare > 0) {
+         int rgb = on >= 0 && on < 16 ? Motion.color(e) : 0x9FD4FF;
+         pose.pushPose();
+         body.body.translateAndRotate(pose);
+         pose.translate(0, 3.6F / 16, -3.1F / 16);
+         light(Gfx.energy(buffers), pose, 0.1F + 0.2F * flare, age * 0.09F, 1, 0xFFFFFF, rgb, flare);
+         pose.popPose();
       }
       for (EquipmentSlot slot : SuitHelper.ARMOR) {
          int i = slot.getIndex();

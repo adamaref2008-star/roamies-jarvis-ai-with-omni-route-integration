@@ -93,7 +93,7 @@ public final class NanoKey {
       g.fill(x - wide, y, x + wide, y + 2, 0x50102040);
       g.fill(x - wide, y, x - wide + done, y + 2, 0xFF9FD4FF);
       g.fill(x + wide - done, y, x + wide, y + 2, 0xFF9FD4FF);
-      Component text = Component.literal(FlightController.flying(mc.player) ? "Land to get out of the suit" : dev.skyforge.suit.SuitHelper.active(mc.player) instanceof Suit worn && worn.nano() ? "Folding away" : "Opening up");
+      Component text = Component.literal(FlightController.flying(mc.player) ? "Landing first" : dev.skyforge.suit.SuitHelper.active(mc.player) instanceof Suit worn && worn.nano() ? "Folding away" : "Opening up");
       g.drawString(mc.font, text, x - mc.font.width(text) / 2, y + 6, 0xFFD8ECFF, true);
    }
 }

@@ -39,7 +39,7 @@ final class ArmLayer<T extends LivingEntity, M extends HumanoidModel<T>> extends
       Motion m = Motion.of(e);
       PosePayload state = ClientState.POSES.get(e.getId());
       float up = Mth.lerp(partial, m.raiseOld, m.raise);
-      if (m.form == NanoForm.NONE && m.swing == 0 && up < 0.05F && m.fold == 0 && !m.auto && m.release == 0 && (state == null || !state.firing()) && Arsenal.of(e).gun == dev.skyforge.ai.arms.Gun.PALM) {
+      if (m.form == NanoForm.NONE && m.swing == 0 && up < 0.05F && m.fold == 0 && !m.auto && m.release == 0 && (state == null || !state.firing()) && !Arsenal.of(e).out()) {
          return;
       }
       plates(pose, buffers, light, m, state, e, partial, age);
@@ -103,7 +103,7 @@ final class ArmLayer<T extends LivingEntity, M extends HumanoidModel<T>> extends
       NanoForm what = built > 0 ? m.form : m.folding;
       boolean right = e.getArm() == net.minecraft.world.entity.HumanoidArm.RIGHT, gun = right != SuitHelper.leftHanded(p);
       Arsenal arms = Arsenal.of(p);
-      boolean piece = gun && arms.gun != dev.skyforge.ai.arms.Gun.PALM, blaster = gun && !piece && aim > 0.03F && (m.form == NanoForm.NONE || m.form == NanoForm.BLADE), work = right && m.auto && m.work != null, arm = t > 0 && right && what != NanoForm.SHIELD && what != NanoForm.PODS && what != NanoForm.NONE;
+      boolean piece = gun ? arms.out() : arms.form == dev.skyforge.ai.arms.Gun.DUAL, blaster = gun && !piece && aim > 0.03F && (m.form == NanoForm.NONE || m.form == NanoForm.BLADE), work = right && m.auto && m.work != null, arm = t > 0 && right && what != NanoForm.SHIELD && what != NanoForm.PODS && what != NanoForm.NONE;
       if (!blaster && !work && !arm && !piece) {
          return;
       }
@@ -120,7 +120,7 @@ final class ArmLayer<T extends LivingEntity, M extends HumanoidModel<T>> extends
             Nanites.palm(k, pose, paint, time, 1);
          }
          if (piece) {
-            arms.draw(k, pose, paint, partial, time, 0);
+            arms.draw(k, pose, paint, partial, time, 0, gun ? 0 : 1);
          }
          if (blaster) {
             pose.pushPose();
@@ -138,7 +138,7 @@ final class ArmLayer<T extends LivingEntity, M extends HumanoidModel<T>> extends
       NanoForm what = built > 0 ? m.form : m.folding;
       float t = built > 0 ? built : gone, aim = Mth.lerp(partial, m.aimOld, m.aim);
       Arsenal arms = Arsenal.of(e);
-      boolean piece = arms.gun != dev.skyforge.ai.arms.Gun.PALM, blaster = !piece && aim > 0.03F && (m.form == NanoForm.NONE || m.form == NanoForm.BLADE) && state != null, work = m.auto && m.work != null;
+      boolean piece = arms.out(), blaster = !piece && aim > 0.03F && (m.form == NanoForm.NONE || m.form == NanoForm.BLADE) && state != null, work = m.auto && m.work != null;
       if (t <= 0 && !blaster && !work && !piece) {
          return;
       }
@@ -174,8 +174,14 @@ final class ArmLayer<T extends LivingEntity, M extends HumanoidModel<T>> extends
          if (piece) {
             on(pose, left ? body.leftArm : body.rightArm, () -> {
                pose.translate((left ? 1F : -1F) / 16, 0, 0);
-               arms.draw(k, pose, paint, partial, time, left ? -1 : 1);
+               arms.draw(k, pose, paint, partial, time, left ? -1 : 1, 0);
             });
+            if (arms.form == dev.skyforge.ai.arms.Gun.DUAL) {
+               on(pose, left ? body.rightArm : body.leftArm, () -> {
+                  pose.translate((left ? -1F : 1F) / 16, 0, 0);
+                  arms.draw(k, pose, paint, partial, time, left ? 1 : -1, 1);
+               });
+            }
          }
          if (blaster) {
             on(pose, left ? body.leftArm : body.rightArm, () -> {

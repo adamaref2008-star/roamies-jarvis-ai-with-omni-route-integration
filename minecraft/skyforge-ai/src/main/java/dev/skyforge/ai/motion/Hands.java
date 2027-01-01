@@ -48,6 +48,16 @@ public final class Hands {
          pose.translate(0, 0.07F * snap, 0.24F * snap);
          turn(pose, 20 * snap, 0, s * -6 * snap);
       }
+      float block = Mth.lerp(partial, m.guardOld, m.guard);
+      if (block > 0.01F) {                       // the blade laid across the view
+         pose.translate(s * -0.1F * block, 0.16F * block, -0.08F * block);
+         turn(pose, 4 * block, s * 46 * block, s * 14 * block);
+      }
+      float dress = Dress.watching(p, partial);
+      if (dress > 0) {                           // up in front of you, turning over while the metal closes round it
+         pose.translate(s * -0.16F * dress, 0.2F * dress, -0.06F * dress);
+         turn(pose, 10 * dress, s * 8 * dress, s * (-30 + 55 * Mth.clamp((Loom.on(p, partial) - 8) / 24, 0, 1)) * dress);
+      }
       float look = Arsenal.looking(p, partial);
       if (look > 0) {                            // brought up across the view and turned slowly, so its parts can be seen
          look = look * look * (3 - 2 * look);
@@ -117,13 +127,19 @@ public final class Hands {
       }
       Motion m = Motion.of(p);
       float partial = e.getPartialTick(), up = Mth.lerp(partial, m.raiseOld, m.raise), touch = Math.min(1, m.bell(m.touch, Motion.TOUCH, partial) * 1.8F);
-      if (up < 0.03F && (touch <= 0 || FlightController.flying(p))) {
+      Arsenal arms = Arsenal.of(p);
+      float pair = arms.form == dev.skyforge.ai.arms.Gun.DUAL ? Mth.clamp((Mth.lerp(partial, arms.turnOld, arms.turn) - 0.25F) / 0.35F, 0, 1) : 0;
+      if (up < 0.03F && pair <= 0 && (touch <= 0 || FlightController.flying(p))) {
          return false;
       }
       float k = Mth.lerp(partial, m.kickOld, m.kick), brace = Mth.clamp((up - 0.35F) / 0.65F, 0, 1);
       PoseStack pose = e.getPoseStack();
       pose.pushPose();
-      if (up >= 0.03F) {
+      if (up < 0.03F && pair > 0) {             // the second of the two blasters, with a kick of its own
+         float aim = Mth.lerp(partial, m.pairOld, m.pair), back = Mth.lerp(partial, m.offKickOld, m.offKick);
+         pose.translate(0.1F * aim, -0.5F * (1 - pair) + 0.13F * aim + 0.07F * back, -0.06F * aim + 0.24F * back);
+         turn(pose, 9 * aim + 20 * back, 0, 6 * back);
+      } else if (up >= 0.03F) {
          pose.translate(0.04F * up + 0.06F * brace, -0.55F * (1 - Math.min(1, up * 2.8F)) - 0.14F * brace, 0.14F * k - 0.05F * brace);
          turn(pose, 6 * k, -14 * brace, -24 * brace);
       } else {

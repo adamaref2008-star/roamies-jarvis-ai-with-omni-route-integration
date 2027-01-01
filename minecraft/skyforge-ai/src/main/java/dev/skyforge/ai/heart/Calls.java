@@ -8,9 +8,11 @@ import dev.skyforge.registry.ModContent;
 import dev.skyforge.suit.Suit;
 import dev.skyforge.suit.SuitArmorItem;
 import dev.skyforge.suit.SuitHelper;
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.Iterator;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import net.minecraft.core.BlockPos;
@@ -31,8 +33,10 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.enchantment.EnchantmentEffectComponents;
 import net.minecraft.world.item.enchantment.EnchantmentHelper;
 import net.minecraft.world.level.ChunkPos;
+import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.saveddata.SavedData;
+import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.event.server.ServerStoppedEvent;
@@ -40,7 +44,7 @@ import net.neoforged.neoforge.event.tick.ServerTickEvent;
 
 /** Stepping out of a suit, walking back in, and calling it from wherever it was left. */
 public final class Calls {
-   private enum Stage { OUT, FETCH, FLY, WALK, CLOSE }
+   private enum Stage { OUT, FETCH, FLY, WALK, CLOSE, LAND }
 
    private static final class Job {
       Stage stage;
@@ -86,10 +90,19 @@ public final class Calls {
       if (suit == null || p.isSpectator() || p.getVehicle() != null || JOBS.containsKey(p.getUUID()) || PowerSystem.data(p).deploying != null) {
          return;
       }
-      if (PowerSystem.data(p).flying || !p.onGround()) {
-         say(p, "Land first, then hold R");
+      boolean held = p.getAbilities().flying || p.isInWater() || p.onClimbable();      // nothing to fall from
+      if (!held && (PowerSystem.data(p).flying || !p.onGround())) {
+         Vec3 from = p.position();
+         if (p.level().clip(new ClipContext(from, from.add(0, -24, 0), ClipContext.Block.COLLIDER, ClipContext.Fluid.ANY, p)).getType() == HitResult.Type.MISS) {
+            say(p, "Too high up. Fly lower, then hold R");
+            return;
+         }
+         PowerSystem.setFlying(p, false);
+         start(p, Stage.LAND, null);
+         say(p, "Landing, then opening up");
          return;
       }
+      PowerSystem.setFlying(p, false);
       if (suit.nano()) {
          if (NovaSeedItem.toggle(p)) {
             return;
@@ -225,6 +238,7 @@ public final class Calls {
    private static void tick(MinecraftServer server) {
       Iterator<Map.Entry<UUID, Job>> all = JOBS.entrySet().iterator();
       Map<UUID, ParkedSuit> found = new HashMap<>();
+      List<ServerPlayer> down = new ArrayList<>();
       while (all.hasNext()) {
          var one = all.next();
          Job j = one.getValue();
@@ -238,7 +252,18 @@ public final class Calls {
             continue;
          }
          j.t++;
-         if (j.stage == Stage.FETCH) {
+         if (j.stage == Stage.LAND) {
+            p.fallDistance = 0;
+            PowerSystem.data(p).lifesaverUsed = true;                // it is meant to come down
+            boolean there = p.onGround() || p.isInWater();
+            j.length = there ? j.length + 1 : 0;
+            if (j.length >= 12) {
+               all.remove();
+               down.add(p);
+            } else if (j.t > 90 || PowerSystem.data(p).flying || SuitHelper.active(p) == null) {        // took off again, or never arrived
+               all.remove();
+            }
+         } else if (j.stage == Stage.FETCH) {
             ServerLevel there = server.getLevel(ResourceKey.create(Registries.DIMENSION, j.spot.level));
             if (there != null && there.getEntity(j.spot.suit) instanceof ParkedSuit s) {
                all.remove();
@@ -256,6 +281,7 @@ public final class Calls {
             all.remove();
          }
       }
+      down.forEach(Calls::takeOff);
       found.forEach((who, s) -> fly(server.getPlayerList().getPlayer(who), s));
    }
 

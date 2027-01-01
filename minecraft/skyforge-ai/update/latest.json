@@ -1,12 +1,13 @@
 {
- "version": "1.20.0",
+ "version": "1.21.0",
  "base": "1.18.1",
- "file": "skyforge-1.20.0-changes.zip",
- "sha256": "85fc05e28a7b664625550be7a2f5308b942f8ab69c22071d79ce6a12998041d9",
+ "file": "skyforge-1.21.0-changes.zip",
+ "sha256": "a536a637419533756a4463ba69dc7fa707f124ec2901e854ab245d16fe68ad9b",
  "news": [
-  "Six new forearm blasters that unfold, charge, kick and cool down",
-  "Precision, heavy plasma, rapid, particle cannon, burst and beam",
-  "Press ` for the next blaster, - to look it over",
-  "Pick one in the Suit menu (press =) on the new Blasters page"
+  "Hold R takes off every suit, the nano suit too, and the reactor stays in your heart",
+  "Blasters turn into an arm cannon, energy blade, twin blasters, rotary barrels or floating guns: hold the blaster key",
+  "Shoulder weapons: missile racks, blaster, cannon, turret, interceptor",
+  "Fix page in the Suit menu for flight trouble",
+  "G only fires missiles in a suit, it no longer opens the inventory"
  ]
 }

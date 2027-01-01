@@ -30,6 +30,10 @@ public abstract class Reactor {
          cir.setReturnValue(false);
          return;
       }
+      if (dev.skyforge.ai.heart.Heart.waiting(p)) {
+         cir.setReturnValue(dev.skyforge.ai.heart.Heart.fold(p, suit));
+         return;
+      }
       if (chest.has(ModContent.FROM_REACTOR.get())) {
          return;
       }

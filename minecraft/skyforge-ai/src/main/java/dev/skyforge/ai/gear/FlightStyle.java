@@ -148,8 +148,18 @@ public final class FlightStyle {
          now = now & ~(3 << 12) | (n == 4 ? 0 : n == 2 ? 1 : n / 2 - 1) << 12;
       } else if (q[0].equals("limb") && n >= 0 && n < Limb.values().length) {
          now = now & ~(3 << 14) | n << 14;
-      } else if (q[0].equals("gun") || q[0].equals("look")) {
+      } else if (q[0].equals("gun") || q[0].equals("look") || q[0].equals("turn") || q[0].equals("shoulder")) {
          return dev.skyforge.ai.arms.Guns.pick(p, q[0], n);
+      } else if (q[0].equals("reset")) {
+         var d = dev.skyforge.power.PowerSystem.data(p);
+         dev.skyforge.power.PowerSystem.setFlying(p, false);
+         d.boosting = d.firing = d.iced = false;
+         d.rollTicks = d.gear = 0;
+         d.lastPose = null;                          // tell everyone again how it stands
+         p.fallDistance = 0;
+         p.setNoGravity(false);
+         p.addEffect(new net.minecraft.world.effect.MobEffectInstance(net.minecraft.world.effect.MobEffects.SLOW_FALLING, 100, 0, false, false));
+         return "";
       } else if (q[0].equals("shape")) {
          return Stance.pick(p, n);
       } else if (q[0].equals("reach")) {

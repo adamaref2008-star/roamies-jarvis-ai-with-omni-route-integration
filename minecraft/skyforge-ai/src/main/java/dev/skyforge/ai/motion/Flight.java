@@ -1,5 +1,6 @@
 package dev.skyforge.ai.motion;
 
+import dev.skyforge.ai.view.Look;
 import dev.skyforge.ai.gear.FlightStyle;
 import dev.skyforge.net.PosePayload;
 import dev.skyforge.suit.Suit;
@@ -107,6 +108,21 @@ public final class Flight {
       shown = move;
       shownAt = at;
       shownStyle = FlightStyle.Fly.values()[style];
+   }
+
+   /** Whatever it was in the middle of, it forgets: the next tick starts from a body standing still. */
+   public void forget() {
+      for (Spring s : joint) {
+         s.now = s.old = s.speed = s.speedOld = 0;
+      }
+      air.now = air.old = air.speed = air.speedOld = 0;
+      spin = spinOld = twirl = twirlOld = 0;
+      crash = rolling = adrift = falling = aloft = 0;
+      liftoff = LIFTOFF;
+      surge = SURGE;
+      flare = FLARE;
+      flew = boosted = dropping = false;
+      landing = null;
    }
 
    public boolean crashing() {
@@ -240,11 +256,25 @@ public final class Flight {
          want[8] += wide;
          want[11] += wide;
       }
+      if (crash == 0 && (flying || dropping || me && Flight.shown != null && !Flight.shown.equals("stand"))) {        // what the wearer changed in the suit menu
+         float legs = Look.of(Look.LEGS) * Mth.DEG_TO_RAD, arms = Look.of(Look.ARMS) * Mth.DEG_TO_RAD;
+         want[2] += arms;
+         want[5] -= arms;
+         want[8] += legs;
+         want[11] -= legs;
+         want[TILT] *= Look.of(Look.TILT);
+         want[LEAN] *= Look.of(Look.BANK);
+      }
+      float quick = Look.of(Look.SOFT);
       boolean loose = crash > 6;
       for (int i = 0; i < SIZE; i++) {
-         joint[i].to(want[i], loose ? 0.8F : i < 6 ? 0.55F : i < 12 ? 0.44F : i == HEAD ? 0.6F : i == SINK ? 0.6F : 0.5F);
+         joint[i].to(want[i], loose ? 0.8F : quick * (i < 6 ? 0.55F : i < 12 ? 0.44F : i == HEAD ? 0.6F : i == SINK ? 0.6F : 0.5F));
       }
-      boolean on = flying || dropping || landingNow || crash > 0 || shown;
+      boolean on = Look.moves() && (flying || dropping || landingNow || crash > 0 || shown);
+      if (!Look.moves()) {
+         rolling = 0;
+         spin = spinOld = twirl = twirlOld = 0;
+      }
       air.to(on ? 1 : 0, on ? 0.6F : 0.9F);
       if (!on && air.now < 0.004F) {
          air.now = air.speed = 0;

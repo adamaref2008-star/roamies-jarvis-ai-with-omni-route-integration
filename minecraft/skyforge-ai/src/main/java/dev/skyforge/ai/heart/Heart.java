@@ -1,5 +1,12 @@
 package dev.skyforge.ai.heart;
 
+import dev.skyforge.suit.Suit;
+import java.util.ArrayList;
+import java.util.List;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.world.item.component.ItemContainerContents;
+import net.minecraft.world.item.enchantment.EnchantmentEffectComponents;
+import net.minecraft.world.item.enchantment.EnchantmentHelper;
 import dev.skyforge.deploy.NovaSeedItem;
 import dev.skyforge.power.CoreItem;
 import dev.skyforge.power.PowerSystem;
@@ -78,12 +85,62 @@ public final class Heart {
       }
    }
 
+   /** An empty nano reactor in the heart, waiting for its suit to come back. */
+   public static boolean waiting(LivingEntity e) {
+      ItemStack heart = get(e);
+      return heart.getItem() instanceof NovaSeedItem && NovaSeedItem.contents(heart).isEmpty();
+   }
+
+   /** The nano suit flows back into the reactor in the heart. True if it did. */
+   public static boolean fold(ServerPlayer p, Suit suit) {
+      List<ItemStack> pieces = new ArrayList<>();
+      for (EquipmentSlot slot : SuitHelper.ARMOR) {
+         if (SuitHelper.worn(p, slot) == suit) {
+            if (EnchantmentHelper.has(p.getItemBySlot(slot), EnchantmentEffectComponents.PREVENT_ARMOR_CHANGE)) {
+               PowerSystem.message(p, "Something you're wearing won't come off");
+               return false;
+            }
+            pieces.add(p.getItemBySlot(slot).copy());
+         }
+      }
+      boolean spare = false;
+      for (ItemStack piece : pieces) {
+         spare |= piece.remove(ModContent.FROM_REACTOR.get()) != null;
+      }
+      ItemStack full = get(p).copy();
+      full.set(DataComponents.CONTAINER, ItemContainerContents.fromItems(pieces));
+      if (!set(p, full)) {
+         return false;
+      }
+      PowerSystem.setFlying(p, false);
+      for (EquipmentSlot slot : SuitHelper.ARMOR) {
+         if (SuitHelper.worn(p, slot) == suit) {
+            p.setItemSlot(slot, ItemStack.EMPTY);
+         }
+      }
+      if (spare) {                                       // it had come out of a second reactor: that one goes back to its owner
+         ItemStack other = new ItemStack(ModContent.NOVA_SEED.get());
+         if (!p.getInventory().add(other)) {
+            p.drop(other, false);
+         }
+      }
+      p.serverLevel().sendParticles(ModContent.MOTE.get(), p.getX(), p.getY() + 1.2, p.getZ(), 30, 0.2, 0.2, 0.2, 0.12);
+      PowerSystem.sound(p, ModContent.NANO.get(), 1.2F, 0.8F);
+      PowerSystem.message(p, suit.displayName + " folded back into your heart");
+      return true;
+   }
+
    /** Suits up from a nano reactor in the heart. */
    static void nano(ServerPlayer p) {
       ItemStack seed = get(p).copy(), old = p.getItemBySlot(EquipmentSlot.CHEST);
       set(p, ItemStack.EMPTY);
       p.setItemSlot(EquipmentSlot.CHEST, seed);
       if (NovaSeedItem.toggle(p)) {
+         ItemStack shell = seed.copy(), chest = p.getItemBySlot(EquipmentSlot.CHEST);
+         shell.remove(DataComponents.CONTAINER);
+         if (chest.has(ModContent.FROM_REACTOR.get()) && set(p, shell)) {      // the reactor stays in the heart; the suit no longer carries one of its own
+            chest.remove(ModContent.FROM_REACTOR.get());
+         }
          if (!old.isEmpty() && !p.getInventory().add(old)) {
             p.drop(old, false);
          }

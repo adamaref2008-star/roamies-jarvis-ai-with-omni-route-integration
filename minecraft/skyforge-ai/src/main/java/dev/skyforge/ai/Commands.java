@@ -326,7 +326,17 @@ final class Commands {
 
    private static String weapon(Suit suit, StatusPayload s, String what) {
       int count = suit.weapons.size(), now = s.weapon() % count, steps = 1;
-      dev.skyforge.ai.arms.Gun gun = what.isEmpty() || what.contains("rotary") || what.contains("cutting") ? null : dev.skyforge.ai.arms.Gun.named(what);
+      var shoulder = what.contains("shoulder") ? dev.skyforge.ai.arms.Shoulder.Kind.named(what) : null;
+      if (shoulder != null && dev.skyforge.ai.forge.ForgeClient.ready()) {
+         dev.skyforge.ai.forge.ForgeClient.ask(-1, "style", "shoulder:" + shoulder.ordinal());
+         return shoulder == dev.skyforge.ai.arms.Shoulder.Kind.NONE ? "The shoulder weapon is folding away." : shoulder.label + " on the shoulder. " + shoulder.about;
+      }
+      if (what.contains("transform") && dev.skyforge.ai.forge.ForgeClient.ready()) {
+         var me = net.minecraft.client.Minecraft.getInstance().player;
+         dev.skyforge.ai.forge.ForgeClient.ask(-1, "style", "turn:-1");
+         return "The blaster is turning into the " + (dev.skyforge.ai.arms.Guns.of(me).form() ? dev.skyforge.ai.arms.Guns.base(me) : dev.skyforge.ai.arms.Guns.into(me)).label + ".";
+      }
+      dev.skyforge.ai.arms.Gun gun = what.isEmpty() || what.contains("rotary") && !what.contains("barrel") || what.contains("cutting") ? null : dev.skyforge.ai.arms.Gun.named(what);
       int pulse = suit.weapons.indexOf(dev.skyforge.suit.Weapon.PULSE);
       if (gun != null && pulse >= 0 && dev.skyforge.ai.forge.ForgeClient.ready()) {
          dev.skyforge.ai.forge.ForgeClient.ask(-1, "style", "gun:" + gun.ordinal());

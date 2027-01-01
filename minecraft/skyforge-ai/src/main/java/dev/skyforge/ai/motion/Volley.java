@@ -39,6 +39,7 @@ final class Volley {
       return g == null ? 9 : switch (g) {
          case PRECISION -> 11;
          case PARTICLE -> 13;
+         case CANNON -> 14;
          case BEAM -> 4;                                                    // the next one is here long before that, even over a bad line
          case RAPID -> 4;
          default -> 6;
@@ -54,15 +55,15 @@ final class Volley {
          return;                                                            // it has only just left
       }
       Vec3 way = b.to().subtract(b.from()).normalize(), at = b.to();
-      Vec3 wet = Steam.meets(mc.level, null, ball ? at.subtract(way.scale(1.6)) : b.from(), at);
-      boolean steady = g == Gun.BEAM || g == Gun.RAPID;
+      Vec3 wet = Steam.meets(mc.level, mc.player, ball ? at.subtract(way.scale(1.6)) : b.from(), at);
+      boolean steady = g == Gun.BEAM || g == Gun.RAPID || g == Gun.BARRELS || g == Gun.FLOAT || g == Gun.DUAL;
       if (wet != null && (!steady || mc.level.getGameTime() % 6 == 0)) {
-         Wake.boil(mc, wet, ball || g == Gun.PARTICLE ? 2 : 0);
+         Wake.boil(mc, wet, ball || g == Gun.PARTICLE || g == Gun.CANNON ? 2 : 0);
       }
       if (!b.impact() || wet != null && !ball) {
          return;
       }
-      float size = ball ? 2.2F : g == Gun.PARTICLE ? 1.5F : g == Gun.PRECISION ? 0.8F : g == Gun.BEAM ? 0.25F : 0.45F;
+      float size = ball ? 2.2F : g == Gun.CANNON ? 1.9F : g == Gun.BARRELS ? 0.32F : g == Gun.PARTICLE ? 1.5F : g == Gun.PRECISION ? 0.8F : g == Gun.BEAM ? 0.25F : 0.45F;
       LivingEntity struck = null;
       double best = 0.5;                                                    // a hit on something alive ends exactly in the middle of it
       for (LivingEntity e : mc.level.getEntitiesOfClass(LivingEntity.class, AABB.ofSize(at, 4, 4, 4))) {
@@ -108,7 +109,7 @@ final class Volley {
          }
          Shots.ring(at.add(back.scale(0.05)), back, b.color(), 0.05F, 0.3F + size * 0.55F, 5 + Math.round(size * 2));
       }
-      if (ball || g == Gun.PARTICLE) {
+      if (ball || g == Gun.PARTICLE || g == Gun.CANNON) {
          Lamps.flash(at);
          Shots.ring(at, new Vec3(0, 1, 0), 0xFFFFFF, 0.2F, size * 1.5F, 7);
          Shots.ring(at, new Vec3(0, 1, 0), b.color(), 0.3F, size * 1.9F, 11);
@@ -152,7 +153,7 @@ final class Volley {
                star(vc, pose, from, face, (0.13F + 0.04F * level) * eye, b.to().x, rgb, 1 - t / 2.5F);
             }
          }
-         case RAPID -> {                                                    // short darts
+         case RAPID, BARRELS, FLOAT -> {                                    // short darts
             double head = length * Math.min(1, (t + 0.4) / 3), tail = Math.max(eye < 1 ? 0.5 : 0, head - 5);
             if (t < 3.2F && head > tail) {
                Draw.beam(vc, pose, from.add(dir.scale(tail)), from.add(dir.scale(head)), 0.05F, rgb, 0.7F);
@@ -162,7 +163,7 @@ final class Volley {
                star(vc, pose, from, face, 0.11F * (0.5F + 0.5F * eye) * 1.4F, b.to().x * 9, rgb, (1 - t / 2) * (0.5F + 0.5F * eye));
             }
          }
-         case BURST -> {                                                    // a fat slug with a collar on it
+         case BURST, DUAL -> {                                              // a fat slug with a collar on it
             double head = length * Math.min(1, (t + 0.3) / 2.6), tail = Math.max(eye < 1 ? 0.5 : 0, head - 3.2);
             if (t < 2.8F && head > tail) {
                Draw.beam(vc, pose, from.add(dir.scale(tail)), from.add(dir.scale(head)), 0.075F, rgb, 0.65F);
@@ -189,6 +190,24 @@ final class Volley {
             }
             if (t < 3) {
                star(vc, pose, from, face, 0.42F * eye, b.from().x * 7, rgb, 1 - t / 3);
+            }
+         }
+         case CANNON -> {                                                   // one heavy slug with a wake that swells behind it, and a collar of fire at the mouth
+            double head = length * Math.min(1, (t + 0.5) / 3.2), tail = Math.max(eye < 1 ? 0.6 : 0, head - 7);
+            float w = 0.11F + 0.03F * level;
+            if (t < 4 && head > tail) {
+               Draw.beam(vc, pose, from.add(dir.scale(tail)), from.add(dir.scale(head)), w, rgb, 0.7F);
+               Draw.beam(vc, pose, from.add(dir.scale(tail + (head - tail) * 0.4)), from.add(dir.scale(head)), w * 0.5F, 0xFFFFFF, 1);
+            }
+            for (int i = 0; i < 9; i++) {
+               double d = 1.4 + i * 2.2;
+               if (d < head) {
+                  ring(vc, pose, from.add(dir.scale(d)), dir, (0.14F + t * 0.05F) * (1 + 0.15F * level), 0.3F, i % 2 == 0 ? rgb : 0xFFFFFF, fade * fade * (1 - i * 0.08F) * (i == 0 ? eye : 1));
+               }
+            }
+            if (t < 4) {
+               star(vc, pose, from, face, (0.5F + 0.1F * level) * eye, b.to().x * 3, rgb, 1 - t / 4);
+               ring(vc, pose, from.add(dir.scale(0.25)), dir, (0.2F + t * 0.16F) * eye, 0.3F, 0xFFFFFF, 1 - t / 4);
             }
          }
          case PARTICLE -> {                                                 // a solid column, a coil that loosens, and a vortex at the mouth

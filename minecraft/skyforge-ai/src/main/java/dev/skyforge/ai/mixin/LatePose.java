@@ -21,6 +21,7 @@ public abstract class LatePose {
       }
       if (e instanceof net.minecraft.world.entity.player.Player p) {
          PlayerModel<?> m = (PlayerModel<?>)(Object)this;
+         dev.skyforge.ai.motion.Dress.pose(m, p, net.minecraft.util.Mth.clamp(age - e.tickCount, 0, 1));
          dev.skyforge.ai.motion.GoliathLook.ride(m, p);
          m.rightPants.copyFrom(m.rightLeg);
          m.leftPants.copyFrom(m.leftLeg);

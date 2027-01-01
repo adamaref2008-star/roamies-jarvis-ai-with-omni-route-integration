@@ -38,6 +38,8 @@ public final class Motion {
    private net.minecraft.world.phys.Vec3 anchor;
    private float hang, hangOld, climb, climbOld, ready, readyOld;
    float raise, raiseOld, kick, kickOld, aim, aimOld;
+   /** The other arm's own recoil, the blade held across the body, and both arms levelled. */
+   float offKick, offKickOld, guard, guardOld, pair, pairOld;
    NanoForm form = NanoForm.NONE;
    private float whip;
    private int vent;
@@ -123,6 +125,20 @@ public final class Motion {
          grow = now == NanoForm.NONE ? 0 : GROW;
       }
       boolean firing = pose != null && pose.firing();
+      dev.skyforge.ai.arms.Gun held = powered ? dev.skyforge.ai.arms.Guns.of(p) : dev.skyforge.ai.arms.Gun.PALM;
+      boolean edge = held == dev.skyforge.ai.arms.Gun.BLADE;
+      guardOld = guard;
+      pairOld = pair;
+      offKickOld = offKick;
+      offKick = offKick < 0.01F ? 0 : offKick * 0.66F;
+      guard += ((edge && firing && swing == 0 ? 1 : 0) - guard) * 0.45F;
+      pair += ((held == dev.skyforge.ai.arms.Gun.DUAL && firing ? 1 : 0) - pair) * 0.5F;
+      if (edge && guard > 0.5F && p.hurtTime > lastHurt) {            // it took the blow
+         kick = 0.6F;
+         Vec3 at = p.getEyePosition().add(Vec3.directionFromRotation(0, p.yBodyRot).scale(0.7)).add(0, -0.4, 0);
+         Shots.ring(at, Vec3.directionFromRotation(0, p.yBodyRot), color(p), 0.05F, 0.9F, 7);
+      }
+      firing &= !edge;
       aim += ((firing ? 1 : 0) - aim) * 0.5F;
       ready += ((form == NanoForm.CANNON || form == NanoForm.PODS ? 1 : 0) - ready) * 0.2F;
       boolean hurt = p.hurtTime > lastHurt;
@@ -159,7 +175,7 @@ public final class Motion {
    /** Is there an edge in this hand? The suit's own blade and maul, or a sword or axe. */
    private boolean cuts(Player p) {
       ItemStack held = p.getMainHandItem();
-      return held.isEmpty() ? form == NanoForm.BLADE || form == NanoForm.MAUL : held.is(ItemTags.SWORDS) || held.is(ItemTags.AXES);
+      return held.isEmpty() ? form == NanoForm.BLADE || form == NanoForm.MAUL || dev.skyforge.ai.arms.Guns.blade(p) : held.is(ItemTags.SWORDS) || held.is(ItemTags.AXES);
    }
 
    private static void slam(Minecraft mc, Player p) {
@@ -201,6 +217,9 @@ public final class Motion {
          }
       }
       if (who != null) {
+         if (ShoulderLook.fired(who, b)) {
+            return;
+         }
          Motion m = of(who);
          if (rope) {
             m.roped = 4;
@@ -214,12 +233,17 @@ public final class Motion {
          float w = b.width();
          dev.skyforge.ai.arms.Gun gun = dev.skyforge.ai.arms.Gun.of(w);
          if (gun != null) {
-            Arsenal.of(who).fired(gun, gun.level(w));
-            float[] hard = {0, 0.6F, 1.5F, 0.28F, 1.35F, 0.5F, 0.07F};
+            int arm = gun == dev.skyforge.ai.arms.Gun.DUAL ? Arsenal.other(who, b) : gun == dev.skyforge.ai.arms.Gun.FLOAT ? Hover.which(who, b) : 0;
+            Arsenal.of(who).fired(gun, gun.level(w), arm);
+            if (gun == dev.skyforge.ai.arms.Gun.DUAL && arm == 1) {
+               m.offKick = Math.max(m.offKick, 0.5F);
+               return;
+            }
+            float[] hard = {0, 0.6F, 1.5F, 0.28F, 1.35F, 0.5F, 0.07F, 1.8F, 0, 0.5F, 0.16F, 0};
             m.kick = Math.max(m.kick, hard[gun.ordinal()]);
             m.whip = 0;
-            if (gun == dev.skyforge.ai.arms.Gun.PLASMA || gun == dev.skyforge.ai.arms.Gun.PARTICLE) {
-               Blow.rock(who, b, gun == dev.skyforge.ai.arms.Gun.PLASMA ? 2 : gun.level(w));
+            if (gun == dev.skyforge.ai.arms.Gun.PLASMA || gun == dev.skyforge.ai.arms.Gun.PARTICLE || gun == dev.skyforge.ai.arms.Gun.CANNON) {
+               Blow.rock(who, b, gun == dev.skyforge.ai.arms.Gun.PLASMA ? 2 : gun == dev.skyforge.ai.arms.Gun.CANNON ? Math.max(1, gun.level(w)) : gun.level(w));
             }
             return;
          }
@@ -256,6 +280,7 @@ public final class Motion {
    static void launched(LivingEntity e) {
       Motion m = of(e);
       m.rocket = ROCKET;
+      ShoulderLook.launched(e);
       m.kick = Math.max(m.kick, 0.8F);
    }
 
@@ -430,6 +455,23 @@ public final class Motion {
          }
       }
 
+      float two = Mth.lerp(partial, pairOld, pair), hold2 = Mth.lerp(partial, guardOld, guard);
+      if (two > 0.02F) {                        // both arms level, each with its own kick
+         float back = Mth.lerp(partial, offKickOld, offKick);
+         set(other, two, gun.xRot + Math.min(1.6F, k) * 0.62F - back * 0.62F, -gun.yRot * 0.6F, 0);
+         other.z += back * 2.2F;
+         if (still) {
+            twist(m, 0);
+         }
+      }
+      if (hold2 > 0.02F && swing == 0) {        // the blade across the body, the other hand behind it
+         set(gun, hold2, -1.32F - k * 0.25F, s * -0.95F, s * 0.25F);
+         set(other, hold2 * 0.9F, -1.05F, s * 0.7F, 0);
+         if (still) {
+            set(left ? m.leftLeg : m.rightLeg, hold2 * 0.7F, 0.4F, 0, 0);
+            set(left ? m.rightLeg : m.leftLeg, hold2 * 0.7F, -0.34F, 0, 0);
+         }
+      }
       if (up > 0.02F && !left) {
          float brace = Mth.clamp((up - 0.35F) / 0.65F, 0, 1);
          set(m.leftArm, Math.min(1, up * 1.4F), Mth.lerp(brace, -0.75F, -1.42F + k * 0.3F), Mth.lerp(brace, 0.35F, 0.62F), 0.1F);

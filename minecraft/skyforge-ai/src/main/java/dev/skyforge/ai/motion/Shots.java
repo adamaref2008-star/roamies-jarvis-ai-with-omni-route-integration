@@ -297,7 +297,7 @@ final class Shots {
       for (Shot s : SHOTS) {
          if (Volley.ours(s.b)) {
             if (s.who != null && (s.mouth == null || dev.skyforge.ai.arms.Gun.of(s.b.width()) == dev.skyforge.ai.arms.Gun.BEAM)) {
-               Vec3 at = Arsenal.mouth(s.who);
+               Vec3 at = Arsenal.mouth(s.who, s.b);
                s.mouth = at == null ? s.mouth == null ? s.b.from() : s.mouth : at;
             }
             Volley.draw(vc, pose, s.mouth == null ? s.b : new BeamPayload(s.mouth, s.b.to(), s.b.color(), s.b.width(), s.b.impact()), s.age + partial, s.life, time, cam, e.getCamera().rotation());

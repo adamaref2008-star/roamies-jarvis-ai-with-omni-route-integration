@@ -67,6 +67,8 @@ public final class MotionClient {
          SuitUp.tick(mc);
          Seam.tick(mc);
          Loom.tick(mc);
+         Dress.tick(mc);
+         ShoulderLook.tick(mc);
          Liquid.tick(mc);
          dev.skyforge.ai.Copilot.tick(mc);
       });
@@ -90,6 +92,9 @@ public final class MotionClient {
             var all = mc.renderBuffers().bufferSource();
             Strider.own(e.getPoseStack(), all, mc.player, r.getModel(), e.getPartialTick().getGameTimeDeltaPartialTick(false));
             all.endLastBatch();
+         }
+         if (e.getStage() == RenderLevelStageEvent.Stage.AFTER_ENTITIES && mc.player != null) {
+            Hover.draw(e.getPoseStack(), mc.renderBuffers().bufferSource(), e.getCamera(), e.getPartialTick().getGameTimeDeltaPartialTick(false));
          }
       });
       NeoForge.EVENT_BUS.addListener((net.neoforged.neoforge.client.event.RenderFrameEvent.Pre e) -> dev.skyforge.ai.view.Icons.frame());
@@ -117,6 +122,8 @@ public final class MotionClient {
          SuitUp.clear();
          Seam.clear();
          Loom.clear();
+         Dress.clear();
+         ShoulderLook.clear();
          Liquid.clear();
       });
    }
@@ -130,6 +137,7 @@ public final class MotionClient {
             r.addLayer(new Kit(r));
             r.addLayer(new SuitUp(r));
             r.addLayer(new Loom(r));
+            r.addLayer(new ShoulderLook(r));
          }
       }
    }
