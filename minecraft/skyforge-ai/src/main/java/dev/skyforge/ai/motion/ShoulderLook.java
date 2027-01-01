@@ -8,7 +8,6 @@ import dev.skyforge.ai.gear.Stance;
 import dev.skyforge.client.ClientState;
 import dev.skyforge.net.BeamPayload;
 import dev.skyforge.registry.ModContent;
-import dev.skyforge.suit.NanoForm;
 import dev.skyforge.suit.SuitHelper;
 import java.util.HashMap;
 import java.util.Map;
@@ -102,7 +101,7 @@ public final class ShoulderLook<T extends LivingEntity, M extends HumanoidModel<
       var pose = ClientState.POSES.get(p.getId());
       Stance.Shape shape = Stance.shape(p);
       // other things that sit on the shoulders, and a suit that is trying not to be seen, go first
-      boolean room = shape != Stance.Shape.ASSAULT && shape != Stance.Shape.SIEGE && shape != Stance.Shape.STEALTH && (pose == null || pose.form() != NanoForm.PODS.ordinal());
+      boolean room = shape != Stance.Shape.ASSAULT && shape != Stance.Shape.SIEGE && shape != Stance.Shape.STEALTH;
       boolean here = want == g.kind && room, busy = g.since < 90 || shown && p == mc.player;
       boolean locked = p == mc.player && ClientState.status.targetId() >= 0;
       float was = g.out, goal = here && g.kind != Shoulder.Kind.NONE ? g.kind != Shoulder.Kind.MISSILES || busy || locked ? 1 : 0.34F : 0;

@@ -1,7 +1,6 @@
 package dev.skyforge.ai.heart;
 
 import com.mojang.blaze3d.platform.InputConstants;
-import dev.skyforge.client.FlightController;
 import dev.skyforge.suit.SuitHelper;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;

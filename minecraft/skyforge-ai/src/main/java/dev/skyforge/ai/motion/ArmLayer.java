@@ -38,13 +38,12 @@ final class ArmLayer<T extends LivingEntity, M extends HumanoidModel<T>> extends
       }
       Motion m = Motion.of(e);
       PosePayload state = ClientState.POSES.get(e.getId());
-      float up = Mth.lerp(partial, m.raiseOld, m.raise);
       Arsenal arms = Arsenal.of(e);
-      if (m.swing == 0 && up < 0.05F && !m.auto && m.release == 0 && (state == null || !state.firing()) && !arms.out()) {
+      if (m.swing == 0 && !m.auto && m.release == 0 && (state == null || !state.firing()) && !arms.out()) {
          return;
       }
       plates(pose, buffers, light, m, state, e, partial, age);
-      if (m.swing == 0 && up < 0.05F && !m.auto && m.release == 0 && !arms.growing(partial)) {
+      if (m.swing == 0 && !m.auto && m.release == 0 && !arms.growing(partial)) {
          return;
       }
       VertexConsumer vc = Gfx.energy(buffers);
@@ -63,13 +62,6 @@ final class ArmLayer<T extends LivingEntity, M extends HumanoidModel<T>> extends
          pose.pushPose();
          pose.translate(0, m.cut == 2 ? 0.25F : 0.35F, 0);
          Shapes.cut(vc, pose, m.cut, m.cutAt(partial), rgb, 1.95F);
-         pose.popPose();
-      }
-      if (up > 0.45F) {
-         float open = Mth.clamp((up - 0.45F) / 0.5F, 0, 1);
-         pose.pushPose();
-         pose.translate(0, 0.45F, -1.0F);
-         Shapes.barrier(vc, pose, open, m.ripple == 0 ? 0 : (m.ripple - partial) / 10F, time, rgb, 0.6F);
          pose.popPose();
       }
    }

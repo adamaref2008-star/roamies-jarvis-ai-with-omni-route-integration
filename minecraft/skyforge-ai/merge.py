@@ -203,7 +203,7 @@ for name in ("hardsteel_sword", "hardsteel_pickaxe", "hardsteel_axe", "hardsteel
 for kind in ("sharp_weapon", "weapon", "durability"):       # what the hammer can be enchanted with
     files[f"data/minecraft/tags/item/enchantable/{kind}.json"] = json.dumps({"values": ["skyforge:breaker_hammer"]}).encode()
 lang.update({"entity.skyforge.decoy": "Decoy", "effect.skyforge.core_sickness": "Core Sickness", "effect.skyforge.ember": "Ember", "gamerule.skyforgeCorePoison": "Cheap suit cores make you ill"})
-lang.update({f"key.skyforge.suit_power{i}": f"Suit power {i}" for i in range(4, 7)})
+lang.update({f"key.skyforge.suit_power{i}": f"Module {i}" for i in range(1, 4)})
 files[A + "lang/en_us.json"] = json.dumps(lang, indent=1).encode()
 
 # the suits that come with the mod: names on their pieces, and a crafting-table recipe for each

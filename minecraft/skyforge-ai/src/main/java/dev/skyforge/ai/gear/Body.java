@@ -4,7 +4,6 @@ import com.google.gson.JsonObject;
 import dev.skyforge.ai.forge.Forge;
 import dev.skyforge.power.PowerSystem;
 import dev.skyforge.power.SuitData;
-import dev.skyforge.registry.ModContent;
 import dev.skyforge.suit.Suit;
 import dev.skyforge.suit.SuitHelper;
 import java.util.HashMap;

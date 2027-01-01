@@ -11,7 +11,6 @@ import dev.skyforge.net.Action;
 import dev.skyforge.registry.ModContent;
 import com.google.gson.JsonObject;
 import net.minecraft.client.DeltaTracker;
-import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.player.Input;
 import net.minecraft.client.player.LocalPlayer;

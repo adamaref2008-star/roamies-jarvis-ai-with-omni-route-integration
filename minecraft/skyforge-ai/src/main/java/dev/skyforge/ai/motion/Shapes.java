@@ -86,30 +86,6 @@ final class Shapes {
       pose.popPose();
    }
 
-   /** A wall of six-sided cells, centred on the origin and facing z. */
-   static void barrier(VertexConsumer vc, PoseStack pose, float open, float hit, float time, int rgb, float alpha) {
-      float cell = 0.235F;
-      for (int q = -2; q <= 2; q++) {
-         for (int r = -2; r <= 2; r++) {
-            if (Math.abs(q + r) > 2) {
-               continue;
-            }
-            float x = cell * 1.732F * (q + r / 2F), y = cell * 1.5F * r, far = Mth.sqrt(x * x + y * y);
-            float grown = Mth.clamp(open * 2.2F - far * 1.1F, 0, 1);
-            if (grown <= 0) {
-               continue;
-            }
-            float wave = hit > 0 ? Math.max(0, 1 - Math.abs(far - (1 - hit) * 1.6F) * 3.2F) : 0;
-            float pulse = 0.16F + 0.07F * Mth.sin(time * 0.16F - far * 5) + wave * 0.8F;
-            pose.pushPose();
-            pose.translate(x, y, far * far * 0.28F); // bowed round the wearer
-            Draw.ring(vc, pose, 0, cell * 0.86F * grown, 6, Mth.PI / 6, 1, rgb, alpha * pulse * 0.6F);
-            Draw.ring(vc, pose, cell * 0.86F * grown, cell * 0.97F * grown, 6, Mth.PI / 6, 1, wave > 0.3F ? 0xFFFFFF : rgb, alpha * Math.min(1, 0.65F + wave));
-            pose.popPose();
-         }
-      }
-   }
-
    /** Light running down an edge between two points. */
    static void edge(VertexConsumer vc, PoseStack pose, Vec3 root, Vec3 tip, float time, int rgb, float alpha) {
       Draw.beam(vc, pose, root, tip, 0.035F, rgb, alpha * 0.35F);

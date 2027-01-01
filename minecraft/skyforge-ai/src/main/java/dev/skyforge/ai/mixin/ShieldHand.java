@@ -15,7 +15,7 @@ public abstract class ShieldHand {
    @Inject(method = "secondHand", at = @At("HEAD"), cancellable = true)
    private static void ai$shield(RenderHandEvent e, CallbackInfo ci) {
       var p = Minecraft.getInstance().player;
-      if (p != null && FlightController.flying(p) && Hands.shield(e)) {
+      if (p != null && FlightController.flying(p) && Hands.other(e)) {
          ci.cancel();
       }
    }

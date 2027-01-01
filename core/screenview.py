@@ -2927,20 +2927,6 @@ def pid_at(x: int, y: int) -> int:
         return 0
 
 
-def foreground_pid() -> int:
-    if _OS != "windows":
-        return 0
-    try:
-        import ctypes
-        from ctypes import wintypes
-        user32 = ctypes.WinDLL("user32")
-        pid = wintypes.DWORD()
-        user32.GetWindowThreadProcessId(user32.GetForegroundWindow(), ctypes.byref(pid))
-        return int(pid.value)
-    except Exception:
-        return 0
-
-
 def focused_field_value() -> Optional[str]:
     """The text the focused field holds now, as the platform reports it, or
     None. Read only to decide how to type into it - never logged."""

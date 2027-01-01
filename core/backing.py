@@ -174,7 +174,6 @@ def playing() -> bool:
 def apply(pcm16: bytes) -> bytes:
     """Mix the band under one block of 24 kHz mono int16 speech, or return the
     block unchanged when no song is on (or anything goes wrong)."""
-    global _band
     b = _band
     if b is None:
         return pcm16

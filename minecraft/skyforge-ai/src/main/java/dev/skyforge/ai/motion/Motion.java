@@ -1,10 +1,10 @@
 package dev.skyforge.ai.motion;
 
-import dev.skyforge.ai.mixin.Shake;
 import dev.skyforge.client.ClientState;
 import dev.skyforge.net.BeamPayload;
 import dev.skyforge.net.PosePayload;
-import dev.skyforge.suit.NanoForm;
+import dev.skyforge.ai.arms.Gun;
+import dev.skyforge.ai.arms.Guns;
 import dev.skyforge.suit.Suit;
 import dev.skyforge.suit.SuitHelper;
 import java.util.HashMap;
@@ -12,8 +12,6 @@ import java.util.Map;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.model.PlayerModel;
 import net.minecraft.client.model.geom.ModelPart;
-import net.minecraft.core.particles.BlockParticleOption;
-import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.tags.ItemTags;
@@ -25,22 +23,22 @@ import net.minecraft.world.phys.Vec3;
 
 /** What each suited player's arms are up to: swings, blocks, recoil and launches. */
 public final class Motion {
-   static final int SWING = 11, GROW = 16, ROCKET = 14, TOUCH = 24, FOLD = 12, ENGAGE = 44, RELEASE = 18;
+   static final int SWING = 11, GROW = 28, ROCKET = 14, TOUCH = 24, FOLD = 12, ENGAGE = 44, RELEASE = 18;
    private static final Map<Integer, Motion> ALL = new HashMap<>();
 
    public final Flight flight = new Flight();
    /** Which cut of the three this is, and how many ticks of it are left. */
-   int cut = 3, swing, grow, rocket, touch, ripple, fold, engage, release;
-   NanoForm folding = NanoForm.NONE;
+   int cut = 3, swing, grow, rocket, touch, fold, engage, release;
    boolean auto;
    net.minecraft.world.phys.Vec3 work;
    private int roped;
    private net.minecraft.world.phys.Vec3 anchor;
    private float hang, hangOld, climb, climbOld, ready, readyOld;
-   float raise, raiseOld, kick, kickOld, aim, aimOld;
+   float kick, kickOld, aim, aimOld;
    /** The other arm's own recoil, the blade held across the body, and both arms levelled. */
    float offKick, offKickOld, guard, guardOld, pair, pairOld;
-   NanoForm form = NanoForm.NONE;
+   /** What the arm has turned into, or the palm when it is an arm. */
+   Gun form = Gun.PALM;
    private float whip;
    private int vent;
    private int lastSwing, lastHurt;
@@ -71,7 +69,6 @@ public final class Motion {
 
    private void player(Minecraft mc, Player p) {
       PosePayload pose = ClientState.POSES.get(p.getId());
-      raiseOld = raise;
       kickOld = kick;
       aimOld = aim;
       whip = (whip - kick * 0.42F) * 0.6F;               // a spring: back hard, forward a little too far, then still
@@ -89,7 +86,6 @@ public final class Motion {
       grow = Math.max(0, grow - 1);
       rocket = Math.max(0, rocket - 1);
       touch = Math.max(0, touch - 1);
-      ripple = Math.max(0, ripple - 1);
       fold = Math.max(0, fold - 1);
       engage = Math.max(0, engage - 1);
       release = Math.max(0, release - 1);
@@ -115,17 +111,13 @@ public final class Motion {
       }
       Crash.jets(p, flight);
       boolean powered = SuitHelper.powered(p);
-      NanoForm now = pose == null || !powered ? NanoForm.NONE : NanoForm.values()[pose.form()];
-      if (now != form) {
-         if (form != NanoForm.NONE) {
-            folding = form;
-            fold = FOLD;
-         }
-         form = now;
-         grow = now == NanoForm.NONE ? 0 : GROW;
-      }
       boolean firing = pose != null && pose.firing();
-      dev.skyforge.ai.arms.Gun held = powered ? dev.skyforge.ai.arms.Guns.of(p) : dev.skyforge.ai.arms.Gun.PALM;
+      Gun held = powered ? Guns.of(p) : Gun.PALM, now = held.form() ? held : Gun.PALM;
+      if (now != form) {                         // the arm comes up while the new weapon builds; the last one is flicked away
+         fold = now == Gun.PALM ? FOLD : 0;
+         grow = now == Gun.PALM || p.tickCount < 20 ? 0 : GROW;
+         form = now;
+      }
       boolean edge = held == dev.skyforge.ai.arms.Gun.BLADE;
       guardOld = guard;
       pairOld = pair;
@@ -140,26 +132,16 @@ public final class Motion {
       }
       firing &= !edge;
       aim += ((firing ? 1 : 0) - aim) * 0.5F;
-      ready += ((form == NanoForm.CANNON || form == NanoForm.PODS ? 1 : 0) - ready) * 0.2F;
-      boolean hurt = p.hurtTime > lastHurt;
+      ready += ((heavy() && grow == 0 ? 1 : 0) - ready) * 0.2F;
       lastHurt = p.hurtTime;
-      if (form == NanoForm.SHIELD && hurt) {
-         ripple = 10;
-         raise = Math.max(raise, 0.9F);
-         kick = 0.7F;
-      }
-      raise += ((form != NanoForm.SHIELD ? 0 : firing || ripple > 0 ? 1 : 0.35F) - raise) * 0.4F;
 
       boolean fresh = p.swinging && (!swung || p.swingTime < lastSwing);
       swung = p.swinging;
       lastSwing = p.swingTime;
       if (fresh && powered && cuts(p)) {
-         cut = form == NanoForm.MAUL ? 2 : (cut + 1) % 4;
+         cut = (cut + 1) % 4;
          swing = SWING;
-         sound(p, SoundEvents.PLAYER_ATTACK_SWEEP, 0.55F, form == NanoForm.MAUL ? 0.55F : 1.1F + cut * 0.12F);
-      }
-      if (swing == SWING - 6 && form == NanoForm.MAUL) {
-         slam(mc, p);
+         sound(p, SoundEvents.PLAYER_ATTACK_SWEEP, 0.55F, 1.1F + cut * 0.12F);
       }
 
       // other people's crashes: a sudden stop with something solid right there
@@ -172,30 +154,10 @@ public final class Motion {
       lastPace = pace;
    }
 
-   /** Is there an edge in this hand? The suit's own blade and maul, or a sword or axe. */
+   /** Is there an edge in this hand? The suit's own blade, or a sword or axe. */
    private boolean cuts(Player p) {
       ItemStack held = p.getMainHandItem();
-      return held.isEmpty() ? form == NanoForm.BLADE || form == NanoForm.MAUL || dev.skyforge.ai.arms.Guns.blade(p) : held.is(ItemTags.SWORDS) || held.is(ItemTags.AXES);
-   }
-
-   private static void slam(Minecraft mc, Player p) {
-      Vec3 at = p.position().add(Vec3.directionFromRotation(0, p.yBodyRot).scale(1.5));
-      if (mc.level.noCollision(p, p.getBoundingBox().move(0, -0.6, 0))) {
-         return; // nothing underneath to hit
-      }
-      Shots.ring(at.add(0, 0.08, 0), new Vec3(0, 1, 0), color(p), 0.3F, 3.4F, 10);
-      var under = mc.level.getBlockState(net.minecraft.core.BlockPos.containing(at.x, p.getY() - 0.4, at.z));
-      for (int i = 0; i < 28; i++) {
-         double a = i / 28.0 * Math.PI * 2;
-         if (!under.isAir()) {
-            mc.level.addParticle(new BlockParticleOption(ParticleTypes.BLOCK, under), at.x + Math.cos(a), at.y + 0.15, at.z + Math.sin(a), Math.cos(a) * 0.3, 0.32, Math.sin(a) * 0.3);
-         }
-         mc.level.addParticle(ParticleTypes.DUST_PLUME, at.x, at.y + 0.1, at.z, Math.cos(a) * 0.3, 0.02, Math.sin(a) * 0.3);
-      }
-      sound(p, SoundEvents.MACE_SMASH_GROUND, 0.8F, 0.8F);
-      if (p == mc.player) {
-         Shake.ai$shake(0.7F);
-      }
+      return held.isEmpty() ? form == Gun.BLADE : held.is(ItemTags.SWORDS) || held.is(ItemTags.AXES);
    }
 
    static int color(LivingEntity e) {
@@ -326,9 +288,14 @@ public final class Motion {
       m.leftArm.x = Mth.cos(y) * 5;
    }
 
+   /** Too much weapon for one hand. */
+   private boolean heavy() {
+      return form == Gun.CANNON || form == Gun.BARRELS;
+   }
+
    /** In the middle of a weapon move, a climb or anything else of the suit's that uses the limbs. */
    boolean acting() {
-      return swing > 0 || grow > 0 || rocket > 0 || touch > 0 || fold > 0 || engage > 0 || aim > 0.05F || raise > 0.05F || kick > 0.05F || hang > 0.02F || climb > 0.02F || ready > 0.05F || kick < -0.03F;
+      return swing > 0 || grow > 0 || rocket > 0 || touch > 0 || fold > 0 || engage > 0 || aim > 0.05F || kick > 0.05F || hang > 0.02F || climb > 0.02F || ready > 0.05F || kick < -0.03F;
    }
 
    public void apply(PlayerModel<?> m, LivingEntity e, float partial) {
@@ -339,27 +306,17 @@ public final class Motion {
       boolean still = !pose.flying(), left = SuitHelper.leftHanded(e);
       ModelPart gun = left ? m.leftArm : m.rightArm, other = left ? m.rightArm : m.leftArm;
       int s = left ? -1 : 1;
-      float time = e.tickCount + partial, k = Mth.lerp(partial, kickOld, kick), up = Mth.lerp(partial, raiseOld, raise), a = Mth.lerp(partial, aimOld, aim);
+      float time = e.tickCount + partial, k = Mth.lerp(partial, kickOld, kick), a = Mth.lerp(partial, aimOld, aim);
 
-      if (still && swing == 0 && aim < 0.1F) {
-         if (form == NanoForm.BLADE) {
-            set(m.rightArm, 0.55F, -0.5F, 0.1F, 0.16F);
-         } else if (form == NanoForm.MAUL) {
-            set(m.rightArm, 0.6F, -0.35F, -0.2F, 0.1F);
-            set(m.leftArm, 0.45F, -0.7F, 0.55F, 0);
-         }
+      if (still && swing == 0 && grow == 0 && form == Gun.BLADE) {
+         set(gun, 0.55F * (1 - Mth.lerp(partial, guardOld, guard)), -0.5F, s * 0.1F, s * 0.16F);
       }
       float rest = Mth.lerp(partial, readyOld, ready) * (1 - a);
       if (still && swing == 0 && rest > 0.02F) {
          float breath = Mth.sin(time * 0.09F) * 0.04F;
-         if (form == NanoForm.PODS) {           // a heavy load on the shoulders: braced, elbows out
-            set(m.rightArm, rest * 0.6F, 0.1F + breath, 0, 0.4F);
-            set(m.leftArm, rest * 0.6F, 0.1F + breath, 0, -0.4F);
-            m.body.xRot += rest * 0.07F;
-         } else {                               // the barrel held low across the body, the other hand under it
-            set(gun, rest * 0.7F, -0.75F + breath, s * -0.35F, 0);
-            set(other, rest * 0.7F, -0.95F + breath, s * 0.6F, 0);
-         }
+         // the barrel held low across the body, the other hand under it
+         set(gun, rest * 0.7F, -0.75F + breath, s * -0.35F, 0);
+         set(other, rest * 0.7F, -0.95F + breath, s * 0.6F, 0);
       }
       float look = Arsenal.looking(e, partial);
       if (look > 0.02F && still && swing == 0) {       // the forearm brought up in front of the eyes and turned over
@@ -372,7 +329,7 @@ public final class Motion {
       // folding a weapon away: a flick of the wrist, down and out
       float f = bell(fold, FOLD, partial);
       if (f > 0 && grow == 0 && swing == 0) {
-         set(folding == NanoForm.SHIELD ? m.leftArm : m.rightArm, f, -0.7F, folding == NanoForm.SHIELD ? -0.4F : 0.4F, folding == NanoForm.SHIELD ? -0.7F : 0.7F);
+         set(gun, f, -0.7F, s * 0.4F, s * 0.7F);
       }
       float line = Mth.lerp(partial, hangOld, hang), up2 = Mth.lerp(partial, climbOld, climb);
       if (line > 0.02F) {                       // hanging from the cable: one arm up the line, legs together behind
@@ -402,26 +359,19 @@ public final class Motion {
       // the new shape growing out of the arm: hold it up and turn it over
       float g = bell(grow, GROW, partial);
       if (g > 0) {
-         if (form == NanoForm.SHIELD) {
-            set(m.leftArm, g, -1.5F, 0.3F, -0.3F);
-         } else if (form == NanoForm.PODS) {
-            m.body.xRot += g * 0.2F;
-            set(m.rightArm, g, 0.35F, 0, 0.55F);
-            set(m.leftArm, g, 0.35F, 0, -0.55F);
-         } else {
-            // the other hand runs down the arm as the weapon builds behind it
-            float run = Mth.clamp((GROW - grow + partial) / GROW, 0, 1);
-            set(m.rightArm, g, -1.55F, -0.35F + (1 - g) * 1.2F, 0.35F);
-            set(m.leftArm, g, -1.35F, Mth.lerp(run, 1.05F, 0.35F), 0);
-         }
+         // the other hand runs down the arm as the weapon builds behind it
+         float run = Mth.clamp((GROW - grow + partial) / GROW, 0, 1);
+         set(gun, g, -1.55F, s * (-0.35F + (1 - g) * 1.2F), s * 0.35F);
+         set(other, g, -1.35F, s * Mth.lerp(run, 1.05F, 0.35F), 0);
          m.head.xRot = Mth.lerp(g, m.head.xRot, 0.3F);
       }
 
       // aiming: the off hand steadies a cannon, or balances
-      if (a > 0.05F && form != NanoForm.SHIELD) {
-         set(other, a * 0.85F, form == NanoForm.CANNON ? -1.35F + m.head.xRot : 0.35F, form == NanoForm.CANNON ? s * 0.6F : 0, form == NanoForm.CANNON ? 0 : s * -0.4F);
+      if (a > 0.05F) {
+         boolean heavy = heavy();
+         set(other, a * 0.85F, heavy ? -1.35F + m.head.xRot : 0.35F, heavy ? s * 0.6F : 0, heavy ? 0 : s * -0.4F);
          float full = Math.min(1, pose.charge() / 30F), hum = full * 0.035F;
-         if (form != NanoForm.CANNON && full > 0.02F) {     // the elbow draws back as it fills; for the last step the other hand holds the wrist
+         if (!heavy && full > 0.02F) {     // the elbow draws back as it fills; for the last step the other hand holds the wrist
             float grip = Mth.clamp((full - 0.45F) / 0.4F, 0, 1);
             grip = grip * grip * (3 - 2 * grip);
             gun.z += full * 1.6F * a;
@@ -435,22 +385,20 @@ public final class Motion {
             twist(m, s * (0.22F + 0.14F * full) * a);
          }
       }
-      if (Math.abs(k) > 0.02F && form != NanoForm.SHIELD) {
+      if (Math.abs(k) > 0.02F) {
          float snap = Math.min(1.6F, k);
-         if (a > 0.05F || form != NanoForm.PODS) {
-            gun.xRot -= snap * 0.62F;
-            gun.z += snap * 2.2F;
-         }
+         gun.xRot -= snap * 0.62F;
+         gun.z += snap * 2.2F;
          m.head.xRot -= snap * 0.09F;
          m.body.xRot -= still ? snap * 0.07F : 0;
       }
 
       float jolt = Blow.recoil(e, partial);
-      if (still && Math.abs(jolt) > 0.02F && form != NanoForm.SHIELD) {      // one foot slides back to catch it, the off arm swings out
+      if (still && Math.abs(jolt) > 0.02F) {      // one foot slides back to catch it, the off arm swings out
          float hold = Math.min(1, Math.abs(jolt) * 1.6F);
          set(left ? m.rightLeg : m.leftLeg, hold, -0.42F * Math.min(1, jolt * 1.4F), 0, 0);
          set(left ? m.leftLeg : m.rightLeg, hold, 0.55F * Math.min(1, jolt * 1.4F), 0, 0);
-         if (form != NanoForm.CANNON && jolt < 0.9F) {
+         if (!heavy() && jolt < 0.9F) {
             other.zRot += s * 0.5F * jolt;
          }
       }
@@ -470,15 +418,6 @@ public final class Motion {
          if (still) {
             set(left ? m.leftLeg : m.rightLeg, hold2 * 0.7F, 0.4F, 0, 0);
             set(left ? m.rightLeg : m.leftLeg, hold2 * 0.7F, -0.34F, 0, 0);
-         }
-      }
-      if (up > 0.02F && !left) {
-         float brace = Mth.clamp((up - 0.35F) / 0.65F, 0, 1);
-         set(m.leftArm, Math.min(1, up * 1.4F), Mth.lerp(brace, -0.75F, -1.42F + k * 0.3F), Mth.lerp(brace, 0.35F, 0.62F), 0.1F);
-         set(m.rightArm, brace * 0.9F, -1.05F, -0.75F, 0);
-         if (still) {
-            set(m.rightLeg, brace * 0.7F, 0.42F, 0, 0.08F);
-            set(m.leftLeg, brace * 0.7F, -0.38F, 0, -0.08F);
          }
       }
 
@@ -518,10 +457,10 @@ public final class Motion {
                   set(m.rightLeg, h * 0.7F, 0.6F * Math.max(0, c), 0, 0);
                }
             }
-            default -> { // over the top, both hands if it is the maul
+            default -> { // over the top
                float x = Mth.lerp(c, -3.05F, -0.45F);
                set(m.rightArm, h, x, -0.12F, 0);
-               set(m.leftArm, h * (form == NanoForm.MAUL ? 1 : 0.5F), form == NanoForm.MAUL ? x : -0.6F, form == NanoForm.MAUL ? 0.45F : 0, 0);
+               set(m.leftArm, h * 0.5F, -0.6F, 0, 0);
                if (still) {
                   m.body.xRot += Mth.lerp(c, -0.15F, 0.42F) * h;
                   set(m.leftLeg, h * 0.7F, -0.5F, 0, 0);

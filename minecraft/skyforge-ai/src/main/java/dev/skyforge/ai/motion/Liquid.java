@@ -84,8 +84,8 @@ public final class Liquid {
          }
          wear[i] = now;
       }
-      var pose = dev.skyforge.client.ClientState.POSES.get(p.getId());
-      int f = pose == null ? 0 : pose.form();
+      var gun = dev.skyforge.ai.arms.Guns.of(p);
+      int f = gun.form() ? gun.ordinal() : 0;
       if (form >= 0 && f != form) {
          morph = 0;
       }
@@ -153,7 +153,7 @@ public final class Liquid {
       if (morph < MORPH) {
          float k = morph / MORPH;
          flow(pose, buffers, light, m, rgb, time, (s, x, y, z, seed) -> {
-            if (l.form == 0 ? s.part != 1 : l.form == dev.skyforge.suit.NanoForm.SHIELD.ordinal() ? s.part != 2 : l.form == dev.skyforge.suit.NanoForm.PODS.ordinal() || s.part != 1) {
+            if (s.part != 1 && (s.part != 2 || l.form != dev.skyforge.ai.arms.Gun.DUAL.ordinal())) {
                return 0;
             }
             float d = k * 1.5F - (y + 2) / 12 - 0.06F * Mth.sin(seed);

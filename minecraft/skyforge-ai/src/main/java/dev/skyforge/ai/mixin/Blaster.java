@@ -4,7 +4,6 @@ import dev.skyforge.ai.motion.Charge;
 import dev.skyforge.power.PowerSystem;
 import dev.skyforge.power.SuitData;
 import dev.skyforge.registry.ModContent;
-import dev.skyforge.suit.NanoForm;
 import dev.skyforge.suit.Suit;
 import dev.skyforge.suit.SuitHelper;
 import dev.skyforge.suit.Weapon;
@@ -71,13 +70,12 @@ public abstract class Blaster {
       if (suit == null || !SuitHelper.hasWeapons(p) || d.pulseCooldown > 0 || d.overheated) {
          return;
       }
-      boolean cannon = d.form == NanoForm.CANNON;
-      if (!cannon && (selected(d, suit) != Weapon.PULSE || d.form == NanoForm.SHIELD)) {
+      if (selected(d, suit) != Weapon.PULSE) {
          return;
       }
       ci.cancel();
       int cap = SuitHelper.capacity(p, suit), level = Charge.level(d.chargeTicks);
-      float[] cost = cannon ? new float[]{130, 200, 280, 520} : new float[]{40, 70, 115, 260};
+      float[] cost = {40, 70, 115, 260};
       while (level >= 0 && !d.spend(suit, cost[level], cap)) {
          level--;                                          // not enough power for that: the next one down
       }
@@ -85,9 +83,9 @@ public abstract class Blaster {
          return;
       }
       float power = Charge.PERCENT[level] / 100F;
-      Vec3 look = p.getViewVector(1), from = cannon ? muzzle(p, 0.4, 0.4) : muzzle(p, SuitHelper.leftHanded(p) ? -0.35 : 0.35, 0.35);
-      HitResult hit = beam(p, cannon ? 64 : 48, boost(p, (cannon ? 24 : 16) * power), 0, from, color(suit), Charge.width(level, cannon), 0);
-      if (!cannon && level == 3 && suit != Suit.RIG) {      // both hands at once
+      Vec3 look = p.getViewVector(1), from = muzzle(p, SuitHelper.leftHanded(p) ? -0.35 : 0.35, 0.35);
+      HitResult hit = beam(p, 48, boost(p, 16 * power), 0, from, color(suit), Charge.width(level, false), 0);
+      if (level == 3 && suit != Suit.RIG) {      // both hands at once
          beam(p, 48, 0, 0, muzzle(p, SuitHelper.leftHanded(p) ? 0.35 : -0.35, 0.35), color(suit), Charge.width(level, false), 0);
       }
       Entity struck = hit instanceof EntityHitResult e ? e.getEntity() : null;
@@ -100,12 +98,9 @@ public abstract class Blaster {
          }
       }
       dev.skyforge.ai.gear.Steam.boil(p, from, hit.getLocation(), level);
-      if (cannon) {
-         explode(p, hit.getLocation(), 1.6F + 1.3F * power);
-      }
-      d.heat += (cannon ? 25 : 15) * power;
-      d.pulseCooldown = cannon ? 20 : new int[]{6, 7, 9, 16}[level];
-      PowerSystem.sound(p, ModContent.PULSE_FIRE.get(), 0.8F + 0.25F * power, cannon ? 0.6F - 0.08F * power : 1.45F - 0.4F * power);
+      d.heat += 15 * power;
+      d.pulseCooldown = new int[]{6, 7, 9, 16}[level];
+      PowerSystem.sound(p, ModContent.PULSE_FIRE.get(), 0.8F + 0.25F * power, 1.45F - 0.4F * power);
    }
 
    /** Between counting how long the trigger has been held and the suit's own weapons. */

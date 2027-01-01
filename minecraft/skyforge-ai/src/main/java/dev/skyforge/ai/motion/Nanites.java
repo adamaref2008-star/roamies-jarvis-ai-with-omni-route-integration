@@ -269,29 +269,6 @@ final class Nanites {
       }
    }
 
-   /** The shield: six-sided rows of plates spreading from the wrist. The pen stands at its middle, facing out along -z. */
-   static void disc(Mech m, PoseStack pose, Mech.Paint paint, float t, float wide) {
-      for (int q = -4; q <= 4; q++) {
-         for (int r = -4; r <= 4; r++) {
-            float x = (q + r * 0.5F) * 2.6F, y = r * 2.25F, d = Mth.sqrt(x * x + y * y), roll = dice(q * 31 + r * 7 + 400);
-            if (d > wide) {
-               continue;
-            }
-            float k = t * 1.6F - d / wide * 0.75F - roll * 0.12F, up = k <= 0 || k >= 0.85F ? 0 : Mth.sin(k / 0.85F * Mth.PI);
-            if (up <= 0) {
-               continue;
-            }
-            pose.pushPose();
-            pose.translate(x / 16, y / 16, -(0.8F + 2.6F * up) / 16);
-            pose.mulPose(Axis.XP.rotation((1 - up) * 1.6F));
-            float s = 1.2F * up;
-            m.box(-s, -s, -0.25F, s, s, 0.25F, 0.75F, roll > 0.75F ? paint.trim() : roll < 0.2F ? Mech.DARK : paint.main());
-            m.lamp(-s * 1.05F, -s * 1.05F, -0.05F, s * 1.05F, -s * 0.8F, 0.3F, paint.glow(), up);
-            pose.popPose();
-         }
-      }
-   }
-
    /** The blaster waking up: four petals open round the palm, wider with every step of the charge. The pen stands at the palm, y along the arm. */
    static void petals(Mech m, PoseStack pose, Mech.Paint paint, float open, float charge, float time) {
       for (int i = 0; i < 6; i++) {

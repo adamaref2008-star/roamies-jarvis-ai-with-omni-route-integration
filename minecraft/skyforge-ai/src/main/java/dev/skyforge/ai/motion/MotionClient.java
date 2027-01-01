@@ -105,7 +105,7 @@ public final class MotionClient {
       NeoForge.EVENT_BUS.addListener(EventPriority.LOWEST, true, net.neoforged.neoforge.client.event.RenderArmEvent.class, ArmLayer::own);
       NeoForge.EVENT_BUS.addListener((RenderHandEvent e) -> {
          if (Minecraft.getInstance().player != null && !FlightController.flying(Minecraft.getInstance().player)) {
-            Hands.shield(e); // in flight the suit's own second-hand code asks us instead
+            Hands.other(e); // in flight the suit's own second-hand code asks us instead
          }
       });
       NeoForge.EVENT_BUS.addListener((ClientPlayerNetworkEvent.LoggingOut e) -> {

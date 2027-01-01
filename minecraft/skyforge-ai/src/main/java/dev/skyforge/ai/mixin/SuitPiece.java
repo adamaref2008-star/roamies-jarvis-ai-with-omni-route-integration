@@ -3,7 +3,6 @@ package dev.skyforge.ai.mixin;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
-import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 import dev.skyforge.ai.forge.Blueprint;
 import dev.skyforge.ai.forge.Forge;
 import dev.skyforge.ai.forge.Power;

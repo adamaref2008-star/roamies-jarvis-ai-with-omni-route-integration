@@ -9,7 +9,6 @@ import dev.skyforge.ai.gear.Steam;
 import dev.skyforge.ai.view.Look;
 import dev.skyforge.client.Draw;
 import dev.skyforge.net.BeamPayload;
-import dev.skyforge.suit.NanoForm;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.culling.Frustum;
@@ -78,7 +77,7 @@ final class Volley {
       int many = Math.max(1, Math.round(size * 9 * Math.min(1.3F, Look.much())));
       if (struck != null) {
          Vec3 skin = struck.getBoundingBox().clip(b.from(), at).orElse(at);
-         boolean shield = struck.isBlocking() || Motion.of(struck).form == NanoForm.SHIELD && Motion.of(struck).raise > 0.5F;
+         boolean shield = struck.isBlocking() || Motion.of(struck).guard > 0.5F;
          if (shield) {                                                      // it spreads over the shield and runs off the edge
             Vec3 front = skin.add(back.scale(0.5));
             Shots.ring(front, way, 0xFFFFFF, 0.1F, 0.5F + size * 0.5F, 6);

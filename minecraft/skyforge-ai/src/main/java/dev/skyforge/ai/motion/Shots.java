@@ -8,7 +8,6 @@ import dev.skyforge.client.ClientState;
 import dev.skyforge.client.Draw;
 import dev.skyforge.client.gfx.Gfx;
 import dev.skyforge.net.BeamPayload;
-import dev.skyforge.suit.NanoForm;
 import dev.skyforge.suit.SuitHelper;
 import dev.skyforge.weapon.MissileEntity;
 import java.util.ArrayDeque;
@@ -554,8 +553,7 @@ final class Shots {
          pose.popPose();
       }
       Motion m = Motion.of(p);
-      float up = Mth.lerp(partial, m.raiseOld, m.raise);
-      if (m.swing == 0 && up < 0.45F) {
+      if (m.swing == 0) {
          return;
       }
       pose.pushPose();
@@ -564,12 +562,8 @@ final class Shots {
       if (m.swing > 0) {
          pose.pushPose();
          pose.translate(0, m.cut == 2 ? 0.1F : 0.42F, 0);
-         Shapes.cut(vc, pose, m.cut, m.cutAt(partial), Motion.color(p), m.form == NanoForm.MAUL ? 1.7F : 1.9F);
+         Shapes.cut(vc, pose, m.cut, m.cutAt(partial), Motion.color(p), 1.9F);
          pose.popPose();
-      }
-      if (up > 0.45F) {
-         pose.translate(0, 0.12F, -1.35F);
-         Shapes.barrier(vc, pose, Mth.clamp((up - 0.45F) / 0.5F, 0, 1), m.ripple == 0 ? 0 : (m.ripple - partial) / 10F, time, Motion.color(p), 0.26F);
       }
       pose.popPose();
    }

@@ -14,7 +14,6 @@ import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.EquipmentSlot;
-import net.minecraft.world.item.ItemStack;
 
 /** One key for the nano suit: a tap puts it on or changes the weapon, holding it folds the suit back into the reactor. */
 public final class NanoKey {
