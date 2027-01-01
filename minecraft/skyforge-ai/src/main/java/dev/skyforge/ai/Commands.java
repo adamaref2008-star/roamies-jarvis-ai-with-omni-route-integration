@@ -326,6 +326,12 @@ final class Commands {
 
    private static String weapon(Suit suit, StatusPayload s, String what) {
       int count = suit.weapons.size(), now = s.weapon() % count, steps = 1;
+      dev.skyforge.ai.arms.Gun gun = what.isEmpty() || what.contains("rotary") || what.contains("cutting") ? null : dev.skyforge.ai.arms.Gun.named(what);
+      int pulse = suit.weapons.indexOf(dev.skyforge.suit.Weapon.PULSE);
+      if (gun != null && pulse >= 0 && dev.skyforge.ai.forge.ForgeClient.ready()) {
+         dev.skyforge.ai.forge.ForgeClient.ask(-1, "style", "gun:" + gun.ordinal());
+         return gun.label + " is unfolding on the forearm. " + gun.about;
+      }
       if (count < 2) {
          return "This suit has one weapon: " + suit.weapons.get(0).label + ".";
       }

@@ -64,6 +64,10 @@ public abstract class Blaster {
 
    @Inject(method = "release", at = @At("HEAD"), cancellable = true)
    private static void ai$release(ServerPlayer p, SuitData d, Suit suit, CallbackInfo ci) {
+      if (dev.skyforge.ai.arms.Guns.release(p, d, suit)) {
+         ci.cancel();
+         return;
+      }
       if (suit == null || !SuitHelper.hasWeapons(p) || d.pulseCooldown > 0 || d.overheated) {
          return;
       }
@@ -102,6 +106,12 @@ public abstract class Blaster {
       d.heat += (cannon ? 25 : 15) * power;
       d.pulseCooldown = cannon ? 20 : new int[]{6, 7, 9, 16}[level];
       PowerSystem.sound(p, ModContent.PULSE_FIRE.get(), 0.8F + 0.25F * power, cannon ? 0.6F - 0.08F * power : 1.45F - 0.4F * power);
+   }
+
+   /** Between counting how long the trigger has been held and the suit's own weapons. */
+   @Inject(method = "tick", at = @At("RETURN"))      // it leaves early when nothing is held, and a burst goes on after that
+   private static void ai$guns(ServerPlayer p, SuitData d, Suit suit, CallbackInfo ci) {
+      dev.skyforge.ai.arms.Guns.tick(p, d, suit);
    }
 
    /** Heavy things and well-braced ones move less, the way they do for any other blow. */

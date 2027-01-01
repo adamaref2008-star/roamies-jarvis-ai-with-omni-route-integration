@@ -120,7 +120,7 @@ public final class Flames extends RenderType {
    }
 
    /** Shader packs draw everything a second time for the shadows; fire has none. */
-   private static boolean shadow() {
+   static boolean shadow() {
       if (!looked) {
          looked = true;
          if (ModList.get().isLoaded("iris") || ModList.get().isLoaded("oculus")) {

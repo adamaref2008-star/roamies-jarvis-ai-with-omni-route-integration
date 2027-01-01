@@ -212,6 +212,17 @@ public final class Motion {
             return;
          }
          float w = b.width();
+         dev.skyforge.ai.arms.Gun gun = dev.skyforge.ai.arms.Gun.of(w);
+         if (gun != null) {
+            Arsenal.of(who).fired(gun, gun.level(w));
+            float[] hard = {0, 0.6F, 1.5F, 0.28F, 1.35F, 0.5F, 0.07F};
+            m.kick = Math.max(m.kick, hard[gun.ordinal()]);
+            m.whip = 0;
+            if (gun == dev.skyforge.ai.arms.Gun.PLASMA || gun == dev.skyforge.ai.arms.Gun.PARTICLE) {
+               Blow.rock(who, b, gun == dev.skyforge.ai.arms.Gun.PLASMA ? 2 : gun.level(w));
+            }
+            return;
+         }
          float k = w == 0 ? 0.1F : w <= 0.021F ? 0.42F : w <= 0.036F ? 0.12F : w >= 0.29F ? 0.3F : w > 0.2F ? 1.7F : 0.65F + w * 5;
          int level = Charge.of(w);
          if (level >= 0) {
@@ -324,6 +335,14 @@ public final class Motion {
             set(gun, rest * 0.7F, -0.75F + breath, s * -0.35F, 0);
             set(other, rest * 0.7F, -0.95F + breath, s * 0.6F, 0);
          }
+      }
+      float look = Arsenal.looking(e, partial);
+      if (look > 0.02F && still && swing == 0) {       // the forearm brought up in front of the eyes and turned over
+         float turn = Mth.sin(time * 0.11F) * 0.22F;
+         set(gun, look, -1.45F, s * -0.62F, s * (0.25F + turn));
+         set(other, look * 0.85F, -0.95F, s * 0.72F, 0);
+         m.head.xRot = Mth.lerp(look, m.head.xRot, 0.42F);
+         m.head.yRot = Mth.lerp(look * 0.7F, m.head.yRot, m.body.yRot + s * 0.25F);
       }
       // folding a weapon away: a flick of the wrist, down and out
       float f = bell(fold, FOLD, partial);

@@ -114,6 +114,7 @@ public final class Gear {
       ITEMS.register(bus);
       PARTS.register(bus);
       ENTITIES.register(bus);
+      dev.skyforge.ai.arms.Guns.register(bus);
       bus.addListener((net.neoforged.neoforge.event.entity.EntityAttributeCreationEvent e) -> {
          e.put(GUARD.get(), Guard.stats().build());
          e.put(DECOY.get(), Guard.stats().build());

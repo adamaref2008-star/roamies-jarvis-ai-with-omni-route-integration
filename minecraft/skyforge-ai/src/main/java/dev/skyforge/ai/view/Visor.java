@@ -223,7 +223,7 @@ public final class Visor {
       chips.add(suit.displayName);
       if (SuitHelper.hasWeapons(p)) {
          NanoForm form = NanoForm.values()[s.form()];
-         chips.add(form != NanoForm.NONE ? form.label : suit.weapons.get(s.weapon() % suit.weapons.size()).label);
+         chips.add(form != NanoForm.NONE ? form.label : dev.skyforge.ai.arms.Guns.of(p) != dev.skyforge.ai.arms.Gun.PALM ? dev.skyforge.ai.arms.Guns.of(p).label : suit.weapons.get(s.weapon() % suit.weapons.size()).label);
       }
       if (NanoPilot.on()) {
          chips.add("Autopilot: " + NanoPilot.doing());
@@ -374,11 +374,12 @@ public final class Visor {
          Ink.line(g, cx + Mth.cos(a) * 5, cy + Mth.sin(a) * 5, cx + Mth.cos(a) * 9, cy + Mth.sin(a) * 9, 0.7F, 0xA0F2FAFF);
       }
       Ink.arc(g, cx, cy, 18, 1.6F, -spin * 1.6F, 0.2F, AMBER);
-      if (s.charge() > 0) {
+      if (s.charge() > 0 && !dev.skyforge.ai.arms.Guns.of(Minecraft.getInstance().player).steady()) {
          float k = Math.min(1, s.charge() / 30F);
          Ink.glow(g, cx, cy, 22, 2, -0.25F, k, k >= 1 ? AMBER : WHITE, 2);
          dev.skyforge.suit.Suit suit = dev.skyforge.suit.SuitHelper.active(Minecraft.getInstance().player);
-         if (suit == null || s.form() != dev.skyforge.suit.NanoForm.CANNON.ordinal() && suit.weapons.get(s.weapon() % suit.weapons.size()) != dev.skyforge.suit.Weapon.PULSE) {
+         if (suit == null || s.form() != dev.skyforge.suit.NanoForm.CANNON.ordinal() && suit.weapons.get(s.weapon() % suit.weapons.size()) != dev.skyforge.suit.Weapon.PULSE
+            || dev.skyforge.ai.arms.Guns.of(Minecraft.getInstance().player) != dev.skyforge.ai.arms.Gun.PALM) {
             return;
          }
          for (int i = 1; i < 4; i++) {                          // where 75, 100 and 200 percent begin

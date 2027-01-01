@@ -36,6 +36,9 @@ final class Shots {
       final BeamPayload b;
       final int life;
       int age;
+      /** Whose blaster it came out of, and where its muzzle was. */
+      LivingEntity who;
+      Vec3 mouth;
 
       Shot(BeamPayload b, int life) {
          this.b = b;
@@ -100,6 +103,22 @@ final class Shots {
          Nanites.begin(b);
          return;
       }
+      if (Volley.ours(b)) {
+         ClientState.BEAMS.removeIf(k -> k.data() == b);
+         if (b.width() != dev.skyforge.ai.arms.Gun.BURST_OPEN) {
+            Motion.shot(b);
+         }
+         if (dev.skyforge.ai.arms.Gun.of(b.width()) == dev.skyforge.ai.arms.Gun.BEAM) {
+            SHOTS.removeIf(s -> s.b.width() == b.width() && s.b.from().distanceToSqr(b.from()) < 6);      // one line, always the latest
+         }
+         if (SHOTS.size() < MOST) {
+            Shot s = new Shot(b, Volley.life(b));
+            s.who = b.width() == dev.skyforge.ai.arms.Gun.BURST_OPEN ? null : Minecraft.getInstance().level.getNearestPlayer(b.from().x, b.from().y, b.from().z, 2.6, false);
+            SHOTS.add(s);
+         }
+         Volley.landed(Minecraft.getInstance(), b);
+         return;
+      }
       Motion.shot(b);
       if (b.color() == dev.skyforge.ai.gear.Running.ROPE) {
          ClientState.BEAMS.removeIf(k -> k.data() == b); // one taut line, drawn from the hand
@@ -145,7 +164,7 @@ final class Shots {
          listening = true;
          Consumer<BeamPayload> before = ClientState.onBeam;
          ClientState.onBeam = b -> {
-            if (before != null && b.width() > 0 && !Nanites.ours(b) && b.color() != dev.skyforge.ai.gear.Running.ROPE && b.color() != dev.skyforge.ai.gear.Running.CHARGE) {
+            if (before != null && b.width() > 0 && !Volley.ours(b) && !Nanites.ours(b) && b.color() != dev.skyforge.ai.gear.Running.ROPE && b.color() != dev.skyforge.ai.gear.Running.CHARGE) {
                before.accept(b);
             }
             fired(b);
@@ -276,8 +295,19 @@ final class Shots {
 
       VertexConsumer vc = Gfx.energy(Flames.twice(buffers));
       for (Shot s : SHOTS) {
-         if (s.b.width() > 0) {
+         if (Volley.ours(s.b)) {
+            if (s.who != null && (s.mouth == null || dev.skyforge.ai.arms.Gun.of(s.b.width()) == dev.skyforge.ai.arms.Gun.BEAM)) {
+               Vec3 at = Arsenal.mouth(s.who);
+               s.mouth = at == null ? s.mouth == null ? s.b.from() : s.mouth : at;
+            }
+            Volley.draw(vc, pose, s.mouth == null ? s.b : new BeamPayload(s.mouth, s.b.to(), s.b.color(), s.b.width(), s.b.impact()), s.age + partial, s.life, time, cam, e.getCamera().rotation());
+         } else if (s.b.width() > 0) {
             bolt(vc, pose, s, partial, time, cam, e.getCamera().rotation());
+         }
+      }
+      for (Entity k : mc.level.entitiesForRendering()) {
+         if (k instanceof dev.skyforge.ai.arms.PlasmaBall ball) {
+            Volley.Ball.draw(ball, partial, pose, vc, cam);
          }
       }
       Motion.lines(vc, pose, partial, cam);
@@ -452,7 +482,7 @@ final class Shots {
    }
 
    /** A star of light facing the viewer. */
-   private static void flash(VertexConsumer vc, PoseStack pose, Vec3 at, org.joml.Quaternionf face, float size, double turn, int rgb, float alpha) {
+   static void flash(VertexConsumer vc, PoseStack pose, Vec3 at, org.joml.Quaternionf face, float size, double turn, int rgb, float alpha) {
       pose.pushPose();
       pose.translate(at.x, at.y, at.z);
       pose.mulPose(face);

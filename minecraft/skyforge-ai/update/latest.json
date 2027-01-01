@@ -1,13 +1,12 @@
 {
- "version": "1.19.0",
+ "version": "1.20.0",
  "base": "1.18.1",
- "file": "skyforge-1.19.0-changes.zip",
- "sha256": "8348b6d311d22b66d81a18364ab22f7baa04cd45f9083b427f4dfa601f728cef",
+ "file": "skyforge-1.20.0-changes.zip",
+ "sha256": "85fc05e28a7b664625550be7a2f5308b942f8ab69c22071d79ce6a12998041d9",
  "news": [
-  "Fly to the top of the sky and Ad Astra asks which planet you want",
-  "Buildings, weapons and the blaster palm now grow out of nanites",
-  "New blaster beam, recoil and charge",
-  "Four kinds of wings, stealth and overdrive shapes, 2 to 8 back arms",
-  "One Suit menu for all of it: press ="
+  "Six new forearm blasters that unfold, charge, kick and cool down",
+  "Precision, heavy plasma, rapid, particle cannon, burst and beam",
+  "Press ` for the next blaster, - to look it over",
+  "Pick one in the Suit menu (press =) on the new Blasters page"
  ]
 }

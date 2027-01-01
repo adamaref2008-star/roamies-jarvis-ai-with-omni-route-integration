@@ -34,6 +34,7 @@ public final class MotionClient {
       bus.addListener((EntityRenderersEvent.RegisterRenderers e) -> e.registerEntityRenderer(dev.skyforge.ai.gear.Gear.GUARD.get(), dev.skyforge.ai.gear.GuardLook::new));
       bus.addListener((EntityRenderersEvent.RegisterRenderers e) -> e.registerEntityRenderer(dev.skyforge.ai.gear.Gear.DECOY.get(), dev.skyforge.ai.gear.GuardLook::new));
       net.neoforged.neoforge.common.NeoForge.EVENT_BUS.addListener((net.neoforged.neoforge.client.event.ClientTickEvent.Post e) -> Trail.tick());
+      bus.addListener((EntityRenderersEvent.RegisterRenderers e) -> e.registerEntityRenderer(dev.skyforge.ai.arms.Guns.PLASMA.get(), Volley.Ball::new));
       // last, so ours is the one that stays
       bus.addListener(EventPriority.LOWEST, (EntityRenderersEvent.RegisterRenderers e) -> e.registerEntityRenderer(ModContent.MISSILE_ENTITY.get(), MissileRenderer::new));
       bus.addListener(EventPriority.LOWEST, MotionClient::layers);
@@ -53,6 +54,7 @@ public final class MotionClient {
             Crash.clear();
          }
          Motion.tick(mc);
+         Arsenal.tick(mc);
          Shots.tick(mc);
          Scan.tick(mc);
          Weather.tick(mc);
@@ -104,6 +106,7 @@ public final class MotionClient {
       });
       NeoForge.EVENT_BUS.addListener((ClientPlayerNetworkEvent.LoggingOut e) -> {
          Motion.clear();
+         Arsenal.clear();
          Weather.clear();
          Hurt.clear();
          Strider.clear();

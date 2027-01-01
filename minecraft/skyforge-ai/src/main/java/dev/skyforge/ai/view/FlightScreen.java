@@ -29,7 +29,7 @@ public final class FlightScreen extends Screen {
    /** What the suit goes through to show off a way of flying, and for how many ticks each. */
    private static final String[] SHOW = {"hover", "glide", "cruise", "bank_right", "cruise", "flare"};
    private static final int[] LONG = {34, 30, 46, 34, 24, 28};
-   private static final String[] PAGES = {"Flight", "Wings & arms", "Shape"};
+   private static final String[] PAGES = {"Flight", "Wings & arms", "Shape", "Blasters"};
    private static final String[] SHAPES = {"The suit as it is.", "Launchers and hot forearms. Hits harder, thinner armour.", "Fins and drawn-in plates. Flies and runs faster, thinner armour.",
       "Slabs, chest doors and light shields. Much more armour, slower.", "Struts in the ground, two cannons. Hold fire to use them. You can't walk.",
       "Lights out, matt black. Mobs notice you late; sneak and you vanish. Uses energy.", "Coils out, vents open. Everything hits and flies at full power until the core runs low.",
@@ -37,6 +37,8 @@ public final class FlightScreen extends Screen {
    private static int page;
    private int x, y, fly, land, at, wing, arms, limb, shape;
    private boolean landing, limbs;
+   private int gun;
+   private final dev.skyforge.ai.motion.GunShow show = new dev.skyforge.ai.motion.GunShow();
 
    private FlightScreen() {
       super(Component.literal("Suit"));
@@ -65,6 +67,7 @@ public final class FlightScreen extends Screen {
       arms = FlightStyle.arms(p);
       limb = FlightStyle.limb(p).ordinal();
       shape = Stance.adapts(p) ? Shape.values().length : Stance.shape(p).ordinal();
+      gun = dev.skyforge.ai.arms.Guns.of(p).ordinal();
       build();
    }
 
@@ -119,6 +122,14 @@ public final class FlightScreen extends Screen {
             });
          }
          addRenderableWidget(Sleek.of("", right, y + 32 + 6 * ROW + 4, SIDE, 16, b -> send("reach:0")));
+      } else if (page == 3) {
+         for (var k : dev.skyforge.ai.arms.Gun.values()) {
+            row(k.label, x + 8, k.ordinal(), () -> gun == k.ordinal(), () -> {
+               gun = k.ordinal();
+               show.restart();
+               send("gun:" + gun);
+            });
+         }
       } else {
          for (int i = 0; i <= Shape.values().length; i++) {
             int n = i;
@@ -165,7 +176,10 @@ public final class FlightScreen extends Screen {
       } else if (page == 2 && at > 12) {               // the suit has the last word: siege in the air, an empty core
          shape = Stance.adapts(p) ? Shape.values().length : Stance.shape(p).ordinal();
       }
-      if (page == 2 || page == 1 && limbs) {
+      if (page == 3) {
+         show.tick(dev.skyforge.ai.arms.Gun.values()[gun]);
+      }
+      if (page >= 2 || page == 1 && limbs) {
          Flight.show("stand", 0, 0);
       } else if (landing) {
          Land l = Land.values()[land] == Land.AUTO ? at / 70 % 2 == 0 ? Land.STEP : Land.POINT : Land.values()[land];
@@ -211,8 +225,8 @@ public final class FlightScreen extends Screen {
       Sleek.panel(g, x, y, WIDE, TALL, tint);
       g.drawString(font, "SUIT", x + 8, y + 6, tint, false);
       int right = x + WIDE - 7 - SIDE, soft = 0xFFB8D8E6;
-      g.drawString(font, page == 0 ? "How you fly" : page == 1 ? "Wings" : "Shape", x + 9, y + 21, soft, false);
-      g.drawString(font, page == 0 ? "How you land" : page == 1 ? "Back arms" : "What it does", right, y + 21, soft, false);
+      g.drawString(font, page == 0 ? "How you fly" : page == 1 ? "Wings" : page == 2 ? "Shape" : "Blaster", x + 9, y + 21, soft, false);
+      g.drawString(font, page == 0 ? "How you land" : page == 1 ? "Back arms" : page == 2 ? "What it does" : "", right, y + 21, soft, false);
       if (page == 1) {
          g.drawString(font, "What they do", right, y + 55, soft, false);
       } else if (page == 2) {
@@ -222,15 +236,23 @@ public final class FlightScreen extends Screen {
             line += 11;
          }
       }
-      int l = x + SIDE + 14, r = x + WIDE - SIDE - 14, t = y + 20, b = y + TALL - 28;
+      int l = x + SIDE + 14, r = page == 3 ? x + WIDE - 8 : x + WIDE - SIDE - 14, t = y + 20, b = y + TALL - 28;
       g.fillGradient(l, t, r, b, 0x08FFFFFF, Ink.fade(tint, 0.16F));
       g.fill(l, b - 1, r, b, Ink.fade(tint, 0.6F));
       if (page < 2) {
          g.drawString(font, page == 1 ? limbs ? Limb.values()[limb].about : Wing.values()[wing].about : landing ? Land.values()[land].about : Fly.values()[fly].about, x + 9, y + TALL - 18, 0xFFC4D3DF, false);
       }
       g.enableScissor(l, t, r, b);
-      body(g, p, (l + r) / 2, (t + b) / 2, page == 0 ? 57 : 41);
+      if (page < 3 || gun == 0) {
+         body(g, p, (l + r) / 2, (t + b) / 2 + (page == 3 ? 10 : 0), page == 0 ? 57 : page == 3 ? 52 : 41);
+      } else {
+         show.draw(g, p, (l + r) / 2F - 4, (t + b) / 2F + 16, 176, partial);
+         g.drawString(font, show.doing(), l + 5, b - 12, Ink.fade(tint, 0.9F), false);
+      }
       g.disableScissor();
+      if (page == 3) {
+         g.drawWordWrap(font, Component.literal(dev.skyforge.ai.arms.Gun.values()[gun].about), l + 6, t + 6, r - l - 12, 0xFFC4D3DF);
+      }
    }
 
    /** Your own body from the side, turned a little back and forth so every angle comes by. */

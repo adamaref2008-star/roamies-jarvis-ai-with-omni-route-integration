@@ -27,6 +27,12 @@ public abstract class Flames {
       }
    }
 
+   /** A blaster has its own muzzle: the bare palm stays dark behind it. */
+   @org.spongepowered.asm.mixin.injection.Redirect(method = "energy", at = @At(value = "INVOKE", target = "Ldev/skyforge/net/PosePayload;firing()Z"))
+   private boolean ai$palm(dev.skyforge.net.PosePayload s, PoseStack pose, VertexConsumer vc, net.minecraft.world.entity.LivingEntity e, float time) {
+      return s.firing() && dev.skyforge.ai.arms.Guns.of(e) == dev.skyforge.ai.arms.Gun.PALM;
+   }
+
    @Inject(method = "plume", at = @At("HEAD"), cancellable = true)
    private void ai$jet(PoseStack pose, VertexConsumer vc, float throttle, float size, float time, CallbackInfo ci) {
       Jets.plume(pose, vc, throttle, size, time);

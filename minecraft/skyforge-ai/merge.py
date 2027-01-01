@@ -357,6 +357,7 @@ files[A + "textures/slot/heart.png"] = png(slot)
 lang = json.loads(files[A + "lang/en_us.json"])
 lang.update({"curios.identifier.heart": "Heart", "curios.modifiers.heart": "In your heart:", "key.skyforge.take_off": "Take the suit off", "key.skyforge.form": "Call suit / nano weapon",
              "entity.skyforge.parked_suit": "Parked Suit"})
+lang.update({"key.skyforge.next_blaster": "Next blaster", "key.skyforge.look_blaster": "Look over blaster", "entity.skyforge.plasma_ball": "Plasma"})
 files[A + "lang/en_us.json"] = json.dumps(lang, indent=1).encode()
 
 toml = files["META-INF/neoforge.mods.toml"].decode()

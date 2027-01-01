@@ -102,6 +102,14 @@ final class Blow {
       }
    }
 
+   /** The same rocking back, for a shot that only looks heavy: nobody is pushed. */
+   static void rock(Player who, BeamPayload shot, int level) {
+      put(who, shot.from().subtract(shot.to()), KICK[level] * 0.8F, 12 + level * 3, false);
+      if (who == Minecraft.getInstance().player) {
+         Shake.ai$shake(SHAKE[level] * 0.7F);
+      }
+   }
+
    static void tick() {
       ALL.values().removeIf(b -> ++b.age > b.life);
    }

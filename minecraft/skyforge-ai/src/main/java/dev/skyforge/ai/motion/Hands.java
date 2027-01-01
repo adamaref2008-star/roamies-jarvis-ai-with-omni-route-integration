@@ -48,6 +48,12 @@ public final class Hands {
          pose.translate(0, 0.07F * snap, 0.24F * snap);
          turn(pose, 20 * snap, 0, s * -6 * snap);
       }
+      float look = Arsenal.looking(p, partial);
+      if (look > 0) {                            // brought up across the view and turned slowly, so its parts can be seen
+         look = look * look * (3 - 2 * look);
+         pose.translate(s * -0.2F * look, 0.24F * look, -0.1F * look);
+         turn(pose, 12 * look, s * 12 * look, s * (-12 + 16 * Mth.sin(time * 0.11F)) * look);
+      }
       float g = m.bell(m.grow, Motion.GROW, partial);
       if (g > 0 && m.form != NanoForm.PODS) {
          pose.translate(s * -0.16F * g, 0.14F * g, -0.08F * g);

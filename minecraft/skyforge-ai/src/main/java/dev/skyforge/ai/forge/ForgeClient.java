@@ -4,6 +4,7 @@ import com.google.gson.JsonObject;
 import com.mojang.blaze3d.platform.InputConstants;
 import dev.skyforge.registry.ModContent;
 import dev.skyforge.suit.Suit;
+import dev.skyforge.suit.SuitHelper;
 import dev.skyforge.suit.SuitArmorItem;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -33,7 +34,7 @@ import net.neoforged.neoforge.network.PacketDistributor;
 /** The forge on the player's own screen: keys, the power list, icon colours and answers coming back. */
 public final class ForgeClient {
    private static final KeyMapping[] USE = {key("suit_power1", 91), key("suit_power2", 93), key("suit_power3", 92), key("suit_power4", 321), key("suit_power5", 322), key("suit_power6", 323)};
-   private static final KeyMapping OPEN = key("forge", 77), LOOK = key("display_settings", 39), SHAPE = key("suit_shape", 73), STYLE = key("flight_style", 61);
+   private static final KeyMapping OPEN = key("forge", 77), LOOK = key("display_settings", 39), SHAPE = key("suit_shape", 73), STYLE = key("flight_style", 61), NEXT = key("next_blaster", 96), INSPECT = key("look_blaster", 45);
    private static final Map<String, long[]> WAIT = new HashMap<>();
    /** Hears every answer the forge gives, with the number the question went out under. */
    public static BiConsumer<Integer, String> answers = (id, text) -> { };
@@ -51,6 +52,8 @@ public final class ForgeClient {
          e.register(LOOK);
          e.register(SHAPE);
          e.register(STYLE);
+         e.register(NEXT);
+         e.register(INSPECT);
          for (KeyMapping k : USE) {
             e.register(k);
          }
@@ -142,6 +145,19 @@ public final class ForgeClient {
       }
       while (STYLE.consumeClick()) {
          dev.skyforge.ai.view.FlightScreen.open();
+      }
+      while (NEXT.consumeClick()) {
+         if (ready() && SuitHelper.powered(mc.player)) {
+            var all = dev.skyforge.ai.arms.Gun.values();
+            var next = all[(dev.skyforge.ai.arms.Guns.of(mc.player).ordinal() + 1) % all.length];
+            ask(-1, "style", "gun:" + next.ordinal());
+            mc.player.displayClientMessage(net.minecraft.network.chat.Component.literal(next.label), true);
+         }
+      }
+      while (INSPECT.consumeClick()) {
+         if (ready() && SuitHelper.powered(mc.player)) {
+            ask(-1, "style", "look:0");
+         }
       }
       while (LOOK.consumeClick()) {
          mc.setScreen(new dev.skyforge.ai.view.LookScreen());

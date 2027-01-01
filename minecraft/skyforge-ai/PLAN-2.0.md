@@ -24,14 +24,15 @@ Visor display with radar, lock-on, heat, ice and warnings. Worn textures at 30% 
 3. **1.18 Goliath Frame and liquid metal**: a giant frame with its own skeleton that builds itself round the suit, heavy blows, ground slam, lifting and throwing; liquid-metal suit-up, folding, weapon changes, self-repair and emergency plating.
 3b. **1.18.x World and machinery**: scan readout for blocks, machines and creatures, holographic building preview, portable workbench, opening doors and using machines with the arms; stealth and overdrive shapes; arm stances (guard, build, flight); more adaptive reasons (heat, water, space, shots on their way); rolls and flips; reactor rings, vents and staged helmets on every suit; speed and damage in flight.
 4. **1.19 Wings, shapes, arms, nanites and the sky menu** (done): four kinds of wing, stealth and overdrive, 2 to 8 back arms with behaviours, one Suit menu for all of it, new blaster and nano building, the planet screen at the top of the sky.
-5. **1.20 Reading the world**: scan readout for blocks, machines and creatures, hologram of a building before it is built, portable workbench.
-6. **1.21 Living machinery**: staged helmets, reactor rings and moods, vents, floating plates and weapons, reactive shields, adaptive reasons (heat, water, space, shots).
-7. **1.22 Suit experience and combat**: experience per suit, charged and aerial punches, counter, blade combos, weapon transformations, rolls and flips.
-8. **1.23 Drones and reactor**: companion drones beside the Guard, overload, emergency power.
-9. **1.24 Customising**: colours, lights, visor, trails, mixed pieces, saved loadouts.
-10. **1.25 Titan and vehicle**: on the Goliath Frame.
-11. **1.26 Enemies, bosses and missions**: built on the drone, sentinel and walker; space missions through Ad Astra.
-12. **2.0 Headquarters**, then a balance and multiplayer pass over everything.
+5. **1.20 Blasters** (done): stages 1 to 4 of the "Weapon Engineering" document. Six arm blasters that unfold from the forearm (`arms/Guns`, `motion/Arsenal`, `motion/Guts`, `motion/Volley`), one state for each player's gun, charge, heat, vents, recoil, looking it over, damage flicker.
+6. **1.21 Transforming weapons**: blaster to cannon and to energy blade, dual and floating blasters, missile and shoulder launchers that unfold (weapon stages 5 and 6).
+7. **1.22 Blades and combat**: sword, dual blades, sword and shield, charged and aerial punches, counter, combos, weapon combinations (weapon stage 7).
+8. **1.23 Weapon workshop**: swappable barrels, chambers and coolers with a preview, core moods, targeting, the experimental weapons (weapon stages 8 and 9).
+9. **1.24 Reading the world**: scan readout for blocks, machines and creatures, hologram of a building before it is built, portable workbench.
+10. **1.25 Living machinery**: staged helmets, reactor rings, floating plates, reactive shields, adaptive reasons (heat, water, space, shots), rolls and flips, experience per suit.
+11. **1.26 Drones, reactor and customising**: companion drones, overload, emergency power, colours, lights, trails, saved loadouts.
+12. **1.27 Titan, vehicle, enemies, bosses and missions**.
+13. **2.0 Headquarters**, then a balance and multiplayer pass over everything.
 
 The "Ultimate Armour Evolution" document stops at the heading of phase 21, so phases after 20 are not planned here.
 
