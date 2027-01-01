@@ -30,62 +30,7 @@
   ],
   "homing": true,
   "lance": true,
-  "ice_proof": true,
-  "powers": [
-   {
-    "name": "Comet",
-    "trigger": "key",
-    "where": "self",
-    "effects": [
-     "dash"
-    ],
-    "strength": 9,
-    "radius": 4,
-    "seconds": 1,
-    "cooldown": 4,
-    "energy": 60
-   },
-   {
-    "name": "Gravity well",
-    "trigger": "key",
-    "where": "aim",
-    "effects": [
-     "pull"
-    ],
-    "strength": 7,
-    "radius": 10,
-    "seconds": 2,
-    "cooldown": 10,
-    "energy": 70
-   },
-   {
-    "name": "Solar wind",
-    "trigger": "key",
-    "where": "around",
-    "effects": [
-     "shockwave"
-    ],
-    "strength": 7,
-    "radius": 8,
-    "seconds": 2,
-    "cooldown": 10,
-    "energy": 90
-   },
-   {
-    "name": "Closed loop",
-    "trigger": "always",
-    "where": "self",
-    "effects": [
-     "water_breathing",
-     "fireproof"
-    ],
-    "strength": 4,
-    "radius": 2,
-    "seconds": 4,
-    "cooldown": 4,
-    "energy": 1
-   }
-  ]
+  "ice_proof": true
  },
  {
   "name": "Meridian",
@@ -512,74 +457,6 @@
   "homing": true,
   "lance": true,
   "ice_proof": true,
-  "powers": [
-   {
-    "name": "Daybreak",
-    "trigger": "key",
-    "where": "self",
-    "effects": [
-     "sunbeam"
-    ],
-    "strength": 9,
-    "radius": 1,
-    "seconds": 2,
-    "cooldown": 16,
-    "energy": 150
-   },
-   {
-    "name": "Swarm",
-    "trigger": "key",
-    "where": "aim",
-    "effects": [
-     "missiles"
-    ],
-    "strength": 10,
-    "radius": 12,
-    "seconds": 1,
-    "cooldown": 12,
-    "energy": 110
-   },
-   {
-    "name": "Bulwark",
-    "trigger": "key",
-    "where": "self",
-    "effects": [
-     "shield",
-     "deflect"
-    ],
-    "strength": 8,
-    "radius": 8,
-    "seconds": 8,
-    "cooldown": 18,
-    "energy": 100
-   },
-   {
-    "name": "Last stand",
-    "trigger": "low_health",
-    "where": "self",
-    "effects": [
-     "laststand"
-    ],
-    "strength": 9,
-    "radius": 7,
-    "seconds": 12,
-    "cooldown": 100,
-    "energy": 30
-   },
-   {
-    "name": "Touchdown",
-    "trigger": "landing",
-    "where": "around",
-    "effects": [
-     "shockwave"
-    ],
-    "strength": 5,
-    "radius": 5,
-    "seconds": 1,
-    "cooldown": 4,
-    "energy": 20
-   }
-  ],
   "square": true,
   "kit": "Meridian"
  },
@@ -901,35 +778,6 @@
    "pulse"
   ],
   "homing": false,
-  "powers": [
-   {
-    "name": "Steam vent",
-    "trigger": "key",
-    "where": "around",
-    "effects": [
-     "push",
-     "burn"
-    ],
-    "strength": 6,
-    "radius": 6,
-    "seconds": 4,
-    "cooldown": 10,
-    "energy": 60
-   },
-   {
-    "name": "Hard knocks",
-    "trigger": "hurt",
-    "where": "around",
-    "effects": [
-     "shockwave"
-    ],
-    "strength": 4,
-    "radius": 4,
-    "seconds": 2,
-    "cooldown": 8,
-    "energy": 30
-   }
-  ],
   "square": true,
   "kit": "Tinpot"
  },
@@ -1206,50 +1054,6 @@
    "pulse"
   ],
   "homing": true,
-  "powers": [
-   {
-    "name": "Quick pack",
-    "trigger": "key",
-    "where": "self",
-    "effects": [
-     "dash",
-     "shield"
-    ],
-    "strength": 5,
-    "radius": 3,
-    "seconds": 5,
-    "cooldown": 9,
-    "energy": 60
-   },
-   {
-    "name": "Return to sender",
-    "trigger": "key",
-    "where": "around",
-    "effects": [
-     "deflect",
-     "push"
-    ],
-    "strength": 5,
-    "radius": 6,
-    "seconds": 4,
-    "cooldown": 12,
-    "energy": 60
-   },
-   {
-    "name": "Padded",
-    "trigger": "low_health",
-    "where": "self",
-    "effects": [
-     "resistance",
-     "repair"
-    ],
-    "strength": 5,
-    "radius": 3,
-    "seconds": 6,
-    "cooldown": 40,
-    "energy": 40
-   }
-  ],
   "square": true,
   "kit": "Carryall"
  },
@@ -1584,47 +1388,6 @@
   ],
   "homing": false,
   "lance": true,
-  "powers": [
-   {
-    "name": "Arc strike",
-    "trigger": "key",
-    "where": "aim",
-    "effects": [
-     "lightning"
-    ],
-    "strength": 8,
-    "radius": 5,
-    "seconds": 2,
-    "cooldown": 8,
-    "energy": 130
-   },
-   {
-    "name": "Static field",
-    "trigger": "key",
-    "where": "around",
-    "effects": [
-     "blackout"
-    ],
-    "strength": 6,
-    "radius": 8,
-    "seconds": 5,
-    "cooldown": 16,
-    "energy": 110
-   },
-   {
-    "name": "Feedback",
-    "trigger": "hit",
-    "where": "self",
-    "effects": [
-     "recharge"
-    ],
-    "strength": 3,
-    "radius": 1,
-    "seconds": 1,
-    "cooldown": 3,
-    "energy": 6
-   }
-  ],
   "square": true,
   "kit": "Overbright"
  },
@@ -1976,49 +1739,6 @@
   ],
   "homing": true,
   "lance": true,
-  "powers": [
-   {
-    "name": "Tower wall",
-    "trigger": "key",
-    "where": "self",
-    "effects": [
-     "shield",
-     "deflect"
-    ],
-    "strength": 7,
-    "radius": 6,
-    "seconds": 8,
-    "cooldown": 18,
-    "energy": 110
-   },
-   {
-    "name": "Ring of blades",
-    "trigger": "key",
-    "where": "around",
-    "effects": [
-     "shockwave",
-     "drain"
-    ],
-    "strength": 7,
-    "radius": 6,
-    "seconds": 2,
-    "cooldown": 9,
-    "energy": 90
-   },
-   {
-    "name": "Volley",
-    "trigger": "key",
-    "where": "aim",
-    "effects": [
-     "missiles"
-    ],
-    "strength": 8,
-    "radius": 12,
-    "seconds": 1,
-    "cooldown": 14,
-    "energy": 130
-   }
-  ],
   "square": true,
   "kit": "Armiger"
  },
@@ -2369,47 +2089,6 @@
    "pulse"
   ],
   "homing": true,
-  "powers": [
-   {
-    "name": "Swing line",
-    "trigger": "key",
-    "where": "self",
-    "effects": [
-     "swing"
-    ],
-    "strength": 1,
-    "radius": 1,
-    "seconds": 1,
-    "cooldown": 0.8,
-    "energy": 12
-   },
-   {
-    "name": "Cleats",
-    "trigger": "always",
-    "where": "self",
-    "effects": [
-     "climb"
-    ],
-    "strength": 1,
-    "radius": 1,
-    "seconds": 1,
-    "cooldown": 1,
-    "energy": 1
-   },
-   {
-    "name": "Haul",
-    "trigger": "key",
-    "where": "aim",
-    "effects": [
-     "tether"
-    ],
-    "strength": 6,
-    "radius": 1,
-    "seconds": 2,
-    "cooldown": 2,
-    "energy": 25
-   }
-  ],
   "square": true,
   "kit": "Halyard"
  },
@@ -2920,63 +2599,6 @@
    "beam"
   ],
   "homing": true,
-  "powers": [
-   {
-    "name": "Wingbeat",
-    "trigger": "key",
-    "where": "around",
-    "effects": [
-     "push",
-     "lift"
-    ],
-    "strength": 7,
-    "radius": 8,
-    "seconds": 2,
-    "cooldown": 7,
-    "energy": 70
-   },
-   {
-    "name": "Lamp dust",
-    "trigger": "key",
-    "where": "around",
-    "effects": [
-     "blind",
-     "reveal"
-    ],
-    "strength": 6,
-    "radius": 12,
-    "seconds": 6,
-    "cooldown": 15,
-    "energy": 80
-   },
-   {
-    "name": "Night flight",
-    "trigger": "at_night",
-    "where": "self",
-    "effects": [
-     "night_vision",
-     "speed"
-    ],
-    "strength": 3,
-    "radius": 2,
-    "seconds": 12,
-    "cooldown": 4,
-    "energy": 4
-   },
-   {
-    "name": "Drift",
-    "trigger": "always",
-    "where": "self",
-    "effects": [
-     "slow_fall"
-    ],
-    "strength": 1,
-    "radius": 1,
-    "seconds": 3,
-    "cooldown": 2,
-    "energy": 1
-   }
-  ],
   "square": true,
   "kit": "Lanternmoth"
  },
@@ -3274,47 +2896,6 @@
    "beam"
   ],
   "homing": true,
-  "powers": [
-   {
-    "name": "Vanish",
-    "trigger": "key",
-    "where": "self",
-    "effects": [
-     "veil"
-    ],
-    "strength": 6,
-    "radius": 24,
-    "seconds": 20,
-    "cooldown": 30,
-    "energy": 170
-   },
-   {
-    "name": "Hushfall",
-    "trigger": "key",
-    "where": "around",
-    "effects": [
-     "hush"
-    ],
-    "strength": 7,
-    "radius": 9,
-    "seconds": 6,
-    "cooldown": 15,
-    "energy": 80
-   },
-   {
-    "name": "Soft landing",
-    "trigger": "landing",
-    "where": "self",
-    "effects": [
-     "slow_fall"
-    ],
-    "strength": 2,
-    "radius": 1,
-    "seconds": 1,
-    "cooldown": 2,
-    "energy": 5
-   }
-  ],
   "square": true,
   "kit": "Duskglass"
  },
@@ -3669,48 +3250,6 @@
   "homing": true,
   "lance": true,
   "ice_proof": true,
-  "powers": [
-   {
-    "name": "Full broadside",
-    "trigger": "key",
-    "where": "aim",
-    "effects": [
-     "missiles"
-    ],
-    "strength": 10,
-    "radius": 14,
-    "seconds": 1,
-    "cooldown": 14,
-    "energy": 150
-   },
-   {
-    "name": "Smoke and flares",
-    "trigger": "key",
-    "where": "around",
-    "effects": [
-     "flares",
-     "deflect"
-    ],
-    "strength": 6,
-    "radius": 12,
-    "seconds": 5,
-    "cooldown": 18,
-    "energy": 70
-   },
-   {
-    "name": "Dug in",
-    "trigger": "sneaking",
-    "where": "self",
-    "effects": [
-     "resistance"
-    ],
-    "strength": 5,
-    "radius": 4,
-    "seconds": 3,
-    "cooldown": 4,
-    "energy": 8
-   }
-  ],
   "square": true,
   "kit": "Broadside"
  },
@@ -4000,48 +3539,6 @@
   ],
   "homing": true,
   "ice_proof": true,
-  "powers": [
-   {
-    "name": "Kick",
-    "trigger": "key",
-    "where": "self",
-    "effects": [
-     "dash"
-    ],
-    "strength": 9,
-    "radius": 4,
-    "seconds": 1,
-    "cooldown": 4,
-    "energy": 60
-   },
-   {
-    "name": "Slipstream",
-    "trigger": "boosting",
-    "where": "around",
-    "effects": [
-     "push"
-    ],
-    "strength": 3,
-    "radius": 4,
-    "seconds": 1,
-    "cooldown": 2,
-    "energy": 6
-   },
-   {
-    "name": "Light feet",
-    "trigger": "always",
-    "where": "self",
-    "effects": [
-     "speed",
-     "slow_fall"
-    ],
-    "strength": 2,
-    "radius": 2,
-    "seconds": 3,
-    "cooldown": 4,
-    "energy": 1
-   }
-  ],
   "square": true,
   "kit": "Swiftlet"
  },
@@ -4353,49 +3850,6 @@
   "homing": true,
   "lance": true,
   "ice_proof": true,
-  "powers": [
-   {
-    "name": "Closed loop",
-    "trigger": "always",
-    "where": "self",
-    "effects": [
-     "water_breathing",
-     "fireproof"
-    ],
-    "strength": 4,
-    "radius": 2,
-    "seconds": 4,
-    "cooldown": 4,
-    "energy": 1
-   },
-   {
-    "name": "Sunward",
-    "trigger": "key",
-    "where": "self",
-    "effects": [
-     "recharge",
-     "cool"
-    ],
-    "strength": 8,
-    "radius": 4,
-    "seconds": 4,
-    "cooldown": 30,
-    "energy": 2
-   },
-   {
-    "name": "Umbilical",
-    "trigger": "key",
-    "where": "aim",
-    "effects": [
-     "tether"
-    ],
-    "strength": 6,
-    "radius": 1,
-    "seconds": 2,
-    "cooldown": 2,
-    "energy": 30
-   }
-  ],
   "square": true,
   "kit": "Farside"
  },
@@ -4713,49 +4167,6 @@
    "pulse"
   ],
   "homing": true,
-  "powers": [
-   {
-    "name": "Scatter",
-    "trigger": "key",
-    "where": "aim",
-    "effects": [
-     "scatter"
-    ],
-    "strength": 8,
-    "radius": 4,
-    "seconds": 2,
-    "cooldown": 7,
-    "energy": 90
-   },
-   {
-    "name": "Pull together",
-    "trigger": "low_health",
-    "where": "self",
-    "effects": [
-     "repair",
-     "shield"
-    ],
-    "strength": 7,
-    "radius": 4,
-    "seconds": 6,
-    "cooldown": 40,
-    "energy": 60
-   },
-   {
-    "name": "Come here",
-    "trigger": "key",
-    "where": "around",
-    "effects": [
-     "pull",
-     "magnet"
-    ],
-    "strength": 6,
-    "radius": 12,
-    "seconds": 2,
-    "cooldown": 10,
-    "energy": 60
-   }
-  ],
   "square": true,
   "kit": "Patchwork"
  },
@@ -5042,60 +4453,6 @@
   ],
   "lance": true,
   "ice_proof": true,
-  "powers": [
-   {
-    "name": "Ground break",
-    "trigger": "key",
-    "where": "around",
-    "effects": [
-     "shockwave"
-    ],
-    "strength": 10,
-    "radius": 9,
-    "seconds": 3,
-    "cooldown": 10,
-    "energy": 150
-   },
-   {
-    "name": "Heave",
-    "trigger": "key",
-    "where": "aim",
-    "effects": [
-     "hurl"
-    ],
-    "strength": 10,
-    "radius": 2,
-    "seconds": 2,
-    "cooldown": 5,
-    "energy": 60
-   },
-   {
-    "name": "Footfall",
-    "trigger": "landing",
-    "where": "around",
-    "effects": [
-     "shockwave"
-    ],
-    "strength": 6,
-    "radius": 6,
-    "seconds": 2,
-    "cooldown": 4,
-    "energy": 40
-   },
-   {
-    "name": "Bedrock",
-    "trigger": "hurt",
-    "where": "self",
-    "effects": [
-     "resistance"
-    ],
-    "strength": 7,
-    "radius": 3,
-    "seconds": 4,
-    "cooldown": 12,
-    "energy": 30
-   }
-  ],
   "square": true,
   "kit": "Monolith"
  }

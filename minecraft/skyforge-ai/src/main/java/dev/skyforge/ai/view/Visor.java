@@ -14,7 +14,6 @@ import dev.skyforge.client.Fx;
 import dev.skyforge.client.Wren;
 import dev.skyforge.compat.Space;
 import dev.skyforge.net.StatusPayload;
-import dev.skyforge.suit.NanoForm;
 import dev.skyforge.suit.Suit;
 import dev.skyforge.suit.SuitHelper;
 import java.util.ArrayList;
@@ -222,8 +221,7 @@ public final class Visor {
       List<String> chips = new ArrayList<>();
       chips.add(suit.displayName);
       if (SuitHelper.hasWeapons(p)) {
-         NanoForm form = NanoForm.values()[s.form()];
-         chips.add(form != NanoForm.NONE ? form.label : dev.skyforge.ai.arms.Guns.of(p) != dev.skyforge.ai.arms.Gun.PALM ? dev.skyforge.ai.arms.Guns.of(p).label : suit.weapons.get(s.weapon() % suit.weapons.size()).label);
+         chips.add(dev.skyforge.ai.arms.Guns.of(p) != dev.skyforge.ai.arms.Gun.PALM ? dev.skyforge.ai.arms.Guns.of(p).label : suit.weapons.get(s.weapon() % suit.weapons.size()).label);
       }
       if (NanoPilot.on()) {
          chips.add("Autopilot: " + NanoPilot.doing());
@@ -319,16 +317,17 @@ public final class Visor {
       y += 21;
       x = left;
       if (suit.nano()) {
-         x = key(g, x, y, "form", "NANO", true, s.form() > 0);
+         x = key(g, x, y, "form", "NANO", true, dev.skyforge.ai.arms.Guns.of(Minecraft.getInstance().player).form());
       }
       x = key(g, x, y, "lock", "LOCK", true, s.targetId() != -1);
       key(g, x, y, "scan", "SCAN", true, Scanning.ai$scanning());
       if (suit.nano()) {
          // one light per shape the nanites can take
-         int count = NanoForm.values().length;
+         var out = dev.skyforge.ai.arms.Guns.of(Minecraft.getInstance().player);
+         int count = 1 + dev.skyforge.ai.arms.Gun.FORMS, at = out.form() ? out.ordinal() - dev.skyforge.ai.arms.Gun.OWN + 1 : 0;
          for (int i = 0; i < count; i++) {
             float cx = w / 2F + (i - (count - 1) / 2F) * 15, cy = h - 86;
-            boolean now = i == s.form();
+            boolean now = i == at;
             for (int k = 0; k < 6; k++) {
                Ink.arc(g, cx, cy, 4.6F, now ? 1.6F : 0.8F, k / 6F, 1 / 6F, now ? CYAN : DIM);
             }
@@ -378,7 +377,7 @@ public final class Visor {
          float k = Math.min(1, s.charge() / 30F);
          Ink.glow(g, cx, cy, 22, 2, -0.25F, k, k >= 1 ? AMBER : WHITE, 2);
          dev.skyforge.suit.Suit suit = dev.skyforge.suit.SuitHelper.active(Minecraft.getInstance().player);
-         if (suit == null || s.form() != dev.skyforge.suit.NanoForm.CANNON.ordinal() && suit.weapons.get(s.weapon() % suit.weapons.size()) != dev.skyforge.suit.Weapon.PULSE
+         if (suit == null || suit.weapons.get(s.weapon() % suit.weapons.size()) != dev.skyforge.suit.Weapon.PULSE
             || dev.skyforge.ai.arms.Guns.of(Minecraft.getInstance().player) != dev.skyforge.ai.arms.Gun.PALM) {
             return;
          }

@@ -1,5 +1,7 @@
 package dev.skyforge.ai;
 
+import dev.skyforge.ai.arms.Gun;
+import dev.skyforge.ai.arms.Guns;
 import dev.skyforge.client.FlightController;
 import dev.skyforge.deploy.NovaSeedItem;
 import dev.skyforge.net.Action;
@@ -57,14 +59,14 @@ public final class NanoKey {
                dev.skyforge.ai.heart.HeartClient.call();
             }
          } else if (!down) {                       // down and up again within one tick
-            FlightController.send(Action.CYCLE_FORM);
+            next(p);
             spent = true;
          }
          held = 0;
       }
       if (!down) {
          if (held > 0 && held < SHORT && !spent && nano) {
-            FlightController.send(Action.CYCLE_FORM);
+            next(p);
          }
          held = 0;
          spent = false;
@@ -78,6 +80,16 @@ public final class NanoKey {
          held = 0;
          FlightController.send(Action.NANO);
       }
+   }
+
+   /** The next thing the arm can turn into, or after the last one the plain blaster. */
+   private static void next(LocalPlayer p) {
+      if (!dev.skyforge.ai.forge.ForgeClient.ready() || !SuitHelper.powered(p)) {
+         return;
+      }
+      Gun out = Guns.of(p), then = !out.form() ? Gun.values()[Gun.OWN] : out.ordinal() + 1 < Gun.values().length ? Gun.values()[out.ordinal() + 1] : Guns.base(p);
+      dev.skyforge.ai.forge.ForgeClient.ask(-1, "style", "cycle:0");
+      p.displayClientMessage(Component.literal(then.label), true);
    }
 
    /** Four short strokes closing in under the crosshair while the key is held. */

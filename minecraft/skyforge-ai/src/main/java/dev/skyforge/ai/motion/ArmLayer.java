@@ -6,7 +6,7 @@ import dev.skyforge.client.Draw;
 import dev.skyforge.client.gfx.Gfx;
 import dev.skyforge.net.PosePayload;
 import dev.skyforge.client.ClientState;
-import dev.skyforge.suit.NanoForm;
+import dev.skyforge.ai.arms.Gun;
 import dev.skyforge.suit.SuitHelper;
 import net.minecraft.client.model.HumanoidModel;
 import net.minecraft.client.renderer.MultiBufferSource;
@@ -39,46 +39,30 @@ final class ArmLayer<T extends LivingEntity, M extends HumanoidModel<T>> extends
       Motion m = Motion.of(e);
       PosePayload state = ClientState.POSES.get(e.getId());
       float up = Mth.lerp(partial, m.raiseOld, m.raise);
-      if (m.form == NanoForm.NONE && m.swing == 0 && up < 0.05F && m.fold == 0 && !m.auto && m.release == 0 && (state == null || !state.firing()) && !Arsenal.of(e).out()) {
+      Arsenal arms = Arsenal.of(e);
+      if (m.swing == 0 && up < 0.05F && !m.auto && m.release == 0 && (state == null || !state.firing()) && !arms.out()) {
          return;
       }
       plates(pose, buffers, light, m, state, e, partial, age);
-      if (m.form == NanoForm.NONE && m.swing == 0 && up < 0.05F && m.fold == 0 && !m.auto && m.release == 0) {
+      if (m.swing == 0 && up < 0.05F && !m.auto && m.release == 0 && !arms.growing(partial)) {
          return;
       }
       VertexConsumer vc = Gfx.energy(buffers);
       int rgb = Motion.color(e);
-      float grown = 1 - m.grow / (float)Motion.GROW, time = age;
+      float time = age;
       pilot(pose, vc, m, partial, time, rgb);
-      float built = m.grow == 0 ? 0 : (Motion.GROW - m.grow + partial) / Motion.GROW, gone = m.fold == 0 ? 0 : (Motion.FOLD - m.fold + partial) / Motion.FOLD;
-      if (built > 0) {
-         assemble(pose, vc, m.form, built, time, rgb, 1);
-      } else if (gone > 0) {
-         assemble(pose, vc, m.folding, 1 - gone, time, rgb, 1 - gone);
-      }
-      if (m.form == NanoForm.BLADE) {
-         on(pose, getParentModel().rightArm, () -> Shapes.edge(vc, pose, new Vec3(-0.125, 0.55, 0.02), new Vec3(-0.125, 0.55 + 0.85 * grown, 0.02), time, rgb, grown));
-      } else if (m.form == NanoForm.MAUL) {
-         on(pose, getParentModel().rightArm, () -> {
-            pose.translate(-0.06, 1.02, 0);
-            Draw.orb(vc, pose, 0.34F * grown, rgb, 0.22F + 0.08F * Mth.sin(time * 0.3F));
-         });
-      } else if (m.form == NanoForm.CANNON && state != null && state.firing()) {
-         float charge = state.charge() / 30F;
-         on(pose, getParentModel().rightArm, () -> {
-            pose.translate(-0.06, 0.95, 0);
-            pose.mulPose(com.mojang.math.Axis.XP.rotationDegrees(90));
-            for (int i = 0; i < 3; i++) {
-               float t = 1 - (time * 0.07F + i / 3F) % 1;
-               Draw.ring(vc, pose, 0.12F + t * 0.4F, 0.15F + t * 0.4F, 18, time * 0.2F * (i % 2 == 0 ? 1 : -1), 0.8F, rgb, (1 - t) * (0.3F + charge * 0.7F));
-            }
-            Draw.orb(vc, pose, 0.1F + charge * 0.2F, 0xFFFFFF, 0.5F + charge * 0.5F);
-         });
+      if (arms.growing(partial)) {
+         boolean left = SuitHelper.leftHanded(e), both = arms.form == Gun.DUAL;
+         float t = arms.turned(partial);
+         assemble(pose, vc, left, arms.form, t, time, rgb);
+         if (both) {
+            assemble(pose, vc, !left, arms.form, t, time, rgb);
+         }
       }
       if (m.swing > 0) {
          pose.pushPose();
          pose.translate(0, m.cut == 2 ? 0.25F : 0.35F, 0);
-         Shapes.cut(vc, pose, m.cut, m.cutAt(partial), rgb, m.form == NanoForm.MAUL ? 1.75F : 1.95F);
+         Shapes.cut(vc, pose, m.cut, m.cutAt(partial), rgb, 1.95F);
          pose.popPose();
       }
       if (up > 0.45F) {
@@ -99,12 +83,11 @@ final class ArmLayer<T extends LivingEntity, M extends HumanoidModel<T>> extends
       }
       Motion m = Motion.of(p);
       float partial = net.minecraft.client.Minecraft.getInstance().getTimer().getGameTimeDeltaPartialTick(false), time = p.tickCount + partial;
-      float built = m.grow == 0 ? 0 : (Motion.GROW - m.grow + partial) / Motion.GROW, t = built > 0 ? built : m.fold == 0 ? 0 : 1 - (Motion.FOLD - m.fold + partial) / Motion.FOLD, aim = Mth.lerp(partial, m.aimOld, m.aim);
-      NanoForm what = built > 0 ? m.form : m.folding;
+      float aim = Mth.lerp(partial, m.aimOld, m.aim);
       boolean right = e.getArm() == net.minecraft.world.entity.HumanoidArm.RIGHT, gun = right != SuitHelper.leftHanded(p);
       Arsenal arms = Arsenal.of(p);
-      boolean piece = gun ? arms.out() : arms.form == dev.skyforge.ai.arms.Gun.DUAL, blaster = gun && !piece && aim > 0.03F && (m.form == NanoForm.NONE || m.form == NanoForm.BLADE), work = right && m.auto && m.work != null, arm = t > 0 && right && what != NanoForm.SHIELD && what != NanoForm.PODS && what != NanoForm.NONE;
-      if (!blaster && !work && !arm && !piece) {
+      boolean piece = gun ? arms.out() : arms.form == Gun.DUAL, blaster = gun && !piece && aim > 0.03F, work = right && m.auto && m.work != null, arm = piece && arms.growing(partial);
+      if (!blaster && !work && !piece) {
          return;
       }
       PoseStack pose = e.getPoseStack();
@@ -114,7 +97,7 @@ final class ArmLayer<T extends LivingEntity, M extends HumanoidModel<T>> extends
       for (int round = 0; round < 2; round++) {
          Mech k = new Mech(pose, e.getMultiBufferSource(), e.getPackedLight(), round == 1);
          if (arm) {
-            Nanites.sleeve(k, pose, paint, t, what == NanoForm.BLADE ? 23 : 17, 2.5F, time);
+            Nanites.sleeve(k, pose, paint, arms.turned(partial), 17, 2.5F, time);
          }
          if (work) {
             Nanites.palm(k, pose, paint, time, 1);
@@ -134,12 +117,10 @@ final class ArmLayer<T extends LivingEntity, M extends HumanoidModel<T>> extends
 
    /** Everything solid that moves on the arms while something is being made: two rounds, metal and light. */
    private void plates(PoseStack pose, MultiBufferSource buffers, int light, Motion m, PosePayload state, T e, float partial, float time) {
-      float built = m.grow == 0 ? 0 : (Motion.GROW - m.grow + partial) / Motion.GROW, gone = m.fold == 0 ? 0 : 1 - (Motion.FOLD - m.fold + partial) / Motion.FOLD;
-      NanoForm what = built > 0 ? m.form : m.folding;
-      float t = built > 0 ? built : gone, aim = Mth.lerp(partial, m.aimOld, m.aim);
+      float aim = Mth.lerp(partial, m.aimOld, m.aim);
       Arsenal arms = Arsenal.of(e);
-      boolean piece = arms.out(), blaster = !piece && aim > 0.03F && (m.form == NanoForm.NONE || m.form == NanoForm.BLADE) && state != null, work = m.auto && m.work != null;
-      if (t <= 0 && !blaster && !work && !piece) {
+      boolean piece = arms.out(), blaster = !piece && aim > 0.03F && state != null, work = m.auto && m.work != null;
+      if (!blaster && !work && !piece) {
          return;
       }
       var body = getParentModel();
@@ -147,27 +128,12 @@ final class ArmLayer<T extends LivingEntity, M extends HumanoidModel<T>> extends
       boolean left = SuitHelper.leftHanded(e);
       for (int round = 0; round < 2; round++) {
          Mech k = new Mech(pose, buffers, light, round == 1);
-         if (t > 0) {
-            switch (what) {
-               case SHIELD -> on(pose, body.leftArm, () -> {
-                  pose.translate(3.4F / 16, 7F / 16, 0);
-                  pose.mulPose(com.mojang.math.Axis.YP.rotationDegrees(-90));
-                  Nanites.disc(k, pose, paint, t, 9);
-               });
-               case PODS -> on(pose, body.body, () -> {
-                  for (int side = -1; side <= 1; side += 2) {
-                     pose.pushPose();
-                     pose.translate(side * 5.4F / 16, 1.5F / 16, 2.5F / 16);
-                     pose.mulPose(com.mojang.math.Axis.ZP.rotationDegrees(180));
-                     Nanites.sleeve(k, pose, paint, t, 9, 2.6F, time + side * 9);
-                     pose.popPose();
-                  }
-               });
-               case NONE -> {
-               }
-               default -> on(pose, body.rightArm, () -> {
-                  pose.translate(-1F / 16, 0, 0);
-                  Nanites.sleeve(k, pose, paint, t, what == NanoForm.BLADE ? 23 : 17, 2.5F, time);
+         if (arms.growing(partial)) {
+            for (int side = arms.form == Gun.DUAL ? 1 : 0; side >= 0; side--) {
+               boolean other = left != (side == 1);
+               on(pose, other ? body.leftArm : body.rightArm, () -> {
+                  pose.translate((other ? 1F : -1F) / 16, 0, 0);
+                  Nanites.sleeve(k, pose, paint, arms.turned(partial), 17, 2.5F, time);
                });
             }
          }
@@ -176,7 +142,7 @@ final class ArmLayer<T extends LivingEntity, M extends HumanoidModel<T>> extends
                pose.translate((left ? 1F : -1F) / 16, 0, 0);
                arms.draw(k, pose, paint, partial, time, left ? -1 : 1, 0);
             });
-            if (arms.form == dev.skyforge.ai.arms.Gun.DUAL) {
+            if (arms.form == Gun.DUAL) {
                on(pose, left ? body.rightArm : body.leftArm, () -> {
                   pose.translate((left ? -1F : 1F) / 16, 0, 0);
                   arms.draw(k, pose, paint, partial, time, left ? 1 : -1, 1);
@@ -196,24 +162,9 @@ final class ArmLayer<T extends LivingEntity, M extends HumanoidModel<T>> extends
    }
 
    /** A weapon coming together, or apart: motes winding down the arm behind a bright ring, and a flash when it locks. */
-   private void assemble(PoseStack pose, VertexConsumer vc, NanoForm what, float t, float time, int rgb, float alpha) {
+   private void assemble(PoseStack pose, VertexConsumer vc, boolean left, Gun what, float t, float time, int rgb) {
       var body = getParentModel();
-      if (what == NanoForm.PODS) {
-         on(pose, body.body, () -> {
-            for (int side = -1; side <= 1; side += 2) {
-               for (int i = 0; i < 6; i++) {
-                  float a = i * Mth.PI / 3 + time * 0.35F, r = 0.42F * (1 - t) + 0.05F;
-                  pose.pushPose();
-                  pose.translate(side * 0.34F + Mth.cos(a) * r, -0.12F + Mth.sin(a) * r, 0.16F);
-                  Draw.orb(vc, pose, 0.045F, i % 2 == 0 ? 0xFFFFFF : rgb, alpha * 0.8F);
-                  pose.popPose();
-               }
-            }
-         });
-         return;
-      }
-      boolean left = what == NanoForm.SHIELD;
-      float far = what == NanoForm.BLADE ? 1.45F : 1.05F, at = Mth.lerp(t, 0.1F, far);
+      float alpha = Math.min(1, t * 6), at = Mth.lerp(t, 0.1F, what == Gun.BLADE ? 1.45F : 1.05F);
       on(pose, left ? body.leftArm : body.rightArm, () -> {
          pose.translate(left ? 0.06F : -0.06F, 0, 0);
          for (int i = 0; i < 14; i++) {

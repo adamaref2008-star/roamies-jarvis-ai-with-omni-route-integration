@@ -32,6 +32,7 @@ public final class Flight {
 
    private final Spring[] joint = new Spring[SIZE];
    private final Spring air = new Spring(), fast = new Spring(), bank = new Spring(), needle = new Spring();
+   private final Spring rightUp = new Spring(), leftUp = new Spring();
    private final Spring[] free = {new Spring(), new Spring()};
    private final float[] share = new float[LOOPS.length];
    private float spin, spinOld, lastPace, push, power, yawWas = Float.NaN, fell, near, twirl, twirlOld;
@@ -262,9 +263,14 @@ public final class Flight {
          want[5] -= arms;
          want[8] += legs;
          want[11] -= legs;
+         want[6] += Look.of(Look.RIGHT_SWING) * Mth.DEG_TO_RAD;
+         want[9] += Look.of(Look.LEFT_SWING) * Mth.DEG_TO_RAD;
          want[TILT] *= Look.of(Look.TILT);
          want[LEAN] *= Look.of(Look.BANK);
       }
+      boolean aloft = crash == 0 && (flying || dropping || me && Flight.shown != null && !Flight.shown.equals("stand"));
+      rightUp.to(aloft ? Look.of(Look.RIGHT_UP) : 0, 0.5F);
+      leftUp.to(aloft ? Look.of(Look.LEFT_UP) : 0, 0.5F);
       float quick = Look.of(Look.SOFT);
       boolean loose = crash > 6;
       for (int i = 0; i < SIZE; i++) {
@@ -434,7 +440,7 @@ public final class Flight {
          l.zRot = Mth.lerp(mine, l.zRot, at(k * 3 + 2, partial));
          // the joints too: crouching, swimming and other mods' walks move them
          l.x = Mth.lerp(mine, l.x, side * (k < 2 ? 5 : 1.9F));
-         l.y = Mth.lerp(mine, l.y, k < 2 ? 2 : 12);
+         l.y = Mth.lerp(mine, l.y, k < 2 ? 2 : 12 - (k == 2 ? rightUp : leftUp).at(partial));
          l.z = Mth.lerp(mine, l.z, 0);
       }
       m.body.xRot *= 1 - w;

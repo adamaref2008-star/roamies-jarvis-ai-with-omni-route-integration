@@ -27,7 +27,6 @@ public class ForgedCoreItem extends CoreItem {
          return;
       }
       c.facts().forEach(f -> lines.add(Component.literal(f).withStyle(ChatFormatting.GRAY)));
-      c.powers.forEach(p -> lines.add(Component.literal(p.name() + " (" + p.when() + ")").withStyle(ChatFormatting.AQUA)));
       lines.add(Component.literal("Use while wearing a suit to seat it").withStyle(ChatFormatting.DARK_GRAY));
    }
 }

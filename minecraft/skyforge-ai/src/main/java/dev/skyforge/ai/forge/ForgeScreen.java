@@ -280,11 +280,6 @@ public class ForgeScreen extends Screen {
          line = text(g, f, left, line, 0xFFD5E0EA, 2);
       }
       line += 3;
-      for (Power p : b != null ? b.powers : c != null ? c.powers : List.<Power>of()) {
-         if (line < y + TALL - 82) {
-            line = text(g, p.name() + " - " + p.when(), left, line, tint, 2);
-         }
-      }
       String news = Link.up() ? said : Link.why();
       if (!news.isEmpty()) {
          g.drawString(font, font.plainSubstrByWidth(news, Link.up() ? 300 : 238), x + 74, y + 6, 0xFFFFD27A);

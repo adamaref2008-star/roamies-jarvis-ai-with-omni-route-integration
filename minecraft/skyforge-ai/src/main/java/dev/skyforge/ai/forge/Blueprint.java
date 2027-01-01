@@ -28,7 +28,6 @@ public final class Blueprint {
    public final String pattern;
    public final int core, space, missiles;
    public final float damage, punch, size, run, jump;
-   public final List<Power> powers;
    private final double power, recharge, speed, agility, armour;
    /** Leaves a line of its own colour behind it at speed. */
    public final boolean trail;
@@ -95,7 +94,6 @@ public final class Blueprint {
          }
       }
       weapons = w.isEmpty() ? List.of(Weapon.PULSE) : List.copyOf(w);
-      powers = s.powers(5);
    }
 
    private static Suit part(Spec s, String key, Suit other) {
@@ -159,7 +157,6 @@ public final class Blueprint {
       JsonArray a = new JsonArray();
       weapons.forEach(w -> a.add(w.name().toLowerCase(Locale.ROOT)));
       o.add("weapons", a);
-      o.add("powers", Spec.list(powers));
       return o;
    }
 

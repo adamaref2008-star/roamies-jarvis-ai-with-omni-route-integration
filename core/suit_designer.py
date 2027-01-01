@@ -36,20 +36,19 @@ _SHAPES = {
 "power", "recharge", "speed", "agility", "armour", "damage": 1-10 each (5 is an ordinary suit; give it weak points as well as strong ones),
 "punch", "run", "jump": 0-10 extra, "size": 0.6-1.6 (1 is normal), "weapons": 1-4 of ["pulse", "beam", "flame", "rotary"],
 "missiles": 0-16, "homing": bool, "lance": bool (big chest beam), "ice_proof": bool (flies high without icing), "space": 0-4,
-"arrival": "sequence" | "remote" | "case" (how it flies onto them), "powers": [2 to 4 powers]}}
+"arrival": "sequence" | "remote" | "case" (how it flies onto them)}}
 {_COLOURS}
-{_POWER}""",
+A suit has no powers of its own: leave them out. Powers only come from modules and mechanics fitted into its three slots.""",
     "core": f"""{{"name": "1-3 words", "story": "one short sentence", "tier": 1-4 (3 runs every suit), "colour": colour,
-"capacity": 0.5-4 (times the suit's energy), "recharge": 0.5-5, "cooling": 0-5, "powers": [0 to 2 powers]}}
+"capacity": 0.5-4 (times the suit's energy), "recharge": 0.5-5, "cooling": 0-5}}
 Only if they ask for a nano suit in it (or a suit to go with it), add "suit": the nano suit that lives inside this core and pours out of it.
 Make it match: the same idea, and colours built round the core's own. "suit" is {{"name": "1-2 words, not the core's name", "story": "one short sentence",
 "body": "nova" (guards on the shoulders) | "tempest" (fins, fast) | "umbra" (hood and tails, stealth), "primary", "secondary", "accent", "dark", "glow": colours (glow is the core's colour),
 "pattern": "plain" | "stripes" | "panels" | "camo" | "circuit" | "scales" | "fade", "power", "recharge", "speed", "agility", "armour", "damage": 1-10 each (5 is ordinary),
-"punch", "run", "jump": 0-10 extra, "weapons": 1-4 of ["pulse", "beam", "flame", "rotary"], "missiles": 0-16, "homing": bool, "lance": bool, "powers": [1 to 3 powers]}}.
+"punch", "run", "jump": 0-10 extra, "weapons": 1-4 of ["pulse", "beam", "flame", "rotary"], "missiles": 0-16, "homing": bool, "lance": bool}}.
 The core then has to be tier 3 or 4. To change the suit of a core that has one, give "suit" with only the fields that change.
-A core should lean one way: a huge slow one, a small one that refills fast, and so on.
-{_COLOURS}
-{_POWER}""",
+A core should lean one way: a huge slow one, a small one that refills fast, and so on. It has no powers: leave them out.
+{_COLOURS}""",
     "mechanic": _POWER + "\nReply with one power."}
 
 _SCRATCH = """
@@ -90,8 +89,7 @@ def _words(table: dict) -> str:
 
 
 def prompt(kind: str, request: str, old: dict | None = None, taken: str = "", scratch: bool = False, seen: bool = False, read: bool = False) -> str:
-    task = (f"Change this {kind}: {json.dumps(old)}\nReply with a JSON object holding only the fields that change. "
-            "If powers change, give the whole new list of powers." if old else
+    task = (f"Change this {kind}: {json.dumps(old)}\nReply with a JSON object holding only the fields that change." if old else
             f"Design one {kind}. Reply with one JSON object of this shape.")
     return (f"You design powered armour for a Minecraft mod.\n{task}\n\n{_SHAPES[kind]}\n\n"
             f"{_PLATES if read else (_SCRATCH if scratch else '') + (_PICTURE if seen else '')}\n\nBODIES: {_words(BODIES)}\nTRIGGERS: {_words(TRIGGERS)}\nEFFECTS: {_words(EFFECTS)}\n"
@@ -140,7 +138,7 @@ def colours(picture, most: int = 9) -> list[tuple[str, int]]:
 
 _PLATES = """
 The suit in the attached picture has ALREADY been measured and painted onto the body from the picture itself: mask, chest, arms, legs, every colour and marking.
-Your job is only the solid things that stand out from that body, plus its name, story, numbers and powers.
+Your job is only the solid things that stand out from that body, plus its name, story and numbers.
 "body" is "scratch". Give "parts": [6 to 36 plates], each {"on": place, "box": [x, y, z, width, height, depth], "paint": letter, "turn": [rx, ry, rz], "mirror": true}.
 Do NOT give "face", "chest", "back", "shell", "pattern" or colours; they are done. Do not add anything the picture doesn't have.
 Units are Minecraft pixels. y points DOWN, the front is NEGATIVE z, x runs left to right as you look at it from the front, 0 is the middle.

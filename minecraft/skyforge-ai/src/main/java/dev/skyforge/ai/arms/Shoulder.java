@@ -5,7 +5,6 @@ import dev.skyforge.net.BeamPayload;
 import dev.skyforge.power.PowerSystem;
 import dev.skyforge.power.SuitData;
 import dev.skyforge.registry.ModContent;
-import dev.skyforge.suit.NanoForm;
 import dev.skyforge.suit.Suit;
 import dev.skyforge.suit.SuitHelper;
 import dev.skyforge.weapon.MissileEntity;
@@ -87,7 +86,7 @@ public final class Shoulder {
       }
       Suit suit = SuitHelper.active(p);
       SuitData d = PowerSystem.data(p);
-      if (suit == null || !SuitHelper.hasWeapons(p) || d.overheated || d.deploying != null || d.form == NanoForm.PODS) {
+      if (suit == null || !SuitHelper.hasWeapons(p) || d.overheated || d.deploying != null) {
          return;
       }
       int cap = SuitHelper.capacity(p, suit);

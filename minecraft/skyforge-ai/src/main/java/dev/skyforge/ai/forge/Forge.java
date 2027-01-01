@@ -231,30 +231,22 @@ public final class Forge {
       return core(SuitHelper.socket(e));
    }
 
-   /** Everything the worn suit can do beyond a stock one: its own powers, its core's, and what was fitted to it. */
+   /** What was fitted to the worn suit, in the order of its keys. Suits and cores bring no powers of their own. */
    public static List<Power> powers(LivingEntity e) {
       Suit suit = SuitHelper.active(e);
       if (suit == null || !SuitHelper.powered(e)) {
          return List.of();
       }
       List<Power> out = new ArrayList<>();
-      Blueprint b = of(suit);
-      if (b != null && SuitHelper.fullSet(e, suit)) {
-         out.addAll(b.powers);
-      }
       ItemStack socket = SuitHelper.socket(e);
+      dev.skyforge.ai.gear.Gear.in(socket).stream().filter(m -> m.power() != null).forEach(m -> out.add(m.power()));
       for (String id : socket.getOrDefault(FITTED.get(), List.<String>of())) {
          Power p = MECHANICS.get(id);
          if (p != null) {
             out.add(p);
          }
       }
-      CoreSpec c = core(socket);
-      if (c != null) {
-         out.addAll(c.powers);
-      }
-      dev.skyforge.ai.gear.Gear.in(socket).stream().filter(m -> m.power() != null).forEach(m -> out.add(m.power()));
-      return out;
+      return out.size() > dev.skyforge.ai.gear.Gear.SLOTS ? out.subList(0, dev.skyforge.ai.gear.Gear.SLOTS) : out;
    }
 
    public static List<Power> keyed(LivingEntity e) {
@@ -318,9 +310,7 @@ public final class Forge {
    private static CoreSpec nanoCore() {
       return new CoreSpec(parse("""
          {"name": "Nano Core", "story": "Grown from nanoweave round a caught spark. The cage never stops rebuilding itself.", "tier": 3, "colour": "#2F74FF",
-          "capacity": 1.6, "recharge": 2.2, "cooling": 1.5, "powers": [
-          {"name": "Knitting plates", "trigger": "always", "where": "self", "effects": ["repair"], "strength": 3, "energy": 2},
-          {"name": "Nanite cocoon", "trigger": "low_health", "where": "self", "effects": ["shield", "regeneration"], "strength": 6, "seconds": 8, "cooldown": 45, "energy": 120}]}
+          "capacity": 1.6, "recharge": 2.2, "cooling": 1.5}
          """));
    }
 
@@ -729,8 +719,8 @@ public final class Forge {
          if (now.contains(m)) {
             return MECHANICS.get(m).name() + " is already fitted to this suit.";
          }
-         if (now.size() >= 4) {
-            return "This suit already has four fitted mechanics. Take one off first.";
+         if (now.size() + dev.skyforge.ai.gear.Gear.in(socket).size() >= dev.skyforge.ai.gear.Gear.SLOTS) {
+            return "All three module slots of this suit are full. Take one out first.";
          }
          now.add(m);
          socket.set(FITTED.get(), List.copyOf(now));

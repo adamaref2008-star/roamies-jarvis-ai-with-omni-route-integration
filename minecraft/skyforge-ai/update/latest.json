@@ -1,11 +1,11 @@
 {
- "version": "1.21.1",
+ "version": "1.22.0",
  "base": "1.18.1",
- "file": "skyforge-1.21.1-changes.zip",
- "sha256": "e06d7ae244e64451a7c2297c94973d35e89281ed3a3c5ea9d9fcd12f3c402c2a",
+ "file": "skyforge-1.22.0-changes.zip",
+ "sha256": "54546f4f2f630e549e528b63be1efa77da59170298507031bef5f36b370ce7fa",
  "news": [
-  "Flight is part of the suit itself: no animation pack and no Player Animator any more",
-  "Legs stay together in flight, whatever other animation mods do",
-  "Without a suit, Skyforge doesn't touch how you walk"
+  "The old nano weapons are gone; X now grows the new ones, and only a nano suit has them",
+  "Suits and cores have no powers of their own: only the three modules you fit",
+  "Suit menu, Fix: move the right and left leg up and down"
  ]
 }

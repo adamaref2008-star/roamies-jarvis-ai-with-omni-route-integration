@@ -51,7 +51,6 @@ public abstract class SuitPiece extends ArmorItem {
          if (!b.story.isEmpty()) {
             lines.add(Component.literal(b.story).withStyle(ChatFormatting.GRAY, ChatFormatting.ITALIC));
          }
-         b.powers.forEach(p -> lines.add(ai$line(p)));
       }
       for (String id : stack.getOrDefault(Forge.FITTED.get(), List.<String>of())) {
          Power p = Forge.mechanics().get(id);

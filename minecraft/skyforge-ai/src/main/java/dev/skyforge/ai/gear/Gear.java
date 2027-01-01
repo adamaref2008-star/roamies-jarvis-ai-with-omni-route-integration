@@ -196,7 +196,7 @@ public final class Gear {
          PowerSystem.message(p, m.name + " is already fitted");
          return false;
       }
-      if (now.size() >= SLOTS) {
+      if (now.size() + chest.getOrDefault(dev.skyforge.ai.forge.Forge.FITTED.get(), List.<String>of()).stream().filter(dev.skyforge.ai.forge.Forge.mechanics()::containsKey).count() >= SLOTS) {
          PowerSystem.message(p, "All " + SLOTS + " module slots are full - use a Service Key to empty them");
          return false;
       }

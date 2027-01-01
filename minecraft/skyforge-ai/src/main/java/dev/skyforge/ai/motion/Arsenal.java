@@ -97,6 +97,16 @@ public final class Arsenal {
       return gun != Gun.PALM || form != null;
    }
 
+   /** Nanites are on their way down the arm, or back up. */
+   boolean growing(float partial) {
+      float t = turned(partial);
+      return form != null && t > 0.01F && t < 0.99F;
+   }
+
+   float turned(float partial) {
+      return Mth.lerp(partial, turnOld, turn);
+   }
+
    static void clear() {
       ALL.clear();
    }
@@ -175,7 +185,7 @@ public final class Arsenal {
       turnOld = turn;
       boolean leaving = form != null && (into != form || want != gun);
       if (leaving) {                                                       // back into the blaster first, whatever comes next
-         turn = Math.max(0, turn - 0.065F);
+         turn = Math.max(0, turn - (into != null ? 0.14F : 0.065F));      // on its way to another form it only melts back, quickly
          if (turn == 0) {
             form = null;
          }

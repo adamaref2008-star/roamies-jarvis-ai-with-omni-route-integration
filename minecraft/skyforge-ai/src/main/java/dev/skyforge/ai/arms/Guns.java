@@ -42,7 +42,8 @@ import net.neoforged.neoforge.registries.DeferredRegister;
 
 /**
  * What the blasters do. All of it is decided here, on the server: which one is out, what it costs, what it hits. Which one is out is written on the chest piece, so it is
- * saved and everyone nearby can see it. They take the place of the Pulse Blast, in every suit that has one.
+ * saved and everyone nearby can see it. Only a nano suit has them: its arm is what
+ * they are made of. Every other suit keeps the plain palm blaster.
  */
 public final class Guns {
    private static final String KEPT = "skyforge_blaster";
@@ -68,6 +69,7 @@ public final class Guns {
             if (p.tickCount % 5 == 0) {
                write(p);
             }
+            PowerSystem.data(p).form = NanoForm.NONE;                   // the shapes from before these weapons are gone
             edge(p);
             Shoulder.tick(p);
          }
@@ -122,6 +124,10 @@ public final class Guns {
    }
 
    public static String pick(ServerPlayer p, String what, int n) {
+      if (SuitHelper.active(p) instanceof Suit worn && !worn.nano()) {
+         PowerSystem.message(p, "Only a nano suit can grow these weapons");
+         return "";
+      }
       CompoundTag kept = kept(p);
       int now = kept.getInt(KEPT), all = Gun.values().length;
       if (what.equals("look")) {
@@ -137,7 +143,12 @@ public final class Guns {
          }
          PowerSystem.data(p).weaponIndex = pulse;                          // another weapon had the arm
          int out = Math.min(now & 15, all - 1), base = out < Gun.OWN ? out : Math.min(now >> 7 & 7, Gun.OWN - 1);
-         if (what.equals("turn")) {                                         // -1: there and back; otherwise which form, and into it
+         if (what.equals("cycle")) {                                        // the bare blaster, then every form in turn
+            out = out < Gun.OWN ? Gun.OWN : out + 1 < all ? out + 1 : base;
+            if (out >= Gun.OWN) {
+               now = now & ~(7 << 10) | out - Gun.OWN << 10;
+            }
+         } else if (what.equals("turn")) {                                         // -1: there and back; otherwise which form, and into it
             if (n >= 0 && n < Gun.FORMS) {
                now = now & ~(7 << 10) | n << 10;
             }
@@ -162,7 +173,7 @@ public final class Guns {
    }
 
    private static boolean free(ServerPlayer p, SuitData d, Suit suit) {
-      return SuitHelper.hasWeapons(p) && d.form == NanoForm.NONE && WeaponCalls.ai$selected(d, suit) == Weapon.PULSE;
+      return suit.nano() && SuitHelper.hasWeapons(p) && WeaponCalls.ai$selected(d, suit) == Weapon.PULSE;
    }
 
    private static void write(ServerPlayer p) {
@@ -171,7 +182,7 @@ public final class Guns {
       if (chest.isEmpty()) {
          return;
       }
-      int kept = kept(p).getInt(KEPT), want = free(p, PowerSystem.data(p), suit) ? kept : kept & ~15;
+      int kept = kept(p).getInt(KEPT), want = !suit.nano() ? 0 : free(p, PowerSystem.data(p), suit) ? kept : kept & ~15;
       if (chest.getOrDefault(OUT.get(), 0) != want) {
          chest.set(OUT.get(), want);
       }

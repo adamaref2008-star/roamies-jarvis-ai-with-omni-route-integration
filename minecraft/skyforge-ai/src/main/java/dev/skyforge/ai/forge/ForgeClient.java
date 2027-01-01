@@ -33,7 +33,7 @@ import net.neoforged.neoforge.network.PacketDistributor;
 
 /** The forge on the player's own screen: keys, the power list, icon colours and answers coming back. */
 public final class ForgeClient {
-   private static final KeyMapping[] USE = {key("suit_power1", 91), key("suit_power2", 93), key("suit_power3", 92), key("suit_power4", 321), key("suit_power5", 322), key("suit_power6", 323)};
+   private static final KeyMapping[] USE = {key("suit_power1", 91), key("suit_power2", 93), key("suit_power3", 92)};
    private static final KeyMapping OPEN = key("forge", 77), LOOK = key("display_settings", 39), SHAPE = key("suit_shape", 73), STYLE = key("flight_style", 61), NEXT = key("next_blaster", 96), INSPECT = key("look_blaster", 45);
    private static int holding;
    private static final Map<String, long[]> WAIT = new HashMap<>();
@@ -148,9 +148,12 @@ public final class ForgeClient {
       while (STYLE.consumeClick()) {
          dev.skyforge.ai.view.FlightScreen.open();
       }
-      boolean tapped = false, able = ready() && SuitHelper.powered(mc.player);
+      boolean tapped = false, powered = ready() && SuitHelper.powered(mc.player), able = powered && SuitHelper.active(mc.player).nano();
       while (NEXT.consumeClick()) {
          tapped = true;
+      }
+      if (tapped && powered && !able) {
+         mc.player.displayClientMessage(net.minecraft.network.chat.Component.literal("Only a nano suit can grow other weapons"), true);
       }
       if (NEXT.isDown() && mc.screen == null) {                          // held: it turns into its other form, or back
          if (holding >= 0 && ++holding >= 8) {
@@ -170,7 +173,7 @@ public final class ForgeClient {
          holding = 0;
       }
       while (INSPECT.consumeClick()) {
-         if (ready() && SuitHelper.powered(mc.player)) {
+         if (able) {
             ask(-1, "style", "look:0");
          }
       }
@@ -200,13 +203,14 @@ public final class ForgeClient {
       if (all.isEmpty()) {
          return;
       }
-      int colour = colour(p), shown = Math.min(USE.length, all.size()), y = g.guiHeight() - 14 - 13 * shown;
+      boolean visor = SuitHelper.worn(p, net.minecraft.world.entity.EquipmentSlot.HEAD) != null;          // the helmet's own display fills the left side
+      int colour = colour(p), shown = Math.min(USE.length, all.size()), y = visor ? Math.round(g.guiHeight() * 0.44F) : g.guiHeight() - 14 - 13 * shown;
       for (int i = 0; i < shown; i++) {
          Power power = all.get(i);
          long[] w = WAIT.get(power.name());
          float left = w == null || w[1] == 0 ? 0 : Math.clamp((w[0] + w[1] - now()) / (float)w[1], 0, 1);
          String key = USE[i].getTranslatedKeyMessage().getString().toUpperCase().replace("KEYPAD ", "N");
-         int wide = Math.min(mc.font.width(power.name()) + 24, g.guiWidth() / 2 - 104), x = 6;
+         int wide = Math.min(mc.font.width(power.name()) + 24, g.guiWidth() / 2 - 104), x = visor ? g.guiWidth() - 12 - wide : 6;
          g.fill(x, y, x + wide, y + 12, 0x90080C14);
          g.fill(x, y + 11, x + Math.round(wide * (1 - left)), y + 12, 0xFF000000 | colour);
          g.fill(x, y, x + 15, y + 11, left > 0 ? 0xFF2A313C : 0xFF000000 | Skins.mix(colour, 0, 0.45F));

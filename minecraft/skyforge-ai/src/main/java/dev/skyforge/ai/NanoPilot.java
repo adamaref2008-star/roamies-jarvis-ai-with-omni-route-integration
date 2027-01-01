@@ -5,7 +5,8 @@ import dev.skyforge.client.ClientState;
 import dev.skyforge.client.FlightController;
 import dev.skyforge.net.Action;
 import dev.skyforge.net.StatusPayload;
-import dev.skyforge.suit.NanoForm;
+import dev.skyforge.ai.arms.Gun;
+import dev.skyforge.ai.arms.Guns;
 import dev.skyforge.suit.Suit;
 import dev.skyforge.suit.SuitHelper;
 import dev.skyforge.suit.Weapon;
@@ -344,7 +345,7 @@ public final class NanoPilot {
          hop(p, in);
       }
 
-      form(s, near > 2 && far > 4 ? NanoForm.PODS : far < 3.4 && !creeper ? NanoForm.BLADE : NanoForm.NONE);
+      form(p, far < 3.4 && !creeper ? Gun.BLADE : near > 2 ? Gun.FLOAT : target.getHealth() > 30 ? Gun.CANNON : Gun.PALM);
       if (far < 3.4 && seen && !creeper && p.getAttackStrengthScale(0) > 0.95F && off < 40) {
          mc.gameMode.attack(p, target);
          p.swing(InteractionHand.MAIN_HAND);
@@ -363,24 +364,24 @@ public final class NanoPilot {
          pause--;
       }
       held++;
-      boolean beam = suit.weapons.get(s.weapon() % suit.weapons.size()) == Weapon.BEAM;
+      boolean beam = suit.weapons.get(s.weapon() % suit.weapons.size()) == Weapon.BEAM || Guns.of(p).steady(), blade = Guns.blade(p);
       if (firing) {
-         boolean lost = !seen || off > 45, done = beam ? held > 34 : held > 9 + (far > 14 || target.getHealth() > 18 ? 12 : 0) && (off < 9 || held > 30);
+         boolean lost = !seen || off > 45 || blade, done = beam ? held > 34 : held > 9 + (far > 14 || target.getHealth() > 18 ? 12 : 0) && (off < 9 || held > 30);
          if (lost || done || s.overheated()) {
             trigger(false);
             pause = beam ? 5 : 7;
          }
-      } else if (pause == 0 && seen && off < 22 && far < 42 && !s.overheated() && s.heat() < 82 && eating == 0) {
+      } else if (!blade && pause == 0 && seen && off < 22 && far < 42 && !s.overheated() && s.heat() < 82 && eating == 0) {
          trigger(true);
       }
    }
 
-   private static void form(StatusPayload s, NanoForm want) {
+   private static void form(LocalPlayer p, Gun want) {
       if (shape > 0) {
          shape--;
-      } else if (s.form() != want.ordinal()) {
-         FlightController.send(Action.CYCLE_FORM);
-         shape = Math.floorMod(want.ordinal() - s.form(), NanoForm.values().length) == 1 ? 70 : 5;
+      } else if (Guns.of(p) != want && dev.skyforge.ai.forge.ForgeClient.ready()) {
+         dev.skyforge.ai.forge.ForgeClient.ask(-1, "style", "gun:" + want.ordinal());
+         shape = 70;                              // long enough to unfold and be of use
       }
    }
 

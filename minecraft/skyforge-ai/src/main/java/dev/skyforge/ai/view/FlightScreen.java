@@ -83,11 +83,22 @@ public final class FlightScreen extends Screen {
       build();
    }
 
+   /** Weapons grow only out of a nano suit, so only there have they a page. */
+   private boolean has(int page) {
+      return page != 3 && page != 4 || SuitHelper.active(minecraft.player) instanceof dev.skyforge.suit.Suit s && s.nano();
+   }
+
    private void build() {
       clearWidgets();
+      if (!has(page)) {
+         page = 0;
+      }
       int right = x + WIDE - 8 - SIDE;
       for (int i = 0, at = x + WIDE - 6; i < PAGES.length; i++) {
          int n = PAGES.length - 1 - i, w = font.width(PAGES[n]) + 12;
+         if (!has(n)) {
+            continue;
+         }
          at -= w + 2;
          addRenderableWidget(Sleek.of(PAGES[n], at, y + 3, w, 13, b -> {
             page = n;
@@ -160,7 +171,7 @@ public final class FlightScreen extends Screen {
             });
          }
       } else if (page == 5) {
-         java.util.function.DoubleFunction<String> deg = v -> Math.round(v) == 0 ? "usual" : Math.round(v) + "\u00b0", pct = v -> Math.round(v * 100) + "%";
+         java.util.function.DoubleFunction<String> deg = v -> Math.round(v) == 0 ? "usual" : Math.round(v) + "\u00b0", pct = v -> Math.round(v * 100) + "%", high = v -> Math.abs(v) < 0.05 ? "usual" : String.format(java.util.Locale.ROOT, "%+.1f", v);
          Object[][] all = {{"Legs apart", Look.LEGS, -10.0, 20.0, deg}, {"Arms out", Look.ARMS, -20.0, 40.0, deg}, {"Lean", Look.TILT, 0.0, 1.3, pct},
             {"Turns", Look.BANK, 0.0, 2.0, pct}, {"Flames", Look.FIRE, 0.2, 2.0, pct}, {"Quickness", Look.SOFT, 0.4, 2.0, pct}};
          int at = y + 32;
@@ -169,6 +180,13 @@ public final class FlightScreen extends Screen {
             var say = (java.util.function.DoubleFunction<String>)o[4];
             addRenderableWidget(new Slide((String)o[0], x + 8, at, SIDE, (net.neoforged.neoforge.common.ModConfigSpec.DoubleValue)o[1], (Double)o[2], (Double)o[3], say));
             at += ROW;
+         }
+         Object[][] leg = {{"R leg swing", Look.RIGHT_SWING, 45.0, deg}, {"L leg swing", Look.LEFT_SWING, 45.0, deg}, {"R leg height", Look.RIGHT_UP, 4.0, high}, {"L leg height", Look.LEFT_UP, 4.0, high}};
+         for (int i = 0; i < leg.length; i++) {
+            @SuppressWarnings("unchecked")
+            var say = (java.util.function.DoubleFunction<String>)leg[i][3];
+            double most = (Double)leg[i][2];
+            addRenderableWidget(new Slide((String)leg[i][0], right, y + 32 + (i + 3) * ROW, SIDE, (net.neoforged.neoforge.common.ModConfigSpec.DoubleValue)leg[i][1], -most, most, say));
          }
          addRenderableWidget(Sleek.of("Animation", x + 8, at + 4, SIDE, 16, b -> {
             Look.MOVES.set(!Look.MOVES.get());
@@ -188,6 +206,9 @@ public final class FlightScreen extends Screen {
             for (Object[] o : all) {
                var v = (net.neoforged.neoforge.common.ModConfigSpec.DoubleValue)o[1];
                v.set(v.getDefault());
+            }
+            for (Object[] o : leg) {
+               ((net.neoforged.neoforge.common.ModConfigSpec.DoubleValue)o[1]).set(0.0);
             }
             Look.MOVES.set(true);
             Look.SPEC.save();

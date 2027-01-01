@@ -36,21 +36,11 @@ public class BenchScreen extends Screen {
    private static final String[] PAINT = {"primary", "secondary", "accent", "dark", "glow"}, PATTERN = {"plain", "stripes", "panels", "camo", "circuit", "scales", "fade"};
    private static final int[] INK = {0xB3261E, 0xE8B93A, 0xF08A24, 0x2F7D3B, 0x1F9C9C, 0x2457C5, 0x5B34B0, 0xC23A8C, 0xF1F3F6, 0x9AA3AE, 0x474E59, 0x14171D, 0x6B4226, 0x7FE8FF, 0x8CFF6A, 0xFF5A3C};
    private static final String[] STAT = {"power", "recharge", "speed", "agility", "armour", "damage", "punch", "jump", "missiles"};
-   private static final String[] POWERS = {
-      "{\"name\":\"Shockwave\",\"trigger\":\"key\",\"effects\":[\"shockwave\"],\"strength\":6,\"radius\":8}",
-      "{\"name\":\"Shield wall\",\"trigger\":\"key\",\"effects\":[\"shield\",\"resistance\"],\"strength\":6,\"seconds\":10}",
-      "{\"name\":\"Storm call\",\"trigger\":\"key\",\"where\":\"aim\",\"effects\":[\"lightning\"],\"strength\":6,\"radius\":5}",
-      "{\"name\":\"Deep freeze\",\"trigger\":\"key\",\"effects\":[\"freeze\",\"slow\"],\"strength\":6,\"radius\":8,\"seconds\":8}",
-      "{\"name\":\"Blink\",\"trigger\":\"key\",\"where\":\"self\",\"effects\":[\"blink\"],\"strength\":6}",
-      "{\"name\":\"Self repair\",\"trigger\":\"always\",\"where\":\"self\",\"effects\":[\"repair\"],\"strength\":3}",
-      "{\"name\":\"Last stand\",\"trigger\":\"low_health\",\"where\":\"self\",\"effects\":[\"heal\",\"shield\"],\"strength\":7}",
-      "{\"name\":\"Ghost\",\"trigger\":\"sneaking\",\"where\":\"self\",\"effects\":[\"invisible\"],\"strength\":4}"};
    /** Kept while the game runs, so closing the screen loses nothing. */
    private static final Map<String, Integer> NUMBERS = new TreeMap<>();
    private static final Suit[] PARTS = {Suit.VANGUARD, Suit.VANGUARD, Suit.VANGUARD, Suit.VANGUARD};
    private static final int[] COLOURS = {0x2457C5, 0xD9DDE3, 0xE8B93A, 0x14171D, 0x7FE8FF};
    private static final List<Weapon> GUNS = new ArrayList<>(List.of(Weapon.PULSE));
-   private static final List<Integer> CHOSEN = new ArrayList<>();
    private static String name = "";
    private static int paint, pattern, space;
    private Blueprint trial;
@@ -93,11 +83,9 @@ public class BenchScreen extends Screen {
       o.addProperty("core", Math.max(PARTS[1].coreTier(), space > 2 ? 3 : 1));
       o.addProperty("space", space);
       o.addProperty("ice_proof", space > 0);
-      JsonArray w = new JsonArray(), p = new JsonArray();
+      JsonArray w = new JsonArray();
       GUNS.forEach(g -> w.add(g.name().toLowerCase(java.util.Locale.ROOT)));
-      CHOSEN.forEach(i -> p.add(com.google.gson.JsonParser.parseString(POWERS[i])));
       o.add("weapons", w);
-      o.add("powers", p);
       return o;
    }
 
@@ -150,16 +138,6 @@ public class BenchScreen extends Screen {
             addRenderableWidget(c);
             n++;
          }
-      }
-      int top = y + 124 + (n + 1) / 2 * 11 + 11;
-      for (int i = 0; i < POWERS.length; i++) {
-         Integer k = i;
-         String title = com.google.gson.JsonParser.parseString(POWERS[i]).getAsJsonObject().get("name").getAsString();
-         addRenderableWidget(new Chip(x + 268 + i % 2 * 65, top + i / 2 * 11, title, () -> CHOSEN.contains(k), () -> {
-            if (!CHOSEN.remove(k) && CHOSEN.size() < 5) {
-               CHOSEN.add(k);
-            }
-         }));
       }
       small(range(), x + 268, y + TALL - 16, 128, b -> {
          space = space == 0 ? 2 : space == 4 ? 0 : space + 1;
@@ -313,7 +291,7 @@ public class BenchScreen extends Screen {
       }
       Ink.text(g, "NUMBERS", x + 268, y + 12, 0.7F, glow);
       Ink.text(g, "WEAPONS", x + 268, y + 116, 0.7F, glow);
-      Ink.text(g, "POWERS", x + 268, y + 126 + (Weapon.values().length) / 2 * 11, 0.7F, glow);
+      Ink.text(g, "POWERS: 3 MODULE SLOTS", x + 268, y + 126 + (Weapon.values().length) / 2 * 11, 0.7F, glow);
       if (!said.isEmpty()) {
          Ink.centre(g, said, x + 197, y + 8, 0.9F, 0xFFFFC46A);
       }

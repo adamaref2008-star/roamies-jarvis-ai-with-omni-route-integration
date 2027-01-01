@@ -13,7 +13,6 @@ import dev.skyforge.compat.Space;
 import dev.skyforge.net.Action;
 import dev.skyforge.net.PosePayload;
 import dev.skyforge.net.StatusPayload;
-import dev.skyforge.suit.NanoForm;
 import dev.skyforge.suit.Suit;
 import dev.skyforge.suit.SuitHelper;
 import java.util.Comparator;
@@ -326,6 +325,9 @@ final class Commands {
 
    private static String weapon(Suit suit, StatusPayload s, String what) {
       int count = suit.weapons.size(), now = s.weapon() % count, steps = 1;
+      if (!suit.nano() && (what.contains("shoulder") || what.contains("transform") || dev.skyforge.ai.arms.Gun.named(what) != null && !what.contains("rotary") && !what.contains("beam") && !what.contains("pulse") && !what.contains("palm"))) {
+         return "Only a nano suit can grow that weapon.";
+      }
       var shoulder = what.contains("shoulder") ? dev.skyforge.ai.arms.Shoulder.Kind.named(what) : null;
       if (shoulder != null && dev.skyforge.ai.forge.ForgeClient.ready()) {
          dev.skyforge.ai.forge.ForgeClient.ask(-1, "style", "shoulder:" + shoulder.ordinal());
@@ -338,7 +340,7 @@ final class Commands {
       }
       dev.skyforge.ai.arms.Gun gun = what.isEmpty() || what.contains("rotary") && !what.contains("barrel") || what.contains("cutting") ? null : dev.skyforge.ai.arms.Gun.named(what);
       int pulse = suit.weapons.indexOf(dev.skyforge.suit.Weapon.PULSE);
-      if (gun != null && pulse >= 0 && dev.skyforge.ai.forge.ForgeClient.ready()) {
+      if (gun != null && pulse >= 0 && suit.nano() && dev.skyforge.ai.forge.ForgeClient.ready()) {
          dev.skyforge.ai.forge.ForgeClient.ask(-1, "style", "gun:" + gun.ordinal());
          return gun.label + " is unfolding on the forearm. " + gun.about;
       }
@@ -365,22 +367,14 @@ final class Commands {
 
    private static String form(Suit suit, StatusPayload s, String what) {
       if (!suit.nano()) {
-         return "Only a nano suit can change shape.";
+         return "Only a nano suit can grow other weapons.";
       }
-      NanoForm[] all = NanoForm.values();
-      int steps = what.isEmpty() ? 1 : -1;
-      for (NanoForm f : all) {
-         if (steps < 0 && f.label.toLowerCase(Locale.ROOT).contains(what)) {
-            steps = Math.floorMod(f.ordinal() - s.form(), all.length);
-         }
+      var gun = what.contains("standard") || what.contains("normal") ? dev.skyforge.ai.arms.Gun.PALM : what.equals("cannon") ? dev.skyforge.ai.arms.Gun.CANNON : dev.skyforge.ai.arms.Gun.named(what);
+      if (!what.isEmpty() && gun == null) {
+         return "The arm can turn into: " + String.join(", ", java.util.Arrays.stream(dev.skyforge.ai.arms.Gun.values()).filter(dev.skyforge.ai.arms.Gun::form).map(g -> g.label).toList()) + ".";
       }
-      if (steps < 0) {
-         return "Shapes: " + String.join(", ", java.util.Arrays.stream(all).map(f -> f.label).toList()) + ".";
-      }
-      for (int i = 0; i < steps; i++) {
-         FlightController.send(Action.CYCLE_FORM);
-      }
-      return all[(s.form() + steps) % all.length].label + " formed.";
+      dev.skyforge.ai.forge.ForgeClient.ask(-1, "style", gun == null ? "cycle:0" : "gun:" + gun.ordinal());
+      return gun == null ? "The arm is turning into its next weapon." : gun.label + " is forming on the arm.";
    }
 
    private static String names(StatusPayload s) {
@@ -429,7 +423,7 @@ final class Commands {
             o.addProperty("missiles_max", suit.missiles);
             o.addProperty("weapon", suit.weapons.get(s.weapon() % suit.weapons.size()).label);
             if (suit.nano()) {
-               o.addProperty("form", NanoForm.values()[s.form() % NanoForm.values().length].label);
+               o.addProperty("form", dev.skyforge.ai.arms.Guns.of(p).label);
             }
          }
          Entity target = s.targetId() >= 0 ? p.level().getEntity(s.targetId()) : null;

@@ -25,7 +25,7 @@ public final class Look {
    public static final Map<String, ModConfigSpec.BooleanValue> PARTS = new LinkedHashMap<>();
    public static final ModConfigSpec.BooleanValue FLIGHT, CORE, RADAR, COMPASS, KEYS, BODY, PLACE, INCOMING, BROKEN, OWN, UPDATES, MOVES;
    /** How the flight looks on this screen: changes to the pose, never to how fast anyone flies. */
-   public static final ModConfigSpec.DoubleValue LEGS, ARMS, TILT, BANK, FIRE, SOFT;
+   public static final ModConfigSpec.DoubleValue LEGS, ARMS, TILT, BANK, FIRE, SOFT, RIGHT_SWING, LEFT_SWING, RIGHT_UP, LEFT_UP;
    public static final ModConfigSpec.EnumValue<Quality> QUALITY;
 
    static {
@@ -49,6 +49,10 @@ public final class Look {
       BANK = b.comment("How far the body leans into turns, 1 is the usual").defineInRange("flightBank", 1.0, 0, 2);
       FIRE = b.comment("Size of the jet flames, 1 is the usual").defineInRange("flightFire", 1.0, 0.2, 2);
       SOFT = b.comment("How quickly the body follows, 1 is the usual, less is softer").defineInRange("flightQuickness", 1.0, 0.4, 2);
+      RIGHT_SWING = b.comment("Degrees the right leg is swung up behind in flight, less than 0 swings it down and forwards").defineInRange("flightRightLegSwing", 0.0, -45, 45);
+      LEFT_SWING = b.comment("The same for the left leg").defineInRange("flightLeftLegSwing", 0.0, -45, 45);
+      RIGHT_UP = b.comment("How far the right leg is moved up in flight, in sixteenths of a block").defineInRange("flightRightLegHeight", 0.0, -4, 4);
+      LEFT_UP = b.comment("The same for the left leg").defineInRange("flightLeftLegHeight", 0.0, -4, 4);
       SPEC = b.build();
    }
 

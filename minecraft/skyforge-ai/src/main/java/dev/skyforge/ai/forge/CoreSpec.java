@@ -3,14 +3,13 @@ package dev.skyforge.ai.forge;
 import com.google.gson.JsonObject;
 import java.util.List;
 
-/** A power core made during play: it changes how the suit it sits in runs, and can bring powers with it. */
+/** A power core made during play: it changes how the suit it sits in runs. */
 public final class CoreSpec {
    public final String name, story;
    /** The designed nano suit that lives in it, by name, or empty. */
    public final String suit;
    public final int tier, colour;
    public final float capacity, recharge, cooling;
-   public final List<Power> powers;
 
    CoreSpec(JsonObject in) {
       Spec s = new Spec(in);
@@ -22,7 +21,6 @@ public final class CoreSpec {
       capacity = (float)s.number("capacity", 1.5, 0.5, 4);
       recharge = (float)s.number("recharge", 1.5, 0.5, 5);
       cooling = (float)s.number("cooling", 1, 0, 5);
-      powers = s.powers(3);
    }
 
    JsonObject write() {
@@ -37,7 +35,6 @@ public final class CoreSpec {
       o.addProperty("capacity", capacity);
       o.addProperty("recharge", recharge);
       o.addProperty("cooling", cooling);
-      o.add("powers", Spec.list(powers));
       return o;
    }
 
