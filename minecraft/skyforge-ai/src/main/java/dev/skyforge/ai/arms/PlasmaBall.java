@@ -99,6 +99,7 @@ public final class PlasmaBall extends Projectile {
                Guns.throwBack(e, far < 0.8 ? way : away.normalize(), 0.9F * k);
             }
          }
+         Guns.spread(p, new Parts.Build(Gun.PLASMA, Guns.parts(p)), null, at, damage, color());
          Steam.boil(p, at.subtract(way.scale(1.6)), at, 2);
          PowerSystem.broadcast(p, new BeamPayload(at.subtract(way.scale(0.6)), at, color(), Gun.BURST_OPEN, true));
          level().playSound(null, at.x, at.y, at.z, ModContent.BOOM.get(), net.minecraft.sounds.SoundSource.PLAYERS, 0.9F, 1.5F);

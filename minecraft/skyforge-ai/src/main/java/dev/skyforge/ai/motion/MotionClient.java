@@ -43,6 +43,7 @@ public final class MotionClient {
          dev.skyforge.ai.heart.HeartClient.tick(Minecraft.getInstance());
          dev.skyforge.ai.NanoKey.tick(Minecraft.getInstance());
       });
+      bus.addListener((RegisterGuiLayersEvent e) -> e.registerAboveAll(ResourceLocation.fromNamespaceAndPath("skyforge", "sight"), dev.skyforge.ai.view.Sight::draw));
       bus.addListener((RegisterGuiLayersEvent e) -> e.registerAboveAll(ResourceLocation.fromNamespaceAndPath("skyforge", "warp"), dev.skyforge.ai.Trip::draw));
       NeoForge.EVENT_BUS.addListener(EventPriority.LOWEST, (ClientTickEvent.Post e) -> {
          Minecraft mc = Minecraft.getInstance();
@@ -53,6 +54,7 @@ public final class MotionClient {
             Crash.clear();
          }
          Motion.tick(mc);
+         dev.skyforge.ai.view.Sight.tick(mc);
          Arsenal.tick(mc);
          Shots.tick(mc);
          Scan.tick(mc);

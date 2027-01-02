@@ -342,7 +342,7 @@ public final class NanoPilot {
          hop(p, in);
       }
 
-      form(p, far < 3.4 && !creeper ? Gun.BLADE : near > 2 ? Gun.FLOAT : target.getHealth() > 30 ? Gun.CANNON : Gun.PALM);
+      form(p, far < 3.4 && !creeper ? near > 1 ? Gun.TWIN : p.getHealth() < 10 ? Gun.WARD : Gun.BLADE : near > 2 ? Gun.FLOAT : target.getHealth() > 30 ? Gun.CANNON : far > 16 ? Gun.BOW : Gun.PALM);
       if (far < 3.4 && seen && !creeper && p.getAttackStrengthScale(0) > 0.95F && off < 40) {
          mc.gameMode.attack(p, target);
          p.swing(InteractionHand.MAIN_HAND);

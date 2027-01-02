@@ -148,7 +148,7 @@ public final class FlightStyle {
          now = now & ~(3 << 12) | (n == 4 ? 0 : n == 2 ? 1 : n / 2 - 1) << 12;
       } else if (q[0].equals("limb") && n >= 0 && n < Limb.values().length) {
          now = now & ~(3 << 14) | n << 14;
-      } else if (q[0].equals("gun") || q[0].equals("look") || q[0].equals("turn") || q[0].equals("cycle") || q[0].equals("shoulder")) {
+      } else if (q[0].equals("gun") || q[0].equals("look") || q[0].equals("turn") || q[0].equals("cycle") || q[0].equals("part") || q[0].equals("shoulder")) {
          return dev.skyforge.ai.arms.Guns.pick(p, q[0], n);
       } else if (q[0].equals("reset")) {
          var d = dev.skyforge.power.PowerSystem.data(p);

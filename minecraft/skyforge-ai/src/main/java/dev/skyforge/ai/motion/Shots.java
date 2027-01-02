@@ -561,7 +561,7 @@ final class Shots {
       pose.scale(-1, -1, 1); // the same way up as a model
       if (m.swing > 0) {
          pose.pushPose();
-         pose.translate(0, m.cut == 2 ? 0.1F : 0.42F, 0);
+         pose.translate(0, m.cut == 2 || m.cut == 9 ? 0.1F : 0.42F, 0);
          Shapes.cut(vc, pose, m.cut, m.cutAt(partial), Motion.color(p), 1.9F);
          pose.popPose();
       }

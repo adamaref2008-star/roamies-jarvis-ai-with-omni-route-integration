@@ -28,12 +28,15 @@ public final class Motion {
 
    public final Flight flight = new Flight();
    /** Which cut of the three this is, and how many ticks of it are left. */
-   int cut = 3, swing, grow, rocket, touch, fold, engage, release;
+   int cut = 3, before = -1, span = SWING, swing, grow, rocket, touch, fold, engage, release;
    boolean auto;
    net.minecraft.world.phys.Vec3 work;
    private int roped;
    private net.minecraft.world.phys.Vec3 anchor;
    private float hang, hangOld, climb, climbOld, ready, readyOld;
+   private final dev.skyforge.ai.arms.Combo combo = new dev.skyforge.ai.arms.Combo();
+   /** Where the last cut had got to when this one began. */
+   float beforeAt;
    float kick, kickOld, aim, aimOld;
    /** The other arm's own recoil, the blade held across the body, and both arms levelled. */
    float offKick, offKickOld, guard, guardOld, pair, pairOld;
@@ -118,7 +121,7 @@ public final class Motion {
          grow = now == Gun.PALM || p.tickCount < 20 ? 0 : GROW;
          form = now;
       }
-      boolean edge = held == dev.skyforge.ai.arms.Gun.BLADE;
+      boolean edge = held.edged();
       guardOld = guard;
       pairOld = pair;
       offKickOld = offKick;
@@ -139,9 +142,13 @@ public final class Motion {
       swung = p.swinging;
       lastSwing = p.swingTime;
       if (fresh && powered && cuts(p)) {
-         cut = (cut + 1) % 4;
-         swing = SWING;
-         sound(p, SoundEvents.PLAYER_ATTACK_SWEEP, 0.55F, 1.1F + cut * 0.12F);
+         before = swing > 0 ? cut : -1;                                     // no jump in the middle of a chain: one runs into the next
+         beforeAt = cutAt(0);
+         boolean grown = held.edged() && p.getMainHandItem().isEmpty(), up = pose != null && pose.flying();
+         cut = !grown ? (cut + 1) % 4 : combo.swing(held, mc.level.getGameTime(), pose != null && pose.firing() && pose.charge() >= dev.skyforge.ai.arms.Combo.FULL, !up && !p.onGround() && !p.isInWater() && !p.onClimbable(),
+            up && pose.boosting()).ordinal();
+         span = swing = cut == 8 ? 15 : cut == 6 || cut == 9 ? 13 : SWING;
+         sound(p, SoundEvents.PLAYER_ATTACK_SWEEP, cut == 8 ? 0.9F : 0.55F, cut == 8 ? 0.7F : cut == 7 ? 0.8F : 1.1F + cut % 4 * 0.12F);
       }
 
       // other people's crashes: a sudden stop with something solid right there
@@ -157,7 +164,7 @@ public final class Motion {
    /** Is there an edge in this hand? The suit's own blade, or a sword or axe. */
    private boolean cuts(Player p) {
       ItemStack held = p.getMainHandItem();
-      return held.isEmpty() ? form == Gun.BLADE : held.is(ItemTags.SWORDS) || held.is(ItemTags.AXES);
+      return held.isEmpty() ? form.edged() : held.is(ItemTags.SWORDS) || held.is(ItemTags.AXES);
    }
 
    static int color(LivingEntity e) {
@@ -193,6 +200,9 @@ public final class Motion {
             return;
          }
          float w = b.width();
+         if (w == Gun.JUMP) {
+            return;
+         }
          dev.skyforge.ai.arms.Gun gun = dev.skyforge.ai.arms.Gun.of(w);
          if (gun != null) {
             int arm = gun == dev.skyforge.ai.arms.Gun.DUAL ? Arsenal.other(who, b) : gun == dev.skyforge.ai.arms.Gun.FLOAT ? Hover.which(who, b) : 0;
@@ -201,7 +211,7 @@ public final class Motion {
                m.offKick = Math.max(m.offKick, 0.5F);
                return;
             }
-            float[] hard = {0, 0.6F, 1.5F, 0.28F, 1.35F, 0.5F, 0.07F, 1.8F, 0, 0.5F, 0.16F, 0};
+            float[] hard = {0, 0.6F, 1.5F, 0.28F, 1.35F, 0.5F, 0.07F, 1.8F, 0, 0.5F, 0.16F, 0, 0, 0, 0.45F};
             m.kick = Math.max(m.kick, hard[gun.ordinal()]);
             m.whip = 0;
             if (gun == dev.skyforge.ai.arms.Gun.PLASMA || gun == dev.skyforge.ai.arms.Gun.PARTICLE || gun == dev.skyforge.ai.arms.Gun.CANNON) {
@@ -239,6 +249,24 @@ public final class Motion {
       }
    }
 
+   /** A guard went up at the right moment: the blow bounces off, with light where it did. */
+   public static void parried(int id) {
+      Minecraft mc = Minecraft.getInstance();
+      if (mc.level == null || !(mc.level.getEntity(id) instanceof Player p)) {
+         return;
+      }
+      Motion m = of(p);
+      m.kick = Math.max(m.kick, 1.1F);
+      m.whip = 0;
+      Arsenal.of(p).back[1] = 1;
+      Vec3 ahead = Vec3.directionFromRotation(0, p.getYRot()), at = p.getEyePosition().add(ahead.scale(0.9)).add(0, -0.3, 0);
+      Shots.ring(at, ahead, 0xFFFFFF, 0.05F, 1.1F, 6);
+      Shots.ring(at, ahead, color(p), 0.1F, 1.9F, 10);
+      for (int i = 0; i < 16; i++) {
+         Puffs.spark(at, ahead.scale(0.12).add(p.getRandom().nextGaussian() * 0.12, p.getRandom().nextGaussian() * 0.12 + 0.04, p.getRandom().nextGaussian() * 0.12), i % 2 == 0 ? 0xFFFFFF : color(p));
+      }
+   }
+
    static void launched(LivingEntity e) {
       Motion m = of(e);
       m.rocket = ROCKET;
@@ -252,7 +280,7 @@ public final class Motion {
 
    // ── how far along things are, 0 to 1 ──
    float cutAt(float partial) {
-      return swing == 0 ? 0 : Mth.clamp((SWING - swing + partial) / SWING, 0, 1);
+      return swing == 0 ? 0 : Mth.clamp((span - swing + partial) / span, 0, 1);
    }
 
    /** The blade's own journey: back a little, across fast, then hold. */
@@ -298,6 +326,93 @@ public final class Motion {
       return swing > 0 || grow > 0 || rocket > 0 || touch > 0 || fold > 0 || engage > 0 || aim > 0.05F || kick > 0.05F || hang > 0.02F || climb > 0.02F || ready > 0.05F || kick < -0.03F;
    }
 
+   private static float smooth(float k) {
+      return k * k * (3 - 2 * k);
+   }
+
+   /** One strike. {@code c} is how far the edge has travelled, {@code h} how much of the body is in it. */
+   private static void slash(PlayerModel<?> m, int cut, float h, float c, boolean still, boolean two) {
+      boolean left = cut == 4 || cut == 5;
+      ModelPart a = left ? m.leftArm : m.rightArm, b = left ? m.rightArm : m.leftArm;
+      int s = left ? -1 : 1;
+      float rest = two ? 0.25F : 0.7F;          // a second blade stays up, ready to follow
+      switch (cut) {
+         case 0, 4 -> { // flat, right to left
+            set(a, h, -1.42F, s * Mth.lerp(c, 1.15F, -1.05F), s * 0.1F);
+            set(b, h * rest, 0.4F, 0, s * -0.5F);
+            twist(m, s * Mth.lerp(c, 0.55F, -0.5F) * h);
+         }
+         case 1, 5 -> { // low on the left, up and out to the right
+            set(a, h, Mth.lerp(c, -0.65F, -2.25F), s * Mth.lerp(c, -1F, 0.85F), 0);
+            set(b, h * rest, -0.4F, s * 0.2F, s * -0.35F);
+            twist(m, s * Mth.lerp(c, -0.5F, 0.5F) * h);
+         }
+         case 3 -> { // straight through, the whole body behind it
+            set(a, h, Mth.lerp(c, -0.75F, -1.57F) + m.head.xRot * 0.8F, Mth.lerp(c, 0.55F, -0.12F), 0);
+            a.z += Mth.lerp(c, 2.5F, -3) * h;
+            set(b, h * 0.8F, 0.75F, 0, -0.45F);
+            twist(m, Mth.lerp(c, 0.7F, -0.6F) * h);
+            if (still) {
+               m.body.xRot += Mth.lerp(c, -0.08F, 0.2F) * h;
+               step(m, h, 0.6F * Math.max(0, c));
+            }
+         }
+         case 6 -> { // both, from wide open to crossed
+            set(a, h, Mth.lerp(c, -1.75F, -1.25F), Mth.lerp(c, 1.25F, -0.75F), 0.1F);
+            set(b, h, Mth.lerp(c, -1.75F, -1.4F), Mth.lerp(c, -1.25F, 0.75F), -0.1F);
+            twist(m, 0);
+            if (still) {
+               m.body.xRot += Mth.lerp(c, -0.2F, 0.28F) * h;
+               step(m, h, 0.55F * Math.max(0, c));
+            }
+         }
+         case 7 -> { // the shield, with the shoulder behind it
+            set(b, h, Mth.lerp(c, -1.05F, -1.55F), Mth.lerp(c, 1.1F, 0.5F), 0);
+            b.z += Mth.lerp(c, 2, -3.5F) * h;
+            set(a, h * 0.7F, 0.6F, 0, 0.5F);
+            twist(m, Mth.lerp(c, -0.5F, 0.55F) * h);
+            if (still) {
+               m.body.xRot += Mth.lerp(c, -0.05F, 0.24F) * h;
+               step(m, h, -0.55F * Math.max(0, c));
+            }
+         }
+         case 8 -> { // all the way round
+            set(a, h, -1.5F, Mth.lerp(c, 1.5F, -1.5F), 0.05F);
+            if (two) {
+               set(b, h, -1.4F, Mth.lerp(c, 0.9F, -1.4F), -0.05F);
+            } else {
+               set(b, h * 0.9F, 0.2F, 0, -1);
+            }
+            twist(m, Mth.lerp(c, 0.95F, -0.95F) * h);
+            if (still) {
+               m.body.xRot += 0.12F * h;
+               set(m.leftLeg, h * 0.8F, -0.35F, 0, -0.18F);
+               set(m.rightLeg, h * 0.8F, 0.35F, 0, 0.18F);
+            }
+         }
+         default -> { // over the top; from the air with the knees up and both hands
+            float x = Mth.lerp(c, -3.05F, -0.45F);
+            set(a, h, x, -0.12F, 0);
+            boolean dive = cut == 9;
+            set(b, h * (dive ? 1 : 0.5F), dive ? x : -0.6F, dive ? 0.12F : 0, 0);
+            if (still) {
+               m.body.xRot += Mth.lerp(c, -0.15F, 0.42F) * h;
+               if (dive) {
+                  set(m.leftLeg, h * 0.8F, Mth.lerp(c, 0.5F, -1.1F), 0, 0);
+                  set(m.rightLeg, h * 0.8F, Mth.lerp(c, 0.75F, 0.2F), 0, 0);
+               } else {
+                  step(m, h, 0.47F);
+               }
+            }
+         }
+      }
+   }
+
+   private static void step(PlayerModel<?> m, float h, float far) {
+      set(m.leftLeg, h * 0.7F, -far, 0, 0);
+      set(m.rightLeg, h * 0.7F, far, 0, 0);
+   }
+
    public void apply(PlayerModel<?> m, LivingEntity e, float partial) {
       PosePayload pose = ClientState.POSES.get(e.getId());
       if (pose == null || !SuitHelper.powered(e) || flight.crashing()) {
@@ -308,8 +423,14 @@ public final class Motion {
       int s = left ? -1 : 1;
       float time = e.tickCount + partial, k = Mth.lerp(partial, kickOld, kick), a = Mth.lerp(partial, aimOld, aim);
 
-      if (still && swing == 0 && grow == 0 && form == Gun.BLADE) {
-         set(gun, 0.55F * (1 - Mth.lerp(partial, guardOld, guard)), -0.5F, s * 0.1F, s * 0.16F);
+      if (still && swing == 0 && grow == 0 && form.edged()) {
+         float ease = 0.55F * (1 - Mth.lerp(partial, guardOld, guard)), breath = Mth.sin(time * 0.08F) * 0.03F;
+         set(gun, ease, -0.5F + breath, s * 0.1F, s * 0.16F);
+         if (form == Gun.TWIN) {
+            set(other, ease, -0.62F - breath, s * -0.1F, s * -0.2F);
+         } else if (form == Gun.WARD) {                                     // the shield carried in front, ready to come up
+            set(other, ease * 1.5F, -0.78F - breath, s * 0.42F, 0);
+         }
       }
       float rest = Mth.lerp(partial, readyOld, ready) * (1 - a);
       if (still && swing == 0 && rest > 0.02F) {
@@ -412,9 +533,29 @@ public final class Motion {
             twist(m, 0);
          }
       }
+      if (form == Gun.BOW && a > 0.02F) {       // the other hand on the string, going back with it
+         float pull = Mth.clamp(pose.charge() / 30F, 0, 1);
+         set(other, a, -1.5F + m.head.xRot * 0.8F, s * Mth.lerp(pull, 0.62F, 0.95F) + gun.yRot * 0.6F, 0);
+         other.z += a * pull * 2.6F;
+         if (still) {
+            twist(m, s * -0.35F * a);
+            other.z += a * pull * 2.6F;
+         }
+      }
       if (hold2 > 0.02F && swing == 0) {        // the blade across the body, the other hand behind it
-         set(gun, hold2, -1.32F - k * 0.25F, s * -0.95F, s * 0.25F);
-         set(other, hold2 * 0.9F, -1.05F, s * 0.7F, 0);
+         if (form == Gun.WARD) {                // the shield in front of everything, the blade drawn back beside it
+            set(other, hold2, -1.5F - k * 0.2F, s * 0.72F, 0);
+            set(gun, hold2, 0.15F, s * 0.1F, s * 0.35F);
+            if (still) {
+               m.body.xRot += 0.12F * hold2;
+            }
+         } else if (form == Gun.TWIN) {         // one crossed over the other
+            set(gun, hold2, -1.38F - k * 0.25F, s * -0.72F, s * 0.3F);
+            set(other, hold2, -1.5F - k * 0.25F, s * 0.72F, s * -0.3F);
+         } else {
+            set(gun, hold2, -1.32F - k * 0.25F, s * -0.95F, s * 0.25F);
+            set(other, hold2 * 0.9F, -1.05F, s * 0.7F, 0);
+         }
          if (still) {
             set(left ? m.leftLeg : m.rightLeg, hold2 * 0.7F, 0.4F, 0, 0);
             set(left ? m.rightLeg : m.leftLeg, hold2 * 0.7F, -0.34F, 0, 0);
@@ -433,41 +574,13 @@ public final class Motion {
          }
       }
 
-      float t = cutAt(partial), h = hold(t), c = strike(t);
+      float t = cutAt(partial), h = hold(t);
       if (h > 0) {
-         switch (cut) {
-            case 0 -> { // flat, right to left
-               set(m.rightArm, h, -1.42F, Mth.lerp(c, 1.15F, -1.05F), 0.1F);
-               set(m.leftArm, h * 0.7F, 0.4F, 0, -0.5F);
-               twist(m, Mth.lerp(c, 0.55F, -0.5F) * h);
-            }
-            case 1 -> { // low on the left, up and out to the right
-               set(m.rightArm, h, Mth.lerp(c, -0.65F, -2.25F), Mth.lerp(c, -1F, 0.85F), 0);
-               set(m.leftArm, h * 0.7F, -0.4F, 0.2F, -0.35F);
-               twist(m, Mth.lerp(c, -0.5F, 0.5F) * h);
-            }
-            case 3 -> { // straight through, the whole body behind it
-               set(m.rightArm, h, Mth.lerp(c, -0.75F, -1.57F) + m.head.xRot * 0.8F, Mth.lerp(c, 0.55F, -0.12F), 0);
-               m.rightArm.z += Mth.lerp(c, 2.5F, -3) * h;
-               set(m.leftArm, h * 0.8F, 0.75F, 0, -0.45F);
-               twist(m, Mth.lerp(c, 0.7F, -0.6F) * h);
-               if (still) {
-                  m.body.xRot += Mth.lerp(c, -0.08F, 0.2F) * h;
-                  set(m.leftLeg, h * 0.7F, -0.6F * Math.max(0, c), 0, 0);
-                  set(m.rightLeg, h * 0.7F, 0.6F * Math.max(0, c), 0, 0);
-               }
-            }
-            default -> { // over the top
-               float x = Mth.lerp(c, -3.05F, -0.45F);
-               set(m.rightArm, h, x, -0.12F, 0);
-               set(m.leftArm, h * 0.5F, -0.6F, 0, 0);
-               if (still) {
-                  m.body.xRot += Mth.lerp(c, -0.15F, 0.42F) * h;
-                  set(m.leftLeg, h * 0.7F, -0.5F, 0, 0);
-                  set(m.rightLeg, h * 0.7F, 0.45F, 0, 0);
-               }
-            }
+         if (before >= 0 && t < 0.25F) {        // still coming out of the one before
+            slash(m, before, hold(beforeAt) * (1 - t / 0.25F), strike(beforeAt), still, form == Gun.TWIN);
+            h = smooth(t / 0.25F);
          }
+         slash(m, cut, h, strike(t), still, form == Gun.TWIN);
       }
 
       float n = bell(touch, TOUCH, partial);

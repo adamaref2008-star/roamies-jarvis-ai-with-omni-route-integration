@@ -51,7 +51,7 @@ final class ArmLayer<T extends LivingEntity, M extends HumanoidModel<T>> extends
       float time = age;
       pilot(pose, vc, m, partial, time, rgb);
       if (arms.growing(partial)) {
-         boolean left = SuitHelper.leftHanded(e), both = arms.form == Gun.DUAL;
+         boolean left = SuitHelper.leftHanded(e), both = arms.form.paired();
          float t = arms.turned(partial);
          assemble(pose, vc, left, arms.form, t, time, rgb);
          if (both) {
@@ -60,7 +60,7 @@ final class ArmLayer<T extends LivingEntity, M extends HumanoidModel<T>> extends
       }
       if (m.swing > 0) {
          pose.pushPose();
-         pose.translate(0, m.cut == 2 ? 0.25F : 0.35F, 0);
+         pose.translate(0, m.cut == 2 || m.cut == 9 ? 0.25F : m.cut == 8 ? 0.12F : 0.35F, 0);
          Shapes.cut(vc, pose, m.cut, m.cutAt(partial), rgb, 1.95F);
          pose.popPose();
       }
@@ -78,7 +78,7 @@ final class ArmLayer<T extends LivingEntity, M extends HumanoidModel<T>> extends
       float aim = Mth.lerp(partial, m.aimOld, m.aim);
       boolean right = e.getArm() == net.minecraft.world.entity.HumanoidArm.RIGHT, gun = right != SuitHelper.leftHanded(p);
       Arsenal arms = Arsenal.of(p);
-      boolean piece = gun ? arms.out() : arms.form == Gun.DUAL, blaster = gun && !piece && aim > 0.03F, work = right && m.auto && m.work != null, arm = piece && arms.growing(partial);
+      boolean piece = gun ? arms.out() : arms.form != null && arms.form.paired(), blaster = gun && !piece && aim > 0.03F, work = right && m.auto && m.work != null, arm = piece && arms.growing(partial);
       if (!blaster && !work && !piece) {
          return;
       }
@@ -134,7 +134,7 @@ final class ArmLayer<T extends LivingEntity, M extends HumanoidModel<T>> extends
                pose.translate((left ? 1F : -1F) / 16, 0, 0);
                arms.draw(k, pose, paint, partial, time, left ? -1 : 1, 0);
             });
-            if (arms.form == Gun.DUAL) {
+            if (arms.form != null && arms.form.paired()) {
                on(pose, left ? body.rightArm : body.leftArm, () -> {
                   pose.translate((left ? -1F : 1F) / 16, 0, 0);
                   arms.draw(k, pose, paint, partial, time, left ? 1 : -1, 1);
@@ -156,7 +156,7 @@ final class ArmLayer<T extends LivingEntity, M extends HumanoidModel<T>> extends
    /** A weapon coming together, or apart: motes winding down the arm behind a bright ring, and a flash when it locks. */
    private void assemble(PoseStack pose, VertexConsumer vc, boolean left, Gun what, float t, float time, int rgb) {
       var body = getParentModel();
-      float alpha = Math.min(1, t * 6), at = Mth.lerp(t, 0.1F, what == Gun.BLADE ? 1.45F : 1.05F);
+      float alpha = Math.min(1, t * 6), at = Mth.lerp(t, 0.1F, what.edged() ? 1.45F : 1.05F);
       on(pose, left ? body.leftArm : body.rightArm, () -> {
          pose.translate(left ? 0.06F : -0.06F, 0, 0);
          for (int i = 0; i < 14; i++) {

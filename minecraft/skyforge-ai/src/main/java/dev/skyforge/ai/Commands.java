@@ -267,6 +267,8 @@ final class Commands {
             return order(Action.LOCK, 0, "Trying to lock whatever they are looking at. The next status shows the target.");
          case "weapon":
             return weapon(suit, s, what);
+         case "part":
+            return part(suit, what);
          case "form":
             return form(suit, s, what);
          case "roll":
@@ -363,6 +365,25 @@ final class Commands {
          FlightController.send(Action.CYCLE_WEAPON);
       }
       return suit.weapons.get((now + steps) % count).label + " selected.";
+   }
+
+   private static String part(Suit suit, String what) {
+      if (!suit.nano()) {
+         return "Only a nano suit's weapons can be rebuilt.";
+      }
+      var made = dev.skyforge.ai.arms.Guns.build(net.minecraft.client.Minecraft.getInstance().player);
+      if (what.isEmpty()) {
+         return "On it now: " + String.join(", ", java.util.Arrays.stream(dev.skyforge.ai.arms.Parts.Slot.values()).map(k -> k.label + " " + made.part(k).label).toList()) + ".";
+      }
+      var part = dev.skyforge.ai.arms.Parts.named(what);
+      if (part == null) {
+         return "The parts are: " + String.join("; ", java.util.Arrays.stream(dev.skyforge.ai.arms.Parts.Slot.values()).map(k -> k.label + ": " + String.join(", ", k.all().stream().map(q -> q.label).toList())).toList()) + ".";
+      }
+      if (!dev.skyforge.ai.forge.ForgeClient.ready()) {
+         return "This server doesn't have the suit forge.";
+      }
+      dev.skyforge.ai.forge.ForgeClient.ask(-1, "style", "part:" + (part.slot.ordinal() * 8 + part.index()));
+      return part.slot.label + ": " + part.label + ". " + part.about + (part.fits(made.gun()) ? "" : " It doesn't fit the " + made.gun().label + ", so it waits for a weapon it does fit.");
    }
 
    private static String form(Suit suit, StatusPayload s, String what) {

@@ -14,10 +14,13 @@ public enum Gun {
    BLADE("Energy blade", "Strike with an empty hand. Hold fire to block.", -1, 1.15F),
    DUAL("Twin blasters", "Splits in two. Keep holding and both arms take turns.", 0.111F, 1.45F),
    BARRELS("Rotary barrels", "Keep holding. Spins up, empties itself, cools, goes on.", 0.113F, 0.75F),
-   FLOAT("Floating guns", "Comes off the arm and hovers round you. Keep holding to fire all three.", 0.115F, 1.2F);
+   FLOAT("Floating guns", "Comes off the arm and hovers round you. Keep holding to fire all three.", 0.115F, 1.2F),
+   TWIN("Twin blades", "One on each arm. Five quick strikes, the last with both. Hold fire to block.", -1, 1.3F),
+   WARD("Blade and shield", "Hold fire and the shield takes nearly everything. The second strike is the shield itself.", -1, 0.95F),
+   BOW("Energy bow", "Hold, then let go. Drawn all the way, two more arrows find targets of their own.", 0.1165F, 1.4F);
 
    /** How many are blasters of their own; the rest are forms one turns into. */
-   public static final int OWN = 7, FORMS = 5;
+   public static final int OWN = 7, FORMS = 8;
 
    public final String label, about;
    /** A shot says which blaster it came from by the width of its beam; the strength, 0 to 3, is added in thousandths. */
@@ -36,22 +39,35 @@ public enum Gun {
       return ordinal() >= OWN;
    }
 
+   /** Something to strike with. */
+   public boolean edged() {
+      return this == BLADE || this == TWIN || this == WARD;
+   }
+
+   /** It is on both arms. */
+   public boolean paired() {
+      return this == DUAL || this == TWIN || this == WARD;
+   }
+
    /** Fires for as long as it is held, instead of when it is let go. */
    public boolean steady() {
-      return this == RAPID || this == BEAM || this == BLADE || this == DUAL || this == BARRELS || this == FLOAT;
+      return this == RAPID || this == BEAM || edged() || this == DUAL || this == BARRELS || this == FLOAT;
    }
 
    /** The same message also tells everyone where a plasma ball burst. */
    public static final float BURST_OPEN = 0.0995F;
 
+   /** Lightning that jumps from one body to the next. */
+   public static final float JUMP = 0.0205F;
+
    public float mark(int level) {
-      return this == PRECISION || this == PARTICLE || this == CANNON ? mark + level * 0.001F : mark;
+      return this == PRECISION || this == PARTICLE || this == CANNON || this == BOW ? mark + level * 0.001F : mark;
    }
 
    /** Which blaster fired a beam of this width, or null. */
    public static Gun of(float width) {
       for (Gun g : values()) {
-         if (g != PALM && g != BLADE && width > g.mark - 2.0E-4F && width < g.mark(3) + 2.0E-4F) {
+         if (g != PALM && !g.edged() && width > g.mark - 2.0E-4F && width < g.mark(3) + 2.0E-4F) {
             return g;
          }
       }
@@ -65,7 +81,7 @@ public enum Gun {
    /** The one somebody means by "the plasma one", or null. */
    public static Gun named(String what) {
       String w = what.toLowerCase(java.util.Locale.ROOT);
-      for (String[] one : new String[][]{{"arm cannon", "CANNON"}, {"blade", "BLADE"}, {"sword", "BLADE"}, {"twin", "DUAL"}, {"dual", "DUAL"}, {"two", "DUAL"}, {"barrel", "BARRELS"}, {"gatling", "BARRELS"}, {"float", "FLOAT"}, {"hover", "FLOAT"}}) {
+      for (String[] one : new String[][]{{"shield", "WARD"}, {"ward", "WARD"}, {"bow", "BOW"}, {"twin blade", "TWIN"}, {"twin sword", "TWIN"}, {"dual blade", "TWIN"}, {"dual sword", "TWIN"}, {"two blade", "TWIN"}, {"two sword", "TWIN"}, {"arm cannon", "CANNON"}, {"blade", "BLADE"}, {"sword", "BLADE"}, {"twin", "DUAL"}, {"dual", "DUAL"}, {"two", "DUAL"}, {"barrel", "BARRELS"}, {"gatling", "BARRELS"}, {"float", "FLOAT"}, {"hover", "FLOAT"}}) {
          if (w.contains(one[0])) {
             return valueOf(one[1]);
          }

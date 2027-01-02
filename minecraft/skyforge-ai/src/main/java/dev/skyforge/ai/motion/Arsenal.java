@@ -4,6 +4,7 @@ import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.math.Axis;
 import dev.skyforge.ai.arms.Gun;
 import dev.skyforge.ai.arms.Guns;
+import dev.skyforge.ai.arms.Parts;
 import dev.skyforge.ai.gear.Stance;
 import dev.skyforge.ai.view.Look;
 import dev.skyforge.client.ClientState;
@@ -47,6 +48,10 @@ public final class Arsenal {
    float hurt;
    /** The form it has turned into, or is turning into or out of; null when it is simply itself. And how far along that is. */
    Gun form;
+   /** The parts it is made of, how full a guard is, and whether something is marked. */
+   int parts;
+   float ward;
+   boolean marked, loose;
    float turn, turnOld;
    private int idle, looks = -1, full;
    private boolean slow;
@@ -124,7 +129,10 @@ public final class Arsenal {
       PosePayload s = ClientState.POSES.get(p.getId());
       boolean on = s != null && SuitHelper.powered(p) && !p.isDeadOrDying();
       Gun want = on ? Guns.base(p) : Gun.PALM, now = on ? Guns.of(p) : Gun.PALM, into = now.form() ? now : null;
-      boolean firing = on && s.firing() && now != Gun.PALM && now != Gun.BLADE;
+      boolean firing = on && s.firing() && now != Gun.PALM && !now.edged();
+      parts = Guns.parts(p);
+      ward = on && s.firing() && now.edged() ? Math.min(1, s.charge() / (float)dev.skyforge.ai.arms.Combo.FULL) : 0;
+      marked = p == mc.player && dev.skyforge.ai.view.Sight.on() != null;
       int n = Guns.looks(p);
       if (looks >= 0 && n != looks && on && !s.flying() && !firing) {
          inspect = INSPECT;
@@ -155,6 +163,9 @@ public final class Arsenal {
             default -> {
             }
          }
+      }
+      if (ward == 1 && was < 1 && charge >= 1) {
+         sound(p, ModContent.LOCK.get(), 0.4F, 1.5F);
       }
       if (firing && !acting().steady()) {                                       // a click for each stage, a clear note at the top
          for (float mark : new float[]{0.34F, 0.67F}) {
@@ -225,9 +236,9 @@ public final class Arsenal {
       }
       Gun does = acting();
       held = form == null ? held : held * turn;
-      float fill = !firing || hot ? 0 : does == Gun.RAPID || does == Gun.DUAL || does == Gun.FLOAT ? 0.55F : does == Gun.BEAM || does == Gun.BARRELS ? 1 : Math.min(1, held);
+      float fill = hot ? 0 : does.edged() ? ward * turn : !firing ? 0 : does == Gun.RAPID || does == Gun.DUAL || does == Gun.FLOAT ? 0.55F : does == Gun.BEAM || does == Gun.BARRELS ? 1 : Math.min(1, held);
       charge += (fill - charge) * (firing ? 0.45F : 0.3F);
-      if (firing && fill >= 1 && charge > 0.9F) {
+      if ((firing || does.edged()) && fill >= 1 && charge > 0.9F) {
          charge = 1;
       }
       full = charge >= 1 ? full + 1 : 0;
@@ -235,7 +246,13 @@ public final class Arsenal {
       boolean breathe = hot || !firing && sinceShot > 7 && heat > 0.22F || vent > 0.4F && !firing && heat > 0.1F;
       vent += ((breathe ? 1 : 0) - vent) * 0.22F;
       float pace = 0.03F + charge * charge * 0.55F + Math.max(0, 0.4F - sinceShot * 0.02F) * (does == Gun.PARTICLE || does == Gun.RAPID || does == Gun.BARRELS ? 1 : 0.3F) + (fierce ? 0.12F : 0);
-      spin += pace * open;
+      spin += pace * open * switch (build().part(dev.skyforge.ai.arms.Parts.Slot.CORE)) {
+         case HIGH -> 1.5F;
+         case OVER -> 2.2F;
+         case FINE -> 0.6F;
+         case ODD -> 1 + 1.6F * Mth.sin(spin * 0.7F);                       // on, back, and on again
+         default -> 1F;
+      };
       for (int i = 0; i < 3; i++) {
          backOld[i] = back[i];
          speed[i] = (speed[i] - back[i] * (does == Gun.PLASMA || does == Gun.PARTICLE || does == Gun.CANNON ? 0.2F : 0.5F)) * 0.58F;
@@ -250,13 +267,13 @@ public final class Arsenal {
       if (g != acting()) {
          return;
       }
-      float[] kick = {0, 1.5F, 3.6F, 1.5F, 3.2F, 1.9F, 0.12F, 4.2F, 0, 1.9F, 0.7F, 1.6F};
+      float[] kick = {0, 1.5F, 3.6F, 1.5F, 3.2F, 1.9F, 0.12F, 4.2F, 0, 1.9F, 0.7F, 1.6F, 0, 0, 1.2F};
       boolean turns = g == Gun.RAPID || g == Gun.BURST;
       int which = turns ? barrel % (g == Gun.RAPID ? 2 : 3) : arm;
       barrel++;
       back[which] = Math.max(back[which], kick[g.ordinal()] * (0.7F + 0.1F * level));
       speed[which] = 0;
-      heat = Math.min(1, heat + new float[]{0, 0.16F, 0.5F, 0.055F, 0.5F, 0.13F, 0.016F, 0.55F, 0, 0.07F, 0.03F, 0.05F}[g.ordinal()]);
+      heat = Math.min(1, heat + new float[]{0, 0.16F, 0.5F, 0.055F, 0.5F, 0.13F, 0.016F, 0.55F, 0, 0.07F, 0.03F, 0.05F, 0, 0, 0.1F}[g.ordinal()]);
       sinceShot = 0;
       idle = 0;
       open = Math.max(open, 0.8F);
@@ -280,7 +297,7 @@ public final class Arsenal {
          sound(p, SoundEvents.IRON_TRAPDOOR_OPEN, 0.35F, 1.5F);
          sound(p, ModContent.SERVO.get(), 0.5F, 0.9F * form.voice);
       } else if (on && was < 0.5F && turn >= 0.5F) {
-         sound(p, form == Gun.BLADE ? ModContent.CORE_ON.get() : ModContent.SERVO.get(), 0.45F, form == Gun.BLADE ? 1.8F : 1.3F * form.voice);
+         sound(p, form.edged() ? ModContent.CORE_ON.get() : ModContent.SERVO.get(), 0.45F, form.edged() ? 1.8F : 1.3F * form.voice);
       } else if (on && turn == 1) {
          sound(p, SoundEvents.IRON_TRAPDOOR_CLOSE, 0.45F, 1.7F);
          sound(p, ModContent.LOCK.get(), 0.35F, 0.9F + 0.4F * form.voice);
@@ -303,7 +320,11 @@ public final class Arsenal {
    // ── drawing ──
 
    /** Where everything is at this moment, for the shapes below. */
-   record Now(float open, float charge, float heat, float vent, float spin, float[] back, float show, float flick, boolean fine, int glow, Mech.Paint paint, float bent, float turn, boolean weak) {
+   record Now(float open, float charge, float heat, float vent, float spin, float[] back, float show, float flick, boolean fine, int glow, Mech.Paint paint, float bent, float turn, boolean weak, Parts.Build made, boolean marked) {
+      boolean has(Parts p) {
+         return made.has(p);
+      }
+
       /** The same for turning into another form. */
       float t(float a, float b) {
          float t = Mth.clamp((turn - a) / (b - a), 0, 1);
@@ -321,6 +342,10 @@ public final class Arsenal {
       }
    }
 
+   Parts.Build build() {
+      return new Parts.Build(acting(), parts);
+   }
+
    Now now(Mech.Paint paint, float partial, float time) {
       float h = Mth.lerp(partial, heatOld, heat), flick = 1, i = inspect == 0 ? 0 : (INSPECT - inspect + partial) / INSPECT;
       if (hot) {
@@ -332,20 +357,43 @@ public final class Arsenal {
       } else {
          flick = 0.92F + 0.08F * Mth.sin(time * 0.12F);
       }
+      Parts core = hot ? Parts.STABLE : build().part(Parts.Slot.CORE);
+      int warm = paint.glow() & 0xFFFFFF;
+      switch (core) {
+         case HIGH -> flick *= 1.15F;
+         case FINE -> {                                                     // hardly any light, and that one steady
+            flick = Math.min(flick, 0.72F);
+            warm = Jets.mix(warm, 0xFFFFFF, 0.35F);
+         }
+         case OVER -> {
+            flick *= 1.05F + 0.25F * Mth.sin(time * 1.3F);
+            warm = Jets.mix(warm, 0xFFC060, 0.35F + 0.15F * Mth.sin(time * 0.4F));
+         }
+         case ODD -> {                                                      // beats that never quite repeat, and a colour that wanders
+            flick *= 0.75F + 0.45F * Math.abs(Mth.sin(time * 0.31F) * Mth.sin(time * 0.47F + 1));
+            warm = Jets.mix(warm, 0xB060FF, 0.5F + 0.5F * Mth.sin(time * 0.13F));
+         }
+         case WILD -> {
+            float dice = Mth.frac(Mth.sin(Mth.floor(time * 0.45F) * 78.233F) * 43758.547F);
+            flick *= dice < 0.12F ? 0.15F : dice > 0.9F ? 1.5F : 0.85F + 0.2F * Mth.sin(time * 2.1F);
+         }
+         default -> {
+         }
+      }
       float show = i == 0 ? 0 : Mth.clamp(Math.min((i - 0.14F) * 7, (0.84F - i) * 7), 0, 1);
       float[] b = new float[3];
       for (int k = 0; k < 3; k++) {
          b[k] = Mth.lerp(partial, backOld[k], back[k]);
       }
-      int glow = 0xFF000000 | Jets.mix(paint.glow() & 0xFFFFFF, hot ? 0xFF3010 : 0xFF7A20, hot ? 0.9F : h * 0.75F);
+      int glow = 0xFF000000 | Jets.mix(warm, hot ? 0xFF3010 : 0xFF7A20, hot ? 0.9F : h * 0.75F);
       float into = Mth.lerp(partial, turnOld, turn);
       return new Now(Mth.lerp(partial, openOld, open) * (form == null ? 1 : 1 - 0.8F * Mth.clamp(into * 2.4F, 0, 1)), Mth.lerp(partial, chargeOld, charge), h, Math.max(Mth.lerp(partial, ventOld, vent), show), Mth.lerp(partial, spinOld, spin), b,
-         show * show * (3 - 2 * show), flick, Look.QUALITY.get() != Look.Quality.LOW, glow, paint, hurt > 0.3F ? 0.05F * hurt : 0, into, weak);
+         show * show * (3 - 2 * show), flick, Look.QUALITY.get() != Look.Quality.LOW, glow, paint, hurt > 0.3F ? 0.05F * hurt : 0, into, weak, build(), marked);
    }
 
    /** The whole thing, on top of a forearm that points along y. */
    void draw(Mech m, PoseStack pose, Mech.Paint paint, float partial, float time, int side, int arm) {
-      if (!out() || arm == 1 && form != Gun.DUAL) {
+      if (!out() || arm == 1 && (form == null || !form.paired())) {
          return;
       }
       Now n = now(paint, partial, time);
@@ -358,17 +406,45 @@ public final class Arsenal {
       pose.mulPose(Axis.ZP.rotation(n.bent));
       float turn = n.show * Mth.sin(Mth.clamp(n.show, 0, 1) * Mth.HALF_PI);
       Guts g = new Guts(m, pose, n, time);
+      if (arm == 0) {
+         g.flanks(!loose);
+      }
+      if (n.has(Parts.SHORT)) {                                             // the same gun, drawn in
+         pose.translate(0, 0.6F / 16, 0);
+         pose.scale(1, 0.8F, 1);
+      }
       g.cradle(form == null ? gun : form == Gun.CANNON ? Gun.PLASMA : Gun.RAPID);
       pose.translate(0, 0, -turn * 0.06F);
       if (form != null) {
+         g.bore = switch (form) {
+            case CANNON -> 1.5F;
+            case BARRELS -> 1.5F;
+            default -> 0.7F;
+         };
+         g.fitted = n.t(0.84F, 1);
          switch (form) {
             case CANNON -> g.cannon();
-            case BLADE -> g.blade();
+            case BLADE, TWIN -> g.blade(arm);
+            case WARD -> {
+               if (arm == 0) {
+                  g.blade(0);
+               } else {
+                  g.shield(side == 0 ? 0.72F : 1);
+               }
+            }
+            case BOW -> g.bow();
             case DUAL -> g.dual(arm);
             case BARRELS -> g.barrels();
             default -> g.empty();
          }
       }
+      g.fitted = form == null ? n.s(0.8F, 1) : 0;
+      g.bore = switch (gun) {
+         case PLASMA, PARTICLE -> 1.35F;
+         case BEAM -> 0.85F;
+         case RAPID, BURST -> 0.55F;
+         default -> 0.6F;
+      };
       switch (form != null && (n.turn > 0.42F || arm == 1) ? Gun.PALM : gun) {      // by then the housing has closed over the rest of it
          case PRECISION -> g.precision();
          case PLASMA -> g.plasma();

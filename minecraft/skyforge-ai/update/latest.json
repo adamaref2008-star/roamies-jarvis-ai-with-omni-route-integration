@@ -1,11 +1,11 @@
 {
- "version": "1.22.1",
+ "version": "1.23.0",
  "base": "1.18.1",
- "file": "skyforge-1.22.1-changes.zip",
- "sha256": "cb2bf0b47b8b4073de003b362f4c9ee820289e3b13343944129726686e8f46af",
+ "file": "skyforge-1.23.0-changes.zip",
+ "sha256": "b6053d46810d1b7585a815c4f9a95637cc0c0d3bae193945e4f077ec1ab93f8e",
  "news": [
-  "Every weapon checked, and the arms now move with the new weapons: the arm comes up while one builds, and the blade, cannon and barrels are each held their own way",
-  "All leftovers of the old weapons are gone",
-  "The keys list shows Module 1, 2 and 3"
+  "Weapon workshop: a Parts page in the Suit menu with barrels, chambers, cooling, muzzles, cores and aiming",
+  "Three new weapons for nano suits: twin blades, blade and shield, energy bow",
+  "Sword combos, spin strike, jump strike, and a counter when you guard just in time"
  ]
 }

@@ -35,10 +35,11 @@ public final class GunShow {
    /** Unfolds as the blaster it is, turns, works for a while, and turns back. */
    private void form(Gun gun) {
       int t = at++ % 230;
-      boolean firing = t >= 66 && t < (gun == Gun.CANNON ? 100 : 130);
-      it.step(from, t >= 22 && t < 176 ? gun : null, firing && gun != Gun.BLADE, (t - 66) / 30F, t < 212);
+      boolean firing = t >= 66 && t < (gun == Gun.CANNON || gun == Gun.BOW ? 100 : 130);
+      it.ward = gun.edged() && t >= 100 && t < 160 ? Math.min(1, (t - 100) / 26F) : 0;
+      it.step(from, t >= 22 && t < 176 ? gun : null, firing && !gun.edged(), (t - 66) / 30F, t < 212);
       boolean shot = switch (gun) {
-         case CANNON -> t == 100;
+         case CANNON, BOW -> t == 100;
          case DUAL -> firing && t % 5 == 0;
          case BARRELS -> firing && t > 78 && t % 2 == 0;
          case FLOAT -> firing && t % 4 == 0;
@@ -47,6 +48,12 @@ public final class GunShow {
       if (shot) {
          it.fired(gun, 3, gun == Gun.DUAL ? t / 5 % 2 : gun == Gun.FLOAT ? t / 4 % 3 : 0);
       }
+   }
+
+   /** The parts to show it with. */
+   public void made(int bits) {
+      it.parts = bits;
+      it.loose = true;                                                      // no arm in the picture, so nothing that goes round one
    }
 
    /** Which blaster it starts out as. */
@@ -84,9 +91,13 @@ public final class GunShow {
       for (int round = 0; round < 2; round++) {
          Mech m = new Mech(pose, buffers, 0xF000F0, round == 1);
          it.draw(m, pose, paint, partial, time, 0, 0);
-         if (it.form == Gun.DUAL) {
+         if (it.form != null && it.form.paired()) {
             pose.pushPose();
             pose.translate(0, 0, 0.34F);
+            if (it.form == Gun.WARD) {                                      // turned to us, or only its rim would show
+               pose.translate(0, 0, 0.12F);
+               pose.mulPose(Axis.YP.rotationDegrees(62));
+            }
             it.draw(m, pose, paint, partial, time, 0, 1);
             pose.popPose();
          } else if (it.form == Gun.FLOAT) {

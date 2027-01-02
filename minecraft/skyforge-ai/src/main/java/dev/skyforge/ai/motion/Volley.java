@@ -30,15 +30,19 @@ final class Volley {
    }
 
    static boolean ours(BeamPayload b) {
-      return b.width() == Gun.BURST_OPEN || Gun.of(b.width()) != null;
+      return b.width() == Gun.BURST_OPEN || b.width() == Gun.JUMP || Gun.of(b.width()) != null;
    }
 
    static int life(BeamPayload b) {
       Gun g = Gun.of(b.width());
+      if (b.width() == Gun.JUMP) {
+         return 6;
+      }
       return g == null ? 9 : switch (g) {
          case PRECISION -> 11;
          case PARTICLE -> 13;
          case CANNON -> 14;
+         case BOW -> 9;
          case BEAM -> 4;                                                    // the next one is here long before that, even over a bad line
          case RAPID -> 4;
          default -> 6;
@@ -50,6 +54,12 @@ final class Volley {
    static void landed(Minecraft mc, BeamPayload b) {
       Gun g = Gun.of(b.width());
       boolean ball = g == null;
+      if (b.width() == Gun.JUMP) {
+         for (int i = 0; i < 5; i++) {
+            Puffs.spark(b.to(), new Vec3(mc.level.random.nextGaussian(), mc.level.random.nextGaussian(), mc.level.random.nextGaussian()).scale(0.08), b.color());
+         }
+         return;
+      }
       if (g == Gun.PLASMA) {
          return;                                                            // it has only just left
       }
@@ -127,6 +137,19 @@ final class Volley {
       Gun g = Gun.of(b.width());
       int rgb = b.color();
       float fade = Mth.clamp(1 - t / (life + 1), 0, 1), eye = from.lengthSqr() < 2.5 ? 0.35F : 1;      // from your own arm it must not hide what you aim at
+      if (b.width() == Gun.JUMP) {                                          // lightning: another path every other tick
+         Vec3 last = from;
+         int n = Math.max(3, (int)(length * 2.2)), beat = (int)t / 2;
+         for (int i = 1; i <= n; i++) {
+            double w = i == n ? 0 : 0.28, sx = Math.sin(beat * 31.7 + i * 12.9 + b.to().x) * w, sy = Math.sin(beat * 17.3 + i * 7.7 + b.to().z) * w, sz = Math.sin(beat * 23.1 + i * 5.1) * w;
+            Vec3 next = from.add(path.scale(i / (double)n)).add(sx, sy, sz);
+            Draw.beam(vc, pose, last, next, 0.05F, rgb, fade * 0.55F);
+            Draw.beam(vc, pose, last, next, 0.018F, 0xFFFFFF, fade);
+            last = next;
+         }
+         orb(vc, pose, to, 0.35F * fade, rgb, fade * 0.7F);
+         return;
+      }
       if (g == null) {                                                      // the plasma ball, letting go
          float k = Math.min(1, t / 4);
          orb(vc, pose, to, (0.5F + 1.5F * k), rgb, fade * 0.45F);
@@ -150,6 +173,34 @@ final class Volley {
             }
             if (t < 2.5F) {
                star(vc, pose, from, face, (0.13F + 0.04F * level) * eye, b.to().x, rgb, 1 - t / 2.5F);
+            }
+         }
+         case BOW -> {                                                      // the arrow itself, and the two threads it draws behind it
+            double head = length * Math.min(1, (t + 0.5) / 3), tail = Math.max(eye < 1 ? 0.5 : 0, head - 4 - level);
+            if (head > tail) {
+               float gone = Mth.clamp((t - 2.5F) / 3.5F, 0, 1);
+               Draw.beam(vc, pose, from.add(dir.scale(tail)), from.add(dir.scale(head)), 0.06F + 0.012F * level, rgb, 0.8F * (1 - gone));
+               Draw.beam(vc, pose, from.add(dir.scale(tail)), from.add(dir.scale(head)), 0.024F, 0xFFFFFF, 1 - gone);
+               Vec3 tip = from.add(dir.scale(head));
+               for (int i = 0; i < 4; i++) {
+                  Vec3 out = side.scale(Math.cos(i * Math.PI / 2)).add(up.scale(Math.sin(i * Math.PI / 2)));
+                  Draw.beam(vc, pose, tip, tip.subtract(dir.scale(0.55)).add(out.scale(0.17)), 0.022F, rgb, 1 - gone);
+               }
+            }
+            double far = Math.min(head, 26);
+            for (int k = 0; k < 2; k++) {
+               Vec3 last = null;
+               for (int i = 0; i <= 40; i++) {
+                  double d = far * i / 40, a = d * 1.2 + k * Math.PI, r = (0.05 + t * 0.018) * Math.min(1, d);
+                  Vec3 at = from.add(dir.scale(d)).add(side.scale(Math.cos(a) * r)).add(up.scale(Math.sin(a) * r));
+                  if (last != null) {
+                     Draw.beam(vc, pose, last, at, 0.01F, k == 0 ? 0xFFFFFF : rgb, fade * fade * 0.65F * (d < 1.4 ? eye : 1));
+                  }
+                  last = at;
+               }
+            }
+            if (t < 3) {
+               ring(vc, pose, from.add(dir.scale(0.3)), dir, (0.1F + t * 0.07F) * eye, 0.25F, rgb, 1 - t / 3);
             }
          }
          case RAPID, BARRELS, FLOAT -> {                                    // short darts

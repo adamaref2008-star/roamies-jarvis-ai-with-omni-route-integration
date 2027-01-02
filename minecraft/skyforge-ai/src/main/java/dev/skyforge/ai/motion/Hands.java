@@ -48,7 +48,10 @@ public final class Hands {
          turn(pose, 20 * snap, 0, s * -6 * snap);
       }
       float block = Mth.lerp(partial, m.guardOld, m.guard);
-      if (block > 0.01F) {                       // the blade laid across the view
+      if (block > 0.01F && m.form == dev.skyforge.ai.arms.Gun.WARD) {        // the shield does the work; the blade waits beside it
+         pose.translate(s * 0.12F * block, -0.14F * block, 0.1F * block);
+         turn(pose, 0, 0, s * -10 * block);
+      } else if (block > 0.01F) {                // the blade laid across the view
          pose.translate(s * -0.1F * block, 0.16F * block, -0.08F * block);
          turn(pose, 4 * block, s * 46 * block, s * 14 * block);
       }
@@ -82,25 +85,53 @@ public final class Hands {
          pose.translate(s * -0.12F * w, 0.16F * w, -0.05F * w);
          turn(pose, 8 * w, 0, s * 80 * w);
       }
-      float t = m.cutAt(partial), h = Motion.hold(t), c = Motion.strike(t);
-      if (h > 0) {
-         switch (m.cut) {
-            case 0 -> {
-               pose.translate(s * Mth.lerp(c, 0.25F, -0.95F) * h, 0.16F * h, -0.2F * h);
-               turn(pose, -8 * h, s * Mth.lerp(c, -30, 62) * h, s * Mth.lerp(c, -10, 28) * h);
-            }
-            case 1 -> {
-               pose.translate(s * Mth.lerp(c, -0.85F, 0.2F) * h, Mth.lerp(c, -0.25F, 0.4F) * h, -0.2F * h);
-               turn(pose, Mth.lerp(c, -20, 25) * h, s * Mth.lerp(c, 55, -20) * h, s * Mth.lerp(c, 30, -20) * h);
-            }
-            case 3 -> {
-               pose.translate(s * Mth.lerp(c, 0.1F, -0.42F) * h, Mth.lerp(c, -0.1F, 0.2F) * h, Mth.lerp(c, 0.35F, -0.6F) * h);
-               turn(pose, Mth.lerp(c, 14, -4) * h, s * Mth.lerp(c, -12, 10) * h, s * Mth.lerp(c, 0, 70) * h);
-            }
-            default -> {
-               pose.translate(s * -0.3F * h, Mth.lerp(c, 0.55F, -0.4F) * h, -0.22F * h);
-               turn(pose, Mth.lerp(c, 48, -52) * h, 0, s * 8 * h);
-            }
+      cuts(pose, m, partial, s, MINE);
+   }
+
+   /** What each arm does in each of the strikes: one of the four moves, or -1 for holding still beside it. */
+   private static final int[] MINE = {0, 1, 2, 3, -1, -1, 0, -1, 4, 2}, OTHER = {-1, -1, -1, -1, 0, 1, 0, 5, -1, 2};
+
+   private static void cuts(PoseStack pose, Motion m, float partial, int s, int[] which) {
+      float t = m.cutAt(partial), h = Motion.hold(t);
+      if (h <= 0) {
+         return;
+      }
+      if (m.before >= 0 && t < 0.25F) {
+         float k = t / 0.25F;
+         one(pose, which[m.before], Motion.hold(m.beforeAt) * (1 - k), Motion.strike(m.beforeAt), s);
+         h = k * k * (3 - 2 * k);
+      }
+      one(pose, which[m.cut], h, Motion.strike(t), s);
+   }
+
+   private static void one(PoseStack pose, int move, float h, float c, int s) {
+      switch (move) {
+         case 0 -> {
+            pose.translate(s * Mth.lerp(c, 0.25F, -0.95F) * h, 0.16F * h, -0.2F * h);
+            turn(pose, -8 * h, s * Mth.lerp(c, -30, 62) * h, s * Mth.lerp(c, -10, 28) * h);
+         }
+         case 1 -> {
+            pose.translate(s * Mth.lerp(c, -0.85F, 0.2F) * h, Mth.lerp(c, -0.25F, 0.4F) * h, -0.2F * h);
+            turn(pose, Mth.lerp(c, -20, 25) * h, s * Mth.lerp(c, 55, -20) * h, s * Mth.lerp(c, 30, -20) * h);
+         }
+         case 2 -> {
+            pose.translate(s * -0.3F * h, Mth.lerp(c, 0.55F, -0.4F) * h, -0.22F * h);
+            turn(pose, Mth.lerp(c, 48, -52) * h, 0, s * 8 * h);
+         }
+         case 3 -> {
+            pose.translate(s * Mth.lerp(c, 0.1F, -0.42F) * h, Mth.lerp(c, -0.1F, 0.2F) * h, Mth.lerp(c, 0.35F, -0.6F) * h);
+            turn(pose, Mth.lerp(c, 14, -4) * h, s * Mth.lerp(c, -12, 10) * h, s * Mth.lerp(c, 0, 70) * h);
+         }
+         case 4 -> {                             // wide and level, out of the view and back in
+            pose.translate(s * Mth.lerp(c, 0.45F, -1.5F) * h, 0.2F * h, -0.25F * h);
+            turn(pose, -6 * h, s * Mth.lerp(c, -45, 95) * h, s * Mth.lerp(c, -14, 34) * h);
+         }
+         case 5 -> {                             // the shield turned flat to the front and driven out
+            pose.translate(s * Mth.lerp(c, -0.1F, -0.36F) * h, Mth.lerp(c, 0.18F, 0.32F) * h, Mth.lerp(c, 0.1F, -0.6F) * h);
+            face(pose, s, h);
+         }
+         default -> {
+            pose.translate(s * 0.12F * h, -0.08F * h, 0.08F * h);
          }
       }
    }
@@ -114,6 +145,13 @@ public final class Hands {
       pose.translate(0, 0.5F, -0.35F);
    }
 
+   /** Turns the shield round its own middle until its whole face is in view. */
+   private static void face(PoseStack pose, int s, float much) {
+      pose.translate(s * 0.55F, -0.45F, -0.9F);
+      pose.mulPose(Axis.YP.rotationDegrees(s * 50 * much));
+      pose.translate(s * -0.55F, 0.45F, 0.9F);
+   }
+
    /** The other arm, when a second blaster is on it or it touches the helmet. Returns true if it was drawn, so the empty flying hand isn't drawn as well. */
    public static boolean other(RenderHandEvent e) {
       LocalPlayer p = Minecraft.getInstance().player;
@@ -123,13 +161,25 @@ public final class Hands {
       Motion m = Motion.of(p);
       float partial = e.getPartialTick(), touch = Math.min(1, m.bell(m.touch, Motion.TOUCH, partial) * 1.8F);
       Arsenal arms = Arsenal.of(p);
-      float pair = arms.form == dev.skyforge.ai.arms.Gun.DUAL ? Mth.clamp((Mth.lerp(partial, arms.turnOld, arms.turn) - 0.25F) / 0.35F, 0, 1) : 0;
+      float pair = arms.form != null && arms.form.paired() ? Mth.clamp((Mth.lerp(partial, arms.turnOld, arms.turn) - 0.25F) / 0.35F, 0, 1) : 0;
       if (pair <= 0 && (touch <= 0 || FlightController.flying(p))) {
          return false;
       }
       PoseStack pose = e.getPoseStack();
       pose.pushPose();
-      if (pair > 0) {             // the second of the two blasters, with a kick of its own
+      if (pair > 0 && arms.form.edged()) {       // the second blade, or the shield
+         boolean shield = arms.form == dev.skyforge.ai.arms.Gun.WARD;
+         float guard = Mth.lerp(partial, m.guardOld, m.guard), kick = Mth.clamp(Mth.lerp(partial, m.kickOld, m.kick), 0, 1.2F) * guard, sway = Mth.sin((p.tickCount + partial) * 0.08F) * 0.008F;
+         pose.translate(0, -0.55F * (1 - pair) + sway, 0);
+         if (shield) {
+            pose.translate(0.2F * guard, 0.27F * guard, -0.2F * guard + 0.16F * kick);
+            face(pose, -1, guard);
+         } else {
+            pose.translate(0.1F * guard, 0.16F * guard, -0.08F * guard + 0.1F * kick);
+            turn(pose, 4 * guard, -46 * guard, -14 * guard);
+         }
+         cuts(pose, m, partial, -1, OTHER);
+      } else if (pair > 0) {      // the second of the two blasters, with a kick of its own
          float aim = Mth.lerp(partial, m.pairOld, m.pair), back = Mth.lerp(partial, m.offKickOld, m.offKick);
          pose.translate(0.1F * aim, -0.5F * (1 - pair) + 0.13F * aim + 0.07F * back, -0.06F * aim + 0.24F * back);
          turn(pose, 9 * aim + 20 * back, 0, 6 * back);

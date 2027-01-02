@@ -1,7 +1,7 @@
 """Run the Skyforge suit in Minecraft: status, flight, weapons, suit changes."""
 
 ORDERS = ("fly", "up", "down", "land", "go", "ahead", "stop", "suit_up", "store", "core", "nano", "visor",
-          "night_vision", "scan", "lock", "fire", "missile", "lance", "weapon", "form", "roll", "autopilot", "planet", "map")
+          "night_vision", "scan", "lock", "fire", "missile", "lance", "weapon", "form", "part", "roll", "autopilot", "planet", "map")
 
 PLUGIN = {
     "name": "suit",
@@ -13,8 +13,10 @@ PLUGIN = {
         "mark (what=name: save this spot, e.g. home) | places | stop (stop autopilot and firing) | "
         "suit_up (what=suit name, empty for the last stored) | store (take the suit off) | core (fit or remove the power core) | "
         "nano (nano suit on or off) | visor (what=open/close) | night_vision (what=on/off) | scan (what=on/off) | "
-        "lock (target what they look at) | fire (amount=seconds) | missile | lance | weapon (what=pulse, cutting, flame, rotary; and only in a NANO suit an arm blaster: palm, precision, plasma, rapid, particle, burst, beam; what it turns into: arm cannon, blade, twin blasters, rotary barrels, floating guns; transform; or on the shoulder: shoulder missiles, shoulder blaster, shoulder cannon, shoulder turret, shoulder interceptor, shoulder none) | "
-        "form (NANO suits only, what the arm turns into: what=arm cannon, blade, twin blasters, rotary barrels, floating guns, standard; empty for the next one) | roll (what=left/right) | "
+        "lock (target what they look at) | fire (amount=seconds) | missile | lance | weapon (what=pulse, cutting, flame, rotary; and only in a NANO suit an arm blaster: palm, precision, plasma, rapid, particle, burst, beam; what it turns into: arm cannon, blade, twin blades, blade and shield, bow, twin blasters, rotary barrels, floating guns; transform; or on the shoulder: shoulder missiles, shoulder blaster, shoulder cannon, shoulder turret, shoulder interceptor, shoulder none) | "
+        "form (NANO suits only, what the arm turns into: what=arm cannon, blade, twin blades, blade and shield, bow, twin blasters, rotary barrels, floating guns, standard; empty for the next one) | "
+        "part (NANO suits only, rebuilds the arm weapon; empty says what is on it. what=compact, extended, heavy or split for the barrel; quick cell, large cell or twin cells; fins, coolant or open housing; focus lens, arc, graviton or concussion for the muzzle; "
+        "stable, high output, precision core, overdrive, experimental or unstable for the core; open sights, marker or guided; or 'standard barrel' and so on) | roll (what=left/right) | "
         "autopilot (what=on/off: the NANO suit plays by itself: hunts hostile mobs, eats, picks things up, patrols. Nano suits only: Nova, Tempest, Umbra) | "
         "planet (what=Moon, Mars, Venus, Mercury, Glacio or Earth: flies them there by itself, take-off to landing; needs Ad Astra) | map (open the star map). "
         "build_house (what=hut, cabin, house, villa or tower; size=small/medium/large; material=a wood, or stone; amount=how many): the nano suit builds it "

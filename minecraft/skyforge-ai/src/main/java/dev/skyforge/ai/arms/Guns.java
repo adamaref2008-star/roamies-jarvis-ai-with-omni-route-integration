@@ -56,7 +56,12 @@ public final class Guns {
       .sized(0.5F, 0.5F).clientTrackingRange(8).updateInterval(2).noSave().noSummon().build("skyforge:plasma_ball"));
    /** Shots of a burst still to come: how many, ticks to the next, and how strong. */
    private static final Map<UUID, int[]> COMING = new HashMap<>();
-   private static final net.minecraft.resources.ResourceLocation EDGE = net.minecraft.resources.ResourceLocation.fromNamespaceAndPath("skyforge", "energy_blade");
+   /** The parts the weapons are made of, three bits for each slot. */
+   private static final Supplier<DataComponentType<Integer>> MADE = PARTS.register("blaster_parts",
+      () -> DataComponentType.<Integer>builder().persistent(Codec.INT).networkSynchronized(ByteBufCodecs.VAR_INT).build());
+   private static final String KEPT_PARTS = "skyforge_blaster_parts";
+   /** Left over from the last tick of filling, and whether the second cell is the next one. */
+   private static final Map<UUID, float[]> FILL = new HashMap<>();
 
    private Guns() {
    }
@@ -70,21 +75,18 @@ public final class Guns {
                write(p);
             }
             PowerSystem.data(p).form = NanoForm.NONE;                   // the shapes from before these weapons are gone
-            edge(p);
             Shoulder.tick(p);
          }
       });
       NeoForge.EVENT_BUS.addListener((PlayerEvent.PlayerLoggedOutEvent e) -> {
-         COMING.remove(e.getEntity().getUUID());
+         UUID who = e.getEntity().getUUID();
+         COMING.remove(who);
+         FILL.remove(who);
+         Blades.forget(who);
+         Aim.forget(who);
          Shoulder.forget(e.getEntity().getUUID());
       });
-      NeoForge.EVENT_BUS.addListener((net.neoforged.neoforge.event.entity.player.AttackEntityEvent e) -> {
-         if (e.getEntity() instanceof ServerPlayer p && blade(p) && p.getMainHandItem().isEmpty()) {
-            Suit suit = SuitHelper.active(p);
-            PowerSystem.data(p).spend(suit, 14, SuitHelper.capacity(p, suit));
-         }
-      });
-      NeoForge.EVENT_BUS.addListener((net.neoforged.neoforge.event.entity.living.LivingIncomingDamageEvent e) -> block(e));
+      Blades.register();
    }
 
    private static int state(LivingEntity e) {
@@ -115,6 +117,16 @@ public final class Guns {
       return Math.min(state(e) >> 13 & 7, Shoulder.Kind.values().length - 1);
    }
 
+   /** The parts chosen, whatever is out. */
+   public static int parts(LivingEntity e) {
+      return SuitHelper.active(e) == null ? 0 : SuitHelper.socket(e).getOrDefault(MADE.get(), 0);
+   }
+
+   /** What is out, with its parts on. */
+   public static Parts.Build build(LivingEntity e) {
+      return new Parts.Build(of(e), parts(e));
+   }
+
    public static int looks(LivingEntity e) {
       return state(e) >> 4 & 7;
    }
@@ -130,7 +142,12 @@ public final class Guns {
       }
       CompoundTag kept = kept(p);
       int now = kept.getInt(KEPT), all = Gun.values().length;
-      if (what.equals("look")) {
+      if (what.equals("part")) {                                            // the slot in the eights, the part in the ones
+         if (n >= 0 && n >> 3 < Parts.Slot.values().length && (n & 7) < Parts.Slot.values()[n >> 3].all().size()) {
+            kept.putInt(KEPT_PARTS, Parts.Slot.values()[n >> 3].all().get(n & 7).into(kept.getInt(KEPT_PARTS)));
+            now = now & ~(7 << 4) | (now + 16 & 7 << 4);                    // the arm comes up to show it
+         }
+      } else if (what.equals("look")) {
          now = now & ~(7 << 4) | (now + 16 & 7 << 4);
       } else if (what.equals("shoulder")) {
          now = now & ~(7 << 13) | Math.floorMod(n, Shoulder.Kind.values().length) << 13;
@@ -186,6 +203,10 @@ public final class Guns {
       if (chest.getOrDefault(OUT.get(), 0) != want) {
          chest.set(OUT.get(), want);
       }
+      int made = suit.nano() ? kept(p).getInt(KEPT_PARTS) : 0;
+      if (chest.getOrDefault(MADE.get(), 0) != made) {
+         chest.set(MADE.get(), made);
+      }
    }
 
    /** The blaster that will answer the trigger, or null if something else has it. */
@@ -205,66 +226,185 @@ public final class Guns {
       }
       float charge = Math.min(1, d.chargeTicks / 30F);
       int cap = SuitHelper.capacity(p, suit), level = Math.min(3, (int)(charge * 3.01F));
-      if (!d.spend(suit, switch (g) {
+      Parts.Build b = new Parts.Build(g, parts(p));
+      if (!d.spend(suit, b.cost() * switch (g) {
          case PRECISION -> 50 + 90 * charge;
          case PLASMA -> 90 + 170 * charge;
          case PARTICLE -> 80 + 300 * charge;
          case CANNON -> 130 + 270 * charge;
+         case BOW -> 45 + 110 * charge;
          default -> 70 + 60 * charge;
       }, cap)) {
          PowerSystem.message(p, "Not enough power");
+         return true;
+      }
+      if (b.spits(p.getRandom())) {
+         spit(p, d, b);
          return true;
       }
       int rgb = WeaponCalls.ai$color(suit);
       Vec3 from = muzzle(p), look = p.getViewVector(1);
       switch (g) {
          case PRECISION -> {
-            HitResult hit = WeaponCalls.ai$beam(p, 96, WeaponCalls.ai$boost(p, 7 + 14 * charge), 0, from, rgb, g.mark(level), 0);
-            throwBack(hit, look, 0.25F);
+            HitResult hit = one(p, b, 96, 7 + 14 * charge, from, g.mark(level), 0, 0.25F);
             Steam.boil(p, from, hit.getLocation(), 0);
-            done(p, d, 6 + 7 * charge, 9, 1.0F, 1.95F - 0.3F * charge);
+            done(p, d, b, 6 + 7 * charge, 9, 1.0F, 1.95F - 0.3F * charge);
          }
          case PLASMA -> {
-            p.level().addFreshEntity(new PlasmaBall(p, from, aim(p).subtract(from).normalize(), WeaponCalls.ai$boost(p, 9 + 14 * charge), charge, rgb));
+            Vec3 way = Aim.with(p, b, 48, 0, () -> aim(p)).subtract(from).normalize();
+            PlasmaBall ball = new PlasmaBall(p, from, way, WeaponCalls.ai$boost(p, (9 + 14 * charge) * b.roll(p.getRandom())), charge, rgb);
+            ball.setDeltaMovement(way.scale(1.5 * b.reach()));
+            p.level().addFreshEntity(ball);
             PowerSystem.broadcast(p, new BeamPayload(from, from.add(look.scale(0.5)), rgb, g.mark(0), false));
-            done(p, d, 12 + 14 * charge, 20, 1.3F, 0.62F);
+            done(p, d, b, 12 + 14 * charge, 20, 1.3F, 0.62F);
          }
          case PARTICLE -> {
-            through(p, from, look, WeaponCalls.ai$boost(p, 6 + 24 * charge), rgb, g.mark(level));
-            done(p, d, 10 + 22 * charge, 26, 1.5F, 0.5F + 0.15F * (1 - charge));
+            float hurt = WeaponCalls.ai$boost(p, (6 + 24 * charge) * b.roll(p.getRandom()));
+            Aim.with(p, b, 72, 0, () -> through(p, from, p.getViewVector(1), hurt, rgb, g.mark(level), b));
+            done(p, d, b, 10 + 22 * charge, 26, 1.5F, 0.5F + 0.15F * (1 - charge));
          }
          case CANNON -> {
-            HitResult hit = WeaponCalls.ai$beam(p, 64, WeaponCalls.ai$boost(p, 12 + 24 * charge), 0, from, rgb, g.mark(level), 0);
-            throwBack(hit, look, 0.9F + 0.7F * charge);
+            HitResult hit = one(p, b, 64, 12 + 24 * charge, from, g.mark(level), 0, 0.9F + 0.7F * charge);
             Steam.boil(p, from, hit.getLocation(), 2);
             if (hit.getType() != HitResult.Type.MISS) {
                Vec3 at = hit.getLocation();
                Entity struck = hit instanceof EntityHitResult e ? e.getEntity() : null;
                for (LivingEntity near : p.serverLevel().getEntitiesOfClass(LivingEntity.class, AABB.ofSize(at, 6, 5, 6), k -> k != struck && Weapons.isTarget(p, k))) {
-                  near.hurt(p.damageSources().playerAttack(p), WeaponCalls.ai$boost(p, 5 + 9 * charge));
+                  near.hurt(p.damageSources().playerAttack(p), WeaponCalls.ai$boost(p, (5 + 9 * charge) * b.hurt()));
                   throwBack(near, near.position().subtract(at), 0.7F);
                }
             }
-            done(p, d, 16 + 20 * charge, 32, 1.6F, 0.42F + 0.12F * (1 - charge));
+            // back arms that are out take hold of it
+            done(p, d, b, (16 + 20 * charge) * (dev.skyforge.ai.gear.Stance.arms(p) ? 0.65F : 1), dev.skyforge.ai.gear.Stance.arms(p) ? 24 : 32, 1.6F, 0.42F + 0.12F * (1 - charge));
+         }
+         case BOW -> {
+            HitResult hit = one(p, b, 80, 6 + 16 * charge, from, g.mark(level), 0, 0.3F);
+            Steam.boil(p, from, hit.getLocation(), 0);
+            if (level == 3) {
+               int more = 2;
+               Entity had = hit instanceof EntityHitResult e ? e.getEntity() : null;
+               for (LivingEntity e : p.serverLevel().getEntitiesOfClass(LivingEntity.class, p.getBoundingBox().expandTowards(look.scale(30)).inflate(8), k -> k != had && Weapons.isTarget(p, k))) {
+                  Vec3 to = e.getBoundingBox().getCenter();
+                  if (more > 0 && to.subtract(p.getEyePosition()).normalize().dot(look) > 0.85 && p.hasLineOfSight(e)) {
+                     more--;
+                     e.invulnerableTime = 0;
+                     e.hurt(p.damageSources().playerAttack(p), WeaponCalls.ai$boost(p, 10 * b.hurt()));
+                     PowerSystem.broadcast(p, new BeamPayload(from, to, rgb, g.mark(0), true));
+                  }
+               }
+            }
+            done(p, d, b, 4 + 7 * charge, 8, 0.9F, 2F - 0.25F * charge);
          }
          default -> {
             COMING.put(p.getUUID(), new int[]{3, 0, level});
-            d.pulseCooldown = 18;
+            d.pulseCooldown = Math.round(18 * b.wait_());
          }
       }
       return true;
    }
 
-   private static void done(ServerPlayer p, SuitData d, float heat, int wait, float loud, float pitch) {
-      d.heat += heat;
-      d.pulseCooldown = wait;
+   private static void done(ServerPlayer p, SuitData d, Parts.Build b, float heat, int wait, float loud, float pitch) {
+      d.heat += heat * b.heat();
+      d.pulseCooldown = Math.round(wait * b.wait_());
+      if (b.has(Parts.TWIN)) {                                              // the second cell has been waiting all this time
+         float[] f = FILL.computeIfAbsent(p.getUUID(), k -> new float[2]);
+         f[1] = 1 - f[1];
+         if (f[1] == 1) {
+            d.pulseCooldown = 2;
+         }
+      }
       PowerSystem.sound(p, ModContent.PULSE_FIRE.get(), loud, pitch);
+   }
+
+   /** An unstable core now and then only coughs: no shot, a puff of heat, and a moment to settle. */
+   private static void spit(ServerPlayer p, SuitData d, Parts.Build b) {
+      Vec3 at = muzzle(p).add(p.getViewVector(1).scale(0.6));
+      p.serverLevel().sendParticles(net.minecraft.core.particles.ParticleTypes.ELECTRIC_SPARK, at.x, at.y, at.z, 10, 0.1, 0.1, 0.1, 0.25);
+      p.serverLevel().sendParticles(net.minecraft.core.particles.ParticleTypes.SMOKE, at.x, at.y, at.z, 6, 0.08, 0.08, 0.08, 0.02);
+      PowerSystem.sound(p, net.minecraft.sounds.SoundEvents.FIRE_EXTINGUISH, 0.5F, 1.6F);
+      d.heat += 9 * b.heat();
+      d.pulseCooldown = 12;
+   }
+
+   /** One shot, with everything the parts do to it. */
+   private static HitResult one(ServerPlayer p, Parts.Build b, double range, float damage, Vec3 from, float mark, double spread, float push) {
+      Suit suit = SuitHelper.active(p);
+      int rgb = WeaponCalls.ai$color(suit);
+      float hurt = damage * b.roll(p.getRandom());
+      double far = range * b.reach(), wide = spread * b.spread();
+      HitResult hit = Aim.with(p, b, far, 0, () -> hit(p, far, hurt, from, rgb, mark, wide));
+      if (push > 0) {
+         throwBack(hit, p.getViewVector(1), push * (b.has(Parts.SHOCK) ? 2.2F : 1));
+      } else if (b.has(Parts.SHOCK) && damage > 0) {
+         throwBack(hit, p.getViewVector(1), 0.3F);
+      }
+      if (b.has(Parts.SPLIT)) {
+         for (float side : new float[]{-5, 5}) {
+            Aim.with(p, b, far, side, () -> hit(p, far, hurt * 0.4F, from, rgb, 0.03F, wide));
+         }
+      }
+      spread(p, b, hit, hurt, rgb);
+      return hit;
+   }
+
+   /** What the muzzle adds where the shot arrives. */
+   private static void spread(ServerPlayer p, Parts.Build b, HitResult hit, float hurt, int rgb) {
+      if (hurt > 0 && hit.getType() != HitResult.Type.MISS) {
+         Entity struck = hit instanceof EntityHitResult e ? e.getEntity() : null;
+         spread(p, b, struck, struck == null ? hit.getLocation() : struck.getBoundingBox().getCenter(), hurt, rgb);
+      }
+   }
+
+   static void spread(ServerPlayer p, Parts.Build b, Entity struck, Vec3 at, float hurt, int rgb) {
+      if (b.has(Parts.ARC)) {
+         LivingEntity next = null;
+         double near = 36;
+         for (LivingEntity e : p.serverLevel().getEntitiesOfClass(LivingEntity.class, AABB.ofSize(at, 12, 8, 12), k -> k != struck && Weapons.isTarget(p, k))) {
+            double far = e.getBoundingBox().getCenter().distanceToSqr(at);
+            if (far < near) {
+               near = far;
+               next = e;
+            }
+         }
+         if (next != null) {
+            next.invulnerableTime = 0;
+            next.hurt(p.damageSources().playerAttack(p), WeaponCalls.ai$boost(p, hurt * 0.5F));
+            PowerSystem.broadcast(p, new BeamPayload(at, next.getBoundingBox().getCenter(), rgb, Gun.JUMP, true));
+         }
+      } else if (b.has(Parts.GRAVITON)) {
+         float pull = b.gun().steady() ? 0.16F : 0.75F;
+         for (LivingEntity e : p.serverLevel().getEntitiesOfClass(LivingEntity.class, AABB.ofSize(at, 11, 7, 11), k -> k != struck && Weapons.isTarget(p, k))) {
+            Vec3 to = at.subtract(e.getBoundingBox().getCenter());
+            double far = to.length(), give = 1 - e.getAttributeValue(Attributes.KNOCKBACK_RESISTANCE);
+            if (far > 0.8 && far < 6 && give > 0) {
+               e.setDeltaMovement(e.getDeltaMovement().scale(0.6).add(to.scale(pull * give / far)).add(0, 0.12 * pull, 0));
+               e.hurtMarked = e.hasImpulse = true;
+            }
+         }
+         if (!b.gun().steady() || p.tickCount % 8 == 0) {
+            p.serverLevel().sendParticles(net.minecraft.core.particles.ParticleTypes.REVERSE_PORTAL, at.x, at.y, at.z, 24, 0.1, 0.1, 0.1, 0.35);
+         }
+      }
    }
 
    /** Every tick while the suit is on, before its own weapons get their turn. */
    public static void tick(ServerPlayer p, SuitData d, Suit suit) {
       int[] burst = COMING.get(p.getUUID());
       Gun g = ready(p, d, suit);
+      Parts.Build b = new Parts.Build(g == null ? Gun.PALM : g, parts(p));
+      if (g != null && !g.steady()) {
+         if (d.firing) {                                                    // the cell decides how fast it fills
+            float[] f = FILL.computeIfAbsent(p.getUUID(), k -> new float[2]);
+            f[0] += b.fill() - 1;
+            int whole = (int)f[0];
+            f[0] -= whole;
+            d.chargeTicks = Math.max(0, d.chargeTicks + whole);
+         } else if (b.has(Parts.OPEN)) {
+            d.heat = Math.max(0, d.heat - 0.5F);
+         }
+      } else if (g != null && !d.firing && b.has(Parts.OPEN)) {
+         d.heat = Math.max(0, d.heat - 0.5F);
+      }
       if (burst != null && (g != Gun.BURST || d.overheated)) {
          COMING.remove(p.getUUID());
          burst = null;
@@ -272,10 +412,9 @@ public final class Guns {
       if (burst != null && burst[1]-- <= 0) {
          burst[1] = 2;
          Vec3 from = muzzle(p);
-         HitResult hit = hit(p, 52, 4.5F + 1.5F * burst[2], from, WeaponCalls.ai$color(suit), Gun.BURST.mark(0), 0.008);
-         throwBack(hit, p.getViewVector(1), 0.1F);
+         HitResult hit = one(p, b, 52, 4.5F + 1.5F * burst[2], from, Gun.BURST.mark(0), 0.008, 0.1F);
          Steam.boil(p, from, hit.getLocation(), 0);
-         d.heat += 4.5F;
+         d.heat += 4.5F * b.heat();
          PowerSystem.sound(p, ModContent.PULSE_FIRE.get(), 0.9F, 1.35F + 0.14F * (3 - burst[0]));
          if (--burst[0] == 0) {
             COMING.remove(p.getUUID());
@@ -285,40 +424,40 @@ public final class Guns {
          return;
       }
       int held = d.chargeTicks, cap = SuitHelper.capacity(p, suit);
-      if (g == Gun.RAPID && held >= 3 && held % 3 == 0 && d.spend(suit, 13, cap)) {
+      float cost = b.cost(), warm = b.heat();
+      if (g == Gun.RAPID && held >= 3 && held % 3 == 0 && d.spend(suit, 13 * cost, cap)) {
          Vec3 from = muzzle(p);
-         HitResult hit = hit(p, 48, 3.6F, from, WeaponCalls.ai$color(suit), g.mark(0), 0.014);
+         HitResult hit = one(p, b, 48, 3.6F, from, g.mark(0), 0.014, 0);
          if (held % 9 == 0) {
             Steam.boil(p, from, hit.getLocation(), 0);
          }
-         d.heat += 2.5F;
+         d.heat += 2.5F * warm;
          PowerSystem.sound(p, ModContent.PULSE_FIRE.get(), 0.55F, 1.75F + (held / 3 % 3) * 0.06F);
-      } else if (g == Gun.DUAL && held >= 4 && held % 5 == 0 && d.spend(suit, 21, cap)) {
+      } else if (g == Gun.DUAL && held >= 4 && held % 5 == 0 && d.spend(suit, 21 * cost, cap)) {
          float side = (held / 5 & 1) == 0 != SuitHelper.leftHanded(p) ? 0.35F : -0.35F;
          Vec3 from = WeaponCalls.ai$muzzle(p, side, 0.3);
-         HitResult hit = hit(p, 48, 5, from, WeaponCalls.ai$color(suit), g.mark(0), 0.007);
-         throwBack(hit, p.getViewVector(1), 0.1F);
-         d.heat += 3.2F;
+         one(p, b, 48, 5, from, g.mark(0), 0.007, 0.1F);
+         d.heat += 3.2F * warm;
          PowerSystem.sound(p, ModContent.PULSE_FIRE.get(), 0.75F, side > 0 ? 1.5F : 1.62F);
-      } else if (g == Gun.BARRELS && held % SPIN >= 14 && held % SPIN < 66 && held % 2 == 0 && d.spend(suit, 12, cap)) {
+      } else if (g == Gun.BARRELS && held % SPIN >= 14 && held % SPIN < 66 && held % 2 == 0 && d.spend(suit, 12 * cost, cap)) {
          Vec3 from = muzzle(p);
-         HitResult hit = hit(p, 46, 3, from, WeaponCalls.ai$color(suit), g.mark(0), 0.022);
+         HitResult hit = one(p, b, 46, 3, from, g.mark(0), 0.022, 0);
          if (held % 8 == 0) {
             Steam.boil(p, from, hit.getLocation(), 0);
          }
-         d.heat += 1.5F;
+         d.heat += 1.5F * warm;
          PowerSystem.sound(p, ModContent.PULSE_FIRE.get(), 0.5F, 1.25F + (held / 2 % 3) * 0.05F);
-      } else if (g == Gun.FLOAT && held >= 6 && held % 4 == 0 && d.spend(suit, 18, cap)) {
-         HitResult hit = hit(p, 56, 4.2F, hover(p, held / 4 % 3, 1), WeaponCalls.ai$color(suit), g.mark(0), 0.004);
-         d.heat += 2.4F;
+      } else if (g == Gun.FLOAT && held >= 6 && held % 4 == 0 && d.spend(suit, 18 * cost, cap)) {
+         one(p, b, 56, 4.2F, hover(p, held / 4 % 3, 1), g.mark(0), 0.004, 0);
+         d.heat += 2.4F * warm;
          PowerSystem.sound(p, ModContent.PULSE_FIRE.get(), 0.6F, 1.55F + held / 4 % 3 * 0.12F);
-      } else if (g == Gun.BEAM && held >= 7 && d.spend(suit, 7, cap)) {
+      } else if (g == Gun.BEAM && held >= 7 && d.spend(suit, 7 * cost, cap)) {
          Vec3 from = muzzle(p);
-         HitResult hit = hit(p, 40, held % 4 == 0 ? 4 : 0, from, WeaponCalls.ai$color(suit), g.mark(0), 0);
+         HitResult hit = one(p, b, 40, held % 4 == 0 ? 4 : 0, from, g.mark(0), 0, 0);
          if (held % 10 == 0) {
             Steam.boil(p, from, hit.getLocation(), 0);
          }
-         d.heat += 1.15F;
+         d.heat += 1.15F * warm;
          if (held % 5 == 2) {
             PowerSystem.sound(p, ModContent.BEAM.get(), 0.75F, 0.85F + 0.25F * Math.min(1, held / 60F));
          }
@@ -334,43 +473,9 @@ public final class Guns {
       return e.getEyePosition(partial).add(right.scale(which == 0 ? 1.05 : which == 1 ? -1.05 : 0)).add(0, which == 2 ? 0.8 : 0.2, 0).add(ahead.scale(0.15));
    }
 
-   /** The energy blade is out on the arm. */
+   /** One of the blades is out. */
    public static boolean blade(LivingEntity e) {
-      return of(e) == Gun.BLADE;
-   }
-
-   /** The blade cuts through the hand that carries it: nothing else may be in it, and with an empty core it only stings. */
-   private static void edge(ServerPlayer p) {
-      var damage = p.getAttribute(Attributes.ATTACK_DAMAGE);
-      if (damage == null) {
-         return;
-      }
-      Suit suit = SuitHelper.active(p);
-      double want = blade(p) && p.getMainHandItem().isEmpty() ? PowerSystem.data(p).energy(suit, SuitHelper.capacity(p, suit)) > 14 ? 9 : 3 : 0;
-      var now = damage.getModifier(EDGE);
-      if ((now == null ? 0 : now.amount()) != want) {
-         damage.removeModifier(EDGE);
-         if (want > 0) {
-            damage.addTransientModifier(new net.minecraft.world.entity.ai.attributes.AttributeModifier(EDGE, want, net.minecraft.world.entity.ai.attributes.AttributeModifier.Operation.ADD_VALUE));
-         }
-      }
-   }
-
-   /** Held across the body, the blade catches most of what comes from in front. */
-   private static void block(net.neoforged.neoforge.event.entity.living.LivingIncomingDamageEvent e) {
-      if (!(e.getEntity() instanceof ServerPlayer p) || !blade(p) || e.getSource().is(net.minecraft.tags.DamageTypeTags.BYPASSES_ARMOR) || e.getSource().getSourcePosition() == null) {
-         return;
-      }
-      SuitData d = PowerSystem.data(p);
-      Suit suit = SuitHelper.active(p);
-      Vec3 from = e.getSource().getSourcePosition().subtract(p.position());
-      if (!d.firing || d.overheated || from.multiply(1, 0, 1).normalize().dot(Vec3.directionFromRotation(0, p.getYHeadRot())) < 0.25 || !d.spend(suit, 18, SuitHelper.capacity(p, suit))) {
-         return;
-      }
-      e.setAmount(e.getAmount() * 0.35F);
-      Vec3 at = p.getEyePosition().add(from.normalize().scale(0.8)).add(0, -0.35, 0);
-      p.serverLevel().sendParticles(net.minecraft.core.particles.ParticleTypes.ELECTRIC_SPARK, at.x, at.y, at.z, 14, 0.15, 0.2, 0.15, 0.4);
-      PowerSystem.sound(p, net.minecraft.sounds.SoundEvents.SHIELD_BLOCK, 0.9F, 1.7F);
+      return of(e).edged();
    }
 
    private static Vec3 muzzle(ServerPlayer p) {
@@ -396,20 +501,22 @@ public final class Guns {
    }
 
    /** Straight through everything alive, up to the first wall. */
-   private static void through(ServerPlayer p, Vec3 from, Vec3 look, float damage, int rgb, float mark) {
-      Vec3 eye = p.getEyePosition(), to = eye.add(look.scale(72));
+   private static HitResult through(ServerPlayer p, Vec3 from, Vec3 look, float damage, int rgb, float mark, Parts.Build b) {
+      Vec3 eye = p.getEyePosition(), to = eye.add(look.scale(72 * b.reach()));
       HitResult wall = p.level().clip(new ClipContext(eye, to, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, p));
       Vec3 end = wall.getLocation();
       for (Entity e : p.level().getEntities(p, new AABB(eye, end).inflate(1), k -> Weapons.isTarget(p, k))) {
          if (e.getBoundingBox().inflate(0.35).clip(eye, end).isPresent() || e.getBoundingBox().inflate(0.35).contains(eye)) {
             e.hurt(p.damageSources().playerAttack(p), damage);
-            throwBack(e, look, 0.6F);
+            throwBack(e, look, b.has(Parts.SHOCK) ? 1.3F : 0.6F);
             Vec3 at = e.getBoundingBox().getCenter();
             p.serverLevel().sendParticles(net.minecraft.core.particles.ParticleTypes.ELECTRIC_SPARK, at.x, at.y, at.z, 8, 0.3, 0.4, 0.3, 0.2);
          }
       }
       Steam.boil(p, from, end, 2);
       PowerSystem.broadcast(p, new BeamPayload(from, end, rgb, mark, wall.getType() != HitResult.Type.MISS));
+      spread(p, b, wall, damage, rgb);
+      return wall;
    }
 
    private static void throwBack(HitResult hit, Vec3 way, float power) {

@@ -20,7 +20,7 @@ final class Shapes {
 
    /** A sweep of light between two angles, thin and faint at the tail. */
    private static void sweep(VertexConsumer vc, PoseStack pose, float radius, float width, float tail, float head, int rgb, float alpha) {
-      int steps = 22;
+      int steps = Math.max(22, (int)(Math.abs(head - tail) * 9));
       float step = (head - tail) / steps;
       for (int i = 0; i < steps; i++) {
          float k = (i + 1F) / steps, w = width * k * (1.15F - 0.4F * k);
@@ -33,13 +33,29 @@ final class Shapes {
    }
 
    private static void slice(VertexConsumer vc, PoseStack pose, float in, float out, float start, float arc, int rgb, float alpha) {
-      // Draw.ring works in whole sides, so ask for exactly one of the right size
-      int sides = Math.max(3, Math.round(1 / arc));
-      Draw.ring(vc, pose, in, out, sides, start, 1F / sides, rgb, alpha);
+      var m = pose.last().pose();
+      float a = start, b = start + arc * Mth.TWO_PI;                        // exactly edge to edge with the next one
+      float[][] p = {{in, a}, {in, b}, {out, b}, {out, a}};
+      int fade = (int)(Mth.clamp(alpha, 0, 1) * 255);
+      for (int i = 0; i < 8; i++) {                                         // both faces
+         float[] q = p[i < 4 ? i : 7 - i];
+         vc.addVertex(m, Mth.cos(q[1]) * q[0], Mth.sin(q[1]) * q[0], 0).setColor(rgb >> 16 & 255, rgb >> 8 & 255, rgb & 255, fade);
+      }
    }
 
    /** The light a cut leaves behind, in model space: right is -x, up is -y, ahead is -z. */
    static void cut(VertexConsumer vc, PoseStack pose, int cut, float t, int rgb, float size) {
+      if (cut == 4 || cut == 5 || cut == 6) {    // from the other side, or from both
+         pose.pushPose();
+         pose.scale(-1, 1, 1);
+         cut(vc, pose, cut == 6 ? 1 : cut - 4, t, rgb, size);
+         pose.popPose();
+         if (cut < 6) {
+            return;
+         }
+         cut = 1;
+         size *= 1.1F;
+      }
       float c = Motion.strike(t);
       if (t < 0.24F || t > 0.95F) {
          return;
@@ -59,9 +75,34 @@ final class Shapes {
          }
          return;
       }
+      if (cut == 7) {                            // the shield's push: rings running out in front of it
+         for (int i = 0; i < 3; i++) {
+            float k = Mth.clamp((t - 0.28F - i * 0.08F) / 0.45F, 0, 1);
+            if (k > 0 && k < 1) {
+               pose.pushPose();
+               pose.translate(0, 0, -0.7 - k * 1.3);
+               float r = (0.35F + 0.55F * k) * size / 1.9F;
+               Draw.ring(vc, pose, r, r + 0.07F * (1 - k) + 0.01F, 6, 0, 1, i == 1 ? 0xFFFFFF : rgb, (1 - k) * 0.9F);
+               pose.popPose();
+            }
+         }
+         return;
+      }
+      if (cut == 9) {
+         cut = 2;
+         size *= 1.2F;
+      }
       pose.pushPose();
-      float from, to;
+      float from, to, thin = 0.42F;
       switch (cut) {
+         case 8 -> {                             // the whole circle, wide and low
+            pose.mulPose(Axis.ZP.rotationDegrees(-5));
+            pose.mulPose(Axis.XP.rotationDegrees(90));
+            from = -5.6F;
+            to = 1F;
+            size *= 1.5F;
+            thin = 0.16F;
+         }
          case 0 -> {
             pose.mulPose(Axis.ZP.rotationDegrees(-10));
             pose.mulPose(Axis.XP.rotationDegrees(90));
@@ -82,7 +123,7 @@ final class Shapes {
          }
       }
       float head = Mth.lerp(c, from, to), tail = Mth.lerp(Math.max(0, c - 0.75F * fade), from, to);
-      sweep(vc, pose, size, size * 0.42F, tail, head, rgb, 0.85F * fade);
+      sweep(vc, pose, size, size * thin, tail, head, rgb, 0.85F * fade);
       pose.popPose();
    }
 

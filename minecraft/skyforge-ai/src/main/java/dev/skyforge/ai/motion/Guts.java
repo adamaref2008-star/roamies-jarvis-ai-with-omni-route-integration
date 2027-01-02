@@ -3,6 +3,7 @@ package dev.skyforge.ai.motion;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.math.Axis;
 import dev.skyforge.ai.arms.Gun;
+import dev.skyforge.ai.arms.Parts;
 import net.minecraft.util.Mth;
 
 /** The blasters' parts. Pixels: y runs down the forearm to the muzzle, -z is away from the arm. Each part knows which stretch of the unfolding is its own. */
@@ -93,8 +94,199 @@ final class Guts {
    /** Where the muzzle has just been drawn, in whatever space it was drawn in. */
    org.joml.Vector3f mouth;
 
+   /** How wide this weapon's mouth is, and how far its parts have come out. */
+   float bore = 0.6F, fitted;
+
+   /** Barrel and muzzle, built onto wherever this weapon ends. Returns where it ends now. */
+   private float fit(float y) {
+      float on = fitted, r = bore;
+      if (n.has(Parts.LONG)) {
+         float far = 3.2F * on;
+         tube(y - 1.2F, y - 0.2F, r * 1.3F, 1, trim);
+         tube(y - 0.6F, y + far, r * 0.95F, 0.94F, BRIGHT);
+         for (int i = 0; i < 3; i++) {
+            m.lamp(-r * 1.02F, y + far * (0.18F + i * 0.26F), -0.13F, r * 1.02F, y + far * (0.3F + i * 0.26F), 0.13F, n.glow(), lit(0) * on * (n.charge() * 3 > i ? 1 : 0.4F));
+         }
+         tube(y + far - 0.5F * on, y + far + 0.1F, r * 1.18F, 1, Mech.DARK);
+         y += far;
+      } else if (n.has(Parts.HEAVY)) {
+         tube(y - 3.1F, y + 0.35F * on, r * (1 + 0.5F * on), 0.96F, main);
+         tube(y - 2.7F, y - 2.1F, r * (1 + 0.68F * on), 1, Mech.DARK);
+         tube(y - 0.7F, y - 0.1F, r * (1 + 0.68F * on), 1, Mech.DARK);
+         for (int s = -1; s <= 1; s += 2) {
+            m.lamp(s * r * 1.55F - 0.1F, y - 1.9F, -0.16F, s * r * 1.55F + 0.1F, y - 0.9F, 0.16F, n.glow(), lit(0.1F) * on);
+         }
+      } else if (n.has(Parts.SHORT)) {
+         tube(y - 0.9F, y + 0.2F, r * (1 + 0.35F * on), 1, trim);
+      } else if (n.has(Parts.SPLIT)) {
+         for (int s = -1; s <= 1; s += 2) {
+            at(s * (r + 0.75F) * on, 0, 0.1F);
+            pose.mulPose(Axis.ZP.rotation(s * -0.09F * on));
+            tube(y - 3.4F, y - 1.6F, 0.5F, 1, Mech.DARK);
+            tube(y - 2, y - 0.2F, 0.34F, 1, BRIGHT);
+            glow(y - 0.25F, y - 0.08F, 0.22F, lit(0.1F) * on);
+            end();
+         }
+         m.box(-(r + 1) * on, y - 2.8F, -0.25F, (r + 1) * on, y - 2.2F, 0.3F, 1, trim);
+      }
+      if (n.has(Parts.FOCUS)) {                                             // four fingers holding a lens; it slides out as it fills
+         float out = (1.5F + 0.7F * n.charge()) * on;
+         for (int i = 0; i < 4; i++) {
+            pose.pushPose();
+            pose.mulPose(Axis.YP.rotationDegrees(45 + i * 90));
+            pose.translate(0, y / 16, r * 1.1F / 16);
+            pose.mulPose(Axis.XP.rotation(-0.12F));
+            m.box(-0.16F, -0.5F, -0.14F, 0.16F, out + 0.25F, 0.14F, 0.7F, Mech.DARK);
+            pose.popPose();
+         }
+         m.lamp(-r * 0.75F, y + out - 0.09F, -r * 0.75F, r * 0.75F, y + out + 0.09F, r * 0.75F, n.glow(), on * (0.25F + 0.5F * n.charge()) * n.flick());
+         y += out * 0.6F;
+      } else if (n.has(Parts.ARC)) {                                        // three horns with sparks jumping between their tips
+         float[][] tip = new float[3][];
+         for (int i = 0; i < 3; i++) {
+            float a = i * Mth.TWO_PI / 3 + 0.5F, wide = r * 0.9F + 1.15F * on;
+            pose.pushPose();
+            pose.mulPose(Axis.YP.rotation(a));
+            pose.translate(0, y / 16, r * 0.9F / 16);
+            pose.mulPose(Axis.XP.rotation(0.55F * on));
+            m.box(-0.2F, -0.6F, -0.2F, 0.2F, 2 * on, 0.2F, 0.45F, trim);
+            m.lamp(-0.14F, 1.8F * on, -0.14F, 0.14F, 2.15F * on, 0.14F, n.glow(), on * n.flick());
+            pose.popPose();
+            tip[i] = new float[]{Mth.sin(a) * wide, y + 1.75F * on, Mth.cos(a) * wide};
+         }
+         int beat = Mth.floor(time * 0.8F), i = Math.floorMod(beat, 3), k = (i + 1) % 3;
+         if (Mth.frac(Mth.sin(beat * 12.9F) * 4375.5F) < 0.35F + 0.6F * n.charge()) {
+            for (int j = 0; j < 7; j++) {
+               float t = (j + 0.5F) / 7, w = Mth.sin(t * Mth.PI) * 0.45F, x = Mth.frac(Mth.sin(beat * 7.1F + j * 3.7F) * 917.3F) - 0.5F, u = Mth.frac(Mth.sin(beat * 5.3F + j * 9.1F) * 531.9F) - 0.5F;
+               at(Mth.lerp(t, tip[i][0], tip[k][0]) + x * w, Mth.lerp(t, tip[i][1], tip[k][1]) + u * w, Mth.lerp(t, tip[i][2], tip[k][2]));
+               m.lamp(-0.13F, -0.13F, -0.13F, 0.13F, 0.13F, 0.13F, j % 2 == 0 ? 0xFFFFFFFF : n.glow(), on);
+               end();
+            }
+         }
+      } else if (n.has(Parts.GRAVITON)) {                                   // two rings turning against each other round a dark heart
+         float high = y + 1.3F * on;
+         hoop(high, r + 0.95F * on, 6, 0.42F, 0.2F, n.spin() * 1.3F + time * 0.04F, Mech.DARK, lit(0.2F) * on);
+         halo(high + 0.1F, (r + 0.5F) * on * (1 - 0.35F * n.charge()), 5, 0.22F, -n.spin() * 2 - time * 0.09F, lit(0.2F) * on);
+         at(0, high, 0);
+         pose.mulPose(Axis.YP.rotation(time * 0.13F));
+         pose.mulPose(Axis.XP.rotation(time * 0.09F));
+         float k = (0.3F + 0.3F * n.charge()) * on;
+         m.box(-k, -k, -k, k, k, k, 1, 0xFF08060E);
+         end();
+         y += 1.2F * on;
+      } else if (n.has(Parts.SHOCK)) {                                      // a flared mouth, cut open at the sides
+         tube(y - 0.5F, y + 1.5F * on, r * (1 + 0.25F * on), 1.3F, Mech.DARK);
+         for (int s = -1; s <= 1; s += 2) {
+            for (int i = 0; i < 2; i++) {
+               m.lamp(s * r * 1.35F - 0.16F, y + (0.15F + i * 0.6F) * on, -0.3F, s * r * 1.35F + 0.16F, y + (0.42F + i * 0.6F) * on, 0.3F, n.glow(), lit(0.15F) * on);
+            }
+         }
+         y += 1.2F * on;
+      }
+      return y;
+   }
+
+   /** The chamber on one flank of the case, the cooling on the other, and a ring for a core that is pushed too hard. */
+   void flanks(boolean arm) {
+      float on = n.s(0.3F, 0.8F);
+      if (n.turn() > 0) {
+         on = Math.max(on, n.t(0.5F, 0.9F));
+      }
+      if (on <= 0) {
+         return;
+      }
+      if (n.marked() && !n.made().gun().edged()) {                          // it has found something
+         float beat = 0.6F + 0.4F * Mth.sin(time * 0.9F);
+         for (int s = -1; s <= 1; s += 2) {
+            m.lamp(s * 1.15F - 0.16F, 8.9F, -1.5F, s * 1.15F + 0.16F, 9.3F, -1.25F, 0xFFFF4030, beat);
+         }
+      }
+      Parts cell = n.made().part(Parts.Slot.CHAMBER), cool = n.made().part(Parts.Slot.COOLING);
+      float x = 1.6F + 0.95F * on;
+      switch (cell) {
+         case QUICK -> {
+            at(x, 0, 0.4F);
+            tube(2.6F, 5, 0.55F, 1, Mech.DARK);
+            for (int i = 0; i < 3; i++) {
+               glow(2.9F + i * 0.7F, 3.2F + i * 0.7F, 0.66F, lit(0) * (Mth.frac(time * 0.14F - i * 0.33F) < 0.4F ? 1 : 0.35F));
+            }
+            tube(5, 5.5F, 0.7F, 0.8F, trim);
+            end();
+         }
+         case LARGE -> {
+            at(x + 0.45F * on, 0, 0.3F);
+            tube(1.6F, 2.4F, 1.15F, 1, trim);
+            tube(2.4F, 6.2F, 0.95F, 1, Mech.DARK);
+            tube(6.2F, 7, 1.15F, 0.85F, main);
+            for (int i = 0; i < 4; i++) {
+               glow(2.8F + i * 0.85F, 3.3F + i * 0.85F, 1.02F, lit(0) * (n.charge() * 4 > i ? 1 : 0.3F));
+            }
+            end();
+            m.box(1, 5.2F, -0.3F, x + 0.2F, 5.9F, 0.2F, 1, Mech.STEEL);
+         }
+         case TWIN -> {
+            for (int i = 0; i < 2; i++) {                                   // they breathe in turn
+               at(x + 0.1F, 0, i == 0 ? -0.55F : 0.95F);
+               tube(2.2F, 6, 0.6F, 1, Mech.DARK);
+               tube(5.9F, 6.5F, 0.72F, 0.8F, i == 0 ? main : trim);
+               glow(2.7F, 5.4F, 0.66F, lit(0) * (0.45F + 0.55F * Mth.sin(time * 0.16F + i * Mth.PI)));
+               end();
+            }
+         }
+         default -> {
+         }
+      }
+      switch (cool) {
+         case FINS -> {
+            for (int i = 0; i < 6; i++) {
+               float y = 2.5F + i * 0.95F;
+               at(-1.5F, y, 0.1F);
+               pose.mulPose(Axis.ZP.rotation(0.25F + 0.3F * n.vent()));
+               m.box(-1.5F * on, -0.13F, -1, 0, 0.13F, 1, 0.9F, i % 2 == 0 ? BRIGHT : trim);
+               m.lamp(-0.5F, -0.1F, -1.06F, 0, 0.1F, 1.06F, 0xFFFF6A20, n.heat() * n.flick());
+               end();
+            }
+         }
+         case COOLANT -> {
+            for (int i = 0; i < 2; i++) {
+               at(-x, 0, i == 0 ? -0.5F : 1);
+               tube(2.4F, 6.4F, 0.58F, 1, BRIGHT);
+               tube(6.3F, 6.9F, 0.4F, 0.8F, Mech.DARK);
+               float bubble = Mth.frac(time * 0.03F + i * 0.5F);
+               m.lamp(-0.66F, 3, -0.24F, 0.66F, 5.9F, 0.24F, 0xFF70D8FF, (0.4F + 0.4F * n.vent()) * on);
+               m.lamp(-0.7F, 3 + bubble * 2.6F, -0.3F, 0.7F, 3.3F + bubble * 2.6F, 0.3F, 0xFFFFFFFF, 0.6F * on);
+               end();
+            }
+            m.box(-x, 6.6F, -0.2F, -0.9F, 7.1F, 0.3F, 1, Mech.DARK);
+         }
+         case OPEN -> {                                                     // ribs with nothing between them, and a piston going in and out
+            for (int i = 0; i < 4; i++) {
+               float y = 2.6F + i * 1.5F;
+               m.box(-1.4F - 1.3F * on, y, -0.9F, -1.2F, y + 0.35F, 1, 1, trim);
+            }
+            float go = 0.9F * Mth.sin(n.spin() * 1.5F);
+            m.box(-1.5F - 0.8F * on, 2.6F, -0.25F, -1.6F - 0.2F * on, 7.3F, 0.3F, 1, Mech.STEEL);
+            m.box(-1.7F - 0.9F * on, 4.2F + go, -0.5F, -1.5F, 5.4F + go, 0.55F, 1, Mech.DARK);
+            m.lamp(-1.5F - 0.85F * on, 2.8F, -0.1F, -1.45F - 0.25F * on, 7.1F, 0.1F, n.glow(), lit(0) * 0.8F);
+            m.lamp(-1.5F - 0.85F * on, 2.8F, 0, -1.45F - 0.25F * on, 7.1F, 0.4F, 0xFFFF6A20, n.heat());
+         }
+         default -> {
+         }
+      }
+      if (arm && (n.has(Parts.OVER) || n.has(Parts.HIGH))) {
+         boolean over = n.has(Parts.OVER);
+         pose.pushPose();
+         pose.translate(0, 0, 1.3F / 16);
+         hoop(1.5F, 3.5F + 0.15F * Mth.sin(time * 0.5F), over ? 5 : 3, 0.55F, 0.22F, n.spin() * 1.2F + time * (over ? 0.16F : 0.05F), Mech.DARK, lit(0.3F) * on);
+         pose.popPose();
+      }
+   }
+
    /** A little white star at the muzzle that swells with the charge. */
    private void star(float y, float size) {
+      if (fitted > 0) {
+         y = fit(y);
+      }
       mouth = pose.last().pose().transformPosition(new org.joml.Vector3f(0, (y + 0.5F) / 16, 0));
       float s = size * n.charge() * (1 + 0.12F * Mth.sin(time * 1.9F));
       if (s > 0.05F) {
@@ -406,8 +598,12 @@ final class Guts {
    }
 
    /** The housing splits along its length, two rails run out past the fist, emitters turn in at the end, and the edge burns up from them. */
-   void blade() {
-      float part = n.t(0, 0.25F), rail = n.t(0.15F, 0.5F), look = n.t(0.42F, 0.62F), grow = n.t(0.58F, 0.95F);
+   void blade(int arm) {
+      boolean twin = n.made().gun() == Gun.TWIN;
+      float late = arm * 0.14F, part = n.t(late, 0.25F + late), rail = n.t(0.15F + late, 0.5F + late), look = n.t(0.42F + late, 0.62F + late), grow = n.t(0.58F + late, Math.min(1, 0.95F + late)), full = n.charge();
+      if (part <= 0) {
+         return;
+      }
       at(0, 0, -1.3F);
       m.box(-0.5F, 3, -0.5F, 0.5F, 8, 0.9F, 0.9F, Mech.DARK);
       m.lamp(-0.2F, 3.6F, -0.62F, 0.2F, 7.4F, -0.46F, n.glow(), lit(0.1F) * part);
@@ -424,18 +620,117 @@ final class Guts {
       }
       if (grow > 0) {
          // wide at the root, a point at the end; with little left in the core it gutters
-         float long_ = 15 * grow, wild = n.weak() ? 0.35F : 0.05F;
+         float long_ = (twin ? 11.5F : 15 + 1.5F * full) * grow, thick = (twin ? 0.8F : 1) * (1 + 0.3F * full), wild = n.weak() ? 0.35F : 0.05F;
          int cuts = n.fine() ? 9 : 5;
          for (int i = 0; i < cuts; i++) {
-            float a = i / (float)cuts, b = (i + 1) / (float)cuts, w = (0.85F - 0.55F * a) * (i == cuts - 1 ? 0.55F : 1) * (1 + wild * Mth.sin(time * 1.7F + i * 2.1F)), x = wild * 0.5F * Mth.sin(time * 2.3F + i * 1.3F);
+            float a = i / (float)cuts, b = (i + 1) / (float)cuts, w = thick * (0.85F - 0.55F * a) * (i == cuts - 1 ? 0.55F : 1) * (1 + wild * Mth.sin(time * 1.7F + i * 2.1F)), x = wild * 0.5F * Mth.sin(time * 2.3F + i * 1.3F);
             if (n.weak() && Mth.frac(Mth.sin(i * 7.7F + Mth.floor(time * 0.5F)) * 437.5F) < 0.18F) {
                continue;
             }
             m.lamp(x - w, 12.2F + long_ * a, -0.14F, x + w, 12.2F + long_ * b + 0.02F, 0.14F, n.glow(), 0.95F * n.flick());
             m.lamp(x - w * 0.42F, 12.2F + long_ * a, -0.22F, x + w * 0.42F, 12.2F + long_ * b + 0.02F, 0.22F, 0xFFFFFFFF, n.flick());
          }
+         if (full > 0.05F) {                                                // a full guard: light runs up the edge and hangs round the point
+            for (int i = 0; i < 4; i++) {
+               float a = Mth.frac(time * 0.09F + i * 0.25F);
+               m.lamp(-1.15F * thick * (1 - 0.55F * a), 12.2F + long_ * a, -0.3F, 1.15F * thick * (1 - 0.55F * a), 12.55F + long_ * a, 0.3F, 0xFFFFFFFF, full * Mth.sin(a * Mth.PI));
+            }
+            halo(12.2F + long_ * 0.86F, 1.7F - 0.5F * full, 6, 0.3F, time * 0.3F, full);
+            halo(12.9F, 1.9F - 0.4F * full, 6, 0.34F, -time * 0.25F, full);
+         }
       }
       end();
+   }
+
+   /** The other arm's shield: a hub, four struts that push out of it, and six panes of light that close into a rim. */
+   void shield(float size) {
+      float hub = n.t(0.3F, 0.5F), run = n.t(0.42F, 0.68F), pane = n.t(0.62F, 0.96F), hit = Mth.clamp(n.back()[1], 0, 1), full = n.charge();
+      if (hub <= 0) {
+         return;
+      }
+      at(0, 6.4F, -1.4F - 0.8F * hub);
+      pose.scale(size, size, size);
+      pose.pushPose();
+      pose.scale(hub, hub, 1);
+      m.box(-1.5F, -1.5F, -0.6F, 1.5F, 1.5F, 0.9F, 0.85F, main);
+      pose.mulPose(Axis.ZP.rotation(Mth.PI / 4 + n.spin() * 0.3F));
+      m.box(-1.15F, -1.15F, -0.95F, 1.15F, 1.15F, -0.3F, 0.9F, trim);
+      m.lamp(-0.5F, -0.5F, -1.1F, 0.5F, 0.5F, -0.85F, n.glow(), lit(0.3F) * hub);
+      pose.popPose();
+      for (int i = 0; i < 6; i++) {
+         pose.pushPose();
+         pose.mulPose(Axis.ZP.rotation(i * Mth.TWO_PI / 6));
+         if (i % 3 != 0) {
+            m.box(-0.3F, 1, -0.45F, 0.3F, 1.4F + 5.4F * run, 0.15F, 0.7F, i % 2 == 0 ? trim : BRIGHT);
+            m.lamp(-0.12F, 1.6F, -0.56F, 0.12F, 1.4F + 5 * run, -0.4F, n.glow(), lit(0.1F) * run);
+         }
+         float mine = Mth.clamp(pane * 2.2F - i * 0.2F, 0, 1), blink = n.weak() && Mth.frac(Mth.sin(i * 5.1F + Mth.floor(time * 0.4F)) * 437.5F) < 0.3F ? 0.2F : 1;
+         if (mine > 0) {
+            int bands = n.fine() ? 5 : 3;
+            for (int k = 0; k < bands; k++) {                              // each pane a little see-through, brightest at the rim
+               float y0 = Mth.lerp(k / (float)bands, 1.6F, 6.9F * mine), y1 = Mth.lerp((k + 0.86F) / bands, 1.6F, 6.9F * mine), w = y0 * 0.55F, wave = 0.5F + 0.5F * Mth.sin(time * 0.15F - k * 1.1F);
+               m.lamp(-w, y0, -0.12F, w, y1, -0.02F, n.glow(), blink * (0.13F + 0.05F * k + 0.08F * wave + 0.5F * hit + 0.15F * full));
+            }
+            m.lamp(-3.9F * mine, 6.9F * mine, -0.3F, 3.9F * mine, 7.3F * mine, 0.14F, n.glow(), blink * (0.75F + 0.25F * full));
+            m.lamp(-3.5F * mine, 7.02F * mine, -0.36F, 3.5F * mine, 7.18F * mine, 0.2F, 0xFFFFFFFF, blink * (0.5F + 0.5F * Math.max(hit, full)));
+         }
+         pose.popPose();
+      }
+      end();
+   }
+
+   /** Two limbs swing out to the sides, a string of light between their ends, and the arrow lies along the arm. */
+   void bow() {
+      float house = n.t(0, 0.3F), out = n.t(0.2F, 0.6F), bend = n.t(0.5F, 0.8F), string = n.t(0.75F, 1), full = n.charge(), kick = n.back()[0];
+      at(0, 0, -1.5F - 1.1F * house);
+      m.box(-0.95F, 3, -0.7F, 0.95F, 9.2F, 1, 0.9F, main);
+      m.box(-0.55F, 3.6F, -1.05F, 0.55F, 8.4F, -0.6F, 0.85F, trim);
+      for (int i = 0; i < 4; i++) {
+         m.lamp(-0.18F, 4 + i * 1.05F, -1.18F, 0.18F, 4.7F + i * 1.05F, -1, n.glow(), lit(0) * (full * 4 > i ? 1 : 0.35F));
+      }
+      float pull = full * 4.6F * string, nock = 7.2F - pull, a = -1.5F * (1 - out) - 0.12F - 0.1F * full + 0.1F * kick, b = a - (0.5F + 0.32F * full - 0.3F * kick) * bend, one = 3.9F, two = 4.1F;
+      for (int s = -1; s <= 1; s += 2) {
+         at(s * 0.8F, 9, 0);
+         m.box(-0.5F, -0.6F, -0.55F, 0.5F, 0.6F, 0.55F, 1, Mech.DARK);
+         pose.pushPose();
+         pose.mulPose(Axis.ZP.rotation(s * a));
+         m.box(s > 0 ? 0 : -one, -0.5F, -0.42F, s > 0 ? one : 0, 0.5F, 0.42F, 0.85F, main);
+         m.lamp(s > 0 ? 0.5F : -one + 0.3F, 0.4F, -0.2F, s > 0 ? one - 0.3F : -0.5F, 0.58F, 0.2F, n.glow(), lit(0.1F) * out);
+         pose.popPose();
+         pose.translate(s * Mth.cos(a) * one / 16, Mth.sin(a) * one / 16, 0);
+         pose.pushPose();
+         pose.mulPose(Axis.ZP.rotation(s * b));
+         m.box(s > 0 ? -0.2F : -two, -0.34F, -0.3F, s > 0 ? two : 0.2F, 0.34F, 0.3F, 0.7F, BRIGHT);
+         m.lamp(s > 0 ? two - 0.7F : -two, -0.42F, -0.38F, s > 0 ? two : -two + 0.7F, 0.42F, 0.38F, n.glow(), lit(0.2F) * bend);
+         pose.popPose();
+         end();
+         if (string > 0) {
+            float x = 0.8F + Mth.cos(a) * one + Mth.cos(b) * two, y = 9 + Mth.sin(a) * one + Mth.sin(b) * two, dx = -x * s, dy = nock - y, long_ = Mth.sqrt(x * x + dy * dy) * string, hum = Math.abs(kick) * 0.35F * Mth.sin(time * 5);
+            at(s * x, y + hum, 0);
+            pose.mulPose(Axis.ZP.rotation((float)Mth.atan2(-dx, dy)));
+            m.lamp(-0.09F, 0, -0.09F, 0.09F, long_, 0.09F, n.glow(), lit(0.35F));
+            end();
+         }
+      }
+      if (string > 0 && full > 0.04F) {
+         float tip = 13.2F + 1.2F * full;
+         m.lamp(-0.2F, nock, -0.2F, 0.2F, tip, 0.2F, n.glow(), full * n.flick());
+         m.lamp(-0.1F, nock, -0.1F, 0.1F, tip + 0.4F, 0.1F, 0xFFFFFFFF, full);
+         for (int s = -1; s <= 1; s += 2) {                                 // the head, and two feathers
+            at(0, tip, 0);
+            pose.mulPose(Axis.ZP.rotation(s * 2.6F));
+            m.lamp(-0.16F, 0, -0.16F, 0.16F, 1.7F, 0.16F, n.glow(), full);
+            end();
+            at(0, nock + 0.6F, 0);
+            pose.mulPose(Axis.ZP.rotation(s * 2.5F));
+            m.lamp(-0.12F, 0, -0.12F, 0.12F, 1.2F, 0.12F, n.glow(), full * 0.8F);
+            end();
+         }
+      }
+      gather(nock, 3.5F, 10);
+      star(13.6F, 0.4F);
+      end();
+      slats(0.95F, 3.8F, 0.2F, 2, 1, 0.6F);
    }
 
    /** One of a pair. On the blaster's own arm the housing splits and swings open; on the other arm the second half unfolds. */

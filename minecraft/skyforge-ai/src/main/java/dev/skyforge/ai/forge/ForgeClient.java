@@ -95,6 +95,7 @@ public final class ForgeClient {
             }
          }
          case "edge" -> dev.skyforge.ai.motion.Edges.keep(o.get("id").getAsInt(), o.get("ticks").getAsInt());
+         case "parry" -> dev.skyforge.ai.motion.Motion.parried(o.get("id").getAsInt());
          case "limb" -> dev.skyforge.ai.motion.Strider.strike(o);
          case "plate" -> dev.skyforge.ai.motion.Liquid.plated(o);
          case "goliath" -> dev.skyforge.ai.motion.GoliathLook.told(o);

@@ -153,7 +153,7 @@ public final class Liquid {
       if (morph < MORPH) {
          float k = morph / MORPH;
          flow(pose, buffers, light, m, rgb, time, (s, x, y, z, seed) -> {
-            if (s.part != 1 && (s.part != 2 || l.form != dev.skyforge.ai.arms.Gun.DUAL.ordinal())) {
+            if (s.part != 1 && (s.part != 2 || !dev.skyforge.ai.arms.Gun.values()[Math.max(0, l.form)].paired())) {
                return 0;
             }
             float d = k * 1.5F - (y + 2) / 12 - 0.06F * Mth.sin(seed);

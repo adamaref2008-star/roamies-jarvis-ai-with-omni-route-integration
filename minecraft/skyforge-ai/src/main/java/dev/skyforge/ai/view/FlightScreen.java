@@ -14,6 +14,8 @@ import dev.skyforge.ai.gear.Stance.Shape;
 import dev.skyforge.ai.motion.Strider;
 import dev.skyforge.ai.motion.Wings;
 import dev.skyforge.ai.motion.Flight;
+import dev.skyforge.ai.arms.Gun;
+import dev.skyforge.ai.arms.Parts;
 import dev.skyforge.suit.SuitHelper;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
@@ -27,11 +29,11 @@ import org.joml.Vector3f;
 
 /** The suit's own menu: how you fly and land, your wings and back arms, and the shape of the suit. Your own suit shows each choice. */
 public final class FlightScreen extends Screen {
-   private static final int WIDE = 356, TALL = 196, SIDE = 96, ROW = 18;
+   private static final int WIDE = 356, TALL = 206, SIDE = 96, ROW = 18;
    /** What the suit goes through to show off a way of flying, and for how many ticks each. */
    private static final String[] SHOW = {"hover", "glide", "cruise", "bank_right", "cruise", "flare"};
    private static final int[] LONG = {34, 30, 46, 34, 24, 28};
-   private static final String[] PAGES = {"Flight", "Wings", "Shape", "Blasters", "Shoulder", "Fix"};
+   private static final String[] PAGES = {"Flight", "Wings", "Shape", "Blasters", "Shoulder", "Fix", "Parts"};
    private static final String[] SHAPES = {"The suit as it is.", "Launchers and hot forearms. Hits harder, thinner armour.", "Fins and drawn-in plates. Flies and runs faster, thinner armour.",
       "Slabs, chest doors and light shields. Much more armour, slower.", "Struts in the ground, two cannons. Hold fire to use them. You can't walk.",
       "Lights out, matt black. Mobs notice you late; sneak and you vanish. Uses energy.", "Coils out, vents open. Everything hits and flies at full power until the core runs low.",
@@ -80,12 +82,23 @@ public final class FlightScreen extends Screen {
       formed = dev.skyforge.ai.arms.Guns.of(p).form();
       form = dev.skyforge.ai.arms.Guns.into(p).ordinal();
       shoulder = dev.skyforge.ai.arms.Guns.shoulder(p);
+      made = dev.skyforge.ai.arms.Guns.parts(p);
       build();
    }
 
    /** Weapons grow only out of a nano suit, so only there have they a page. */
    private boolean has(int page) {
-      return page != 3 && page != 4 || SuitHelper.active(minecraft.player) instanceof dev.skyforge.suit.Suit s && s.nano();
+      return page != 3 && page != 4 && page != 6 || SuitHelper.active(minecraft.player) instanceof dev.skyforge.suit.Suit s && s.nano();
+   }
+
+   /** The workshop sits beside the weapons it is for. */
+   private static final int[] ORDER = {0, 1, 2, 3, 6, 4, 5};
+   private static Parts.Slot slot = Parts.Slot.BARREL;
+   private int made;
+
+   /** What the workshop is working on. */
+   private Gun working() {
+      return Gun.values()[formed ? form : gun];
    }
 
    private void build() {
@@ -95,7 +108,7 @@ public final class FlightScreen extends Screen {
       }
       int right = x + WIDE - 8 - SIDE;
       for (int i = 0, at = x + WIDE - 6; i < PAGES.length; i++) {
-         int n = PAGES.length - 1 - i, w = font.width(PAGES[n]) + 12;
+         int n = ORDER[PAGES.length - 1 - i], w = font.width(PAGES[n]) + 9;
          if (!has(n)) {
             continue;
          }
@@ -163,6 +176,35 @@ public final class FlightScreen extends Screen {
                });
             }
          }
+      } else if (page == 6) {
+         for (Parts.Slot k : Parts.Slot.values()) {
+            row(k.label, x + 8, k.ordinal(), () -> slot == k, () -> {
+               slot = k;
+               build();
+            });
+         }
+         for (Parts k : slot.all()) {
+            row(k.label, right, k.index(), () -> Parts.in(made, slot) == k, () -> {
+               made = k.into(made);
+               send("part:" + (k.slot.ordinal() * 8 + k.index()));
+            });
+         }
+         for (var w : children()) {                                         // what this weapon can't carry can't be picked
+            if (w instanceof Sleek b && b.getX() == right) {
+               for (Parts k : slot.all()) {
+                  if (b.getY() == y + 32 + k.index() * ROW) {
+                     b.active = k.fits(working());
+                  }
+               }
+            }
+         }
+         addRenderableWidget(Sleek.of("All standard", x + 8, y + 32 + 7 * ROW, SIDE, 16, b -> {
+            made = 0;
+            show.restart();
+            for (Parts.Slot k : Parts.Slot.values()) {
+               send("part:" + k.ordinal() * 8);
+            }
+         }).left());
       } else if (page == 4) {
          for (var k : dev.skyforge.ai.arms.Shoulder.Kind.values()) {
             row(k.label, x + 8, k.ordinal(), () -> shoulder == k.ordinal(), () -> {
@@ -299,7 +341,8 @@ public final class FlightScreen extends Screen {
       } else if (page == 2 && at > 12) {               // the suit has the last word: siege in the air, an empty core
          shape = Stance.adapts(p) ? Shape.values().length : Stance.shape(p).ordinal();
       }
-      if (page == 3) {
+      if (page == 3 || page == 6) {
+         show.made(made);
          show.from = dev.skyforge.ai.arms.Gun.values()[gun];
          show.tick(dev.skyforge.ai.arms.Gun.values()[formed ? form : gun]);
       }
@@ -307,7 +350,7 @@ public final class FlightScreen extends Screen {
       if (page == 5 && checks && at % 10 == 0) {
          found = look(minecraft);
       }
-      if (page >= 2 && page < 5 || page == 1 && limbs) {
+      if (page >= 2 && page != 5 || page == 1 && limbs) {
          Flight.show("stand", 0, 0);
       } else if (landing) {
          Land l = Land.values()[land] == Land.AUTO ? at / 70 % 2 == 0 ? Land.STEP : Land.POINT : Land.values()[land];
@@ -354,8 +397,8 @@ public final class FlightScreen extends Screen {
       Sleek.panel(g, x, y, WIDE, TALL, tint);
       g.drawString(font, "SUIT", x + 8, y + 6, tint, false);
       int right = x + WIDE - 7 - SIDE, soft = 0xFFB8D8E6;
-      g.drawString(font, page == 0 ? "How you fly" : page == 1 ? "Wings" : page == 2 ? "Shape" : page == 3 ? "Blaster" : page == 4 ? "On your shoulder" : "How it looks to you", x + 9, y + 21, soft, false);
-      g.drawString(font, page == 0 ? "How you land" : page == 1 ? "Back arms" : page == 2 || page == 4 ? "What it does" : page == 3 ? "Turns into" : "Help", right, y + 21, soft, false);
+      g.drawString(font, page == 0 ? "How you fly" : page == 1 ? "Wings" : page == 2 ? "Shape" : page == 3 ? "Blaster" : page == 4 ? "On your shoulder" : page == 6 ? working().label : "How it looks to you", x + 9, y + 21, soft, false);
+      g.drawString(font, page == 0 ? "How you land" : page == 1 ? "Back arms" : page == 2 || page == 4 ? "What it does" : page == 3 ? "Turns into" : page == 6 ? slot.label : "Help", right, y + 21, soft, false);
       if (page == 1) {
          g.drawString(font, "What they do", right, y + 55, soft, false);
       } else if (page == 2 || page == 4) {
@@ -383,17 +426,51 @@ public final class FlightScreen extends Screen {
             }
             line += 4;
          }
-      } else if (page != 3 || gun == 0 && !formed) {
-         body(g, p, (l + r) / 2, (t + b) / 2 + (page == 3 ? 10 : 0), page == 0 || page == 5 ? 57 : page == 3 ? 52 : 46);
+      } else if (page != 3 && page != 6 || gun == 0 && !formed) {
+         body(g, p, (l + r) / 2, (t + b) / 2 + (page == 3 ? 10 : 0), page == 0 || page == 5 ? 57 : page == 3 || page == 6 ? 50 : 46);
       } else {
-         show.draw(g, p, (l + r) / 2F - 6, (t + b) / 2F + 16, form == dev.skyforge.ai.arms.Gun.BLADE.ordinal() && formed ? 72 : 112, partial);
-         g.drawString(font, show.doing(), l + 5, b - 12, Ink.fade(tint, 0.9F), false);
+         show.draw(g, p, (l + r) / 2F - (page != 6 ? 6 : formed && Gun.values()[form].edged() ? 12 : 20), (t + b) / 2F + (page == 6 ? 4 : 16), (page == 6 ? 0.84F : 1) * (!formed ? 112 : Gun.values()[form].edged() ? 72 : Gun.values()[form] == Gun.BOW ? 92 : 112), partial);
+         g.drawString(font, page == 6 ? "" : show.doing(), l + 5, b - 12, Ink.fade(tint, 0.9F), false);
       }
       g.disableScissor();
+      if (page == 6) {
+         Parts at = Parts.in(made, slot);
+         String say = working() == Gun.PALM ? "The palm is the suit's own. Pick a blaster first, then build it here." : !at.fits(working()) ? at.label + " waits: it doesn't go on this weapon." : at.about;
+         g.drawWordWrap(font, Component.literal(say), l + 6, t + 6, r - l - 12, at.fits(working()) && working() != Gun.PALM ? 0xFFC4D3DF : 0xFFFFB060);
+         if (working() != Gun.PALM) {
+            bars(g, new Parts.Build(working(), made), l + 6, b - 51, r - l - 12, tint);
+         }
+      }
       if (page == 3) {
          g.drawWordWrap(font, Component.literal(dev.skyforge.ai.arms.Gun.values()[formed ? form : gun].about), l + 6, t + 6, r - l - 12, 0xFFC4D3DF);
       }
    }
+
+   /** How the parts change it. The mark in the middle of each bar is the weapon as it comes; longer is always better. */
+   private void bars(GuiGraphics g, Parts.Build b, int x, int y, int w, int tint) {
+      boolean edge = b.gun().edged();
+      String[] name = {"Strength", "Reach", "Charging", "Cooling", "Economy"};
+      float[] k = {b.hurt(), b.reach(), b.gun().steady() ? 1 : b.fill() / b.wait_(), 1 / b.heat(), 1 / b.cost()};
+      for (int i = 0; i < 5; i++) {
+         if (edge && i > 0 && i < 4) {
+            continue;
+         }
+         int at = y + (edge ? i == 0 ? 3 : 4 : i) * 10, from = x + 46, wide = w - 46;
+         bar[i] += (Mth.clamp(0.5F + (k[i] - 1) * 0.55F, 0.06F, 1) - bar[i]) * 0.2F;      // they slide to where they belong
+         g.drawString(font, name[i], x, at, 0xFFB8D8E6, false);
+         g.fill(from, at + 2, from + wide, at + 6, 0x30FFFFFF);
+         int mid = from + wide / 2, to = from + Math.round(wide * bar[i]);
+         g.fill(from, at + 2, Math.min(mid, to), at + 6, Ink.fade(tint, 0.75F));
+         if (to > mid) {
+            g.fill(mid, at + 2, to, at + 6, 0xFF7CE0A0);
+         } else if (to < mid) {
+            g.fill(to, at + 2, mid, at + 6, 0x90FF9050);
+         }
+         g.fill(mid, at + 1, mid + 1, at + 7, 0xFFFFFFFF);
+      }
+   }
+
+   private final float[] bar = {0.5F, 0.5F, 0.5F, 0.5F, 0.5F};
 
    /** Your own body from the side, turned a little back and forth so every angle comes by. */
    private static void body(GuiGraphics g, LocalPlayer p, int cx, int cy, int size) {

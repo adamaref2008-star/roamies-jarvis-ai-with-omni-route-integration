@@ -26,8 +26,8 @@ Visor display with radar, lock-on, heat, ice and warnings. Worn textures at 30% 
 4. **1.19 Wings, shapes, arms, nanites and the sky menu** (done): four kinds of wing, stealth and overdrive, 2 to 8 back arms with behaviours, one Suit menu for all of it, new blaster and nano building, the planet screen at the top of the sky.
 5. **1.20 Blasters** (done): stages 1 to 4 of the "Weapon Engineering" document. Six arm blasters that unfold from the forearm (`arms/Guns`, `motion/Arsenal`, `motion/Guts`, `motion/Volley`), one state for each player's gun, charge, heat, vents, recoil, looking it over, damage flicker.
 6. **1.21 Transforming weapons** (done): blaster to cannon and to energy blade, dual and floating blasters, missile and shoulder launchers that unfold (weapon stages 5 and 6).
-7. **1.22 Blades and combat**: sword, dual blades, sword and shield, charged and aerial punches, counter, combos, weapon combinations (weapon stage 7).
-8. **1.23 Weapon workshop**: swappable barrels, chambers and coolers with a preview, core moods, targeting, the experimental weapons (weapon stages 8 and 9).
+7. **Blades and combat** (done in 1.23): sword, dual blades, sword and shield, combos, spin and jump strikes, counter (weapon stage 7; `arms/Combo`, `arms/Blades`).
+8. **1.23 Weapon workshop** (done): swappable barrel, chamber, cooling, muzzle, core and aiming with a preview, core moods, marker and guided shots, arc, graviton and split shots, energy bow (weapon stages 8 and 9; `arms/Parts`, `arms/Aim`, `view/Sight`). Left out so far: energy disc, nano swarm, dodge.
 9. **1.24 Reading the world**: scan readout for blocks, machines and creatures, hologram of a building before it is built, portable workbench.
 10. **1.25 Living machinery**: staged helmets, reactor rings, floating plates, reactive shields, adaptive reasons (heat, water, space, shots), rolls and flips, experience per suit.
 11. **1.26 Drones, reactor and customising**: companion drones, overload, emergency power, colours, lights, trails, saved loadouts.
