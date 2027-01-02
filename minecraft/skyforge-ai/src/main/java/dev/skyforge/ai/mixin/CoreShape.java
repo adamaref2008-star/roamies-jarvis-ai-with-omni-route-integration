@@ -19,7 +19,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 public abstract class CoreShape {
    @Inject(method = "reactor", at = @At("HEAD"), cancellable = true)
    private void ai$own(PoseStack pose, VertexConsumer vc, ModelPart torso, Suit suit, PosePayload state, LivingEntity e, float time, CallbackInfo ci) {
-      CoreSpec c = suit == null || suit == Suit.RIG ? null : Forge.coreIn(e);
+      CoreSpec c = suit == null || suit == Suit.RIG ? null : Forge.coreSeen(e);
       if (c != null && c.shaped()) {
          ci.cancel();
       }

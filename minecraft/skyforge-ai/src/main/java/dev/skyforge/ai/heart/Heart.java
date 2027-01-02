@@ -33,15 +33,19 @@ public final class Heart {
    public static void register(IEventBus bus) {
       bus.addListener((RegisterPayloadHandlersEvent e) -> e.registrar("1").playToServer(HeartKey.TYPE, HeartKey.CODEC, (key, ctx) -> {
          if (ctx.player() instanceof ServerPlayer p) {
-            if (key.call()) {
+            if (key.what() == 2) {
+               Calls.remote(p);
+            } else if (key.what() == 1) {
                Calls.call(p);
             } else {
                Calls.takeOff(p);
             }
          }
-      }));
+      }).playToClient(RemoteLink.TYPE, RemoteLink.CODEC, (link, ctx) -> RemoteState.take(link)));
       NeoForge.EVENT_BUS.addListener(Heart::use);
       Calls.listen();
+      Guardian.listen();
+      Remote.listen();
    }
 
    public static ItemStack get(LivingEntity e) {

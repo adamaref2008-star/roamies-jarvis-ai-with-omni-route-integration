@@ -148,6 +148,18 @@ def waves(i, g):
     i.light(line(17.5, 10.5, 22.5, 17.5, 1.7), g, False).light(line(22.5, 10.5, 17.5, 17.5, 1.7), g, False)
 
 
+def steer(i, g):
+    i.light(ring(16, 14, 7, 5.4), g, False).put(disc(16, 14, 2.6), STEEL)
+    i.light(poly((16, 5.4), (18.4, 10.4), (13.6, 10.4)), (255, 255, 255), False).light(rect(9.4, 13.2, 13, 14.8) | rect(19, 13.2, 22.6, 14.8) | rect(15.2, 17, 16.8, 20.4), g, False)
+
+
+def signal(i, g):
+    man = disc(12, 11, 2.2) | poly((9, 21), (9.6, 14.6), (14.4, 14.6), (15, 21))
+    i.put(man, STEEL)
+    for k in (3.4, 6.2, 9):
+        i.light(ring(13.4, 13, k + 1.1, k) & (xx > 15 + k * 0.1) & (abs(yy - 13) < k * 0.62), g, False)
+
+
 def magnet(i, g):
     m = ring(16, 14, 6.4, 3) & (yy >= 13) | rect(9.6, 8, 13, 14) | rect(19, 8, 22.4, 14)
     i.put(m, g).put(m & (yy < 10), (226, 232, 240))
@@ -587,6 +599,7 @@ def everything():
         out[name + "_module"] = module(glow, draw)
     for name, glow, draw in (("scale", (120, 255, 170), sizes), ("mirage", (150, 200, 255), copies), ("grip", (160, 216, 255), grab), ("edge", (120, 240, 255), edges), ("blink", (214, 130, 255), jump), ("strider", (255, 170, 80), claws), ("goliath", (255, 196, 90), giant)):
         out[name + "_module"] = module(glow, draw)
+    out["autopilot_module"], out["remote_module"] = module((120, 255, 200), steer), module((120, 200, 255), signal)
     out["mender_disc"] = plate_disc((120, 240, 220), wrench)
     out["upgrade_kit"], out["glazed_doughnut"], out["breaker_hammer"] = crate(), doughnut(), tool("hammer")
     out["core_flush"] = phial((120, 226, 255), rect(15, 17, 17, 25) | rect(12, 20, 20, 22))

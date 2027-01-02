@@ -63,7 +63,49 @@ public final class ScratchModel {
       return Skins.lit(suit.id);
    }
 
+   /** How far a lean body is drawn in, for the part being made: middle, across, down, deep, and a step towards the body. Null otherwise. */
+   private static boolean lean;
+
+   private static float[] draw(String on) {
+      return on.equals("head") ? new float[]{0, 0.88F, 0.93F, 0.9F, 0} : on.contains("arm") ? new float[]{1, 0.8F, 1, 0.8F, 0.55F} : on.contains("leg") ? new float[]{0, 0.86F, 1, 0.82F, 0} : new float[]{0, 0.9F, 1, 0.8F, 0};
+   }
+
+   /** A curve drawn in by as much, so the shell stays under its plates. */
+   private static HardSurface.Profile curve(HardSurface.Profile of, String on) {
+      if (!lean) {
+         return of;
+      }
+      float[] k = draw(on);
+      boolean waist = on.equals("body");
+      return new HardSurface.Profile() {
+         private float in(float y) {                 // the waist: narrowest just above the belt
+            return waist ? 1 - 0.13F * Math.max(0, 1 - Math.abs(y - 7.5F) / 4) : 1;
+         }
+
+         public float x(float y) {
+            return of.x(y) * k[1] * in(y);
+         }
+
+         public float z(float y) {
+            return of.z(y) * k[3] * in(y);
+         }
+
+         public float centreX() {
+            return of.centreX();
+         }
+      };
+   }
+
    private static SuitModel build(Shape s, EquipmentSlot slot, HardSurface.Lights lights) {
+      lean = s.lean;
+      try {
+         return made(s, slot, lights);
+      } finally {
+         lean = false;
+      }
+   }
+
+   private static SuitModel made(Shape s, EquipmentSlot slot, HardSurface.Lights lights) {
       SuitModel m = SuitModel.create(Suit.VANGUARD, slot);
       if (s.square) {
          return square(s, slot, m);
@@ -73,22 +115,38 @@ public final class ScratchModel {
       }
       float g = s.bulk, thin = Math.min(g, 0.6F);
       switch (slot) {
-         case HEAD -> shell(m.head, box(0, 0, -4, -8, -4, 8, 8, 8, 0.55F), HardSurface.HELMET, lights);
+         case HEAD -> {
+            shell(m.head, box(0, 0, -4, -8, -4, 8, 8, 8, 0.55F), curve(HardSurface.HELMET, "head"), lights);
+            if (lean) {
+               ModelPart visor = m.head.getChild("visor");
+               visor.xScale = 0.88F;
+               visor.yScale = 0.93F;
+               visor.zScale = 0.9F;
+               visor.y *= 0.93F;
+               visor.z *= 0.9F;
+            }
+         }
          case CHEST -> {
             shell(m.body, box(32, 0, -4, 0, -2, 8, 12, 4, 0.2F + g).texOffs(96, 32).addBox(-2, 1.2F, -2.75F - g, 4, 4.6F, 0.6F)
-               .texOffs(96, 32).addBox(-3.4F, 1.6F, 2.1F + g, 6.8F, 6, 1.4F), HardSurface.TORSO, lights);
-            shell(m.rightArm, box(56, 0, -3, -2, -2, 4, 12, 4, 0.2F + thin).texOffs(0, 48).addBox(-2, 10.2F + thin, -1, 2, 0.5F, 2), HardSurface.arm(true), lights);
-            shell(m.leftArm, box(56, 0, -1, -2, -2, 4, 12, 4, 0.2F + thin).texOffs(0, 48).addBox(0, 10.2F + thin, -1, 2, 0.5F, 2), HardSurface.arm(false), lights);
+               .texOffs(96, 32).addBox(-3.4F, 1.6F, 2.1F + g, 6.8F, 6, 1.4F), curve(HardSurface.TORSO, "body"), lights);
+            shell(m.rightArm, box(56, 0, -3, -2, -2, 4, 12, 4, 0.2F + thin).texOffs(0, 48).addBox(-2, 10.2F + thin, -1, 2, 0.5F, 2), curve(HardSurface.arm(true), "arms"), lights);
+            if (lean) {
+               shift(m.rightArm, 0.55F);
+            };
+            shell(m.leftArm, box(56, 0, -1, -2, -2, 4, 12, 4, 0.2F + thin).texOffs(0, 48).addBox(0, 10.2F + thin, -1, 2, 0.5F, 2), curve(HardSurface.arm(false), "arms"), lights);
+            if (lean) {
+               shift(m.leftArm, -0.55F);
+            };
          }
          case LEGS -> {
-            shell(m.body, box(104, 0, -4, 9, -2, 8, 3, 4, 0.28F + g), HardSurface.TORSO, lights);
-            shell(m.rightLeg, box(72, 0, -2, 0, -2, 4, 12, 4, 0.16F + thin * 0.8F), HardSurface.LEG, lights);
-            shell(m.leftLeg, box(72, 0, -2, 0, -2, 4, 12, 4, 0.16F + thin * 0.8F), HardSurface.LEG, lights);
+            shell(m.body, box(104, 0, -4, 9, -2, 8, 3, 4, 0.28F + g), curve(HardSurface.TORSO, "body"), lights);
+            shell(m.rightLeg, box(72, 0, -2, 0, -2, 4, 12, 4, 0.16F + thin * 0.8F), curve(HardSurface.LEG, "legs"), lights);
+            shell(m.leftLeg, box(72, 0, -2, 0, -2, 4, 12, 4, 0.16F + thin * 0.8F), curve(HardSurface.LEG, "legs"), lights);
          }
          default -> {
             for (ModelPart leg : new ModelPart[]{m.rightLeg, m.leftLeg}) {
                shell(leg, box(88, 0, -2, 6, -2, 4, 6, 4, 0.36F + thin).texOffs(96, 32).addBox(-1.6F, 11.9F + thin, -1.6F, 3.2F, 0.7F, 3.2F)
-                  .texOffs(0, 48).addBox(-1, 12.3F + thin, -1, 2, 0.5F, 2), HardSurface.LEG, lights);
+                  .texOffs(0, 48).addBox(-1, 12.3F + thin, -1, 2, 0.5F, 2), curve(HardSurface.LEG, "legs"), lights);
             }
          }
       }
@@ -232,6 +290,28 @@ public final class ScratchModel {
       ((ModelPartAccessor)(Object)to).skyforge$setCubes(new ArrayList<>(((ModelPartAccessor)(Object)p).skyforge$cubes()));
    }
 
+   /** The shell of a slimmer arm, moved up against the body: it becomes a plate of its own, so that it can be somewhere else. */
+   private static void shift(ModelPart arm, float by) {
+      ModelPart shell = new ModelPart(new ArrayList<>(((ModelPartAccessor)(Object)arm).skyforge$cubes()), new HashMap<>());
+      shell.x = by;
+      ((ModelPartAccessor)(Object)arm).skyforge$setCubes(new ArrayList<>());
+      ((ModelPartAccessor)(Object)arm).skyforge$children().put("shell", shell);
+   }
+
+   private static void fit(ModelPart made, Shape.Plate p, boolean flip) {
+      if (!lean || p.on().startsWith("wing")) {
+         return;
+      }
+      float[] k = draw(p.on());
+      float side = flip ? -1 : 1, mid = -k[0] * side;
+      made.x = mid + (made.x - mid) * k[1] + k[4] * side;
+      made.y *= k[2];
+      made.z *= k[3];
+      made.xScale = k[1];
+      made.yScale = k[2];
+      made.zScale = k[3];
+   }
+
    private static HardSurface.Profile bend(String on, boolean left, float curve) {
       if (curve < 0) {
          return null;
@@ -264,6 +344,7 @@ public final class ScratchModel {
       if (lights != null) {
          HardSurface.apply(made, null, lights, false);
       }
+      fit(made, p, flip);
       ((ModelPartAccessor)(Object)to).skyforge$children().put(name, made);
    }
 }

@@ -195,6 +195,22 @@ final class Commands {
             return suitUp(p, suit, s, what);
          case "autopilot":
             return off || what.equals("stop") ? NanoPilot.off(p) : NanoPilot.on() ? "It is already on: " + NanoPilot.doing() + "." : NanoPilot.begin(p);
+         case "remote":
+            if (off) {
+               dev.skyforge.ai.heart.HeartClient.remote(false);
+               return "Closing the link. They wake up where their body sits.";
+            }
+            if (dev.skyforge.ai.heart.RemoteState.on()) {
+               return "They are already flying that suit from afar.";
+            }
+            dev.skyforge.ai.heart.HeartClient.remote(true);
+            return "Asked for the link. It needs a normal suit left standing somewhere, with a Remote Module in it. The game shows if it opened.";
+         case "guardian":
+            dev.skyforge.ai.forge.ForgeClient.ask(-1, "style", "guardian:" + (off ? 0 : 1));
+            return off ? "The suit no longer comes by itself." : "The suit comes by itself when they fall or drop below half health.";
+         case "attack", "autobuild":
+            dev.skyforge.ai.forge.ForgeClient.ask(-1, "style", (action.equals("attack") ? "attack" : "build") + ":" + (off ? 0 : 1));
+            return "The autopilot's " + (action.equals("attack") ? "attacking" : "building") + " is " + (off ? "off." : "on.");
          case "planet":
             return Trip.start(p, what);
          case "map":

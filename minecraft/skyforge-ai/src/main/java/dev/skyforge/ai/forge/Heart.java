@@ -28,11 +28,15 @@ public final class Heart {
    /** On the chest of whoever has one fitted. */
    public static void worn(PoseStack pose, MultiBufferSource buffers, int light, ModelPart body, LivingEntity e, float time) {
       Suit suit = SuitHelper.worn(e, EquipmentSlot.CHEST);
-      CoreSpec own = Forge.coreIn(e);
+      CoreSpec own = Forge.coreSeen(e);
       if (suit == null || suit == Suit.RIG || !SuitHelper.powered(e) || !nano(own) && (own == null || !own.shaped())) {
          return;
       }
       float depth = (suit == Suit.COLOSSUS ? -4.3F : suit.nano() ? -3.25F : -3.8F) * HardSurface.TORSO.blend(SuitModel.shape(suit)).z(3.5F) - 0.35F;
+      Blueprint b = Forge.of(suit);
+      if (b != null && b.shape != null && b.shape.lean) {
+         depth = -2.35F;
+      }
       pose.pushPose();
       body.translateAndRotate(pose);
       pose.translate(0, 3.5F / 16, depth / 16 - 0.05F);

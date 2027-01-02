@@ -82,6 +82,11 @@ public final class NanoPilot {
       }
    }
 
+   /** From the Suit menu: on or off. */
+   public static void flip(LocalPlayer p) {
+      Link.show(on ? off(p) : begin(p));
+   }
+
    static String begin(LocalPlayer p) {
       Suit suit = SuitHelper.active(p);
       if (suit == null || !suit.nano()) {
@@ -89,6 +94,9 @@ public final class NanoPilot {
       }
       if (!SuitHelper.powered(p) || !SuitHelper.fullSet(p, suit)) {
          return "I need the whole nano suit on, with a working core.";
+      }
+      if (!dev.skyforge.ai.gear.Gear.has(p, "autopilot_module")) {
+         return "This suit has no Autopilot Module. Craft one and use it while wearing the suit.";
       }
       Autopilot.stop();
       on = true;
@@ -107,7 +115,12 @@ public final class NanoPilot {
       slot = -1;
       SKIP.clear();
       doing = "looking round";
-      return "I have the suit. I'll hunt round here; any movement key gives it back to you.";
+      return attacks(p) ? "I have the suit. I'll hunt round here; any movement key gives it back to you."
+         : "I have the suit. Attacking is off, so I'll only patrol and pick things up. Any movement key gives it back to you.";
+   }
+
+   private static boolean attacks(LocalPlayer p) {
+      return dev.skyforge.ai.gear.FlightStyle.on(p, dev.skyforge.ai.gear.FlightStyle.ATTACK);
    }
 
    static String off(LocalPlayer p) {
@@ -159,6 +172,20 @@ public final class NanoPilot {
          Link.send("failed", "The nano suit is off, so its autopilot stopped.");
          return;
       }
+      if (!dev.skyforge.ai.gear.Gear.has(p, "autopilot_module")) {
+         stop();
+         Link.show("The Autopilot Module is out. You have the controls.");
+         Link.send("failed", "The autopilot module was taken out, so the autopilot stopped.");
+         return;
+      }
+      if (job && !dev.skyforge.ai.gear.FlightStyle.on(p, dev.skyforge.ai.gear.FlightStyle.BUILD)) {
+         job = false;
+         dev.skyforge.ai.forge.ForgeClient.ask(-1, "house", "pause");
+      }
+      if (target != null && !attacks(p)) {
+         target = null;
+         trigger(false);
+      }
       clock++;
       StatusPayload s = ClientState.status;
       float power = s.energy() / Math.max(1, s.capacity());
@@ -174,7 +201,7 @@ public final class NanoPilot {
          target = null;
          trigger(false);
       }
-      if (clock % 8 == 1) {
+      if (clock % 8 == 1 && attacks(p)) {
          look(p);
       }
       // hurt or empty: get out of reach until that has passed

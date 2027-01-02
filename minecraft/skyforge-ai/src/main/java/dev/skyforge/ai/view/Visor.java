@@ -223,6 +223,9 @@ public final class Visor {
       if (SuitHelper.hasWeapons(p)) {
          chips.add(dev.skyforge.ai.arms.Guns.of(p) != dev.skyforge.ai.arms.Gun.PALM ? dev.skyforge.ai.arms.Guns.of(p).label : suit.weapons.get(s.weapon() % suit.weapons.size()).label);
       }
+      if (dev.skyforge.ai.heart.RemoteState.on()) {
+         chips.add(dev.skyforge.ai.heart.RemoteState.words(p));
+      }
       if (NanoPilot.on()) {
          chips.add("Autopilot: " + NanoPilot.doing());
       }

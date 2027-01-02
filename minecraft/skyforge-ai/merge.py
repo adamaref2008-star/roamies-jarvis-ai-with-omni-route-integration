@@ -3,7 +3,7 @@ import io, json, os, re, sys, zipfile
 from PIL import Image
 
 stock, ours, out, version = sys.argv[1:]
-SLOTS = 32
+SLOTS = 39
 PIECES = {"helmet": "Helmet", "chestplate": "Chestplate", "leggings": "Leggings", "boots": "Boots"}
 LAYERS = ("primary", "secondary", "dark", "glow")
 A = "assets/skyforge/"
@@ -189,6 +189,8 @@ gear("service_key", "Service Key", "key", [], (214, 190, 120), (["H ", "SH"], {"
 for name, label, heart, chip in (("scale", "Scale", "slime_block", "advanced_chip"), ("mirage", "Mirage", "armor_stand", "advanced_chip"), ("grip", "Grip", "ender_eye", "advanced_chip"),
                                  ("edge", "Edge", "diamond_sword", "advanced_chip"), ("blink", "Blink", "ender_pearl", "control_chip"), ("strider", "Strider Arms", "piston", "advanced_chip"), ("goliath", "Goliath Frame", "iron_block", "advanced_chip")):
     gear(name + "_module", label + (" Module" if name not in ("strider", "goliath") else ""), "", [], (0, 0, 0), (["HWH", "XCX", "HEH"], {"H": "hardsteel_ingot", "W": "carbon_weave", "X": M + heart, "C": chip, "E": "pulse_emitter"}))
+gear("autopilot_module", "Autopilot Module", "", [], (0, 0, 0), (["HAH", "XCX", "HEH"], {"H": "hardsteel_ingot", "A": "advanced_chip", "X": M + "observer", "C": M + "compass", "E": "pulse_emitter"}))
+gear("remote_module", "Remote Module", "", [], (0, 0, 0), (["HAH", "XCX", "HEH"], {"H": "hardsteel_ingot", "A": "advanced_chip", "X": M + "ender_pearl", "C": M + "redstone_block", "E": "pulse_emitter"}))
 gear("mender_disc", "Mender Disc", "", [], (0, 0, 0), ([" H ", "XCX", " H "], {"H": "hardsteel_ingot", "X": "nanoweave", "C": "advanced_chip"}))
 gear("upgrade_kit", "Upgrade Kit", "", [], (0, 0, 0), (["HDH", "WCW", "HSH"], {"H": "hardsteel_ingot", "D": M + "diamond", "W": "carbon_weave", "C": "advanced_chip", "S": "servo_motor"}))
 gear("core_flush", "Core Flush", "", [], (0, 0, 0), ([" K ", "CBC", " Q "], {"K": M + "dried_kelp", "C": M + "charcoal", "B": M + "glass_bottle", "Q": M + "quartz"}, 2))
@@ -208,7 +210,7 @@ files[A + "lang/en_us.json"] = json.dumps(lang, indent=1).encode()
 
 # the suits that come with the mod: names on their pieces, and a crafting-table recipe for each
 presets = json.loads(files["skyforge_suits/builtin.json"])
-for i, (suit, mark) in enumerate(zip(presets, ("clock", "copper_block", "cauldron", "leather", "amethyst_shard", "iron_sword", "tripwire_hook", "glow_ink_sac", "echo_shard", "blast_furnace", "feather", "ender_eye", "amethyst_block", "crying_obsidian"))):
+for i, (suit, mark) in enumerate(zip(presets, ("clock", "copper_block", "cauldron", "leather", "amethyst_shard", "iron_sword", "tripwire_hook", "glow_ink_sac", "echo_shard", "blast_furnace", "feather", "ender_eye", "amethyst_block", "crying_obsidian", "blackstone", "netherite_scrap", "ghast_tear", "polished_blackstone", "redstone_block", "gold_block", "nether_wart_block"))):
     slot = f"forge{SLOTS - len(presets) + i + 1:02d}"
     base = {"P": "hardsteel_ingot", "X": M + mark}
     for piece, rows, more, times in (("helmet", ["PXP", "P P"], {}, 11), ("chestplate", ["P P", "CXC", "PEP"], {"C": "advanced_chip", "E": "pulse_emitter"}, 16),
@@ -217,6 +219,30 @@ for i, (suit, mark) in enumerate(zip(presets, ("clock", "copper_block", "cauldro
         path = f"data/skyforge/recipe/{slot}_{piece}.json"; r = json.loads(files[path])
         r["result"]["components"] = {"minecraft:max_damage": times * int(15 + suit["armour"] * 8)}
         files[path] = json.dumps(r).encode()
+
+# a smith sometimes keeps a whole suit in the chest: worn, with a small core still in it
+def find(pools): return json.dumps({"type": "minecraft:chest", "pools": pools}).encode()
+def pool(chance, entries): return {"rolls": 1, "conditions": [{"condition": "minecraft:random_chance", "chance": chance}], "entries": entries}
+found = [(s, w) for s, w in (("anvil", 10), ("kestrel", 8), ("vanguard", 6), ("courier", 9), ("swarm", 6), ("warden", 6), ("manta", 7), ("wraith", 5), ("cinder", 7), ("quarry", 9), ("lifeline", 7), ("courser", 8), ("colossus", 2))]
+found += [(f"forge{SLOTS - len(presets) + i + 1:02d}", 2 if s["name"] in ("Vesper", "Harrow", "Halcyon", "Requiem", "Cardinal", "Vermeil", "Sunder") else 3) for i, s in enumerate(presets) if not s.get("flagship") and s["name"] != "Apogee"]
+for suit, _ in found:
+    pools = []
+    for piece in PIECES:
+        does = [{"function": "minecraft:set_damage", "damage": {"type": "minecraft:uniform", "min": .35, "max": .85}}]
+        made = files.get(f"data/skyforge/recipe/{suit}_{piece}.json")
+        parts = dict(json.loads(made)["result"].get("components", {})) if made else {}
+        if piece == "chestplate": parts["skyforge:core"] = 1
+        if parts: does.insert(0, {"function": "minecraft:set_components", "components": parts})
+        pools.append({"rolls": 1, "entries": [{"type": "minecraft:item", "name": f"skyforge:{suit}_{piece}", "functions": does}]})
+    files[f"data/skyforge/loot_table/chests/suit_{suit}.json"] = find(pools)
+spare = [{"type": "minecraft:item", "name": "skyforge:" + n, "weight": w} for n, w in (("remote_module", 2), ("autopilot_module", 1), ("control_chip", 5), ("hardsteel_ingot", 6), ("scrap_core", 4), ("upgrade_kit", 2))]
+fixes = []
+for where, chance in (("weaponsmith", .12), ("armorer", .08), ("toolsmith", .06)):
+    files[f"data/skyforge/loot_table/chests/{where}.json"] = find([pool(chance, [{"type": "minecraft:loot_table", "value": f"skyforge:chests/suit_{s}", "weight": w} for s, w in found]), pool(.15, spare)])
+    files[f"data/skyforge/loot_modifiers/{where}.json"] = json.dumps({"type": "neoforge:add_table", "table": f"skyforge:chests/{where}",
+        "conditions": [{"condition": "neoforge:loot_table_id", "loot_table_id": f"minecraft:chests/village/village_{where}"}]}).encode()
+    fixes.append("skyforge:" + where)
+files["data/neoforge/loot_modifiers/global_loot_modifiers.json"] = json.dumps({"replace": False, "entries": fixes}).encode()
 
 # the nano suits: new paint, and pictures of them being woven
 import nano_paint

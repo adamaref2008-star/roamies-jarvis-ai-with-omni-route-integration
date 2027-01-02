@@ -233,6 +233,16 @@ public final class Forge {
       return CORES.entrySet().stream().anyMatch(e -> e.getValue().name.equals(name) && !e.getKey().equals(NANO) && !e.getKey().startsWith("ready_"));
    }
 
+   /** The core as it is seen: the one that was forged, or else the look the suit gives a plain one. */
+   public static CoreSpec coreSeen(LivingEntity e) {
+      CoreSpec c = coreIn(e);
+      if (c != null) {
+         return c;
+      }
+      Blueprint b = Forge.of(SuitHelper.worn(e, net.minecraft.world.entity.EquipmentSlot.CHEST));
+      return b == null ? null : b.reactor;
+   }
+
    public static CoreSpec coreIn(LivingEntity e) {
       return core(SuitHelper.socket(e));
    }

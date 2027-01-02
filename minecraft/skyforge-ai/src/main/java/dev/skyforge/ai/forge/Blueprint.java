@@ -14,7 +14,7 @@ import net.minecraft.world.entity.EquipmentSlot;
 
 /** A suit made during play. The simple 1-10 scales are what the designer writes; apply() turns them into Skyforge's own numbers. */
 public final class Blueprint {
-   public static final Set<String> PATTERNS = Set.of("plain", "stripes", "panels", "camo", "circuit", "scales", "fade");
+   public static final Set<String> PATTERNS = Set.of("plain", "steel", "stripes", "panels", "camo", "circuit", "scales", "fade");
    public final String name;
    public final String story;
    public final Suit base;
@@ -31,6 +31,8 @@ public final class Blueprint {
    private final double power, recharge, speed, agility, armour;
    /** Leaves a line of its own colour behind it at speed. */
    public final boolean trail;
+   /** What the plain power core in its chest looks like, or null for the crystal. */
+   public final CoreSpec reactor;
    /** The colour its jets burn in, or -1 for the usual. */
    public final int flame;
    /** Every plate flies in by itself wherever it is put on, and it lands with a ring. */
@@ -76,6 +78,7 @@ public final class Blueprint {
       lance = s.flag("lance");
       warm = s.flag("ice_proof");
       trail = s.flag("trail");
+      reactor = in.has("reactor") && in.get("reactor").isJsonObject() ? new CoreSpec(in.getAsJsonObject("reactor")) : null;
       flame = in.has("flame") ? s.colour("flame", -1) : -1;
       flagship = s.flag("flagship");
       art = base.nano() && s.word("art", "").equals("apogee") ? "apogee" : "";
@@ -148,6 +151,9 @@ public final class Blueprint {
       o.addProperty("lance", lance);
       o.addProperty("ice_proof", warm);
       o.addProperty("trail", trail);
+      if (reactor != null) {
+         o.add("reactor", reactor.write());
+      }
       if (flame >= 0) {
          o.addProperty("flame", Spec.hex(flame));
       }

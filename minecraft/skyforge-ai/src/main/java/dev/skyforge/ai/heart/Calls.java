@@ -52,6 +52,7 @@ public final class Calls {
       int t, length;
       Vec3 from, push;
       Spot spot;
+      boolean hurry, remote;
    }
 
    /** Where a suit was last seen. */
@@ -66,6 +67,18 @@ public final class Calls {
    static void listen() {
       NeoForge.EVENT_BUS.addListener((ServerTickEvent.Post e) -> tick(e.getServer()));
       NeoForge.EVENT_BUS.addListener((ServerStoppedEvent e) -> JOBS.clear());
+   }
+
+   static boolean busy(ServerPlayer p) {
+      return JOBS.containsKey(p.getUUID()) || PowerSystem.data(p).deploying != null;
+   }
+
+   /** Ends whatever a suit was doing for them. */
+   static void drop(ServerPlayer p) {
+      Job j = JOBS.remove(p.getUUID());
+      if (j != null && j.suit != null && !j.suit.isRemoved()) {
+         j.suit.rest();
+      }
    }
 
    private static void say(ServerPlayer p, String what) {
@@ -86,6 +99,10 @@ public final class Calls {
 
    /** R held down: a nano suit folds into its core; any other suit opens, lets you out and stays standing there. */
    static void takeOff(ServerPlayer p) {
+      if (Remote.on(p)) {
+         Remote.end(p, "Back home. The suit waits where you left it");
+         return;
+      }
       Suit suit = SuitHelper.active(p);
       if (suit == null || p.isSpectator() || p.getVehicle() != null || JOBS.containsKey(p.getUUID()) || PowerSystem.data(p).deploying != null) {
          return;
@@ -162,48 +179,108 @@ public final class Calls {
          Heart.nano(p);
          return;
       }
+      summon(p, false);
+   }
+
+   /** In an emergency nobody asks for a core first, and the suit flies flat out. False when there is none to come. */
+   static boolean hurry(ServerPlayer p) {
+      return !busy(p) && summon(p, true);
+   }
+
+   private static boolean summon(ServerPlayer p, boolean hurry) {
       ParkedSuit near = null;
       for (ParkedSuit s : p.serverLevel().getEntities(dev.skyforge.ai.gear.Gear.PARKED.get(), s -> p.getUUID().equals(s.owner()) && !s.busy && s.suit() != null)) {
          near = near == null || s.distanceToSqr(p) < near.distanceToSqr(p) ? s : near;
       }
       if (near != null) {
-         fly(p, near);
-         return;
+         fly(p, near, hurry);
+         return true;
       }
       Spot last = Spots.of(p.server).last(p.getUUID());
       ServerLevel there = last == null ? null : p.server.getLevel(ResourceKey.create(Registries.DIMENSION, last.level));
       if (there != null) {
          there.getChunkSource().addRegionTicket(TicketType.PORTAL, new ChunkPos(last.at), 3, last.at);
-         start(p, Stage.FETCH, null).spot = last;
-         say(p, "Calling your suit from far away");
+         Job j = start(p, Stage.FETCH, null);
+         j.spot = last;
+         j.hurry = hurry;
+         if (!hurry) {
+            say(p, "Calling your suit from far away");
+         }
+         return true;
+      }
+      return stored(p, hurry);
+   }
+
+   /** Sneak and X with no suit on: take the controls of one that is standing somewhere. */
+   static void remote(ServerPlayer p) {
+      if (SuitHelper.active(p) != null) {
+         say(p, Jets.only(p) ? "Take the jets off first" : "Get out of the suit first: hold R");
          return;
       }
-      stored(p);
+      if (p.isSpectator() || p.isPassenger() || busy(p) || Remote.on(p)) {
+         return;
+      }
+      if (!p.onGround() && !p.isInWater()) {
+         say(p, "Stand somewhere safe first. Your body stays there");
+         return;
+      }
+      ParkedSuit best = null;
+      String why = null;
+      for (ServerLevel level : p.server.getAllLevels()) {
+         for (ParkedSuit s : level.getEntities(dev.skyforge.ai.gear.Gear.PARKED.get(), s -> p.getUUID().equals(s.owner()) && !s.busy && s.suit() != null)) {
+            String no = Remote.refuses(s);
+            if (no != null) {
+               why = why == null ? no : why;
+            } else if (best == null || level == p.level() && (best.level() != level || s.distanceToSqr(p) < best.distanceToSqr(p))) {
+               best = s;
+            }
+         }
+      }
+      if (best != null) {
+         Remote.link(p, best);
+         return;
+      }
+      Spot last = Spots.of(p.server).last(p.getUUID());
+      ServerLevel there = last == null || why != null && last.level.equals(p.level().dimension().location()) && p.serverLevel().getEntity(last.suit) != null ? null
+         : p.server.getLevel(ResourceKey.create(Registries.DIMENSION, last.level));
+      if (there == null) {
+         say(p, why != null ? why : "No suit to fly. Hold R to step out of one and it waits for you");
+         return;
+      }
+      there.getChunkSource().addRegionTicket(TicketType.PORTAL, new ChunkPos(last.at), 3, last.at);
+      Job j = start(p, Stage.FETCH, null);
+      j.spot = last;
+      j.remote = true;
+      say(p, "Opening the link to your suit");
    }
 
    /** Nothing is standing anywhere: the last one put away in the hangar comes. */
-   private static void stored(ServerPlayer p) {
+   private static boolean stored(ServerPlayer p, boolean hurry) {
       SuitData d = PowerSystem.data(p);
       if (d.hangar.isEmpty()) {
-         say(p, "No suit to call. Hold R to step out of one and it waits for you");
-         return;
+         if (!hurry) {
+            say(p, "No suit to call. Hold R to step out of one and it waits for you");
+         }
+         return false;
       }
       StoredSuit kept = d.hangar.get(d.hangar.size() - 1);
-      ParkedSuit s = ParkedSuit.make(p, away(p), p.getYRot() + 180);
+      ParkedSuit s = ParkedSuit.make(p, away(p, hurry), p.getYRot() + 180);
       kept.pieces.forEach((slot, stack) -> s.setItemSlot(slot, stack));
       if (p.level().addFreshEntity(s)) {
          d.hangar.remove(kept);
-         fly(p, s);
+         fly(p, s, hurry);
+         return true;
       }
+      return false;
    }
 
-   private static Vec3 away(ServerPlayer p) {
-      return p.position().add(Vec3.directionFromRotation(0, p.getYRot()).scale(34)).add(0, 20, 0);
+   private static Vec3 away(ServerPlayer p, boolean hurry) {
+      return p.position().add(Vec3.directionFromRotation(0, p.getYRot()).scale(hurry ? 18 : 34)).add(0, hurry ? 8 : 20, 0);
    }
 
-   private static void fly(ServerPlayer p, ParkedSuit s) {
+   private static void fly(ServerPlayer p, ParkedSuit s, boolean hurry) {
       if (s.level() != p.level() || s.distanceToSqr(p) > 56 * 56) {   // too far to watch: it comes in over the horizon
-         ParkedSuit here = ParkedSuit.make(p, away(p), p.getYRot() + 180);
+         ParkedSuit here = ParkedSuit.make(p, away(p, hurry), p.getYRot() + 180);
          for (EquipmentSlot slot : SuitHelper.ARMOR) {
             here.setItemSlot(slot, s.getItemBySlot(slot).copy());
          }
@@ -220,12 +297,15 @@ public final class Calls {
          s = here;
       }
       Job j = start(p, Stage.FLY, s);
-      j.length = Mth.clamp((int)(Math.sqrt(s.distanceToSqr(p)) * 0.9) + 12, 20, 46);
+      j.length = Mth.clamp((int)(Math.sqrt(s.distanceToSqr(p)) * (hurry ? 0.3 : 0.9)) + (hurry ? 6 : 12), hurry ? 8 : 20, hurry ? 16 : 46);
+      j.hurry = hurry;
       s.setNoGravity(true);
       s.noPhysics = true;
       s.state(ParkedSuit.FLYING);
       PowerSystem.sound(p, ModContent.THRUSTER_START.get(), 0.8F, 0.9F);
-      say(p, s.getName().getString() + " is on its way");
+      if (!hurry) {
+         say(p, s.getName().getString() + " is on its way");
+      }
    }
 
    /** Right-clicked: it opens and you step in. */
@@ -242,6 +322,7 @@ public final class Calls {
    private static void tick(MinecraftServer server) {
       Iterator<Map.Entry<UUID, Job>> all = JOBS.entrySet().iterator();
       Map<UUID, ParkedSuit> found = new HashMap<>();
+      Map<UUID, Job> asked = new HashMap<>();
       List<ServerPlayer> down = new ArrayList<>();
       while (all.hasNext()) {
          var one = all.next();
@@ -272,11 +353,16 @@ public final class Calls {
             if (there != null && there.getEntity(j.spot.suit) instanceof ParkedSuit s) {
                all.remove();
                found.put(p.getUUID(), s);
+               asked.put(p.getUUID(), j);
             } else if (j.t > 120) {
                all.remove();
                if (there != null && there.areEntitiesLoaded(ChunkPos.asLong(j.spot.at))) {       // the place is there, the suit isn't
                   Spots.of(server).drop(j.spot.suit);
-                  stored(p);
+                  if (j.remote) {
+                     say(p, "That suit isn't standing there any more");
+                  } else {
+                     stored(p, j.hurry);
+                  }
                } else {
                   say(p, "Your suit can't be reached right now. Try again");
                }
@@ -286,7 +372,14 @@ public final class Calls {
          }
       }
       down.forEach(Calls::takeOff);
-      found.forEach((who, s) -> fly(server.getPlayerList().getPlayer(who), s));
+      found.forEach((who, s) -> {
+         ServerPlayer p = server.getPlayerList().getPlayer(who);
+         if (asked.get(who).remote) {
+            Remote.link(p, s);
+         } else {
+            fly(p, s, asked.get(who).hurry);
+         }
+      });
    }
 
    /** One tick of a move; true when it is finished. */
@@ -318,7 +411,7 @@ public final class Calls {
             boolean last = j.length - j.t < 8;
             float yaw = last || dx * dx + dz * dz < 1.0E-4 ? p.yBodyRot : (float)(Mth.atan2(dz, dx) * Mth.RAD_TO_DEG) - 90;
             s.face(Mth.rotLerp(last ? 0.45F : 0.35F, s.getYRot(), yaw));
-            if (j.length - j.t == 9) {
+            if (j.length - j.t == (j.hurry ? 6 : 9)) {
                s.state(ParkedSuit.OPEN);
                PowerSystem.sound(p, ModContent.SERVO.get(), 0.9F, 1);
             }
@@ -350,7 +443,7 @@ public final class Calls {
          case CLOSE -> {
             s.setPos(p.position());
             s.face(Mth.rotLerp(0.5F, s.getYRot(), p.yBodyRot));
-            if (j.t >= 9) {
+            if (j.t >= (j.hurry ? 3 : 9)) {
                wear(p, s);
                return true;
             }

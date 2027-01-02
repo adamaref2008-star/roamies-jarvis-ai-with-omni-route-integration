@@ -79,6 +79,7 @@ final class Shots {
       Nanites.clear();
       Flames.clear();
       Wake.clear();
+      Downwash.clear();
       Lamps.clear();
    }
 
@@ -208,6 +209,7 @@ final class Shots {
       Nanites.tick(mc);
       Flames.tick();
       Wake.tick(mc);
+      Downwash.tick(mc);
       Lamps.tick(mc);
       for (Entity e : mc.level.entitiesForRendering()) {
          if (e instanceof MissileEntity m && !TRAILS.containsKey(m.getId())) {

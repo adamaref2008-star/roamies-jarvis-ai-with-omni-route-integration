@@ -16,6 +16,8 @@ public final class Shape {
    private static final String PAINTS = "psadg123";
    public final List<Plate> plates = new ArrayList<>();
    public final float bulk;
+   /** A body drawn in closer than the wearer's own: narrow limbs, a waist, a smaller helmet. */
+   public final boolean lean;
    public final List<String> face, chest, back;
    /** Paint for every side of every part ("arm_front", "leg_side"...), read from a picture. Flanks start at the front edge. */
    public final java.util.Map<String, List<String>> skin = new java.util.HashMap<>();
@@ -34,8 +36,9 @@ public final class Shape {
    Shape(JsonObject in) {
       Spec s = new Spec(in);
       String f = s.word("frame", "standard");
-      frame = Set.of("slim", "standard", "heavy").contains(f) ? f : "standard";
-      bulk = frame.equals("slim") ? 0.14F : frame.equals("heavy") ? 0.95F : 0.42F;
+      frame = Set.of("lean", "slim", "standard", "heavy").contains(f) ? f : "standard";
+      lean = frame.equals("lean");
+      bulk = lean ? 0.06F : frame.equals("slim") ? 0.14F : frame.equals("heavy") ? 0.95F : 0.42F;
       face = grid(in, "face");
       chest = grid(in, "chest");
       back = grid(in, "back");

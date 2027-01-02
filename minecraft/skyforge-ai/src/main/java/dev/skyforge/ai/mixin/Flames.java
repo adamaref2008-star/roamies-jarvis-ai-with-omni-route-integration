@@ -17,7 +17,8 @@ public abstract class Flames {
       Jets.who = e.getId() + 1;
       Jets.count = 0;
       Jets.wearer = e;
-      Jets.flame = own == null ? -1 : own.flame;
+      int plasma = dev.skyforge.ai.motion.Downwash.flame(e);
+      Jets.flame = plasma >= 0 ? plasma : own == null ? -1 : own.flame;
    }
 
    /** The flame of a hand starts at the end of that suit's own glove. A palm that points ahead is reaching, not pushing. */

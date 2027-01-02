@@ -96,6 +96,16 @@ class Kit:
                 k, y = 2 - i % 2, b + e * i / n
                 for j in range(k):
                     put(a + c * j / k + 0.05, y, c / k - 0.1, e / n * 0.94, 0.5 * (i % 2), base if (i + j) % 2 else two)
+        elif motif == "flush":                        # one low plate in the same metal, parted by a fine groove
+            put(a, b, c, e, 0, base, 0.2)
+            cut = e * (0.34 + 0.3 * (self.turn % 2))
+            put(a + c * 0.06, b + cut, c * 0.88, 0.14, 0, "d", 0.24)
+            put(a + c * 0.1, b + cut + 0.3, c * 0.5, max(0.2, e - cut - 0.55), 0, base, 0.36)
+        elif motif == "louvre":                       # shallow dark openings in plain metal
+            put(a, b, c, e, 0, base, 0.2)
+            n = max(2, min(4, int(e / 0.8)))
+            for i in range(n):
+                put(a + c * 0.18, b + e * (0.16 + 0.7 * i / n), c * 0.64, 0.24, 0, "d", 0.26)
         elif motif == "seam":                         # cloth: two folds and a stitched edge
             put(a, b, c * 0.46, e, 0, base, 0.25)
             put(a + c * 0.54, b, c * 0.46, e, 0, base, 0.4)
@@ -445,8 +455,10 @@ MOTIFS = {"Meridian": ("stripe", "panel", "frame"), "Tinpot": ("rivet", "vent", 
           "Overbright": ("tile", "stripe"), "Armiger": ("rib", "scale", "rib"), "Halyard": ("seam", "stripe", "rib"),
           "Lanternmoth": ("scale", "scale", "frame"), "Duskglass": ("tile", "seam", "stripe"), "Broadside": ("rivet", "vent", "panel", "frame"),
           "Swiftlet": ("stripe", "scale", "rib"), "Farside": ("frame", "panel", "vent"), "Patchwork": ("tile", "rivet", "seam", "vent", "panel"),
-          "Monolith": ("tile", "tile", "rib")}
-BULK = {"slim": 0.14, "standard": 0.42, "heavy": 0.95}
+          "Monolith": ("tile", "tile", "rib"), "Vesper": ("flush", "flush", "louvre"), "Harrow": ("flush", "louvre", "flush", "rivet"),
+          "Halcyon": ("flush", "louvre", "flush"), "Requiem": ("flush", "flush", "louvre"),
+          "Cardinal": ("flush", "flush", "louvre"), "Vermeil": ("flush", "louvre", "flush"), "Sunder": ("flush", "flush", "rivet")}
+BULK = {"lean": 0.06, "slim": 0.14, "standard": 0.42, "heavy": 0.95}
 
 
 def designed(b):

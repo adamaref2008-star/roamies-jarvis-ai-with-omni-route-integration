@@ -24,6 +24,8 @@ public final class HeartClient {
    public static void start(IEventBus bus) {
       bus.addListener((RegisterKeyMappingsEvent e) -> e.register(OFF));
       bus.addListener((EntityRenderersEvent.RegisterRenderers e) -> e.registerEntityRenderer(dev.skyforge.ai.gear.Gear.PARKED.get(), ParkedLook::new));
+      bus.addListener((EntityRenderersEvent.RegisterRenderers e) -> e.registerEntityRenderer(dev.skyforge.ai.gear.Gear.STAND_IN.get(), StandInLook::new));
+      RemoteView.start(bus);
    }
 
    public static void tick(Minecraft mc) {
@@ -51,7 +53,7 @@ public final class HeartClient {
       } else if (able && !spent && ++held >= LONG) {
          spent = true;
          held = 0;
-         PacketDistributor.sendToServer(new HeartKey(false));
+         PacketDistributor.sendToServer(new HeartKey(0));
       }
    }
 
@@ -60,6 +62,10 @@ public final class HeartClient {
    }
 
    public static void call() {
-      PacketDistributor.sendToServer(new HeartKey(true));
+      PacketDistributor.sendToServer(new HeartKey(1));
+   }
+
+   public static void remote(boolean on) {
+      PacketDistributor.sendToServer(new HeartKey(on ? 2 : 0));
    }
 }

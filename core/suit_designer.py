@@ -32,7 +32,7 @@ Suits hold about 3000 energy. Things that run all the time should cost 1-10 ener
 _COLOURS = 'Colours are "#RRGGBB". Pick a palette that fits the idea and has clear contrast; glow is the light of the eyes, core and jets.'
 _SHAPES = {
     "suit": f"""{{"name": "1-2 words", "story": "one short sentence", "body": one of BODIES, "primary", "secondary", "accent", "dark", "glow": colours,
-"pattern": "plain" | "stripes" | "panels" | "camo" | "circuit" | "scales" | "fade",
+"pattern": "plain" | "stripes" | "panels" | "camo" | "circuit" | "scales" | "fade" | "steel",
 "power", "recharge", "speed", "agility", "armour", "damage": 1-10 each (5 is an ordinary suit; give it weak points as well as strong ones),
 "punch", "run", "jump": 0-10 extra, "size": 0.6-1.6 (1 is normal), "weapons": 1-4 of ["pulse", "beam", "flame", "rotary"],
 "missiles": 0-16, "homing": bool, "lance": bool (big chest beam), "ice_proof": bool (flies high without icing), "space": 0-4,
@@ -46,7 +46,7 @@ A suit has no powers of its own: leave them out. Powers only come from modules a
 Only if they ask for a nano suit in it (or a suit to go with it), add "suit": the nano suit that lives inside this core and pours out of it.
 Make it match: the same idea, and colours built round the core's own. "suit" is {{"name": "1-2 words, not the core's name", "story": "one short sentence",
 "body": "nova" (guards on the shoulders) | "tempest" (fins, fast) | "umbra" (hood and tails, stealth), "primary", "secondary", "accent", "dark", "glow": colours (glow is the core's colour),
-"pattern": "plain" | "stripes" | "panels" | "camo" | "circuit" | "scales" | "fade", "power", "recharge", "speed", "agility", "armour", "damage": 1-10 each (5 is ordinary),
+"pattern": "plain" | "stripes" | "panels" | "camo" | "circuit" | "scales" | "fade" | "steel", "power", "recharge", "speed", "agility", "armour", "damage": 1-10 each (5 is ordinary),
 "punch", "run", "jump": 0-10 extra, "weapons": 1-4 of ["pulse", "beam", "flame", "rotary"], "missiles": 0-16, "homing": bool, "lance": bool}}.
 The core then has to be tier 3 or 4. To change the suit of a core that has one, give "suit" with only the fields that change.
 A core should lean one way: a huge slow one, a small one that refills fast, and so on. It has no powers: leave them out.
@@ -55,7 +55,7 @@ A core should lean one way: a huge slow one, a small one that refills fast, and 
 
 _SCRATCH = """
 This suit is made FROM SCRATCH: "body" is "scratch", and you model its shape yourself with these extra fields:
-"frame": "slim" | "standard" | "heavy" (how thick the shell under everything is),
+"frame": "lean" | "slim" | "standard" | "heavy" (how thick the shell under everything is; lean is a narrow, athletic body),
 "shell": {"head","body","waist","arms","legs","boots": a paint each} (the plain under-layer),
 "parts": [16 to 44 plates], each {"on": place, "box": [x, y, z, width, height, depth], "paint": paint, "turn": [rx, ry, rz] degrees (leave out if 0), "mirror": true},
 "colour1", "colour2", "colour3": three more colours of your own, for whatever the five main ones can't show,

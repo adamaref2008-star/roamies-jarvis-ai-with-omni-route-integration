@@ -317,6 +317,11 @@ public final class Skins {
             float cy = y % 3 / 3, cx = ((x + ((int)(y / 3) % 2 == 0 ? 0 : 1.5F)) % 3) / 3 - 0.5F;
             yield mix(p, d, cx * cx * 4 + cy > 1 ? 0.5F : 0);
          }
+         case "steel" -> {                       // brushed metal that has seen use: fine lines, quiet panels, a scratch here and there
+            int line = (int)(y * 4), cell = (int)(x * 2) * 7919 ^ (int)(y * 2) * 104729, mark = (cell * 31 ^ cell >>> 7) & 255;
+            float k = ((line * 73 ^ line >> 3) & 7) / 7F * 0.1F + Math.floorMod((int)x / 7 + (int)y / 5, 3) * 0.04F;
+            yield mark < 5 ? mix(p, 0xB4B8BE, 0.3F) : mix(p, d, k);
+         }
          case "fade" -> mix(p, s, Math.max(0, Math.min(1, (y % 16) / 16)));
          default -> p;
       };

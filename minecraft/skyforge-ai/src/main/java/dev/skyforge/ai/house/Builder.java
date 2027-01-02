@@ -280,6 +280,8 @@ public final class Builder {
       Suit suit = SuitHelper.active(p);
       return suit == null || !suit.nano() ? "Only a nano suit's autopilot can build. Put on Nova, Tempest, Umbra or Apogee."
          : !SuitHelper.powered(p) || !SuitHelper.fullSet(p, suit) ? "I need the whole nano suit on, with a working core."
+         : !dev.skyforge.ai.gear.Gear.has(p, "autopilot_module") ? "This suit needs an Autopilot Module to build by itself. Craft one and use it while wearing the suit."
+         : !dev.skyforge.ai.gear.FlightStyle.kept(p, dev.skyforge.ai.gear.FlightStyle.BUILD) ? "Building is switched off. Turn it on in the Suit menu, on the Auto page."
          : p.isSpectator() || !p.mayBuild() ? "They can't place blocks in this game mode." : null;
    }
 

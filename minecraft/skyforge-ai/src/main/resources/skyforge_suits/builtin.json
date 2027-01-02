@@ -4455,5 +4455,5158 @@
   "ice_proof": true,
   "square": true,
   "kit": "Monolith"
+ },
+ {
+  "name": "Vesper",
+  "story": "Issued without a number. Returned without a scratch.",
+  "body": "scratch",
+  "frame": "lean",
+  "primary": "#2C3036",
+  "secondary": "#1F2226",
+  "accent": "#5B616B",
+  "dark": "#0C0D10",
+  "glow": "#FFE3D2",
+  "pattern": "steel",
+  "arrival": "sequence",
+  "shell": {
+   "head": "secondary",
+   "body": "secondary",
+   "waist": "dark",
+   "arms": "dark",
+   "legs": "dark",
+   "boots": "secondary"
+  },
+  "face": [
+   "pppppppppppppppppppppppppppppppp",
+   "pppppppppppppppppppppppppppppppp",
+   "pppppppppppppppppppppppppppppppp",
+   "pppppppppppppppppppppppppppppppp",
+   "pppppppppppppppppppppppppppppppp",
+   "ssppppppppppppppppppppppppppppss",
+   "ssppppppppppppppppppppppppppppss",
+   "ssppppppppppppppppppppppppppppss",
+   "ssppddddppppppppppppppppddddppss",
+   "sspddddddddppppppppppddddddddpss",
+   "sspgggggdddddppppppdddddgggggpss",
+   "sspdggggggggdppppppdggggggggdpss",
+   "ssppdddggggggdppppdggggggdddppss",
+   "sspppddddddgggppppgggddddddpppss",
+   "ssppppppdddddppddppdddddppppppss",
+   "sspppppppppppppddpppppppppppppss",
+   "sspppppppppppppddpppppppppppppss",
+   "sspppppppppppppddpppppppppppppss",
+   "sspppppppppppppddpppppppppppppss",
+   "ssppppppppppddddddddppppppppppss",
+   "sspppppppdddsssddsssdddpppppppss",
+   "ssppppdddssssssddssssssdddppppss",
+   "sspdddsssssssssddsssssssssdddpss",
+   "dddssssssssssssddssssssssssssddd",
+   "sssssssssssssssddsssssssssssssss",
+   "sssssssssssssssddsssssssssssssss",
+   "sssssssssssssssddsssssssssssssss",
+   "sssssssssssssssddsssssssssssssss"
+  ],
+  "chest": [
+   "...............dd...............",
+   "...............dd...............",
+   "...............dd...............",
+   "...............dd...............",
+   "...............dd...............",
+   "...............dd...............",
+   "...............dd...............",
+   "...............dd...............",
+   "...............dd...............",
+   "...............dd...............",
+   "...............dd...............",
+   "..........dddddddddddd..........",
+   "......ddddd....dd....ddddd......",
+   "ddddddd........dd........ddddddd",
+   "ddddddddd......dd......ddddddddd",
+   ".......dddd....dd....dddd.......",
+   "...............dd...............",
+   "...............dd...............",
+   "...............dd...............",
+   "...............dd...............",
+   "...............dd...............",
+   "...............dd...............",
+   "...............dd...............",
+   "...............dd...............",
+   "...............dd...............",
+   "...............dd...............",
+   "...............dd...............",
+   "...............dd...............",
+   "...............dd...............",
+   "...............dd..............."
+  ],
+  "reactor": {
+   "name": "Reactor",
+   "shape": "diamond",
+   "design": "stone",
+   "colour": "#FFE3D2"
+  },
+  "parts": [
+   {
+    "on": "head",
+    "box": [
+     -0.9,
+     -8.95,
+     -3.4,
+     1.8,
+     0.6,
+     7.6
+    ],
+    "paint": "primary"
+   },
+   {
+    "on": "head",
+    "box": [
+     -4.95,
+     -7.5,
+     -3.4,
+     0.7,
+     4.2,
+     7.2
+    ],
+    "paint": "secondary",
+    "turn": [
+     0,
+     0,
+     3
+    ],
+    "mirror": true
+   },
+   {
+    "on": "head",
+    "box": [
+     -4.85,
+     -4.1,
+     -4.85,
+     0.9,
+     3.5,
+     2.6
+    ],
+    "paint": "secondary",
+    "turn": [
+     0,
+     -8,
+     -5
+    ],
+    "mirror": true
+   },
+   {
+    "on": "head",
+    "box": [
+     -1.7,
+     -1.5,
+     -5.5,
+     3.4,
+     1.5,
+     1.6
+    ],
+    "paint": "secondary",
+    "turn": [
+     -12,
+     0,
+     0
+    ]
+   },
+   {
+    "on": "head",
+    "box": [
+     -3.3,
+     -6.8,
+     4.3,
+     6.6,
+     5,
+     0.8
+    ],
+    "paint": "secondary"
+   },
+   {
+    "on": "head",
+    "box": [
+     -3.9,
+     -8.85,
+     -1,
+     2.5,
+     0.5,
+     4.6
+    ],
+    "paint": "secondary",
+    "turn": [
+     -2,
+     0,
+     -6
+    ],
+    "mirror": true
+   },
+   {
+    "on": "body",
+    "box": [
+     -4.3,
+     -1.1,
+     -2.9,
+     8.6,
+     1.3,
+     5.8
+    ],
+    "paint": "dark"
+   },
+   {
+    "on": "body",
+    "box": [
+     -4.75,
+     0.3,
+     -3.4,
+     4.5,
+     3.5,
+     1
+    ],
+    "paint": "primary",
+    "turn": [
+     -7,
+     7,
+     4
+    ],
+    "mirror": true
+   },
+   {
+    "on": "body",
+    "box": [
+     -4.4,
+     3.7,
+     -3.15,
+     3.1,
+     2,
+     0.9
+    ],
+    "paint": "secondary",
+    "turn": [
+     9,
+     6,
+     -9
+    ],
+    "mirror": true
+   },
+   {
+    "on": "body",
+    "box": [
+     -2.7,
+     6,
+     -3.0,
+     5.4,
+     1.1,
+     0.8
+    ],
+    "paint": "secondary"
+   },
+   {
+    "on": "body",
+    "box": [
+     -2.45,
+     7.25,
+     -2.95,
+     4.9,
+     1.1,
+     0.8
+    ],
+    "paint": "primary"
+   },
+   {
+    "on": "body",
+    "box": [
+     -2.2,
+     8.5,
+     -2.9,
+     4.4,
+     1.1,
+     0.8
+    ],
+    "paint": "secondary"
+   },
+   {
+    "on": "body",
+    "box": [
+     -4.9,
+     4.4,
+     -1.7,
+     0.8,
+     4.8,
+     3.4
+    ],
+    "paint": "secondary",
+    "turn": [
+     0,
+     0,
+     -3
+    ],
+    "mirror": true
+   },
+   {
+    "on": "body",
+    "box": [
+     -0.8,
+     -0.2,
+     2.5,
+     1.6,
+     9.6,
+     1.1
+    ],
+    "paint": "secondary"
+   },
+   {
+    "on": "body",
+    "box": [
+     -4.4,
+     0.5,
+     2.3,
+     3.4,
+     5.2,
+     1
+    ],
+    "paint": "primary",
+    "turn": [
+     0,
+     7,
+     5
+    ],
+    "mirror": true
+   },
+   {
+    "on": "body",
+    "box": [
+     -3.9,
+     6,
+     2.3,
+     2.9,
+     3,
+     0.8
+    ],
+    "paint": "secondary",
+    "mirror": true
+   },
+   {
+    "on": "body",
+    "box": [
+     -4.6,
+     9.7,
+     -2.9,
+     9.2,
+     1.2,
+     5.8
+    ],
+    "paint": "dark"
+   },
+   {
+    "on": "body",
+    "box": [
+     -5,
+     10,
+     -2.2,
+     1.1,
+     3.2,
+     4.4
+    ],
+    "paint": "primary",
+    "turn": [
+     0,
+     0,
+     7
+    ],
+    "mirror": true
+   },
+   {
+    "on": "body",
+    "box": [
+     -0.9,
+     9.5,
+     -3.15,
+     1.8,
+     1.5,
+     0.6
+    ],
+    "paint": "accent"
+   },
+   {
+    "on": "arms",
+    "box": [
+     -2.65,
+     -2.0,
+     -2.39,
+     3.02,
+     1.1,
+     4.77
+    ],
+    "paint": "primary",
+    "turn": [
+     0,
+     0,
+     -12
+    ],
+    "mirror": true
+   },
+   {
+    "on": "arms",
+    "box": [
+     -2.86,
+     -1.3,
+     -2.28,
+     0.96,
+     2.5,
+     4.55
+    ],
+    "paint": "primary",
+    "turn": [
+     0,
+     0,
+     -3
+    ],
+    "mirror": true
+   },
+   {
+    "on": "arms",
+    "box": [
+     -2.56,
+     1.5,
+     -1.9,
+     0.6,
+     1.5,
+     3.8
+    ],
+    "paint": "secondary",
+    "turn": [
+     0,
+     0,
+     -2
+    ],
+    "mirror": true
+   },
+   {
+    "on": "arms",
+    "box": [
+     -2.75,
+     2.2,
+     -2.5,
+     1,
+     2,
+     5
+    ],
+    "paint": "dark",
+    "mirror": true
+   },
+   {
+    "on": "arms",
+    "box": [
+     -2.95,
+     4.4,
+     -1.4,
+     0.8,
+     1.6,
+     2.8
+    ],
+    "paint": "secondary",
+    "mirror": true
+   },
+   {
+    "on": "arms",
+    "box": [
+     -2.7,
+     6,
+     -2.45,
+     1.1,
+     4.6,
+     4.9
+    ],
+    "paint": "primary",
+    "turn": [
+     0,
+     0,
+     -3
+    ],
+    "mirror": true
+   },
+   {
+    "on": "arms",
+    "box": [
+     -1.5,
+     6.3,
+     -2.75,
+     3,
+     3.9,
+     0.6
+    ],
+    "paint": "secondary",
+    "mirror": true
+   },
+   {
+    "on": "arms",
+    "box": [
+     -2.35,
+     10.4,
+     -2.4,
+     4.7,
+     0.6,
+     4.8
+    ],
+    "paint": "dark",
+    "mirror": true
+   },
+   {
+    "on": "legs",
+    "box": [
+     -2.4,
+     0.6,
+     -2.95,
+     4,
+     4,
+     0.9
+    ],
+    "paint": "primary",
+    "turn": [
+     -4,
+     0,
+     0
+    ],
+    "mirror": true
+   },
+   {
+    "on": "legs",
+    "box": [
+     -2.95,
+     0.8,
+     -1.9,
+     0.8,
+     4.1,
+     3.8
+    ],
+    "paint": "secondary",
+    "turn": [
+     0,
+     0,
+     3
+    ],
+    "mirror": true
+   },
+   {
+    "on": "legs",
+    "box": [
+     -1.7,
+     4.7,
+     -3.25,
+     3.3,
+     1.9,
+     1.1
+    ],
+    "paint": "secondary",
+    "turn": [
+     -6,
+     0,
+     0
+    ],
+    "mirror": true
+   },
+   {
+    "on": "legs",
+    "box": [
+     -0.85,
+     5.05,
+     -3.55,
+     1.7,
+     1.1,
+     0.6
+    ],
+    "paint": "primary",
+    "mirror": true
+   },
+   {
+    "on": "legs",
+    "box": [
+     -1.95,
+     6.9,
+     -3.15,
+     3.6,
+     4.3,
+     1
+    ],
+    "paint": "primary",
+    "turn": [
+     4,
+     0,
+     0
+    ],
+    "mirror": true
+   },
+   {
+    "on": "legs",
+    "box": [
+     -2.8,
+     6.8,
+     -1.7,
+     0.7,
+     4.2,
+     3.6
+    ],
+    "paint": "secondary",
+    "mirror": true
+   },
+   {
+    "on": "legs",
+    "box": [
+     -1.5,
+     6.8,
+     2.25,
+     3,
+     3.5,
+     0.8
+    ],
+    "paint": "secondary",
+    "mirror": true
+   },
+   {
+    "on": "legs",
+    "box": [
+     -2.3,
+     11,
+     -4.3,
+     4,
+     1.4,
+     2.1
+    ],
+    "paint": "primary",
+    "mirror": true
+   },
+   {
+    "on": "body",
+    "box": [
+     -4.2,
+     -1.4,
+     2.4,
+     2.4,
+     7,
+     0.7
+    ],
+    "paint": "primary",
+    "turn": [
+     -14,
+     0,
+     16
+    ],
+    "mirror": true
+   },
+   {
+    "on": "body",
+    "box": [
+     -4.9,
+     -2.2,
+     4,
+     1.1,
+     6,
+     0.6
+    ],
+    "paint": "secondary",
+    "turn": [
+     -20,
+     0,
+     22
+    ],
+    "mirror": true
+   },
+   {
+    "on": "arms",
+    "box": [
+     -3.55,
+     6.4,
+     -0.5,
+     0.5,
+     5.6,
+     1
+    ],
+    "paint": "accent",
+    "turn": [
+     0,
+     0,
+     -3
+    ],
+    "mirror": true
+   }
+  ],
+  "power": 8,
+  "recharge": 7,
+  "speed": 8,
+  "agility": 9,
+  "armour": 7,
+  "damage": 8,
+  "punch": 6,
+  "run": 6,
+  "jump": 5,
+  "missiles": 6,
+  "core": 2,
+  "weapons": [
+   "pulse",
+   "beam"
+  ],
+  "homing": true,
+  "lance": true,
+  "ice_proof": true,
+  "powers": []
+ },
+ {
+  "name": "Harrow",
+  "story": "First through the wall. Usually through the wall.",
+  "body": "scratch",
+  "frame": "lean",
+  "primary": "#4A4E48",
+  "secondary": "#33362F",
+  "accent": "#8A7A55",
+  "dark": "#141511",
+  "glow": "#FFC27A",
+  "pattern": "steel",
+  "arrival": "sequence",
+  "shell": {
+   "head": "primary",
+   "body": "secondary",
+   "waist": "dark",
+   "arms": "dark",
+   "legs": "dark",
+   "boots": "secondary"
+  },
+  "face": [
+   "pppppppppppppppppppppppppppppppp",
+   "pppppppppppppppppppppppppppppppp",
+   "pppppppppppppppppppppppppppppppp",
+   "pppppppppppppppppppppppppppppppp",
+   "pppppppppppppppppppppppppppppppp",
+   "dddddddddddddddddddddddddddddddd",
+   "pppppppppppppppppppppppppppppppp",
+   "pppppppppppppppppppppppppppppppp",
+   "pppppppppppppppppppppppppppppppp",
+   "ppddddddddddddddddddddddddddddpp",
+   "ppdggggggggggggggggggggggggggdpp",
+   "ppdggggggggggggggggggggggggggdpp",
+   "ppddddddddddddddddddddddddddddpp",
+   "pppppppppppppppppppppppppppppppp",
+   "dddddddddddddddddddddddddddddddd",
+   "ssssssdppppppppppppppppppdssssss",
+   "ssssssdppssssssssssssssppdssssss",
+   "ssssssdppssssssssssssssppdssssss",
+   "ssssssdppddddddddddddddppdssssss",
+   "ssssssdppssssssssssssssppdssssss",
+   "ssssssdppssssssssssssssppdssssss",
+   "ssssssdppddddddddddddddppdssssss",
+   "ssssssdppssssssssssssssppdssssss",
+   "ssssssdppssssssssssssssppdssssss",
+   "ssssssdppddddddddddddddppdssssss",
+   "ssssssdppssssssssssssssppdssssss",
+   "ssssssdppssssssssssssssppdssssss",
+   "ssssssdppddddddddddddddppdssssss"
+  ],
+  "chest": [
+   "...............dd...............",
+   "...............dd...............",
+   "...............dd...............",
+   "...............dd...............",
+   "...............dd...............",
+   "...............dd...............",
+   "...............dd...............",
+   "...............dd...............",
+   "...............dd...............",
+   "...............dd...............",
+   "...............dd...............",
+   "..........dddddddddddd..........",
+   "......ddddd....dd....ddddd......",
+   "ddddddd........dd........ddddddd",
+   "ddddddddd......dd......ddddddddd",
+   ".......dddd....dd....dddd.......",
+   "...............dd...............",
+   "...............dd...............",
+   "...............dd...............",
+   "...............dd...............",
+   "...............dd...............",
+   "...............dd...............",
+   "...............dd...............",
+   "...............dd...............",
+   "...............dd...............",
+   "...............dd...............",
+   "...............dd...............",
+   "...............dd...............",
+   "...............dd...............",
+   "...............dd..............."
+  ],
+  "reactor": {
+   "name": "Reactor",
+   "shape": "hexagon",
+   "design": "web",
+   "colour": "#FFC27A"
+  },
+  "parts": [
+   {
+    "on": "head",
+    "box": [
+     -0.9,
+     -8.95,
+     -3.4,
+     1.8,
+     0.6,
+     7.6
+    ],
+    "paint": "primary"
+   },
+   {
+    "on": "head",
+    "box": [
+     -4.95,
+     -7.5,
+     -3.4,
+     0.7,
+     4.2,
+     7.2
+    ],
+    "paint": "secondary",
+    "turn": [
+     0,
+     0,
+     3
+    ],
+    "mirror": true
+   },
+   {
+    "on": "head",
+    "box": [
+     -4.85,
+     -4.1,
+     -4.85,
+     0.9,
+     3.5,
+     2.6
+    ],
+    "paint": "secondary",
+    "turn": [
+     0,
+     -8,
+     -5
+    ],
+    "mirror": true
+   },
+   {
+    "on": "head",
+    "box": [
+     -1.7,
+     -1.5,
+     -5.5,
+     3.4,
+     1.5,
+     1.6
+    ],
+    "paint": "secondary",
+    "turn": [
+     -12,
+     0,
+     0
+    ]
+   },
+   {
+    "on": "head",
+    "box": [
+     -3.3,
+     -6.8,
+     4.3,
+     6.6,
+     5,
+     0.8
+    ],
+    "paint": "secondary"
+   },
+   {
+    "on": "head",
+    "box": [
+     -3.9,
+     -8.85,
+     -1,
+     2.5,
+     0.5,
+     4.6
+    ],
+    "paint": "secondary",
+    "turn": [
+     -2,
+     0,
+     -6
+    ],
+    "mirror": true
+   },
+   {
+    "on": "body",
+    "box": [
+     -4.3,
+     -1.1,
+     -2.9,
+     8.6,
+     1.3,
+     5.8
+    ],
+    "paint": "dark"
+   },
+   {
+    "on": "body",
+    "box": [
+     -4.75,
+     0.3,
+     -3.5,
+     4.5,
+     3.5,
+     1
+    ],
+    "paint": "primary",
+    "turn": [
+     -7,
+     7,
+     4
+    ],
+    "mirror": true
+   },
+   {
+    "on": "body",
+    "box": [
+     -4.4,
+     3.7,
+     -3.25,
+     3.1,
+     2,
+     0.9
+    ],
+    "paint": "secondary",
+    "turn": [
+     9,
+     6,
+     -9
+    ],
+    "mirror": true
+   },
+   {
+    "on": "body",
+    "box": [
+     -2.7,
+     6,
+     -3.1,
+     5.4,
+     1.1,
+     0.8
+    ],
+    "paint": "secondary"
+   },
+   {
+    "on": "body",
+    "box": [
+     -2.45,
+     7.25,
+     -3.05,
+     4.9,
+     1.1,
+     0.8
+    ],
+    "paint": "primary"
+   },
+   {
+    "on": "body",
+    "box": [
+     -2.2,
+     8.5,
+     -3.0,
+     4.4,
+     1.1,
+     0.8
+    ],
+    "paint": "secondary"
+   },
+   {
+    "on": "body",
+    "box": [
+     -5.0,
+     4.4,
+     -1.7,
+     0.8,
+     4.8,
+     3.4
+    ],
+    "paint": "secondary",
+    "turn": [
+     0,
+     0,
+     -3
+    ],
+    "mirror": true
+   },
+   {
+    "on": "body",
+    "box": [
+     -0.8,
+     -0.2,
+     2.6,
+     1.6,
+     9.6,
+     1.1
+    ],
+    "paint": "secondary"
+   },
+   {
+    "on": "body",
+    "box": [
+     -4.4,
+     0.5,
+     2.4,
+     3.4,
+     5.2,
+     1
+    ],
+    "paint": "primary",
+    "turn": [
+     0,
+     7,
+     5
+    ],
+    "mirror": true
+   },
+   {
+    "on": "body",
+    "box": [
+     -3.9,
+     6,
+     2.4,
+     2.9,
+     3,
+     0.8
+    ],
+    "paint": "secondary",
+    "mirror": true
+   },
+   {
+    "on": "body",
+    "box": [
+     -4.7,
+     9.7,
+     -3.0,
+     9.4,
+     1.2,
+     6.0
+    ],
+    "paint": "dark"
+   },
+   {
+    "on": "body",
+    "box": [
+     -5.1,
+     10,
+     -2.2,
+     1.1,
+     3.2,
+     4.4
+    ],
+    "paint": "primary",
+    "turn": [
+     0,
+     0,
+     7
+    ],
+    "mirror": true
+   },
+   {
+    "on": "body",
+    "box": [
+     -0.9,
+     9.5,
+     -3.25,
+     1.8,
+     1.5,
+     0.6
+    ],
+    "paint": "accent"
+   },
+   {
+    "on": "arms",
+    "box": [
+     -3.16,
+     -2.0,
+     -2.68,
+     3.45,
+     1.1,
+     5.37
+    ],
+    "paint": "primary",
+    "turn": [
+     0,
+     0,
+     -12
+    ],
+    "mirror": true
+   },
+   {
+    "on": "arms",
+    "box": [
+     -3.25,
+     -1.3,
+     -2.53,
+     1.18,
+     2.5,
+     5.06
+    ],
+    "paint": "primary",
+    "turn": [
+     0,
+     0,
+     -3
+    ],
+    "mirror": true
+   },
+   {
+    "on": "arms",
+    "box": [
+     -2.77,
+     1.5,
+     -1.9,
+     0.6,
+     1.5,
+     3.8
+    ],
+    "paint": "secondary",
+    "turn": [
+     0,
+     0,
+     -2
+    ],
+    "mirror": true
+   },
+   {
+    "on": "arms",
+    "box": [
+     -2.75,
+     2.2,
+     -2.5,
+     1,
+     2,
+     5
+    ],
+    "paint": "dark",
+    "mirror": true
+   },
+   {
+    "on": "arms",
+    "box": [
+     -2.95,
+     4.4,
+     -1.4,
+     0.8,
+     1.6,
+     2.8
+    ],
+    "paint": "accent",
+    "mirror": true
+   },
+   {
+    "on": "arms",
+    "box": [
+     -2.8,
+     6,
+     -2.45,
+     1.1,
+     4.6,
+     4.9
+    ],
+    "paint": "primary",
+    "turn": [
+     0,
+     0,
+     -3
+    ],
+    "mirror": true
+   },
+   {
+    "on": "arms",
+    "box": [
+     -1.5,
+     6.3,
+     -2.85,
+     3,
+     3.9,
+     0.6
+    ],
+    "paint": "secondary",
+    "mirror": true
+   },
+   {
+    "on": "arms",
+    "box": [
+     -2.35,
+     10.4,
+     -2.4,
+     4.7,
+     0.6,
+     4.8
+    ],
+    "paint": "dark",
+    "mirror": true
+   },
+   {
+    "on": "legs",
+    "box": [
+     -2.4,
+     0.6,
+     -3.05,
+     4,
+     4,
+     0.9
+    ],
+    "paint": "primary",
+    "turn": [
+     -4,
+     0,
+     0
+    ],
+    "mirror": true
+   },
+   {
+    "on": "legs",
+    "box": [
+     -3.05,
+     0.8,
+     -1.9,
+     0.8,
+     4.1,
+     3.8
+    ],
+    "paint": "secondary",
+    "turn": [
+     0,
+     0,
+     3
+    ],
+    "mirror": true
+   },
+   {
+    "on": "legs",
+    "box": [
+     -1.7,
+     4.7,
+     -3.35,
+     3.3,
+     1.9,
+     1.1
+    ],
+    "paint": "accent",
+    "turn": [
+     -6,
+     0,
+     0
+    ],
+    "mirror": true
+   },
+   {
+    "on": "legs",
+    "box": [
+     -0.85,
+     5.05,
+     -3.65,
+     1.7,
+     1.1,
+     0.6
+    ],
+    "paint": "primary",
+    "mirror": true
+   },
+   {
+    "on": "legs",
+    "box": [
+     -1.95,
+     6.9,
+     -3.25,
+     3.6,
+     4.3,
+     1
+    ],
+    "paint": "primary",
+    "turn": [
+     4,
+     0,
+     0
+    ],
+    "mirror": true
+   },
+   {
+    "on": "legs",
+    "box": [
+     -2.9,
+     6.8,
+     -1.7,
+     0.7,
+     4.2,
+     3.6
+    ],
+    "paint": "secondary",
+    "mirror": true
+   },
+   {
+    "on": "legs",
+    "box": [
+     -1.5,
+     6.8,
+     2.35,
+     3,
+     3.5,
+     0.8
+    ],
+    "paint": "secondary",
+    "mirror": true
+   },
+   {
+    "on": "legs",
+    "box": [
+     -2.3,
+     11,
+     -4.3,
+     4,
+     1.4,
+     2.1
+    ],
+    "paint": "primary",
+    "mirror": true
+   },
+   {
+    "on": "body",
+    "box": [
+     -5.4,
+     -2.1,
+     -3.5,
+     10.8,
+     1.7,
+     2
+    ],
+    "paint": "primary",
+    "turn": [
+     14,
+     0,
+     0
+    ]
+   },
+   {
+    "on": "body",
+    "box": [
+     -4.9,
+     0.4,
+     3.4,
+     4,
+     6.4,
+     1.7
+    ],
+    "paint": "secondary",
+    "mirror": true
+   },
+   {
+    "on": "body",
+    "box": [
+     -4.4,
+     1,
+     5,
+     3,
+     0.7,
+     0.4
+    ],
+    "paint": "dark",
+    "mirror": true
+   },
+   {
+    "on": "body",
+    "box": [
+     -4.4,
+     2.4,
+     5,
+     3,
+     0.7,
+     0.4
+    ],
+    "paint": "dark",
+    "mirror": true
+   },
+   {
+    "on": "body",
+    "box": [
+     -4.4,
+     3.8,
+     5,
+     3,
+     0.7,
+     0.4
+    ],
+    "paint": "dark",
+    "mirror": true
+   },
+   {
+    "on": "body",
+    "box": [
+     -3.4,
+     10.2,
+     -4.2,
+     2.6,
+     2.4,
+     1
+    ],
+    "paint": "secondary",
+    "mirror": true
+   },
+   {
+    "on": "arms",
+    "box": [
+     -4.7,
+     -2.6,
+     -2.6,
+     1,
+     3.8,
+     5.2
+    ],
+    "paint": "secondary",
+    "turn": [
+     0,
+     0,
+     -7
+    ],
+    "mirror": true
+   },
+   {
+    "on": "arms",
+    "box": [
+     -3.9,
+     6.6,
+     -2.2,
+     0.9,
+     4.2,
+     4.4
+    ],
+    "paint": "secondary",
+    "turn": [
+     0,
+     0,
+     -3
+    ],
+    "mirror": true
+   }
+  ],
+  "power": 7,
+  "recharge": 5,
+  "speed": 4,
+  "agility": 4,
+  "armour": 10,
+  "damage": 9,
+  "punch": 9,
+  "run": 2,
+  "jump": 3,
+  "missiles": 12,
+  "core": 2,
+  "weapons": [
+   "rotary",
+   "pulse"
+  ],
+  "homing": true,
+  "lance": true,
+  "ice_proof": true,
+  "powers": []
+ },
+ {
+  "name": "Halcyon",
+  "story": "Scrambled at dusk. Home before anyone noticed.",
+  "body": "scratch",
+  "frame": "lean",
+  "primary": "#8C949C",
+  "secondary": "#3A4048",
+  "accent": "#5E7C94",
+  "dark": "#101317",
+  "glow": "#BFE6FF",
+  "pattern": "steel",
+  "trail": true,
+  "arrival": "sequence",
+  "shell": {
+   "head": "secondary",
+   "body": "secondary",
+   "waist": "dark",
+   "arms": "secondary",
+   "legs": "secondary",
+   "boots": "secondary"
+  },
+  "face": [
+   "pppppppppppppppppppppppppppppppp",
+   "pppppppppppppppppppppppppppppppp",
+   "pppppppppppppppppppppppppppppppp",
+   "pppppppppppppppppppppppppppppppp",
+   "pppppppppppppppppppppppppppppppp",
+   "pppppppppppppppppppppppppppppppp",
+   "pppppppppppppppppppppppppppppppp",
+   "ppddddppppppppppppppppppppddddpp",
+   "ppddddddddddddddddddddddddddddpp",
+   "ppddddddddddddddddddddddddddddpp",
+   "ppdggggddddddddddddddddddggggdpp",
+   "pppppggggggggddddddggggggggppppp",
+   "pppppppppppppddddddppppppppppppp",
+   "ppppppppppppppddddpppppppppppppp",
+   "ppppppppppppppddddpppppppppppppp",
+   "ppppppppppppppddddpppppppppppppp",
+   "ppppppppppppppddddpppppppppppppp",
+   "ppppppppppppppddddpppppppppppppp",
+   "ppppppppppppddddddddpppppppppppp",
+   "pppppppppdddssddddssdddppppppppp",
+   "pppppppddsssssddddsssssddppppppp",
+   "pppppddsssssssddddsssssssddppppp",
+   "pppddssssssssssssssssssssssddppp",
+   "pddssssssssssssssssssssssssssddp",
+   "dssssssssssssssssssssssssssssssd",
+   "ssssssssssssssssssssssssssssssss",
+   "ssssssssssssssssssssssssssssssss",
+   "ssssssssssssssssssssssssssssssss"
+  ],
+  "chest": [
+   "...............dd...............",
+   "...............dd...............",
+   "...............dd...............",
+   "...............dd...............",
+   "...............dd...............",
+   "...............dd...............",
+   "...............dd...............",
+   "...............dd...............",
+   "...............dd...............",
+   "...............dd...............",
+   "...............dd...............",
+   "..........dddddddddddd..........",
+   "......ddddd....dd....ddddd......",
+   "ddddddd........dd........ddddddd",
+   "ddddddddd......dd......ddddddddd",
+   ".......dddd....dd....dddd.......",
+   "...............dd...............",
+   "...............dd...............",
+   "...............dd...............",
+   "...............dd...............",
+   "...............dd...............",
+   "...............dd...............",
+   "...............dd...............",
+   "...............dd...............",
+   "...............dd...............",
+   "...............dd...............",
+   "...............dd...............",
+   "...............dd...............",
+   "...............dd...............",
+   "...............dd..............."
+  ],
+  "reactor": {
+   "name": "Reactor",
+   "shape": "triangle",
+   "design": "rings",
+   "colour": "#BFE6FF"
+  },
+  "parts": [
+   {
+    "on": "head",
+    "box": [
+     -0.9,
+     -8.95,
+     -3.4,
+     1.8,
+     0.6,
+     7.6
+    ],
+    "paint": "primary"
+   },
+   {
+    "on": "head",
+    "box": [
+     -4.95,
+     -7.5,
+     -3.4,
+     0.7,
+     4.2,
+     7.2
+    ],
+    "paint": "secondary",
+    "turn": [
+     0,
+     0,
+     3
+    ],
+    "mirror": true
+   },
+   {
+    "on": "head",
+    "box": [
+     -4.85,
+     -4.1,
+     -4.85,
+     0.9,
+     3.5,
+     2.6
+    ],
+    "paint": "secondary",
+    "turn": [
+     0,
+     -8,
+     -5
+    ],
+    "mirror": true
+   },
+   {
+    "on": "head",
+    "box": [
+     -1.7,
+     -1.5,
+     -5.5,
+     3.4,
+     1.5,
+     1.6
+    ],
+    "paint": "secondary",
+    "turn": [
+     -12,
+     0,
+     0
+    ]
+   },
+   {
+    "on": "head",
+    "box": [
+     -3.3,
+     -6.8,
+     4.3,
+     6.6,
+     5,
+     0.8
+    ],
+    "paint": "secondary"
+   },
+   {
+    "on": "head",
+    "box": [
+     -3.9,
+     -8.85,
+     -1,
+     2.5,
+     0.5,
+     4.6
+    ],
+    "paint": "secondary",
+    "turn": [
+     -2,
+     0,
+     -6
+    ],
+    "mirror": true
+   },
+   {
+    "on": "body",
+    "box": [
+     -4.3,
+     -1.1,
+     -2.9,
+     8.6,
+     1.3,
+     5.8
+    ],
+    "paint": "dark"
+   },
+   {
+    "on": "body",
+    "box": [
+     -4.75,
+     0.3,
+     -3.4,
+     4.5,
+     3.5,
+     1
+    ],
+    "paint": "primary",
+    "turn": [
+     -7,
+     7,
+     4
+    ],
+    "mirror": true
+   },
+   {
+    "on": "body",
+    "box": [
+     -4.4,
+     3.7,
+     -3.15,
+     3.1,
+     2,
+     0.9
+    ],
+    "paint": "secondary",
+    "turn": [
+     9,
+     6,
+     -9
+    ],
+    "mirror": true
+   },
+   {
+    "on": "body",
+    "box": [
+     -2.7,
+     6,
+     -3.0,
+     5.4,
+     1.1,
+     0.8
+    ],
+    "paint": "secondary"
+   },
+   {
+    "on": "body",
+    "box": [
+     -2.45,
+     7.25,
+     -2.95,
+     4.9,
+     1.1,
+     0.8
+    ],
+    "paint": "primary"
+   },
+   {
+    "on": "body",
+    "box": [
+     -2.2,
+     8.5,
+     -2.9,
+     4.4,
+     1.1,
+     0.8
+    ],
+    "paint": "secondary"
+   },
+   {
+    "on": "body",
+    "box": [
+     -4.9,
+     4.4,
+     -1.7,
+     0.8,
+     4.8,
+     3.4
+    ],
+    "paint": "secondary",
+    "turn": [
+     0,
+     0,
+     -3
+    ],
+    "mirror": true
+   },
+   {
+    "on": "body",
+    "box": [
+     -0.8,
+     -0.2,
+     2.5,
+     1.6,
+     9.6,
+     1.1
+    ],
+    "paint": "secondary"
+   },
+   {
+    "on": "body",
+    "box": [
+     -4.4,
+     0.5,
+     2.3,
+     3.4,
+     5.2,
+     1
+    ],
+    "paint": "primary",
+    "turn": [
+     0,
+     7,
+     5
+    ],
+    "mirror": true
+   },
+   {
+    "on": "body",
+    "box": [
+     -3.9,
+     6,
+     2.3,
+     2.9,
+     3,
+     0.8
+    ],
+    "paint": "secondary",
+    "mirror": true
+   },
+   {
+    "on": "body",
+    "box": [
+     -4.6,
+     9.7,
+     -2.9,
+     9.2,
+     1.2,
+     5.8
+    ],
+    "paint": "dark"
+   },
+   {
+    "on": "body",
+    "box": [
+     -5,
+     10,
+     -2.2,
+     1.1,
+     3.2,
+     4.4
+    ],
+    "paint": "primary",
+    "turn": [
+     0,
+     0,
+     7
+    ],
+    "mirror": true
+   },
+   {
+    "on": "body",
+    "box": [
+     -0.9,
+     9.5,
+     -3.15,
+     1.8,
+     1.5,
+     0.6
+    ],
+    "paint": "accent"
+   },
+   {
+    "on": "arms",
+    "box": [
+     -2.71,
+     -2.0,
+     -2.42,
+     3.07,
+     1.1,
+     4.84
+    ],
+    "paint": "primary",
+    "turn": [
+     0,
+     0,
+     -12
+    ],
+    "mirror": true
+   },
+   {
+    "on": "arms",
+    "box": [
+     -2.91,
+     -1.3,
+     -2.31,
+     0.99,
+     2.5,
+     4.61
+    ],
+    "paint": "primary",
+    "turn": [
+     0,
+     0,
+     -3
+    ],
+    "mirror": true
+   },
+   {
+    "on": "arms",
+    "box": [
+     -2.59,
+     1.5,
+     -1.9,
+     0.6,
+     1.5,
+     3.8
+    ],
+    "paint": "secondary",
+    "turn": [
+     0,
+     0,
+     -2
+    ],
+    "mirror": true
+   },
+   {
+    "on": "arms",
+    "box": [
+     -2.75,
+     2.2,
+     -2.5,
+     1,
+     2,
+     5
+    ],
+    "paint": "dark",
+    "mirror": true
+   },
+   {
+    "on": "arms",
+    "box": [
+     -2.95,
+     4.4,
+     -1.4,
+     0.8,
+     1.6,
+     2.8
+    ],
+    "paint": "accent",
+    "mirror": true
+   },
+   {
+    "on": "arms",
+    "box": [
+     -2.7,
+     6,
+     -2.45,
+     1.1,
+     4.6,
+     4.9
+    ],
+    "paint": "primary",
+    "turn": [
+     0,
+     0,
+     -3
+    ],
+    "mirror": true
+   },
+   {
+    "on": "arms",
+    "box": [
+     -1.5,
+     6.3,
+     -2.75,
+     3,
+     3.9,
+     0.6
+    ],
+    "paint": "secondary",
+    "mirror": true
+   },
+   {
+    "on": "arms",
+    "box": [
+     -2.35,
+     10.4,
+     -2.4,
+     4.7,
+     0.6,
+     4.8
+    ],
+    "paint": "dark",
+    "mirror": true
+   },
+   {
+    "on": "legs",
+    "box": [
+     -2.4,
+     0.6,
+     -2.95,
+     4,
+     4,
+     0.9
+    ],
+    "paint": "primary",
+    "turn": [
+     -4,
+     0,
+     0
+    ],
+    "mirror": true
+   },
+   {
+    "on": "legs",
+    "box": [
+     -2.95,
+     0.8,
+     -1.9,
+     0.8,
+     4.1,
+     3.8
+    ],
+    "paint": "secondary",
+    "turn": [
+     0,
+     0,
+     3
+    ],
+    "mirror": true
+   },
+   {
+    "on": "legs",
+    "box": [
+     -1.7,
+     4.7,
+     -3.25,
+     3.3,
+     1.9,
+     1.1
+    ],
+    "paint": "accent",
+    "turn": [
+     -6,
+     0,
+     0
+    ],
+    "mirror": true
+   },
+   {
+    "on": "legs",
+    "box": [
+     -0.85,
+     5.05,
+     -3.55,
+     1.7,
+     1.1,
+     0.6
+    ],
+    "paint": "primary",
+    "mirror": true
+   },
+   {
+    "on": "legs",
+    "box": [
+     -1.95,
+     6.9,
+     -3.15,
+     3.6,
+     4.3,
+     1
+    ],
+    "paint": "primary",
+    "turn": [
+     4,
+     0,
+     0
+    ],
+    "mirror": true
+   },
+   {
+    "on": "legs",
+    "box": [
+     -2.8,
+     6.8,
+     -1.7,
+     0.7,
+     4.2,
+     3.6
+    ],
+    "paint": "secondary",
+    "mirror": true
+   },
+   {
+    "on": "legs",
+    "box": [
+     -1.5,
+     6.8,
+     2.25,
+     3,
+     3.5,
+     0.8
+    ],
+    "paint": "secondary",
+    "mirror": true
+   },
+   {
+    "on": "legs",
+    "box": [
+     -2.3,
+     11,
+     -4.3,
+     4,
+     1.4,
+     2.1
+    ],
+    "paint": "primary",
+    "mirror": true
+   },
+   {
+    "on": "body",
+    "box": [
+     -7.2,
+     0.4,
+     3,
+     4.4,
+     1.5,
+     0.5
+    ],
+    "paint": "primary",
+    "turn": [
+     0,
+     -22,
+     20
+    ],
+    "mirror": true
+   },
+   {
+    "on": "body",
+    "box": [
+     -7.6,
+     3.2,
+     3.3,
+     4.4,
+     1.1,
+     0.45
+    ],
+    "paint": "secondary",
+    "turn": [
+     0,
+     -22,
+     30
+    ],
+    "mirror": true
+   },
+   {
+    "on": "body",
+    "box": [
+     -3.9,
+     -0.6,
+     2.6,
+     2.2,
+     5.4,
+     2
+    ],
+    "paint": "secondary",
+    "turn": [
+     6,
+     0,
+     0
+    ],
+    "mirror": true
+   },
+   {
+    "on": "body",
+    "box": [
+     -3.5,
+     -0.9,
+     3,
+     1.4,
+     0.5,
+     1.2
+    ],
+    "paint": "dark",
+    "turn": [
+     6,
+     0,
+     0
+    ],
+    "mirror": true
+   },
+   {
+    "on": "legs",
+    "box": [
+     -3.1,
+     7.4,
+     0.6,
+     0.45,
+     3.6,
+     2.6
+    ],
+    "paint": "primary",
+    "turn": [
+     -16,
+     0,
+     0
+    ],
+    "mirror": true
+   }
+  ],
+  "power": 8,
+  "recharge": 8,
+  "speed": 10,
+  "agility": 9,
+  "armour": 6,
+  "damage": 7,
+  "punch": 4,
+  "run": 6,
+  "jump": 5,
+  "missiles": 8,
+  "core": 3,
+  "weapons": [
+   "pulse"
+  ],
+  "homing": true,
+  "lance": true,
+  "ice_proof": true,
+  "space": 3,
+  "powers": []
+ },
+ {
+  "name": "Requiem",
+  "story": "Worn to endings. It has never been worn to its own.",
+  "body": "scratch",
+  "frame": "lean",
+  "primary": "#4A1F22",
+  "secondary": "#26191B",
+  "accent": "#8C7146",
+  "dark": "#0E0A0B",
+  "glow": "#FFD9A8",
+  "pattern": "steel",
+  "arrival": "sequence",
+  "shell": {
+   "head": "secondary",
+   "body": "secondary",
+   "waist": "dark",
+   "arms": "dark",
+   "legs": "dark",
+   "boots": "secondary"
+  },
+  "face": [
+   "sssppppppppppppppppppppppppppsss",
+   "sssppppppppppppppppppppppppppsss",
+   "sssppppppppppppppppppppppppppsss",
+   "sssppppppppppppppppppppppppppsss",
+   "sssppppppppppppppppppppppppppsss",
+   "aaappppppppppppppppppppppppppaaa",
+   "ssaaaaaaaappppppppppppaaaaaaaass",
+   "ssspppppppaaaaaaaaaaaapppppppsss",
+   "sssppppppppppppppppppppppppppsss",
+   "sssppddddddppppppppppddddddppsss",
+   "ssspdggdddddppppppppdddddggdpsss",
+   "ssspggggggggdppppppdggggggggpsss",
+   "ssspdddggggggppppppggggggdddpsss",
+   "sssppddddddddppppppddddddddppsss",
+   "ssspppppddddppppppppddddpppppsss",
+   "sssppppdppppppppppppppppdppppsss",
+   "sssppppdppppppppppppppppdppppsss",
+   "sssppppdppssdssdssdssdppdppppsss",
+   "sssppppdppssdssdssdssdppdppppsss",
+   "sssppppdppssdssdssdssdppdppppsss",
+   "ssspppppppssdssdssdssdpppppppsss",
+   "ssspppppdpssdssdssdssdpdpppppsss",
+   "ssspppppdpssdssdssdssdpdpppppsss",
+   "ssspppppdpssdssdssdssdpdpppppsss",
+   "ssspppppdpssdssdssdssdpdpppppsss",
+   "ssspppppdpssdssdssdssdpdpppppsss",
+   "ssspppppppssdssdssdssdpppppppsss",
+   "sssppppppdssdssdssdssddppppppsss"
+  ],
+  "chest": [
+   "...............dd...............",
+   "...............dd...............",
+   "...............dd...............",
+   "...............dd...............",
+   "...............dd...............",
+   "...............dd...............",
+   "...............dd...............",
+   "...............dd...............",
+   "...............dd...............",
+   "...............dd...............",
+   "...............dd...............",
+   "..........dddddddddddd..........",
+   "......ddddd....dd....ddddd......",
+   "ddddddd........dd........ddddddd",
+   "ddddddddd......dd......ddddddddd",
+   ".......dddd....dd....dddd.......",
+   "...............dd...............",
+   "...............dd...............",
+   "...............dd...............",
+   "...............dd...............",
+   "...............dd...............",
+   "...............dd...............",
+   "...............dd...............",
+   "...............dd...............",
+   "...............dd...............",
+   "...............dd...............",
+   "...............dd...............",
+   "...............dd...............",
+   "...............dd...............",
+   "...............dd..............."
+  ],
+  "reactor": {
+   "name": "Reactor",
+   "shape": "circle",
+   "design": "spokes",
+   "colour": "#FFD9A8"
+  },
+  "parts": [
+   {
+    "on": "head",
+    "box": [
+     -0.9,
+     -8.95,
+     -3.4,
+     1.8,
+     0.6,
+     7.6
+    ],
+    "paint": "primary"
+   },
+   {
+    "on": "head",
+    "box": [
+     -4.95,
+     -7.5,
+     -3.4,
+     0.7,
+     4.2,
+     7.2
+    ],
+    "paint": "secondary",
+    "turn": [
+     0,
+     0,
+     3
+    ],
+    "mirror": true
+   },
+   {
+    "on": "head",
+    "box": [
+     -4.85,
+     -4.1,
+     -4.85,
+     0.9,
+     3.5,
+     2.6
+    ],
+    "paint": "secondary",
+    "turn": [
+     0,
+     -8,
+     -5
+    ],
+    "mirror": true
+   },
+   {
+    "on": "head",
+    "box": [
+     -1.7,
+     -1.5,
+     -5.5,
+     3.4,
+     1.5,
+     1.6
+    ],
+    "paint": "secondary",
+    "turn": [
+     -12,
+     0,
+     0
+    ]
+   },
+   {
+    "on": "head",
+    "box": [
+     -3.3,
+     -6.8,
+     4.3,
+     6.6,
+     5,
+     0.8
+    ],
+    "paint": "secondary"
+   },
+   {
+    "on": "head",
+    "box": [
+     -3.9,
+     -8.85,
+     -1,
+     2.5,
+     0.5,
+     4.6
+    ],
+    "paint": "secondary",
+    "turn": [
+     -2,
+     0,
+     -6
+    ],
+    "mirror": true
+   },
+   {
+    "on": "body",
+    "box": [
+     -4.3,
+     -1.1,
+     -2.9,
+     8.6,
+     1.3,
+     5.8
+    ],
+    "paint": "dark"
+   },
+   {
+    "on": "body",
+    "box": [
+     -4.75,
+     0.3,
+     -3.45,
+     4.5,
+     3.5,
+     1
+    ],
+    "paint": "primary",
+    "turn": [
+     -7,
+     7,
+     4
+    ],
+    "mirror": true
+   },
+   {
+    "on": "body",
+    "box": [
+     -4.4,
+     3.7,
+     -3.2,
+     3.1,
+     2,
+     0.9
+    ],
+    "paint": "secondary",
+    "turn": [
+     9,
+     6,
+     -9
+    ],
+    "mirror": true
+   },
+   {
+    "on": "body",
+    "box": [
+     -2.7,
+     6,
+     -3.05,
+     5.4,
+     1.1,
+     0.8
+    ],
+    "paint": "secondary"
+   },
+   {
+    "on": "body",
+    "box": [
+     -2.45,
+     7.25,
+     -3.0,
+     4.9,
+     1.1,
+     0.8
+    ],
+    "paint": "primary"
+   },
+   {
+    "on": "body",
+    "box": [
+     -2.2,
+     8.5,
+     -2.95,
+     4.4,
+     1.1,
+     0.8
+    ],
+    "paint": "secondary"
+   },
+   {
+    "on": "body",
+    "box": [
+     -4.95,
+     4.4,
+     -1.7,
+     0.8,
+     4.8,
+     3.4
+    ],
+    "paint": "secondary",
+    "turn": [
+     0,
+     0,
+     -3
+    ],
+    "mirror": true
+   },
+   {
+    "on": "body",
+    "box": [
+     -0.8,
+     -0.2,
+     2.55,
+     1.6,
+     9.6,
+     1.1
+    ],
+    "paint": "secondary"
+   },
+   {
+    "on": "body",
+    "box": [
+     -4.4,
+     0.5,
+     2.35,
+     3.4,
+     5.2,
+     1
+    ],
+    "paint": "primary",
+    "turn": [
+     0,
+     7,
+     5
+    ],
+    "mirror": true
+   },
+   {
+    "on": "body",
+    "box": [
+     -3.9,
+     6,
+     2.35,
+     2.9,
+     3,
+     0.8
+    ],
+    "paint": "secondary",
+    "mirror": true
+   },
+   {
+    "on": "body",
+    "box": [
+     -4.65,
+     9.7,
+     -2.95,
+     9.3,
+     1.2,
+     5.9
+    ],
+    "paint": "dark"
+   },
+   {
+    "on": "body",
+    "box": [
+     -5.05,
+     10,
+     -2.2,
+     1.1,
+     3.2,
+     4.4
+    ],
+    "paint": "primary",
+    "turn": [
+     0,
+     0,
+     7
+    ],
+    "mirror": true
+   },
+   {
+    "on": "body",
+    "box": [
+     -0.9,
+     9.5,
+     -3.2,
+     1.8,
+     1.5,
+     0.6
+    ],
+    "paint": "accent"
+   },
+   {
+    "on": "arms",
+    "box": [
+     -2.86,
+     -2.0,
+     -2.51,
+     3.2,
+     1.1,
+     5.02
+    ],
+    "paint": "primary",
+    "turn": [
+     0,
+     0,
+     -12
+    ],
+    "mirror": true
+   },
+   {
+    "on": "arms",
+    "box": [
+     -3.02,
+     -1.3,
+     -2.38,
+     1.05,
+     2.5,
+     4.76
+    ],
+    "paint": "primary",
+    "turn": [
+     0,
+     0,
+     -3
+    ],
+    "mirror": true
+   },
+   {
+    "on": "arms",
+    "box": [
+     -2.65,
+     1.5,
+     -1.9,
+     0.6,
+     1.5,
+     3.8
+    ],
+    "paint": "secondary",
+    "turn": [
+     0,
+     0,
+     -2
+    ],
+    "mirror": true
+   },
+   {
+    "on": "arms",
+    "box": [
+     -2.75,
+     2.2,
+     -2.5,
+     1,
+     2,
+     5
+    ],
+    "paint": "dark",
+    "mirror": true
+   },
+   {
+    "on": "arms",
+    "box": [
+     -2.95,
+     4.4,
+     -1.4,
+     0.8,
+     1.6,
+     2.8
+    ],
+    "paint": "accent",
+    "mirror": true
+   },
+   {
+    "on": "arms",
+    "box": [
+     -2.75,
+     6,
+     -2.45,
+     1.1,
+     4.6,
+     4.9
+    ],
+    "paint": "primary",
+    "turn": [
+     0,
+     0,
+     -3
+    ],
+    "mirror": true
+   },
+   {
+    "on": "arms",
+    "box": [
+     -1.5,
+     6.3,
+     -2.8,
+     3,
+     3.9,
+     0.6
+    ],
+    "paint": "secondary",
+    "mirror": true
+   },
+   {
+    "on": "arms",
+    "box": [
+     -2.35,
+     10.4,
+     -2.4,
+     4.7,
+     0.6,
+     4.8
+    ],
+    "paint": "dark",
+    "mirror": true
+   },
+   {
+    "on": "legs",
+    "box": [
+     -2.4,
+     0.6,
+     -3.0,
+     4,
+     4,
+     0.9
+    ],
+    "paint": "primary",
+    "turn": [
+     -4,
+     0,
+     0
+    ],
+    "mirror": true
+   },
+   {
+    "on": "legs",
+    "box": [
+     -3.0,
+     0.8,
+     -1.9,
+     0.8,
+     4.1,
+     3.8
+    ],
+    "paint": "secondary",
+    "turn": [
+     0,
+     0,
+     3
+    ],
+    "mirror": true
+   },
+   {
+    "on": "legs",
+    "box": [
+     -1.7,
+     4.7,
+     -3.3,
+     3.3,
+     1.9,
+     1.1
+    ],
+    "paint": "accent",
+    "turn": [
+     -6,
+     0,
+     0
+    ],
+    "mirror": true
+   },
+   {
+    "on": "legs",
+    "box": [
+     -0.85,
+     5.05,
+     -3.6,
+     1.7,
+     1.1,
+     0.6
+    ],
+    "paint": "primary",
+    "mirror": true
+   },
+   {
+    "on": "legs",
+    "box": [
+     -1.95,
+     6.9,
+     -3.2,
+     3.6,
+     4.3,
+     1
+    ],
+    "paint": "primary",
+    "turn": [
+     4,
+     0,
+     0
+    ],
+    "mirror": true
+   },
+   {
+    "on": "legs",
+    "box": [
+     -2.85,
+     6.8,
+     -1.7,
+     0.7,
+     4.2,
+     3.6
+    ],
+    "paint": "secondary",
+    "mirror": true
+   },
+   {
+    "on": "legs",
+    "box": [
+     -1.5,
+     6.8,
+     2.3,
+     3,
+     3.5,
+     0.8
+    ],
+    "paint": "secondary",
+    "mirror": true
+   },
+   {
+    "on": "legs",
+    "box": [
+     -2.3,
+     11,
+     -4.3,
+     4,
+     1.4,
+     2.1
+    ],
+    "paint": "primary",
+    "mirror": true
+   },
+   {
+    "on": "body",
+    "box": [
+     -5.3,
+     -2.5,
+     -1,
+     1.1,
+     3.2,
+     4.6
+    ],
+    "paint": "primary",
+    "turn": [
+     0,
+     0,
+     -10
+    ],
+    "mirror": true
+   },
+   {
+    "on": "body",
+    "box": [
+     -3.4,
+     -2.7,
+     3,
+     6.8,
+     3.2,
+     0.8
+    ],
+    "paint": "primary",
+    "turn": [
+     -10,
+     0,
+     0
+    ]
+   },
+   {
+    "on": "body",
+    "box": [
+     -4.9,
+     10.6,
+     -3.3,
+     2.7,
+     6.2,
+     0.8
+    ],
+    "paint": "primary",
+    "turn": [
+     -5,
+     0,
+     5
+    ],
+    "mirror": true
+   },
+   {
+    "on": "body",
+    "box": [
+     -4.9,
+     10.6,
+     2.7,
+     4,
+     7,
+     0.8
+    ],
+    "paint": "primary",
+    "turn": [
+     7,
+     0,
+     5
+    ],
+    "mirror": true
+   },
+   {
+    "on": "body",
+    "box": [
+     -4.8,
+     16.3,
+     -3.95,
+     2.5,
+     0.5,
+     0.9
+    ],
+    "paint": "accent",
+    "turn": [
+     -5,
+     0,
+     5
+    ],
+    "mirror": true
+   },
+   {
+    "on": "arms",
+    "box": [
+     -3.9,
+     -1.75,
+     -3.1,
+     0.6,
+     0.5,
+     6.2
+    ],
+    "paint": "accent",
+    "turn": [
+     0,
+     0,
+     -9
+    ],
+    "mirror": true
+   },
+   {
+    "on": "arms",
+    "box": [
+     -3.1,
+     9.8,
+     -2.95,
+     5.5,
+     0.5,
+     5.9
+    ],
+    "paint": "accent",
+    "mirror": true
+   }
+  ],
+  "power": 9,
+  "recharge": 6,
+  "speed": 6,
+  "agility": 6,
+  "armour": 9,
+  "damage": 9,
+  "punch": 8,
+  "run": 4,
+  "jump": 4,
+  "missiles": 8,
+  "core": 3,
+  "weapons": [
+   "pulse",
+   "beam"
+  ],
+  "homing": true,
+  "lance": true,
+  "ice_proof": true,
+  "powers": []
+ },
+ {
+  "name": "Cardinal",
+  "story": "The colour is a warning. The speed is the reason.",
+  "body": "scratch",
+  "frame": "lean",
+  "primary": "#8E1219",
+  "secondary": "#5A0C12",
+  "accent": "#C9973A",
+  "dark": "#14090A",
+  "glow": "#1E9BFF",
+  "pattern": "steel",
+  "trail": true,
+  "arrival": "sequence",
+  "flame": "#5CC4FF",
+  "shell": {
+   "head": "primary",
+   "body": "secondary",
+   "waist": "dark",
+   "arms": "secondary",
+   "legs": "secondary",
+   "boots": "primary"
+  },
+  "face": [
+   "ppppppppppppppaaaapppppppppppppp",
+   "ppppppppppppppaaaapppppppppppppp",
+   "ppppppppppppppaaaapppppppppppppp",
+   "ppppppppppppppaaaapppppppppppppp",
+   "ppppppppppppppaaaapppppppppppppp",
+   "pppppppppppppppaappppppppppppppp",
+   "pppppppppppppppaappppppppppppppp",
+   "pppppppppppppppaappppppppppppppp",
+   "pppppdddpppppppaapppppppdddppppp",
+   "pppdddddddddpppaapppdddddddddppp",
+   "pppggggggddddppaappddddggggggppp",
+   "ppppdgggggggdppppppdgggggggdpppp",
+   "ppppdddggggggppppppggggggdddpppp",
+   "pppppddddddggppppppggddddddppppp",
+   "pppppppddddddppppppddddddppppppp",
+   "pppppppppppppppppppppppppppppppp",
+   "pppppppppppppppppppppppppppppppp",
+   "ppppppppppppppaaaapppppppppppppp",
+   "ppppppppppppaassssaapppppppppppp",
+   "pppppppppaaassssssssaaappppppppp",
+   "ppppppaaassssssssssssssaaapppppp",
+   "ppppaaassssssssssssssssssaaapppp",
+   "paaasssssssddddddddddsssssssaaap",
+   "aassssssssssssssssssssssssssssaa",
+   "ssssssssssssssssssssssssssssssss",
+   "ssssssssssssssssssssssssssssssss",
+   "ssssssssssssssssssssssssssssssss",
+   "ssssssssssssssssssssssssssssssss"
+  ],
+  "chest": [
+   "...............dd...............",
+   "...............dd...............",
+   "..........aaaaaaaaaaaa..........",
+   "........aaaaddddddddaaaa........",
+   ".......aaaddddddddddddaaa.......",
+   "......aaddddddddddddddddaa......",
+   ".....aaaddddddddddddddddaaa.....",
+   ".....aaddddddddddddddddddaa.....",
+   "ddddaaaddddddddddddddddddaaadddd",
+   "....aaaddddddddddddddddddaaa....",
+   ".....aaddddddddddddddddddaa.....",
+   ".....aaaddddddddddddddddaaa.....",
+   "......aaaddddddddddddddaaa......",
+   "d......aaaaddddddddddaaaa......d",
+   ".dddddd..aaaaaaaaaaaaaa..dddddd.",
+   "......ddddddaaaaaaaadddddd......",
+   "............dddddddd............",
+   "...............dd...............",
+   "...............dd...............",
+   "...............dd...............",
+   "...............dd...............",
+   "...............dd...............",
+   "...............dd...............",
+   "...............dd...............",
+   "...............dd...............",
+   "...............dd...............",
+   "...............dd...............",
+   "...............dd...............",
+   "...............dd...............",
+   "...............dd..............."
+  ],
+  "reactor": {
+   "name": "Reactor",
+   "shape": "circle",
+   "design": "coils",
+   "colour": "#49B8FF"
+  },
+  "parts": [
+   {
+    "on": "head",
+    "box": [
+     -0.9,
+     -8.95,
+     -3.4,
+     1.8,
+     0.6,
+     7.6
+    ],
+    "paint": "primary"
+   },
+   {
+    "on": "head",
+    "box": [
+     -4.95,
+     -7.5,
+     -3.4,
+     0.7,
+     4.2,
+     7.2
+    ],
+    "paint": "secondary",
+    "turn": [
+     0,
+     0,
+     3
+    ],
+    "mirror": true
+   },
+   {
+    "on": "head",
+    "box": [
+     -4.85,
+     -4.1,
+     -4.85,
+     0.9,
+     3.5,
+     2.6
+    ],
+    "paint": "secondary",
+    "turn": [
+     0,
+     -8,
+     -5
+    ],
+    "mirror": true
+   },
+   {
+    "on": "head",
+    "box": [
+     -1.7,
+     -1.5,
+     -5.5,
+     3.4,
+     1.5,
+     1.6
+    ],
+    "paint": "secondary",
+    "turn": [
+     -12,
+     0,
+     0
+    ]
+   },
+   {
+    "on": "head",
+    "box": [
+     -3.3,
+     -6.8,
+     4.3,
+     6.6,
+     5,
+     0.8
+    ],
+    "paint": "secondary"
+   },
+   {
+    "on": "head",
+    "box": [
+     -3.9,
+     -8.85,
+     -1,
+     2.5,
+     0.5,
+     4.6
+    ],
+    "paint": "secondary",
+    "turn": [
+     -2,
+     0,
+     -6
+    ],
+    "mirror": true
+   },
+   {
+    "on": "body",
+    "box": [
+     -4.3,
+     -1.1,
+     -2.9,
+     8.6,
+     1.3,
+     5.8
+    ],
+    "paint": "dark"
+   },
+   {
+    "on": "body",
+    "box": [
+     -4.75,
+     0.1,
+     -3.3,
+     2.75,
+     3.9,
+     0.9
+    ],
+    "paint": "primary",
+    "turn": [
+     -5,
+     9,
+     3
+    ],
+    "mirror": true
+   },
+   {
+    "on": "body",
+    "box": [
+     -4.4,
+     3.7,
+     -3.15,
+     3.1,
+     2,
+     0.9
+    ],
+    "paint": "secondary",
+    "turn": [
+     9,
+     6,
+     -9
+    ],
+    "mirror": true
+   },
+   {
+    "on": "body",
+    "box": [
+     -2.7,
+     6,
+     -3.0,
+     5.4,
+     1.1,
+     0.8
+    ],
+    "paint": "secondary"
+   },
+   {
+    "on": "body",
+    "box": [
+     -2.45,
+     7.25,
+     -2.95,
+     4.9,
+     1.1,
+     0.8
+    ],
+    "paint": "primary"
+   },
+   {
+    "on": "body",
+    "box": [
+     -2.2,
+     8.5,
+     -2.9,
+     4.4,
+     1.1,
+     0.8
+    ],
+    "paint": "secondary"
+   },
+   {
+    "on": "body",
+    "box": [
+     -4.9,
+     4.4,
+     -1.7,
+     0.8,
+     4.8,
+     3.4
+    ],
+    "paint": "secondary",
+    "turn": [
+     0,
+     0,
+     -3
+    ],
+    "mirror": true
+   },
+   {
+    "on": "body",
+    "box": [
+     -0.8,
+     -0.2,
+     2.5,
+     1.6,
+     9.6,
+     1.1
+    ],
+    "paint": "secondary"
+   },
+   {
+    "on": "body",
+    "box": [
+     -4.4,
+     0.5,
+     2.3,
+     3.4,
+     5.2,
+     1
+    ],
+    "paint": "primary",
+    "turn": [
+     0,
+     7,
+     5
+    ],
+    "mirror": true
+   },
+   {
+    "on": "body",
+    "box": [
+     -3.9,
+     6,
+     2.3,
+     2.9,
+     3,
+     0.8
+    ],
+    "paint": "secondary",
+    "mirror": true
+   },
+   {
+    "on": "body",
+    "box": [
+     -4.6,
+     9.7,
+     -2.9,
+     9.2,
+     1.2,
+     5.8
+    ],
+    "paint": "dark"
+   },
+   {
+    "on": "body",
+    "box": [
+     -5,
+     10,
+     -2.2,
+     1.1,
+     3.2,
+     4.4
+    ],
+    "paint": "primary",
+    "turn": [
+     0,
+     0,
+     7
+    ],
+    "mirror": true
+   },
+   {
+    "on": "body",
+    "box": [
+     -0.9,
+     9.5,
+     -3.15,
+     1.8,
+     1.5,
+     0.6
+    ],
+    "paint": "accent"
+   },
+   {
+    "on": "arms",
+    "box": [
+     -2.71,
+     -2.0,
+     -2.42,
+     3.07,
+     1.1,
+     4.84
+    ],
+    "paint": "primary",
+    "turn": [
+     0,
+     0,
+     -12
+    ],
+    "mirror": true
+   },
+   {
+    "on": "arms",
+    "box": [
+     -2.91,
+     -1.3,
+     -2.31,
+     0.99,
+     2.5,
+     4.61
+    ],
+    "paint": "primary",
+    "turn": [
+     0,
+     0,
+     -3
+    ],
+    "mirror": true
+   },
+   {
+    "on": "arms",
+    "box": [
+     -2.59,
+     1.5,
+     -1.9,
+     0.6,
+     1.5,
+     3.8
+    ],
+    "paint": "secondary",
+    "turn": [
+     0,
+     0,
+     -2
+    ],
+    "mirror": true
+   },
+   {
+    "on": "arms",
+    "box": [
+     -2.75,
+     2.2,
+     -2.5,
+     1,
+     2,
+     5
+    ],
+    "paint": "dark",
+    "mirror": true
+   },
+   {
+    "on": "arms",
+    "box": [
+     -2.95,
+     4.4,
+     -1.4,
+     0.8,
+     1.6,
+     2.8
+    ],
+    "paint": "accent",
+    "mirror": true
+   },
+   {
+    "on": "arms",
+    "box": [
+     -2.7,
+     6,
+     -2.45,
+     1.1,
+     4.6,
+     4.9
+    ],
+    "paint": "primary",
+    "turn": [
+     0,
+     0,
+     -3
+    ],
+    "mirror": true
+   },
+   {
+    "on": "arms",
+    "box": [
+     -1.5,
+     6.3,
+     -2.75,
+     3,
+     3.9,
+     0.6
+    ],
+    "paint": "secondary",
+    "mirror": true
+   },
+   {
+    "on": "arms",
+    "box": [
+     -2.35,
+     10.4,
+     -2.4,
+     4.7,
+     0.6,
+     4.8
+    ],
+    "paint": "dark",
+    "mirror": true
+   },
+   {
+    "on": "legs",
+    "box": [
+     -2.4,
+     0.6,
+     -2.95,
+     4,
+     4,
+     0.9
+    ],
+    "paint": "primary",
+    "turn": [
+     -4,
+     0,
+     0
+    ],
+    "mirror": true
+   },
+   {
+    "on": "legs",
+    "box": [
+     -2.95,
+     0.8,
+     -1.9,
+     0.8,
+     4.1,
+     3.8
+    ],
+    "paint": "secondary",
+    "turn": [
+     0,
+     0,
+     3
+    ],
+    "mirror": true
+   },
+   {
+    "on": "legs",
+    "box": [
+     -1.7,
+     4.7,
+     -3.25,
+     3.3,
+     1.9,
+     1.1
+    ],
+    "paint": "accent",
+    "turn": [
+     -6,
+     0,
+     0
+    ],
+    "mirror": true
+   },
+   {
+    "on": "legs",
+    "box": [
+     -0.85,
+     5.05,
+     -3.55,
+     1.7,
+     1.1,
+     0.6
+    ],
+    "paint": "primary",
+    "mirror": true
+   },
+   {
+    "on": "legs",
+    "box": [
+     -1.95,
+     6.9,
+     -3.15,
+     3.6,
+     4.3,
+     1
+    ],
+    "paint": "primary",
+    "turn": [
+     4,
+     0,
+     0
+    ],
+    "mirror": true
+   },
+   {
+    "on": "legs",
+    "box": [
+     -2.8,
+     6.8,
+     -1.7,
+     0.7,
+     4.2,
+     3.6
+    ],
+    "paint": "secondary",
+    "mirror": true
+   },
+   {
+    "on": "legs",
+    "box": [
+     -1.5,
+     6.8,
+     2.25,
+     3,
+     3.5,
+     0.8
+    ],
+    "paint": "secondary",
+    "mirror": true
+   },
+   {
+    "on": "legs",
+    "box": [
+     -2.3,
+     11,
+     -4.3,
+     4,
+     1.4,
+     2.1
+    ],
+    "paint": "primary",
+    "mirror": true
+   },
+   {
+    "on": "arms",
+    "box": [
+     -3.15,
+     6.3,
+     -0.45,
+     0.5,
+     4.4,
+     0.9
+    ],
+    "paint": "accent",
+    "turn": [
+     0,
+     0,
+     -3
+    ],
+    "mirror": true
+   },
+   {
+    "on": "legs",
+    "box": [
+     -2.75,
+     1,
+     -0.4,
+     0.5,
+     3.6,
+     0.8
+    ],
+    "paint": "accent",
+    "turn": [
+     0,
+     0,
+     3
+    ],
+    "mirror": true
+   },
+   {
+    "on": "body",
+    "box": [
+     -4.3,
+     4.3,
+     -3.25,
+     2,
+     0.4,
+     0.5
+    ],
+    "paint": "accent",
+    "turn": [
+     6,
+     8,
+     -12
+    ],
+    "mirror": true
+   },
+   {
+    "on": "body",
+    "box": [
+     -3.6,
+     -0.4,
+     2.5,
+     2.1,
+     4.6,
+     1.4
+    ],
+    "paint": "primary",
+    "turn": [
+     5,
+     0,
+     0
+    ],
+    "mirror": true
+   },
+   {
+    "on": "legs",
+    "box": [
+     -2.6,
+     7.2,
+     0.8,
+     0.4,
+     3.2,
+     2.2
+    ],
+    "paint": "accent",
+    "turn": [
+     -14,
+     0,
+     0
+    ],
+    "mirror": true
+   }
+  ],
+  "power": 9,
+  "recharge": 8,
+  "speed": 9,
+  "agility": 9,
+  "armour": 7,
+  "damage": 8,
+  "punch": 6,
+  "run": 6,
+  "jump": 5,
+  "missiles": 8,
+  "core": 3,
+  "weapons": [
+   "pulse",
+   "beam"
+  ],
+  "homing": true,
+  "lance": true,
+  "ice_proof": true,
+  "powers": []
+ },
+ {
+  "name": "Vermeil",
+  "story": "Gilded for a parade. Dented in the war after it.",
+  "body": "scratch",
+  "frame": "lean",
+  "primary": "#B5852F",
+  "secondary": "#7A1218",
+  "accent": "#E0BC6A",
+  "dark": "#150D08",
+  "glow": "#1E9BFF",
+  "pattern": "steel",
+  "arrival": "sequence",
+  "flame": "#5CC4FF",
+  "shell": {
+   "head": "primary",
+   "body": "secondary",
+   "waist": "dark",
+   "arms": "secondary",
+   "legs": "secondary",
+   "boots": "primary"
+  },
+  "face": [
+   "pppppppdssssssssssssssssdppppppp",
+   "pppppppdssssssssssssssssdppppppp",
+   "pppppppdssssssssssssssssdppppppp",
+   "pppppppdssssssssssssssssdppppppp",
+   "pppppppdssssssssssssssssdppppppp",
+   "ddddddddssssssssssssssssdddddddd",
+   "pppppppdssssssssssssssssdppppppp",
+   "pppppppdssssssssssssssssdppppppp",
+   "pppppppdssssssssssssssssdppppppp",
+   "ppppppddddddssssssssddddddpppppp",
+   "ppppddggdddddssssssdddddggddpppp",
+   "ppppgggggggggdssssdgggggggggpppp",
+   "pppppdggggggggssssggggggggdppppp",
+   "ppppppddddddddssssddddddddpppppp",
+   "pppppppdsddddssssssddddsdppppppp",
+   "pppppppdssssssssssssssssdppppppp",
+   "ppppppppdssssssssssssssdpppppppp",
+   "ppppppppdssssssssssssssdpppppppp",
+   "pppppppppssssssssssssssppppppppp",
+   "pppppppppdsddddddddddsdppppppppp",
+   "pppppppppdssssssssssssdppppppppp",
+   "ppppppppppdssssssssssdpppppppppp",
+   "ppppppppppdssssssssssdpppppppppp",
+   "pppppppppppssssssssssppppppppppp",
+   "pppppppppppdssssssssdppppppppppp",
+   "pppppppppppdssssssssdppppppppppp",
+   "ppppppppppppdssssssdpppppppppppp",
+   "ppppppppppppdssssssdpppppppppppp"
+  ],
+  "chest": [
+   "....d..........dd..........d....",
+   "....d..........dd..........d....",
+   "....d.....aaaaaaaaaaaa.....d....",
+   "....d...aaaaddddddddaaaa...d....",
+   "....d..aaaddddddddddddaaa..d....",
+   "....d.aaddddddddddddddddaa.d....",
+   "....daaaddddddddddddddddaaad....",
+   "....daaddddddddddddddddddaad....",
+   "....aaaddddddddddddddddddaaa....",
+   "....aaaddddddddddddddddddaaa....",
+   "....daaddddddddddddddddddaad....",
+   "....daaaddddddddddddddddaaad....",
+   "....d.aaaddddddddddddddaaa.d....",
+   "d...d..aaaaddddddddddaaaa..d...d",
+   ".dddddd..aaaaaaaaaaaaaa..dddddd.",
+   "......ddddddaaaaaaaadddddd......",
+   "............dddddddd............",
+   "...............dd...............",
+   "...............dd...............",
+   "...............dd...............",
+   "...............dd...............",
+   "...............dd...............",
+   "...............dd...............",
+   "...............dd...............",
+   "...............dd...............",
+   "...............dd...............",
+   "...............dd...............",
+   "...............dd...............",
+   "...............dd...............",
+   "...............dd..............."
+  ],
+  "reactor": {
+   "name": "Reactor",
+   "shape": "circle",
+   "design": "coils",
+   "colour": "#49B8FF"
+  },
+  "parts": [
+   {
+    "on": "head",
+    "box": [
+     -0.9,
+     -8.95,
+     -3.4,
+     1.8,
+     0.6,
+     7.6
+    ],
+    "paint": "primary"
+   },
+   {
+    "on": "head",
+    "box": [
+     -4.95,
+     -7.5,
+     -3.4,
+     0.7,
+     4.2,
+     7.2
+    ],
+    "paint": "secondary",
+    "turn": [
+     0,
+     0,
+     3
+    ],
+    "mirror": true
+   },
+   {
+    "on": "head",
+    "box": [
+     -4.85,
+     -4.1,
+     -4.85,
+     0.9,
+     3.5,
+     2.6
+    ],
+    "paint": "secondary",
+    "turn": [
+     0,
+     -8,
+     -5
+    ],
+    "mirror": true
+   },
+   {
+    "on": "head",
+    "box": [
+     -1.7,
+     -1.5,
+     -5.5,
+     3.4,
+     1.5,
+     1.6
+    ],
+    "paint": "secondary",
+    "turn": [
+     -12,
+     0,
+     0
+    ]
+   },
+   {
+    "on": "head",
+    "box": [
+     -3.3,
+     -6.8,
+     4.3,
+     6.6,
+     5,
+     0.8
+    ],
+    "paint": "secondary"
+   },
+   {
+    "on": "head",
+    "box": [
+     -3.9,
+     -8.85,
+     -1,
+     2.5,
+     0.5,
+     4.6
+    ],
+    "paint": "secondary",
+    "turn": [
+     -2,
+     0,
+     -6
+    ],
+    "mirror": true
+   },
+   {
+    "on": "body",
+    "box": [
+     -4.3,
+     -1.1,
+     -2.9,
+     8.6,
+     1.3,
+     5.8
+    ],
+    "paint": "dark"
+   },
+   {
+    "on": "body",
+    "box": [
+     -4.75,
+     0.1,
+     -3.3,
+     2.75,
+     3.9,
+     0.9
+    ],
+    "paint": "primary",
+    "turn": [
+     -5,
+     9,
+     3
+    ],
+    "mirror": true
+   },
+   {
+    "on": "body",
+    "box": [
+     -4.4,
+     3.7,
+     -3.15,
+     3.1,
+     2,
+     0.9
+    ],
+    "paint": "secondary",
+    "turn": [
+     9,
+     6,
+     -9
+    ],
+    "mirror": true
+   },
+   {
+    "on": "body",
+    "box": [
+     -2.7,
+     6,
+     -3.0,
+     5.4,
+     1.1,
+     0.8
+    ],
+    "paint": "secondary"
+   },
+   {
+    "on": "body",
+    "box": [
+     -2.45,
+     7.25,
+     -2.95,
+     4.9,
+     1.1,
+     0.8
+    ],
+    "paint": "primary"
+   },
+   {
+    "on": "body",
+    "box": [
+     -2.2,
+     8.5,
+     -2.9,
+     4.4,
+     1.1,
+     0.8
+    ],
+    "paint": "secondary"
+   },
+   {
+    "on": "body",
+    "box": [
+     -4.9,
+     4.4,
+     -1.7,
+     0.8,
+     4.8,
+     3.4
+    ],
+    "paint": "secondary",
+    "turn": [
+     0,
+     0,
+     -3
+    ],
+    "mirror": true
+   },
+   {
+    "on": "body",
+    "box": [
+     -0.8,
+     -0.2,
+     2.5,
+     1.6,
+     9.6,
+     1.1
+    ],
+    "paint": "secondary"
+   },
+   {
+    "on": "body",
+    "box": [
+     -4.4,
+     0.5,
+     2.3,
+     3.4,
+     5.2,
+     1
+    ],
+    "paint": "primary",
+    "turn": [
+     0,
+     7,
+     5
+    ],
+    "mirror": true
+   },
+   {
+    "on": "body",
+    "box": [
+     -3.9,
+     6,
+     2.3,
+     2.9,
+     3,
+     0.8
+    ],
+    "paint": "secondary",
+    "mirror": true
+   },
+   {
+    "on": "body",
+    "box": [
+     -4.6,
+     9.7,
+     -2.9,
+     9.2,
+     1.2,
+     5.8
+    ],
+    "paint": "dark"
+   },
+   {
+    "on": "body",
+    "box": [
+     -5,
+     10,
+     -2.2,
+     1.1,
+     3.2,
+     4.4
+    ],
+    "paint": "primary",
+    "turn": [
+     0,
+     0,
+     7
+    ],
+    "mirror": true
+   },
+   {
+    "on": "body",
+    "box": [
+     -0.9,
+     9.5,
+     -3.15,
+     1.8,
+     1.5,
+     0.6
+    ],
+    "paint": "accent"
+   },
+   {
+    "on": "arms",
+    "box": [
+     -2.77,
+     -2.0,
+     -2.46,
+     3.12,
+     1.1,
+     4.92
+    ],
+    "paint": "primary",
+    "turn": [
+     0,
+     0,
+     -12
+    ],
+    "mirror": true
+   },
+   {
+    "on": "arms",
+    "box": [
+     -2.95,
+     -1.3,
+     -2.33,
+     1.01,
+     2.5,
+     4.67
+    ],
+    "paint": "primary",
+    "turn": [
+     0,
+     0,
+     -3
+    ],
+    "mirror": true
+   },
+   {
+    "on": "arms",
+    "box": [
+     -2.61,
+     1.5,
+     -1.9,
+     0.6,
+     1.5,
+     3.8
+    ],
+    "paint": "secondary",
+    "turn": [
+     0,
+     0,
+     -2
+    ],
+    "mirror": true
+   },
+   {
+    "on": "arms",
+    "box": [
+     -2.75,
+     2.2,
+     -2.5,
+     1,
+     2,
+     5
+    ],
+    "paint": "dark",
+    "mirror": true
+   },
+   {
+    "on": "arms",
+    "box": [
+     -2.95,
+     4.4,
+     -1.4,
+     0.8,
+     1.6,
+     2.8
+    ],
+    "paint": "secondary",
+    "mirror": true
+   },
+   {
+    "on": "arms",
+    "box": [
+     -2.7,
+     6,
+     -2.45,
+     1.1,
+     4.6,
+     4.9
+    ],
+    "paint": "primary",
+    "turn": [
+     0,
+     0,
+     -3
+    ],
+    "mirror": true
+   },
+   {
+    "on": "arms",
+    "box": [
+     -1.5,
+     6.3,
+     -2.75,
+     3,
+     3.9,
+     0.6
+    ],
+    "paint": "secondary",
+    "mirror": true
+   },
+   {
+    "on": "arms",
+    "box": [
+     -2.35,
+     10.4,
+     -2.4,
+     4.7,
+     0.6,
+     4.8
+    ],
+    "paint": "dark",
+    "mirror": true
+   },
+   {
+    "on": "legs",
+    "box": [
+     -2.4,
+     0.6,
+     -2.95,
+     4,
+     4,
+     0.9
+    ],
+    "paint": "primary",
+    "turn": [
+     -4,
+     0,
+     0
+    ],
+    "mirror": true
+   },
+   {
+    "on": "legs",
+    "box": [
+     -2.95,
+     0.8,
+     -1.9,
+     0.8,
+     4.1,
+     3.8
+    ],
+    "paint": "secondary",
+    "turn": [
+     0,
+     0,
+     3
+    ],
+    "mirror": true
+   },
+   {
+    "on": "legs",
+    "box": [
+     -1.7,
+     4.7,
+     -3.25,
+     3.3,
+     1.9,
+     1.1
+    ],
+    "paint": "secondary",
+    "turn": [
+     -6,
+     0,
+     0
+    ],
+    "mirror": true
+   },
+   {
+    "on": "legs",
+    "box": [
+     -0.85,
+     5.05,
+     -3.55,
+     1.7,
+     1.1,
+     0.6
+    ],
+    "paint": "primary",
+    "mirror": true
+   },
+   {
+    "on": "legs",
+    "box": [
+     -1.95,
+     6.9,
+     -3.15,
+     3.6,
+     4.3,
+     1
+    ],
+    "paint": "primary",
+    "turn": [
+     4,
+     0,
+     0
+    ],
+    "mirror": true
+   },
+   {
+    "on": "legs",
+    "box": [
+     -2.8,
+     6.8,
+     -1.7,
+     0.7,
+     4.2,
+     3.6
+    ],
+    "paint": "secondary",
+    "mirror": true
+   },
+   {
+    "on": "legs",
+    "box": [
+     -1.5,
+     6.8,
+     2.25,
+     3,
+     3.5,
+     0.8
+    ],
+    "paint": "secondary",
+    "mirror": true
+   },
+   {
+    "on": "legs",
+    "box": [
+     -2.3,
+     11,
+     -4.3,
+     4,
+     1.4,
+     2.1
+    ],
+    "paint": "primary",
+    "mirror": true
+   },
+   {
+    "on": "head",
+    "box": [
+     -0.45,
+     -8.9,
+     -4.5,
+     0.9,
+     1,
+     5.6
+    ],
+    "paint": "secondary",
+    "turn": [
+     6,
+     0,
+     0
+    ]
+   },
+   {
+    "on": "body",
+    "box": [
+     -5.05,
+     -1.5,
+     -1,
+     1,
+     2.2,
+     3.6
+    ],
+    "paint": "primary",
+    "turn": [
+     0,
+     0,
+     -12
+    ],
+    "mirror": true
+   },
+   {
+    "on": "body",
+    "box": [
+     -3.5,
+     -1.4,
+     2.8,
+     7,
+     2,
+     0.7
+    ],
+    "paint": "primary",
+    "turn": [
+     -8,
+     0,
+     0
+    ]
+   },
+   {
+    "on": "body",
+    "box": [
+     -4.6,
+     10.8,
+     -3.1,
+     2.3,
+     4.2,
+     0.7
+    ],
+    "paint": "primary",
+    "turn": [
+     -5,
+     0,
+     6
+    ],
+    "mirror": true
+   },
+   {
+    "on": "arms",
+    "box": [
+     -3.2,
+     5.6,
+     -1.6,
+     0.6,
+     5.2,
+     3.2
+    ],
+    "paint": "primary",
+    "turn": [
+     0,
+     0,
+     -4
+    ],
+    "mirror": true
+   }
+  ],
+  "power": 8,
+  "recharge": 8,
+  "speed": 7,
+  "agility": 7,
+  "armour": 9,
+  "damage": 8,
+  "punch": 8,
+  "run": 5,
+  "jump": 5,
+  "missiles": 8,
+  "core": 3,
+  "weapons": [
+   "pulse"
+  ],
+  "homing": true,
+  "lance": true,
+  "ice_proof": true,
+  "powers": []
+ },
+ {
+  "name": "Sunder",
+  "story": "It was built to end arguments. It rarely has to speak.",
+  "body": "scratch",
+  "frame": "lean",
+  "primary": "#4E0E13",
+  "secondary": "#2A0B0E",
+  "accent": "#A07A34",
+  "dark": "#0D0708",
+  "glow": "#2AA4FF",
+  "pattern": "steel",
+  "trail": true,
+  "arrival": "sequence",
+  "flame": "#5CC4FF",
+  "shell": {
+   "head": "secondary",
+   "body": "secondary",
+   "waist": "dark",
+   "arms": "dark",
+   "legs": "dark",
+   "boots": "secondary"
+  },
+  "face": [
+   "pppppppppppppppppppppppppppppppp",
+   "pppppppppppppppppppppppppppppppp",
+   "pppppppppppppppppppppppppppppppp",
+   "pppppppppppppppppppppppppppppppp",
+   "pppppppppppppppppppppppppppppppp",
+   "pppppppppppppppppppppppppppppppp",
+   "aaappppppppppppppppppppppppppaaa",
+   "pppaappppppppppppppppppppppaappp",
+   "pddppaaappppppppppppppppaaappddp",
+   "pdddddpaaappppppppppppaaapdddddp",
+   "sdggddddppaappppppppaappddddggds",
+   "sddggggdddppaappppaappdddggggdds",
+   "sddddggggddddppppppddddggggdddds",
+   "ssssdddgggggdddppdddgggggdddssss",
+   "ssssssddddggggddddggggddddssssss",
+   "ssssssdppdddggggggggdddppdssssss",
+   "ssssssdppppdddggggdddppppdssssss",
+   "ssssssdppppppddddddppppppdssssss",
+   "ssssssdppppppppppppppppppdssssss",
+   "ssssssdppppppppppppppppppdssssss",
+   "ssssssdpppppdpppdpppdppppdssssss",
+   "ssssssdpppppdpppdpppdppppdssssss",
+   "ssssssdpppppdpppdpppdppppdssssss",
+   "ssssssdpppppdpppdpppdppppdssssss",
+   "ssssssdpppppdpppdpppdppppdssssss",
+   "ssssssdpppppdpppdpppdppppdssssss",
+   "ssssssdpppppdpppdpppdppppdssssss",
+   "ssssssdpppppdpppdpppdppppdssssss"
+  ],
+  "chest": [
+   "...............dd...............",
+   "...............dd...............",
+   "..........aaaaaaaaaaaa..........",
+   "........aaaaddddddddaaaa........",
+   ".......aaaddddddddddddaaa.......",
+   "......aaddddddddddddddddaa......",
+   ".....aaaddddddddddddddddaaa.....",
+   ".....aaddddddddddddddddddaa.....",
+   "....aaaddddddddddddddddddaaa....",
+   "...daaaddddddddddddddddddaaad...",
+   "..dd.aaddddddddddddddddddaa.dd..",
+   "dd...aaaddddddddddddddddaaa...dd",
+   "......aaaddddddddddddddaaa......",
+   "d......aaaaddddddddddaaaa......d",
+   ".dddddd..aaaaaaaaaaaaaa..dddddd.",
+   "......ddddddaaaaaaaadddddd......",
+   "............dddddddd............",
+   "...............dd...............",
+   "...............dd...............",
+   "...............dd...............",
+   "...............dd...............",
+   "...............dd...............",
+   "...............dd...............",
+   "...............dd...............",
+   "...............dd...............",
+   "...............dd...............",
+   "...............dd...............",
+   "...............dd...............",
+   "...............dd...............",
+   "...............dd..............."
+  ],
+  "reactor": {
+   "name": "Reactor",
+   "shape": "circle",
+   "design": "coils",
+   "colour": "#49B8FF"
+  },
+  "parts": [
+   {
+    "on": "head",
+    "box": [
+     -0.9,
+     -8.95,
+     -3.4,
+     1.8,
+     0.6,
+     7.6
+    ],
+    "paint": "primary"
+   },
+   {
+    "on": "head",
+    "box": [
+     -4.95,
+     -7.5,
+     -3.4,
+     0.7,
+     4.2,
+     7.2
+    ],
+    "paint": "secondary",
+    "turn": [
+     0,
+     0,
+     3
+    ],
+    "mirror": true
+   },
+   {
+    "on": "head",
+    "box": [
+     -4.85,
+     -4.1,
+     -4.85,
+     0.9,
+     3.5,
+     2.6
+    ],
+    "paint": "secondary",
+    "turn": [
+     0,
+     -8,
+     -5
+    ],
+    "mirror": true
+   },
+   {
+    "on": "head",
+    "box": [
+     -1.7,
+     -1.5,
+     -5.5,
+     3.4,
+     1.5,
+     1.6
+    ],
+    "paint": "secondary",
+    "turn": [
+     -12,
+     0,
+     0
+    ]
+   },
+   {
+    "on": "head",
+    "box": [
+     -3.3,
+     -6.8,
+     4.3,
+     6.6,
+     5,
+     0.8
+    ],
+    "paint": "secondary"
+   },
+   {
+    "on": "head",
+    "box": [
+     -3.9,
+     -8.85,
+     -1,
+     2.5,
+     0.5,
+     4.6
+    ],
+    "paint": "secondary",
+    "turn": [
+     -2,
+     0,
+     -6
+    ],
+    "mirror": true
+   },
+   {
+    "on": "body",
+    "box": [
+     -4.3,
+     -1.1,
+     -2.9,
+     8.6,
+     1.3,
+     5.8
+    ],
+    "paint": "dark"
+   },
+   {
+    "on": "body",
+    "box": [
+     -4.75,
+     0.1,
+     -3.35,
+     2.75,
+     3.9,
+     0.9
+    ],
+    "paint": "primary",
+    "turn": [
+     -5,
+     9,
+     3
+    ],
+    "mirror": true
+   },
+   {
+    "on": "body",
+    "box": [
+     -4.4,
+     3.7,
+     -3.2,
+     3.1,
+     2,
+     0.9
+    ],
+    "paint": "secondary",
+    "turn": [
+     9,
+     6,
+     -9
+    ],
+    "mirror": true
+   },
+   {
+    "on": "body",
+    "box": [
+     -2.7,
+     6,
+     -3.05,
+     5.4,
+     1.1,
+     0.8
+    ],
+    "paint": "secondary"
+   },
+   {
+    "on": "body",
+    "box": [
+     -2.45,
+     7.25,
+     -3.0,
+     4.9,
+     1.1,
+     0.8
+    ],
+    "paint": "primary"
+   },
+   {
+    "on": "body",
+    "box": [
+     -2.2,
+     8.5,
+     -2.95,
+     4.4,
+     1.1,
+     0.8
+    ],
+    "paint": "secondary"
+   },
+   {
+    "on": "body",
+    "box": [
+     -4.95,
+     4.4,
+     -1.7,
+     0.8,
+     4.8,
+     3.4
+    ],
+    "paint": "secondary",
+    "turn": [
+     0,
+     0,
+     -3
+    ],
+    "mirror": true
+   },
+   {
+    "on": "body",
+    "box": [
+     -0.8,
+     -0.2,
+     2.55,
+     1.6,
+     9.6,
+     1.1
+    ],
+    "paint": "secondary"
+   },
+   {
+    "on": "body",
+    "box": [
+     -4.4,
+     0.5,
+     2.35,
+     3.4,
+     5.2,
+     1
+    ],
+    "paint": "primary",
+    "turn": [
+     0,
+     7,
+     5
+    ],
+    "mirror": true
+   },
+   {
+    "on": "body",
+    "box": [
+     -3.9,
+     6,
+     2.35,
+     2.9,
+     3,
+     0.8
+    ],
+    "paint": "secondary",
+    "mirror": true
+   },
+   {
+    "on": "body",
+    "box": [
+     -4.65,
+     9.7,
+     -2.95,
+     9.3,
+     1.2,
+     5.9
+    ],
+    "paint": "dark"
+   },
+   {
+    "on": "body",
+    "box": [
+     -5.05,
+     10,
+     -2.2,
+     1.1,
+     3.2,
+     4.4
+    ],
+    "paint": "primary",
+    "turn": [
+     0,
+     0,
+     7
+    ],
+    "mirror": true
+   },
+   {
+    "on": "body",
+    "box": [
+     -0.9,
+     9.5,
+     -3.2,
+     1.8,
+     1.5,
+     0.6
+    ],
+    "paint": "accent"
+   },
+   {
+    "on": "arms",
+    "box": [
+     -2.95,
+     -2.0,
+     -2.56,
+     3.27,
+     1.1,
+     5.12
+    ],
+    "paint": "primary",
+    "turn": [
+     0,
+     0,
+     -12
+    ],
+    "mirror": true
+   },
+   {
+    "on": "arms",
+    "box": [
+     -3.09,
+     -1.3,
+     -2.43,
+     1.09,
+     2.5,
+     4.85
+    ],
+    "paint": "primary",
+    "turn": [
+     0,
+     0,
+     -3
+    ],
+    "mirror": true
+   },
+   {
+    "on": "arms",
+    "box": [
+     -2.69,
+     1.5,
+     -1.9,
+     0.6,
+     1.5,
+     3.8
+    ],
+    "paint": "secondary",
+    "turn": [
+     0,
+     0,
+     -2
+    ],
+    "mirror": true
+   },
+   {
+    "on": "arms",
+    "box": [
+     -2.75,
+     2.2,
+     -2.5,
+     1,
+     2,
+     5
+    ],
+    "paint": "dark",
+    "mirror": true
+   },
+   {
+    "on": "arms",
+    "box": [
+     -2.95,
+     4.4,
+     -1.4,
+     0.8,
+     1.6,
+     2.8
+    ],
+    "paint": "accent",
+    "mirror": true
+   },
+   {
+    "on": "arms",
+    "box": [
+     -2.75,
+     6,
+     -2.45,
+     1.1,
+     4.6,
+     4.9
+    ],
+    "paint": "primary",
+    "turn": [
+     0,
+     0,
+     -3
+    ],
+    "mirror": true
+   },
+   {
+    "on": "arms",
+    "box": [
+     -1.5,
+     6.3,
+     -2.8,
+     3,
+     3.9,
+     0.6
+    ],
+    "paint": "secondary",
+    "mirror": true
+   },
+   {
+    "on": "arms",
+    "box": [
+     -2.35,
+     10.4,
+     -2.4,
+     4.7,
+     0.6,
+     4.8
+    ],
+    "paint": "dark",
+    "mirror": true
+   },
+   {
+    "on": "legs",
+    "box": [
+     -2.4,
+     0.6,
+     -3.0,
+     4,
+     4,
+     0.9
+    ],
+    "paint": "primary",
+    "turn": [
+     -4,
+     0,
+     0
+    ],
+    "mirror": true
+   },
+   {
+    "on": "legs",
+    "box": [
+     -3.0,
+     0.8,
+     -1.9,
+     0.8,
+     4.1,
+     3.8
+    ],
+    "paint": "secondary",
+    "turn": [
+     0,
+     0,
+     3
+    ],
+    "mirror": true
+   },
+   {
+    "on": "legs",
+    "box": [
+     -1.7,
+     4.7,
+     -3.3,
+     3.3,
+     1.9,
+     1.1
+    ],
+    "paint": "accent",
+    "turn": [
+     -6,
+     0,
+     0
+    ],
+    "mirror": true
+   },
+   {
+    "on": "legs",
+    "box": [
+     -0.85,
+     5.05,
+     -3.6,
+     1.7,
+     1.1,
+     0.6
+    ],
+    "paint": "primary",
+    "mirror": true
+   },
+   {
+    "on": "legs",
+    "box": [
+     -1.95,
+     6.9,
+     -3.2,
+     3.6,
+     4.3,
+     1
+    ],
+    "paint": "primary",
+    "turn": [
+     4,
+     0,
+     0
+    ],
+    "mirror": true
+   },
+   {
+    "on": "legs",
+    "box": [
+     -2.85,
+     6.8,
+     -1.7,
+     0.7,
+     4.2,
+     3.6
+    ],
+    "paint": "secondary",
+    "mirror": true
+   },
+   {
+    "on": "legs",
+    "box": [
+     -1.5,
+     6.8,
+     2.3,
+     3,
+     3.5,
+     0.8
+    ],
+    "paint": "secondary",
+    "mirror": true
+   },
+   {
+    "on": "legs",
+    "box": [
+     -2.3,
+     11,
+     -4.3,
+     4,
+     1.4,
+     2.1
+    ],
+    "paint": "primary",
+    "mirror": true
+   },
+   {
+    "on": "body",
+    "box": [
+     -4.2,
+     -1.8,
+     2.7,
+     2,
+     7.4,
+     0.6
+    ],
+    "paint": "primary",
+    "turn": [
+     -14,
+     0,
+     15
+    ],
+    "mirror": true
+   },
+   {
+    "on": "body",
+    "box": [
+     -4.9,
+     -2.5,
+     4.1,
+     0.9,
+     6.4,
+     0.5
+    ],
+    "paint": "accent",
+    "turn": [
+     -20,
+     0,
+     20
+    ],
+    "mirror": true
+   },
+   {
+    "on": "body",
+    "box": [
+     -4.7,
+     -1.4,
+     -2.6,
+     1.8,
+     1.4,
+     5
+    ],
+    "paint": "secondary",
+    "turn": [
+     0,
+     0,
+     -12
+    ],
+    "mirror": true
+   },
+   {
+    "on": "arms",
+    "box": [
+     -3.5,
+     -2.1,
+     -2.9,
+     0.5,
+     0.5,
+     5.8
+    ],
+    "paint": "accent",
+    "turn": [
+     0,
+     0,
+     -9
+    ],
+    "mirror": true
+   },
+   {
+    "on": "arms",
+    "box": [
+     -3.6,
+     7,
+     -0.3,
+     0.5,
+     4.6,
+     1.6
+    ],
+    "paint": "accent",
+    "turn": [
+     14,
+     0,
+     -4
+    ],
+    "mirror": true
+   },
+   {
+    "on": "legs",
+    "box": [
+     -1,
+     7.4,
+     -3.5,
+     1.1,
+     3,
+     0.5
+    ],
+    "paint": "accent",
+    "turn": [
+     4,
+     0,
+     0
+    ],
+    "mirror": true
+   }
+  ],
+  "power": 9,
+  "recharge": 7,
+  "speed": 8,
+  "agility": 8,
+  "armour": 8,
+  "damage": 9,
+  "punch": 8,
+  "run": 5,
+  "jump": 5,
+  "missiles": 10,
+  "core": 3,
+  "weapons": [
+   "pulse",
+   "beam"
+  ],
+  "homing": true,
+  "lance": true,
+  "ice_proof": true,
+  "powers": []
  }
 ]

@@ -33,7 +33,7 @@ public final class FlightScreen extends Screen {
    /** What the suit goes through to show off a way of flying, and for how many ticks each. */
    private static final String[] SHOW = {"hover", "glide", "cruise", "bank_right", "cruise", "flare"};
    private static final int[] LONG = {34, 30, 46, 34, 24, 28};
-   private static final String[] PAGES = {"Flight", "Wings", "Shape", "Blasters", "Shoulder", "Fix", "Parts"};
+   private static final String[] PAGES = {"Flight", "Wings", "Shape", "Blasters", "Shoulder", "Fix", "Parts", "Auto"};
    private static final String[] SHAPES = {"The suit as it is.", "Launchers and hot forearms. Hits harder, thinner armour.", "Fins and drawn-in plates. Flies and runs faster, thinner armour.",
       "Slabs, chest doors and light shields. Much more armour, slower.", "Struts in the ground, two cannons. Hold fire to use them. You can't walk.",
       "Lights out, matt black. Mobs notice you late; sneak and you vanish. Uses energy.", "Coils out, vents open. Everything hits and flies at full power until the core runs low.",
@@ -92,7 +92,7 @@ public final class FlightScreen extends Screen {
    }
 
    /** The workshop sits beside the weapons it is for. */
-   private static final int[] ORDER = {0, 1, 2, 3, 6, 4, 5};
+   private static final int[] ORDER = {0, 1, 2, 3, 6, 4, 7, 5};
    private static Parts.Slot slot = Parts.Slot.BARREL;
    private int made;
 
@@ -108,7 +108,7 @@ public final class FlightScreen extends Screen {
       }
       int right = x + WIDE - 8 - SIDE;
       for (int i = 0, at = x + WIDE - 6; i < PAGES.length; i++) {
-         int n = ORDER[PAGES.length - 1 - i], w = font.width(PAGES[n]) + 9;
+         int n = ORDER[PAGES.length - 1 - i], w = font.width(PAGES[n]) + (has(3) ? 6 : 9);
          if (!has(n)) {
             continue;
          }
@@ -212,6 +212,22 @@ public final class FlightScreen extends Screen {
                send("shoulder:" + shoulder);
             });
          }
+      } else if (page == 7) {
+         LocalPlayer me = minecraft.player;
+         boolean nano = SuitHelper.active(me).nano(), fitted = dev.skyforge.ai.gear.Gear.has(me, nano ? "autopilot_module" : "remote_module");
+         swap("Save me", 0, "guardian", FlightStyle.GUARDIAN, true);
+         if (nano) {
+            swap("Attack mobs", 1, "attack", FlightStyle.ATTACK, fitted);
+            swap("Build houses", 2, "build", FlightStyle.BUILD, fitted);
+            Sleek go = Sleek.of("Autopilot", x + 8, y + 32 + 4 * ROW, SIDE, 16, b -> {
+               dev.skyforge.ai.NanoPilot.flip(me);
+               if (dev.skyforge.ai.NanoPilot.on()) {
+                  onClose();
+               }
+            }).left().on(dev.skyforge.ai.NanoPilot::on);
+            go.active = fitted;
+            addRenderableWidget(go);
+         }
       } else if (page == 5) {
          java.util.function.DoubleFunction<String> deg = v -> Math.round(v) == 0 ? "usual" : Math.round(v) + "\u00b0", pct = v -> Math.round(v * 100) + "%", high = v -> Math.abs(v) < 0.05 ? "usual" : String.format(java.util.Locale.ROOT, "%+.1f", v);
          Object[][] all = {{"Legs apart", Look.LEGS, -10.0, 20.0, deg}, {"Arms out", Look.ARMS, -20.0, 40.0, deg}, {"Lean", Look.TILT, 0.0, 1.3, pct},
@@ -267,6 +283,17 @@ public final class FlightScreen extends Screen {
       }
       addRenderableWidget(Sleek.of("Done", right, y + TALL - 23, SIDE, 16, b -> onClose()).strong());
       show(false);
+   }
+
+   /** A switch the server keeps. */
+   private void swap(String label, int n, String name, int bit, boolean can) {
+      boolean[] now = {FlightStyle.on(minecraft.player, bit)};
+      Sleek b = Sleek.of(label, x + 8, y + 32 + n * ROW, SIDE, 16, k -> {
+         now[0] = !now[0];
+         send(name + ":" + (now[0] ? 1 : 0));
+      }).left().on(() -> now[0]);
+      b.active = can;
+      addRenderableWidget(b);
    }
 
    private void row(String label, int x, int n, java.util.function.BooleanSupplier on, Runnable pick) {
@@ -395,10 +422,10 @@ public final class FlightScreen extends Screen {
       LocalPlayer p = minecraft.player;
       int tint = Sleek.tint = 0xFF000000 | dev.skyforge.client.SuitRender.glowColor(SuitHelper.active(p) == null ? dev.skyforge.suit.Suit.VANGUARD : SuitHelper.active(p));
       Sleek.panel(g, x, y, WIDE, TALL, tint);
-      g.drawString(font, "SUIT", x + 8, y + 6, tint, false);
+      g.drawString(font, "SUIT", x + 6, y + 6, tint, false);
       int right = x + WIDE - 7 - SIDE, soft = 0xFFB8D8E6;
-      g.drawString(font, page == 0 ? "How you fly" : page == 1 ? "Wings" : page == 2 ? "Shape" : page == 3 ? "Blaster" : page == 4 ? "On your shoulder" : page == 6 ? working().label : "How it looks to you", x + 9, y + 21, soft, false);
-      g.drawString(font, page == 0 ? "How you land" : page == 1 ? "Back arms" : page == 2 || page == 4 ? "What it does" : page == 3 ? "Turns into" : page == 6 ? slot.label : "Help", right, y + 21, soft, false);
+      g.drawString(font, page == 0 ? "How you fly" : page == 1 ? "Wings" : page == 2 ? "Shape" : page == 3 ? "Blaster" : page == 4 ? "On your shoulder" : page == 6 ? working().label : page == 7 ? "By itself" : "How it looks to you", x + 9, y + 21, soft, false);
+      g.drawString(font, page == 0 ? "How you land" : page == 1 ? "Back arms" : page == 2 || page == 4 || page == 7 ? "What it does" : page == 3 ? "Turns into" : page == 6 ? slot.label : "Help", right, y + 21, soft, false);
       if (page == 1) {
          g.drawString(font, "What they do", right, y + 55, soft, false);
       } else if (page == 2 || page == 4) {
@@ -406,6 +433,18 @@ public final class FlightScreen extends Screen {
          for (var part : font.split(Component.literal(page == 2 ? SHAPES[shape] : dev.skyforge.ai.arms.Shoulder.Kind.values()[shoulder].about), SIDE)) {
             g.drawString(font, part, right, line, 0xFFC4D3DF, false);
             line += 11;
+         }
+      }
+      if (page == 7) {
+         boolean nano = SuitHelper.active(p) != null && SuitHelper.active(p).nano(), fitted = dev.skyforge.ai.gear.Gear.has(p, nano ? "autopilot_module" : "remote_module");
+         int line = y + 34;
+         for (String say : new String[]{"Save me: no suit on and you fall, or drop below half health? It comes to you.", nano ? fitted ? "Autopilot: the suit plays by itself. Pick what it may do." : "Autopilot needs an Autopilot Module in this suit."
+            : fitted ? "Remote: hold R to step out, then sneak + X to fly it from there." : "Remote control needs a Remote Module in this suit."}) {
+            for (var part : font.split(Component.literal(say), SIDE)) {
+               g.drawString(font, part, right, line, say.contains("needs") ? 0xFFFFB060 : 0xFFC4D3DF, false);
+               line += 10;
+            }
+            line += 6;
          }
       }
       int l = x + SIDE + 14, r = x + WIDE - SIDE - 14, t = y + 20, b = y + TALL - 28;

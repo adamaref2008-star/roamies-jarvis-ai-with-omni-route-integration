@@ -89,6 +89,8 @@ public final class FlightStyle {
       }
    }
 
+   /** Switches, each a bit that is set when the thing is OFF, so that everything starts out on. */
+   public static final int GUARDIAN = 16, ATTACK = 17, BUILD = 18;
    private static final int[] COUNT = {4, 2, 6, 8};
    private static final String KEPT = "skyforge_flight_style";
    private static final DeferredRegister<DataComponentType<?>> PARTS = DeferredRegister.create(Registries.DATA_COMPONENT_TYPE, "skyforge");
@@ -109,6 +111,16 @@ public final class FlightStyle {
 
    private static int state(LivingEntity e) {
       return SuitHelper.active(e) == null ? 0 : SuitHelper.socket(e).getOrDefault(STATE.get(), 0);
+   }
+
+   /** As seen on the suit they wear. */
+   public static boolean on(LivingEntity e, int what) {
+      return (state(e) >> what & 1) == 0;
+   }
+
+   /** As the server remembers it, suit or no suit. */
+   public static boolean kept(ServerPlayer p, int what) {
+      return (kept(p).getInt(KEPT) >> what & 1) == 0;
    }
 
    public static Fly fly(LivingEntity e) {
@@ -150,6 +162,9 @@ public final class FlightStyle {
          now = now & ~(3 << 14) | n << 14;
       } else if (q[0].equals("gun") || q[0].equals("look") || q[0].equals("turn") || q[0].equals("cycle") || q[0].equals("part") || q[0].equals("shoulder")) {
          return dev.skyforge.ai.arms.Guns.pick(p, q[0], n);
+      } else if (q[0].equals("guardian") || q[0].equals("attack") || q[0].equals("build")) {
+         int bit = q[0].equals("guardian") ? GUARDIAN : q[0].equals("attack") ? ATTACK : BUILD;
+         now = n == 1 ? now & ~(1 << bit) : now | 1 << bit;
       } else if (q[0].equals("reset")) {
          var d = dev.skyforge.power.PowerSystem.data(p);
          dev.skyforge.power.PowerSystem.setFlying(p, false);

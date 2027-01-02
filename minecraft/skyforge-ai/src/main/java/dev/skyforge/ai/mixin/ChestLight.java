@@ -20,7 +20,7 @@ import org.spongepowered.asm.mixin.injection.ModifyConstant;
 public abstract class ChestLight {
    @ModifyConstant(method = "reactor", constant = {@Constant(intValue = 16742928), @Constant(intValue = 9056511), @Constant(intValue = 16762960), @Constant(intValue = 2154608)})
    private int ai$light(int stock, PoseStack pose, VertexConsumer vc, ModelPart torso, Suit suit, PosePayload state, LivingEntity entity, float time) {
-      CoreSpec c = Forge.coreIn(entity);
+      CoreSpec c = Forge.coreSeen(entity);
       Blueprint b = Forge.of(SuitHelper.active(entity));
       return c != null ? c.colour : b != null ? b.glow : stock;
    }

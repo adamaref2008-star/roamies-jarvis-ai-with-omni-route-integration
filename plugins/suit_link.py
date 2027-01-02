@@ -1,7 +1,7 @@
 """Run the Skyforge suit in Minecraft: status, flight, weapons, suit changes."""
 
 ORDERS = ("fly", "up", "down", "land", "go", "ahead", "stop", "suit_up", "store", "core", "nano", "visor",
-          "night_vision", "scan", "lock", "fire", "missile", "lance", "weapon", "form", "part", "roll", "autopilot", "planet", "map")
+          "night_vision", "scan", "lock", "fire", "missile", "lance", "weapon", "form", "part", "roll", "autopilot", "remote", "guardian", "attack", "autobuild", "planet", "map")
 
 PLUGIN = {
     "name": "suit",
@@ -17,7 +17,9 @@ PLUGIN = {
         "form (NANO suits only, what the arm turns into: what=arm cannon, blade, twin blades, blade and shield, bow, twin blasters, rotary barrels, floating guns, standard; empty for the next one) | "
         "part (NANO suits only, rebuilds the arm weapon; empty says what is on it. what=compact, extended, heavy or split for the barrel; quick cell, large cell or twin cells; fins, coolant or open housing; focus lens, arc, graviton or concussion for the muzzle; "
         "stable, high output, precision core, overdrive, experimental or unstable for the core; open sights, marker or guided; or 'standard barrel' and so on) | roll (what=left/right) | "
-        "autopilot (what=on/off: the NANO suit plays by itself: hunts hostile mobs, eats, picks things up, patrols. Nano suits only: Nova, Tempest, Umbra) | "
+        "remote (what=on/off: fly a normal suit that is standing somewhere while they stay where they are; it needs a Remote Module in it) | "
+        "guardian (what=on/off: a suit comes by itself when they fall or drop below half health) | attack (what=on/off: may the autopilot fight) | autobuild (what=on/off: may the autopilot build) | "
+        "autopilot (what=on/off: the NANO suit plays by itself: hunts hostile mobs, eats, picks things up, patrols. Nano suits only, and it needs an Autopilot Module in the suit) | "
         "planet (what=Moon, Mars, Venus, Mercury, Glacio or Earth: flies them there by itself, take-off to landing; needs Ad Astra) | map (open the star map). "
         "build_house (what=hut, cabin, house, villa or tower; size=small/medium/large; material=a wood, or stone; amount=how many): the nano suit builds it "
         "by itself, also while they are away; it fells wild trees for wood. what=pause, continue or cancel steers that. Any wish for a building goes here, not to design. "
@@ -31,7 +33,7 @@ PLUGIN = {
         "scratch=true makes a brand new body from words alone. Those are built by the Suit Printer, a machine in the game that prints the suit | "
         "print (what=name: print a designed suit in the machine) | change (what=name of a designed one, request=what to change, picture= if they give a new one) | "
         "build (what=name: put a designed suit on them, or fit a core or mechanic) | unfit (what=mechanic) | "
-        "remove (what=exact name) | designs (what has been made; fourteen come with the mod and can be built by name: Apogee the red and gold space nano suit, Meridian the flagship, Tinpot scrap brawler, Carryall unpacks from a case, Overbright lightning, Armiger armoury, Halyard dock crane, Lanternmoth wings, Duskglass stealth, Broadside heavy guns, Swiftlet speed, Farside space, Patchwork thrown pieces, Monolith giant) | power (what=name of a fitted module or mechanic to use; suits and cores have no powers of their own, each suit has three slots: Tether, Blackout, Rime Charge, Torch, Hush, Shade, Lodestone, Cutter, Dazzle, Hornet Rack, Scale (shrinks them; to become a giant they hold crouch while it is used; use it again for normal size), Mirage decoys, Grip (lifts a creature, use again to throw), Edge wrist blades, Blink teleport; they craft modules and discs and right-click to fit up to three; a Mender Disc repairs the suit, Upgrade Kits raise its level up to 4). Scrap and Flux cores slowly poison the wearer (core_toxin_percent in status; core sickness from 50); a Core Flush drink cures it, taking the suit off lets it fade, Star and Prism cores are clean | forge (open the in-game forge screen). "
+        "remove (what=exact name) | designs (what has been made; twenty-one come with the mod and can be built by name: Apogee the red and gold space nano suit, Meridian the flagship, Tinpot scrap brawler, Carryall unpacks from a case, Overbright lightning, Armiger armoury, Halyard dock crane, Lanternmoth wings, Duskglass stealth, Broadside heavy guns, Swiftlet speed, Farside space, Patchwork thrown pieces, Monolith giant; serious dark ones: Vesper, Harrow, Halcyon, Requiem; red and gold with blue eyes and a round core: Cardinal, Vermeil, Sunder) | power (what=name of a fitted module or mechanic to use; suits and cores have no powers of their own, each suit has three slots: Tether, Blackout, Rime Charge, Torch, Hush, Shade, Lodestone, Cutter, Dazzle, Hornet Rack, Scale (shrinks them; to become a giant they hold crouch while it is used; use it again for normal size), Mirage decoys, Grip (lifts a creature, use again to throw), Edge wrist blades, Blink teleport; they craft modules and discs and right-click to fit up to three; a Mender Disc repairs the suit, Upgrade Kits raise its level up to 4). Scrap and Flux cores slowly poison the wearer (core_toxin_percent in status; core sickness from 50); a Core Flush drink cures it, taking the suit off lets it fade, Star and Prism cores are clean | forge (open the in-game forge screen). "
         "Before design or change say one short line like 'Designing it now', because it takes a few seconds, and from a picture or from scratch one to three minutes, in the background; you will be told when it is done. "
         "Fire weapons only when the user asks. Reply in one short sentence: they are mid-flight."
     ),

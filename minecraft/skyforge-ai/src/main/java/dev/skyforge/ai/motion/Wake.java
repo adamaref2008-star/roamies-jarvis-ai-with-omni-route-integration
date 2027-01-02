@@ -24,7 +24,7 @@ final class Wake {
       double x, y, z;
       float from, to, power;
       double vx, vz;                         // foam lines drift out sideways
-      int age, life;
+      int age, life, rgb = -1;              // a colour: light on the ground instead of a wave on water
    }
 
    private static final List<Ring> RINGS = new ArrayList<>();
@@ -77,7 +77,12 @@ final class Wake {
       mc.level.playLocalSound(at.x, at.y, at.z, SoundEvents.GENERIC_SPLASH, SoundSource.PLAYERS, 0.3F + 0.15F * strength, 0.9F, false);
    }
 
-   private static void ring(double x, double y, double z, float from, float to, float power, int life) {
+   static void glow(double x, double y, double z, float from, float to, float power, int life, int rgb) {
+      ring(x, y, z, from, to, power, life);
+      RINGS.get(RINGS.size() - 1).rgb = rgb;
+   }
+
+   static void ring(double x, double y, double z, float from, float to, float power, int life) {
       if (RINGS.size() >= MOST) {
          RINGS.remove(0);
       }
@@ -175,6 +180,9 @@ final class Wake {
       float day = Lamps.day(level);
       Flames.lamp = dev.skyforge.client.gfx.Gfx.shaderPack() ? 0xF00000 : 0xF000F0;
       for (Ring r : RINGS) {
+         if (r.rgb >= 0) {
+            continue;
+         }
          float t = (r.age + partial) / r.life; double rx = r.x + r.vx * partial, rz = r.z + r.vz * partial;
          float size = Mth.lerp(1 - (1 - t) * (1 - t), r.from, r.to), fade = (1 - t) * Math.min(1, t * 6);
          int lit = (int)(Mth.lerp(day, 95, 235));
@@ -182,5 +190,14 @@ final class Wake {
       }
       Flames.lamp = 0xF000F0;
       buffers.endBatch(Flames.coat());
+      vc = Flames.twice(buffers).getBuffer(Flames.gleam());
+      for (Ring r : RINGS) {
+         if (r.rgb >= 0) {
+            float t = (r.age + partial) / r.life, size = Mth.lerp(1 - (1 - t) * (1 - t), r.from, r.to), fade = (1 - t) * Math.min(1, t * 5) * r.power * Flames.light();
+            Flames.flat(vc, r.x - cam.x, r.y + 0.03 - cam.y, r.z - cam.z, size, r.rgb, fade);
+            Flames.flat(vc, r.x - cam.x, r.y + 0.035 - cam.y, r.z - cam.z, size * 0.94F, 0xFFFFFF, fade * 0.35F);
+         }
+      }
+      buffers.endBatch(Flames.gleam());
    }
 }

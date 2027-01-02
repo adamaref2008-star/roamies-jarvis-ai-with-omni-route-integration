@@ -1,14 +1,14 @@
 {
- "version": "1.24.0",
+ "version": "1.25.0",
  "base": "1.18.1",
- "file": "skyforge-1.24.0-changes.zip",
- "sha256": "33de1dc6bfa9afe1591bd1fc3e56542eae440578181ac0ae2d6197bc48ab5a7d",
+ "file": "skyforge-1.25.0-changes.zip",
+ "sha256": "b98e6ec447b131ffe2c57c57ce435ed2d1fb39eb8d349fa97e47483e0366ac1d",
  "news": [
-  "Jet gloves and jet boots have their own Curios slots, powered by the core in your Heart slot",
-  "Eight new cores with shapes: circle, triangle, hexagon, diamond, star and square",
-  "Flames come out of the hands themselves on every suit; no more lights floating beside the body",
-  "Smooth forwards and backwards flight, and no walking in the air",
-  "Stronger shots, cutting beam and rotary gun, with new aiming and recoil",
-  "Only flight and weapons move your body now"
+  "Seven new lean suits: Vesper, Harrow, Halcyon, Requiem, and red and gold Cardinal, Vermeil, Sunder with blue eyes and a round core",
+  "Falling, or below half health? Your suit comes to you",
+  "Remote Module: sneak + X flies a suit you left standing, hold R to come back",
+  "Autopilot Module: nano suits need it to fight and build; switch each on the new Auto page (=)",
+  "Suits can turn up in village smith chests",
+  "Violet plasma for emergency landings, and a new look for hovering over ground and water"
  ]
 }

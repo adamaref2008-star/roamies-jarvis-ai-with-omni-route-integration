@@ -40,6 +40,8 @@ public final class Gear {
    public static final Supplier<EntityType<Decoy>> DECOY = ENTITIES.register("decoy", () -> EntityType.Builder.of(Decoy::new, MobCategory.MISC).sized(0.6F, 1.95F).eyeHeight(1.62F).clientTrackingRange(10).noSave().noSummon().build("skyforge:decoy"));
    public static final Supplier<EntityType<dev.skyforge.ai.heart.ParkedSuit>> PARKED = ENTITIES.register("parked_suit", () -> EntityType.Builder.<dev.skyforge.ai.heart.ParkedSuit>of(dev.skyforge.ai.heart.ParkedSuit::new, MobCategory.MISC)
       .sized(0.6F, 1.95F).eyeHeight(1.62F).clientTrackingRange(10).updateInterval(1).noSummon().build("skyforge:parked_suit"));
+   public static final Supplier<EntityType<dev.skyforge.ai.heart.StandIn>> STAND_IN = ENTITIES.register("stand_in", () -> EntityType.Builder.<dev.skyforge.ai.heart.StandIn>of(dev.skyforge.ai.heart.StandIn::new, MobCategory.MISC)
+      .sized(0.6F, 1.4F).eyeHeight(1.2F).clientTrackingRange(10).noSave().noSummon().build("skyforge:stand_in"));
    public static final Supplier<DataComponentType<Integer>> LEVEL = PARTS.register("suit_level",
       () -> DataComponentType.<Integer>builder().persistent(Codec.INT).networkSynchronized(ByteBufCodecs.VAR_INT).build());
    public static final int TOP = 4;
@@ -74,6 +76,8 @@ public final class Gear {
       disc("swift_disc", "Swift Disc", "15% faster flight", 0, 1, 0);
       disc("guard_disc", "Guard Disc", "+4 armour and +2 toughness", 0, 0, 1);
       disc("mender_disc", "Mender Disc", "Slowly repairs every piece of the suit you wear", 0, 0, 0);
+      disc("autopilot_module", "Autopilot Module", "For nano suits. The suit can fight, build and patrol by itself. Press ; to start it, and pick what it may do in the Suit menu", 0, 0, 0);
+      disc("remote_module", "Remote Module", "For normal suits. Leave the suit standing, then sneak and press X to fly it from where you are. Hold R to come back", 0, 0, 0);
       for (String part : new String[]{"hardsteel_blend", "hardsteel_ingot", "carbon_weave", "control_chip", "advanced_chip"}) {
          OTHERS.add(ITEMS.registerSimpleItem(part));
       }
@@ -118,6 +122,7 @@ public final class Gear {
       bus.addListener((net.neoforged.neoforge.event.entity.EntityAttributeCreationEvent e) -> {
          e.put(GUARD.get(), Guard.stats().build());
          e.put(DECOY.get(), Guard.stats().build());
+         e.put(STAND_IN.get(), net.minecraft.world.entity.decoration.ArmorStand.createAttributes().build());
          e.put(PARKED.get(), net.minecraft.world.entity.decoration.ArmorStand.createAttributes().build());
       });
       Body.register(bus);
@@ -141,6 +146,10 @@ public final class Gear {
    /** Only a suit with power runs its modules. */
    public static List<Module> working(LivingEntity e) {
       return SuitHelper.powered(e) ? in(SuitHelper.socket(e)) : List.of();
+   }
+
+   public static boolean has(LivingEntity e, String id) {
+      return working(e).stream().anyMatch(m -> m.id.equals(id));
    }
 
    public static float force(LivingEntity e) {
@@ -192,7 +201,15 @@ public final class Gear {
          return false;
       }
       List<String> now = new ArrayList<>(chest.getOrDefault(MODULES.get(), List.<String>of()));
-      if (now.contains(m.id) && m.power != null) {
+      if (m.id.equals("autopilot_module") && !suit.nano()) {
+         PowerSystem.message(p, "Only a nano suit can use the Autopilot Module");
+         return false;
+      }
+      if (m.id.equals("remote_module") && suit.nano()) {
+         PowerSystem.message(p, "The Remote Module is for normal suits. A nano suit lives in your heart");
+         return false;
+      }
+      if (now.contains(m.id) && !m.id.endsWith("_disc")) {
          PowerSystem.message(p, m.name + " is already fitted");
          return false;
       }
