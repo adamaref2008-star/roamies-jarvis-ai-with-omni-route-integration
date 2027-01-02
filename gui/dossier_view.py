@@ -103,9 +103,13 @@ class DossierView(RundownView):
     # ── what happens, step by step ───────────────────────────────────────────
     def feed(self, msg: dict) -> None:
         now = self._news = time.monotonic()
-        if "close" in msg:
-            self.close_view()
+        if "close" in msg or "unlisten" in msg:
+            if "close" in msg or self.state == "listen":
+                self.close_view()
             return
+        if "listen" in msg and self._leaving is None and (
+                self.state == "think" or self.data is not None and self._done_at is None):
+            return                            # the microphone is shut while we read: these are late words of the same question
         if self._leaving is not None:
             if not ({"listen", "think", "show"} & msg.keys()):
                 return
@@ -161,6 +165,7 @@ class DossierView(RundownView):
         self.reader = readaloud.Reader(self.who, [b["say"] for b in self.beats], stop, self._log)
         self.reader.start()
         self._speak()
+        dossier.end(data.get("topic", ""))
 
     def _read(self, msg: dict) -> None:
         img = QImage(msg["path"])
@@ -242,6 +247,8 @@ class DossierView(RundownView):
 
     def close_view(self, now: bool = False) -> None:
         self._stop.set()
+        if self.data is not None:
+            dossier.end(self.data.get("topic", ""))
         self._end_clip()
         if now or not self.isVisible():
             self._finish()

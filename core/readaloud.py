@@ -11,6 +11,7 @@ import threading
 
 RATE = 24_000
 FIRST_SOUND = 5.0            # seconds without any sound before a line counts as failed
+TAKES = 3                    # how often one line is tried before the live voice says it
 _LOUD = 500
 
 
@@ -21,12 +22,26 @@ class Line:
         self.text = text
         self.pcm = bytearray()
         self.done = self.failed = self.skipped = False
+        self.takes = 1                       # a line that broke off is read again from its start
         self.changed = threading.Condition()
 
     def add(self, data: bytes) -> None:
         with self.changed:
             self.pcm.extend(data)
             self.changed.notify_all()
+
+    def again(self) -> None:
+        """Forget this take; whoever is playing it starts the sentence over with the next one."""
+        with self.changed:
+            self.pcm = bytearray()
+            self.takes += 1
+            self.changed.notify_all()
+
+    def broke_off(self) -> bool:
+        """The voice sometimes stops in the middle of a sentence: far too little sound for its words."""
+        import numpy as np
+        words, loud = len(self.text.split()), np.flatnonzero(np.abs(self.samples().astype(np.int32)) > _LOUD)
+        return words >= 8 and len(loud) > 0 and (loud[-1] - loud[0]) / RATE < words / 5.5
 
     def finish(self, failed: bool = False) -> None:
         with self.changed:
@@ -41,10 +56,12 @@ class Line:
     def blocks(self, stop: threading.Event, wait: float, size: int = RATE // 25):
         """The sound in small pieces, without the silence at either end. Ends when the line does."""
         import numpy as np
-        at, begun, patience = 0, False, wait
+        at, begun, patience, take = 0, False, wait, self.takes
         while not stop.is_set():
-            done = self.done                          # read before the samples: nothing is missed
-            pcm = self.samples()
+            with self.changed:                        # together, so a new take is never mixed with the old one
+                done, now, pcm = self.done, self.takes, np.frombuffer(bytes(self.pcm[:len(self.pcm) // 2 * 2]), dtype=np.int16)
+            if now != take:
+                at, begun, patience, take = 0, False, wait, now
             loud = np.flatnonzero(np.abs(pcm[at:].astype(np.int32)) > _LOUD) + at
             if not begun:
                 # a little in hand first, so the opening word can't stutter
@@ -53,7 +70,7 @@ class Line:
                     continue
             else:
                 # quiet at the end is only dropped once we know that it is the end
-                end = len(pcm) if not done else (min(len(pcm), int(loud[-1]) + RATE // 12) if len(loud) else at)
+                end = len(pcm) if not done else (min(len(pcm), int(loud[-1]) + RATE // 4) if len(loud) else at)
                 if end - at >= size or (done and end > at):
                     piece = pcm[at:min(end, at + size)]
                     at += len(piece)
@@ -162,6 +179,10 @@ class Reader:
                                 continue
                             if not line.skipped:
                                 owed = await _read(session, line, self._effect(), owed)
+                                while line.broke_off() and line.takes < TAKES and not self.stop.is_set():
+                                    print("[Update] voice stopped mid-sentence: reading it again")
+                                    line.again()
+                                    owed = await _read(session, line, self._effect(), owed)
                             line.finish(failed=line.skipped)
                             misses = 0
                         return
@@ -171,8 +192,11 @@ class Reader:
                 broken = next((x for x in self.lines if not x.done), None)
                 if broken is None:
                     return
-                if broken.pcm or broken.skipped:      # part of it may have been heard already
-                    broken.finish(failed=True)
-                if misses >= 2:
+                if broken.skipped or broken.takes >= TAKES:
+                    broken.finish(failed=True)        # this one is left to the live voice, the rest go on
+                    misses = 0
+                elif broken.pcm:                      # part of it may have been heard already
+                    broken.again()
+                elif misses >= TAKES:
                     raise
                 await asyncio.sleep(0.4)

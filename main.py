@@ -1105,7 +1105,7 @@ class JarvisLive:
             threading.Thread(target=self._run_tool_for_plugin, args=("dossier", {"topic": topic, "question": question}),
                              daemon=True, name="dossier").start()
         else:
-            self.ui.dossier({"close": True})
+            self.ui.dossier({"unlisten": True})              # never stops one that is being read
 
     def _run_tool_for_plugin(self, name: str, parameters: dict) -> str:
         """Run one of the assistant's tools on behalf of an orchestrating plugin.

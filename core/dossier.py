@@ -22,6 +22,32 @@ _TONE = {"jarvis": "calm, precise, dry British wit", "friday": "warm, quick and 
          "nova": "gentle, curious and bright", "ultron": "cold, superior, faintly menacing, but every fact stays true"}
 
 last_call = 0.0          # when the tool last ran (main.py: did the model act on the question?)
+_open: tuple = ("", 0.0)  # the subject being put together or read out, and since when
+_open_lock = threading.Lock()
+
+
+def _plain(topic: str) -> str:
+    return re.sub(r"^(?:the|an?) ", "", " ".join(re.findall(r"\w+", (topic or "").lower())))
+
+
+def begin(topic: str) -> bool:
+    """False when this very subject is already on its way or being read: asked twice, it would cut itself off."""
+    global _open
+    new, now = _plain(topic), time.monotonic()
+    with _open_lock:
+        old, since = _open
+        if old and now - since < 150 and (new == old or now - since < 12 and (f" {new} " in f" {old} " or f" {old} " in f" {new} ")):
+            return False
+        _open = (new, now)
+        return True
+
+
+def end(topic: str) -> None:
+    """It has been read, or was put away: the same subject may be asked for again."""
+    global _open
+    with _open_lock:
+        if _open[0] == _plain(topic):
+            _open = ("", 0.0)
 
 _PROMPT = """You are {name}, an assistant briefing your user out loud while cards appear on screen.
 Question: {topic}
@@ -93,8 +119,8 @@ def _piece(d, **limits) -> dict:
 def clean(raw, topic: str, title: str = "", extract: str = "") -> dict | None:
     """The model's answer made safe to show; the article alone when there is no usable answer."""
     raw = raw if isinstance(raw, dict) else {}
-    intro = _piece(raw.get("intro"), text=110, say=220, picture=90)
-    cards = [c for c in (_piece(x, tag=26, title=30, text=150, say=220, picture=90)
+    intro = _piece(raw.get("intro"), text=110, say=320, picture=90)
+    cards = [c for c in (_piece(x, tag=26, title=30, text=150, say=320, picture=90)
                          for x in (raw.get("cards") if isinstance(raw.get("cards"), list) else []))
              if c["say"] and (c["title"] or c["text"])][:5]
     if not intro["say"] or not cards:
@@ -104,7 +130,7 @@ def clean(raw, topic: str, title: str = "", extract: str = "") -> dict | None:
         intro = {"text": _clip(lines[0], 110), "say": lines[0], "picture": title}
         cards = [{"tag": f"Fact {i}", "title": _clip(title or topic, 30), "text": _clip(s, 150), "say": s, "picture": ""}
                  for i, s in enumerate(lines[1:5], 1)]
-    number = _piece(raw.get("number"), value=9, text=80, say=220)
+    number = _piece(raw.get("number"), value=9, text=80, say=320)
     if not re.search(r"\d", number["value"]) or not number["say"]:
         number = None
     return {"title": _clip(raw.get("title") or title or topic, 34), "question": topic, "intro": intro, "number": number,

@@ -64,6 +64,58 @@ def _():
     assert dossier.clean({"intro": 3, "cards": "no", "number": []}, "x") is None
 
 
+@check("a spoken file is not cut off: asked twice it goes on, a sentence that breaks off is read again")
+def _():
+    import asyncio
+    import contextlib
+    import threading
+    import numpy as np
+    from core import debate_voice, dossier, readaloud
+    from plugins import dossier as tool
+    said, real = [], dossier.gather
+    dossier.gather = lambda topic, *a: dossier.clean(None, topic, topic, "It is a tall iron tower in Paris, France. It was finished in 1889 for a fair.")
+    media, dossier.fetch_media = dossier.fetch_media, lambda *a: None
+    try:
+        player = types.SimpleNamespace(dossier=said.append)
+        for topic in ("the Eiffel Tower", "Eiffel tower", "Eiffel Tower in Paris"):
+            tool.run({"topic": topic}, player)
+        assert sum("show" in m for m in said) == 1, said
+        dossier.end("the Eiffel Tower")
+        tool.run({"topic": "Eiffel Tower"}, player)
+        assert sum("show" in m for m in said) == 2
+    finally:
+        dossier.gather, dossier.fetch_media = real, media
+        dossier.end("Eiffel Tower")
+
+    words, tries = "this sentence has ten words in it and is whole", []
+    sound = (np.sin(np.arange(24_000 * 4) * .2) * 6000).astype(np.int16)
+
+    @contextlib.asynccontextmanager
+    async def connect(_voice):
+        class Session:
+            async def send_client_content(self, **_):
+                tries.append(1)
+
+            async def receive(self):
+                whole = sound if len(tries) == 3 else sound[:24_000]
+                yield types.SimpleNamespace(data=whole.tobytes(), server_content=None)
+                if len(tries) == 1:
+                    raise ConnectionError("dropped")
+                yield types.SimpleNamespace(data=None, server_content=types.SimpleNamespace(generation_complete=True, turn_complete=True))
+                await asyncio.sleep(0)
+        yield Session()
+    kept = readaloud._connect, debate_voice.voice_of
+    readaloud._connect, debate_voice.voice_of = connect, lambda who: "x"
+    try:
+        reader = readaloud.Reader("jarvis", [words], threading.Event(), lambda *_: None)
+        reader.start()
+        while not reader.lines[0].done:
+            threading.Event().wait(.02)
+    finally:
+        readaloud._connect, debate_voice.voice_of = kept
+    assert len(tries) == 3 and not reader.lines[0].failed and len(reader.lines[0].pcm) == sound.nbytes
+
+
 @check("every Holo Lab experience survives random hand input and drawing")
 def _():
     from PyQt6.QtGui import QImage, QPainter

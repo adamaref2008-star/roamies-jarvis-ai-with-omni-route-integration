@@ -129,9 +129,9 @@ class RundownView(QWidget):
                     if speaker is not None and self._play_line(i, speaker):
                         continue
                     self._loud = None
-                    self._hold(False)
+                    switch_talk._voice(self.player, False)      # only the voice: with the mic open it would hear itself and stop
                     said = self._say_live(i, banter.say_this(beat["say"]))
-                    self._hold(True)
+                    switch_talk._voice(self.player, True)
                     if not said:
                         self._start_beat(i, rundown.seconds_for(beat["say"]))
                         self.note = "no voice right now: reading it on screen"
@@ -166,7 +166,13 @@ class RundownView(QWidget):
 
         from core import readaloud
         line, played, rate = self.reader.lines[i], 0, readaloud.RATE
-        for piece in line.blocks(self._stop, wait=7.0):
+        take = line.takes
+        for piece in line.blocks(self._stop, wait=11.0 if i else 7.0):      # later lines have time for a new connection
+            if line.takes != take:                    # it broke off: the sentence starts over
+                take = line.takes
+                if played:
+                    speaker.write(np.zeros((int(rate * GAP), 1), dtype=np.int16))
+                played = 0
             if not played:
                 self._start_beat(i, rundown.seconds_for(line.text))
             speaker.write(piece.reshape(-1, 1))       # returns once there is room for more

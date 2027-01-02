@@ -34,6 +34,8 @@ def run(parameters: dict, player=None, session_memory=None) -> str:
     topic = " ".join(str(parameters.get("topic") or "").split())[:160]
     if not topic:
         return "Ask what it should be about."
+    if not dossier.begin(topic):
+        return "Say nothing at all: this is already on the screen and being read out."
     question = " ".join(str(parameters.get("question") or "").split())[:160] or f"What do we know about {topic}?"
     show({"think": question})
     try:
@@ -44,9 +46,10 @@ def run(parameters: dict, player=None, session_memory=None) -> str:
         print(f"[Dossier] {type(e).__name__}: {e}")
         data = None
     if not data:
+        dossier.end(topic)
         show({"close": True})
         return "The file could not be put together. Answer the question yourself in two or three sentences."
-    data["question"] = question
+    data["question"], data["topic"] = question, topic
     dossier.stamp(data)
     show({"show": data})
     dossier.fetch_media(data, show)
