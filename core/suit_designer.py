@@ -40,6 +40,8 @@ _SHAPES = {
 {_COLOURS}
 A suit has no powers of its own: leave them out. Powers only come from modules and mechanics fitted into its three slots.""",
     "core": f"""{{"name": "1-3 words", "story": "one short sentence", "tier": 1-4 (3 runs every suit), "colour": colour,
+"shape": "circle" | "triangle" | "hexagon" | "diamond" | "star" | "square" | "classic" (the frame on the chest; classic is a bare crystal),
+"design": "stone" | "rings" | "spokes" | "coils" | "vortex" | "web" (the pattern of light inside it),
 "capacity": 0.5-4 (times the suit's energy), "recharge": 0.5-5, "cooling": 0-5}}
 Only if they ask for a nano suit in it (or a suit to go with it), add "suit": the nano suit that lives inside this core and pours out of it.
 Make it match: the same idea, and colours built round the core's own. "suit" is {{"name": "1-2 words, not the core's name", "story": "one short sentence",

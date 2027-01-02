@@ -33,7 +33,7 @@ public class ForgeScreen extends Screen {
    private boolean sure;
    private ArmorStand stand;
    private EditBox ask;
-   private Button build, print, remove, connect;
+   private Button outline, pattern, build, print, remove, connect;
    private boolean was = Link.up();
    private static Path picture;
 
@@ -78,6 +78,8 @@ public class ForgeScreen extends Screen {
          sure = !sure;
          refresh();
       }));
+      outline = addRenderableWidget(Sleek.of("Shape", x + 134, y + 43, 54, 14, b -> restyle(false)));
+      pattern = addRenderableWidget(Sleek.of("Light", x + 192, y + 43, 54, 14, b -> restyle(true)));
       addRenderableWidget(Sleek.of("Design by hand", x + 256, y + TALL - 62, 118, 16, b -> minecraft.setScreen(new BenchScreen())));
       addRenderableWidget(Sleek.of("Schematics", x + WIDE - 132, y + 3, 66, 13, b -> minecraft.setScreen(new dev.skyforge.ai.house.Drafts())));
       addRenderableWidget(Sleek.of("Display", x + WIDE - 182, y + 3, 47, 13, b -> minecraft.setScreen(new dev.skyforge.ai.view.LookScreen())));
@@ -95,6 +97,17 @@ public class ForgeScreen extends Screen {
          said = up ? Link.name + " is connected" : "";
          ask.setHint(Component.literal(up ? "Tell " + Link.name + " what to make, or drop a picture here" : "Connect the assistant to design new ones"));
       }
+   }
+
+   /** The next outline or pattern of light for the picked core. */
+   private void restyle(boolean design) {
+      var o = new com.google.gson.JsonObject();
+      o.addProperty("op", "core_look");
+      o.addProperty("name", picked);
+      if (design) {
+         o.addProperty("design", true);
+      }
+      ForgeClient.ask(0, o);
    }
 
    private void send() {
@@ -200,6 +213,7 @@ public class ForgeScreen extends Screen {
          rows.add(addRenderableWidget(b));
       }
       print.visible = tab == 0;
+      outline.visible = pattern.visible = tab == 1 && Forge.changeable(picked);
       build.active = !picked.isEmpty();
       print.active = remove.active = build.active && (tab != 0 || Forge.stock(picked) == null) && !(tab == 1 && picked.equals("Nano Core"));
       build.setMessage(Component.literal(tab == 0 ? "Wear" : tab == 1 ? "Make" : "Fit"));
@@ -282,7 +296,16 @@ public class ForgeScreen extends Screen {
       line += 3;
       String news = Link.up() ? said : Link.why();
       if (!news.isEmpty()) {
-         g.drawString(font, font.plainSubstrByWidth(news, Link.up() ? 300 : 238), x + 74, y + 6, 0xFFFFD27A);
+         // a strip across the foot of the picture, clear of every button
+         var lines = font.split(net.minecraft.network.chat.Component.literal(news), 112);
+         int n = Math.min(3, lines.size()), top = y + TALL - 32 - n * 10;
+         g.pose().pushPose();
+         g.pose().translate(0, 0, 400);
+         g.fill(x + 131, top - 3, x + 249, y + TALL - 30, 0xD8080D15);
+         for (int i = 0; i < n; i++) {
+            g.drawString(font, lines.get(i), x + 134, top + i * 10, 0xFFFFD27A, false);
+         }
+         g.pose().popPose();
       }
    }
 

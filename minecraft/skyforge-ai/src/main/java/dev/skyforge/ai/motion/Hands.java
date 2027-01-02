@@ -34,6 +34,7 @@ public final class Hands {
       int s = p.getMainArm() == HumanoidArm.RIGHT ? 1 : -1;
       PosePayload state = ClientState.POSES.get(p.getId());
       float time = p.tickCount + partial, k = Mth.lerp(partial, m.kickOld, m.kick), a = Mth.lerp(partial, m.aimOld, m.aim);
+      weight(pose, p, m, partial, s);
       if (a > 0.02F) {
          // bring the palm up to the middle and hold it there, shaking as it charges
          float hum = state == null ? 0 : state.charge() / 30F * 0.008F;
@@ -43,9 +44,10 @@ public final class Hands {
          turn(pose, 9 * a - 3 * full, 0, s * 7 * full * a);
       }
       if (Math.abs(k) > 0.01F) {
-         float snap = Math.min(1.7F, k);
-         pose.translate(0, 0.07F * snap, 0.24F * snap);
-         turn(pose, 20 * snap, 0, s * -6 * snap);
+         float snap = Mth.clamp(k, -0.4F, 0.9F);
+         float shake = Mth.sin(time * 5.1F) * 0.012F * Math.abs(snap);
+         pose.translate(s * 0.02F * snap + shake, 0.09F * snap, 0.19F * snap);      // straight back into the shoulder, and the muzzle climbs
+         turn(pose, 26 * snap, s * 5 * snap, s * -11 * snap);
       }
       float block = Mth.lerp(partial, m.guardOld, m.guard);
       if (block > 0.01F && m.form == dev.skyforge.ai.arms.Gun.WARD) {        // the shield does the work; the blade waits beside it
@@ -54,11 +56,6 @@ public final class Hands {
       } else if (block > 0.01F) {                // the blade laid across the view
          pose.translate(s * -0.1F * block, 0.16F * block, -0.08F * block);
          turn(pose, 4 * block, s * 46 * block, s * 14 * block);
-      }
-      float dress = Dress.watching(p, partial);
-      if (dress > 0) {                           // up in front of you, turning over while the metal closes round it
-         pose.translate(s * -0.16F * dress, 0.2F * dress, -0.06F * dress);
-         turn(pose, 10 * dress, s * 8 * dress, s * (-30 + 55 * Mth.clamp((Loom.on(p, partial) - 8) / 24, 0, 1)) * dress);
       }
       float look = Arsenal.looking(p, partial);
       if (look > 0) {                            // brought up across the view and turned slowly, so its parts can be seen
@@ -80,13 +77,31 @@ public final class Hands {
          pose.translate(s * 0.08F * f, -0.12F * f, 0.05F * f);
          turn(pose, -10 * f, 0, s * -45 * f);
       }
-      if (m.engage > 0) {                        // the arm lifts by itself and the wrist turns over
-         float w = m.bell(m.engage, Motion.ENGAGE, partial);
-         pose.translate(s * -0.12F * w, 0.16F * w, -0.05F * w);
-         turn(pose, 8 * w, 0, s * 80 * w);
-      }
       cuts(pose, m, partial, s, MINE);
    }
+
+   /** A weapon has weight: it trails behind a turn, sinks on a landing, drops to the side in a run and never stands quite still. */
+   private static void weight(PoseStack pose, Player p, Motion m, float partial, int s) {
+      float out = m.armed() ? 1 : 0;
+      long now = System.nanoTime();
+      float went = Mth.clamp((now - seen) / 50_000_000F, 0, 2);
+      seen = now;
+      held += (out - held) * (1 - (float)Math.exp(-0.4F * went));
+      if (held < 0.01F || !(p instanceof LocalPlayer me)) {
+         return;
+      }
+      float yaw = Mth.wrapDegrees(me.getViewYRot(partial) - Mth.rotLerp(partial, me.yBobO, me.yBob)), nod = me.getViewXRot(partial) - Mth.lerp(partial, me.xBobO, me.xBob);
+      float time = p.tickCount + partial, aim = Mth.clamp(Mth.lerp(partial, m.aimOld, m.aim), 0, 1), loose = held * (1 - 0.6F * aim);
+      yaw = Mth.clamp(yaw, -28, 28);
+      nod = Mth.clamp(nod, -20, 20);
+      float fall = Mth.clamp((float)me.getDeltaMovement().y * -0.12F, -0.05F, 0.09F), run = me.isSprinting() && !FlightController.flying(me) && m.swing == 0 ? 1 - aim : 0;
+      running += (run - running) * (1 - (float)Math.exp(-0.3F * went));
+      pose.translate(yaw * -0.0035F * loose + Mth.sin(time * 0.06F) * 0.006F * loose, nod * 0.003F * loose + fall * held + Mth.sin(time * 0.12F) * 0.007F * loose, 0);
+      turn(pose, nod * 0.22F * loose - 13 * running * held, yaw * -0.3F * loose + s * 15 * running * held, yaw * 0.32F * loose + s * 9 * running * held);
+   }
+
+   private static float held, running;
+   private static long seen;
 
    /** What each arm does in each of the strikes: one of the four moves, or -1 for holding still beside it. */
    private static final int[] MINE = {0, 1, 2, 3, -1, -1, 0, -1, 4, 2}, OTHER = {-1, -1, -1, -1, 0, 1, 0, 5, -1, 2};
@@ -159,10 +174,10 @@ public final class Hands {
          return false;
       }
       Motion m = Motion.of(p);
-      float partial = e.getPartialTick(), touch = Math.min(1, m.bell(m.touch, Motion.TOUCH, partial) * 1.8F);
+      float partial = e.getPartialTick();
       Arsenal arms = Arsenal.of(p);
       float pair = arms.form != null && arms.form.paired() ? Mth.clamp((Mth.lerp(partial, arms.turnOld, arms.turn) - 0.25F) / 0.35F, 0, 1) : 0;
-      if (pair <= 0 && (touch <= 0 || FlightController.flying(p))) {
+      if (pair <= 0) {
          return false;
       }
       PoseStack pose = e.getPoseStack();
@@ -179,13 +194,10 @@ public final class Hands {
             turn(pose, 4 * guard, -46 * guard, -14 * guard);
          }
          cuts(pose, m, partial, -1, OTHER);
-      } else if (pair > 0) {      // the second of the two blasters, with a kick of its own
+      } else {      // the second of the two blasters, with a kick of its own
          float aim = Mth.lerp(partial, m.pairOld, m.pair), back = Mth.lerp(partial, m.offKickOld, m.offKick);
          pose.translate(0.1F * aim, -0.5F * (1 - pair) + 0.13F * aim + 0.07F * back, -0.06F * aim + 0.24F * back);
          turn(pose, 9 * aim + 20 * back, 0, 6 * back);
-      } else {
-         pose.translate(-0.1F, -0.5F * (1 - touch) + 0.1F * touch, 0.25F * touch);
-         turn(pose, 24 * touch, 0, 12 * touch);
       }
       pose.translate(-0.64F, -0.6F, -0.72F);
       pose.mulPose(Axis.YP.rotationDegrees(-45));

@@ -61,6 +61,11 @@ public final class ForgeClient {
       });
       bus.addListener((RegisterGuiLayersEvent e) -> e.registerAboveAll(ResourceLocation.fromNamespaceAndPath("skyforge", "powers"), ForgeClient::draw));
       bus.addListener(ForgeClient::colours);
+      bus.addListener((net.neoforged.fml.event.lifecycle.FMLClientSetupEvent e) -> e.enqueueWork(() -> Forge.CORE_ITEMS.forEach(i -> net.minecraft.client.renderer.item.ItemProperties.register(i.get(),
+         ResourceLocation.fromNamespaceAndPath("skyforge", "shape"), (stack, level, who, seed) -> {
+            CoreSpec c = Forge.core(stack);
+            return c == null ? 0 : CoreSpec.SHAPES.indexOf(c.shape) / 10F;
+         }))));
       bus.addListener((EntityRenderersEvent.RegisterRenderers e) -> e.registerBlockEntityRenderer(Forge.PRINTER_ENTITY.get(), c -> new PrinterRenderer()));
       PrinterBlock.open = () -> Minecraft.getInstance().setScreen(new BenchScreen());
       NeoForge.EVENT_BUS.addListener(net.neoforged.bus.api.EventPriority.HIGHEST, (ClientTickEvent.Post e) -> mine());

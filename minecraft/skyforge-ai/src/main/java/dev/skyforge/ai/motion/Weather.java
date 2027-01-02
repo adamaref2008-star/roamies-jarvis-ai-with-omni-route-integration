@@ -124,7 +124,7 @@ public final class Weather<T extends LivingEntity, M extends HumanoidModel<T>> e
       if (!(e instanceof Player) || e.isInvisible()) {
          return;
       }
-      Heart.worn(pose, buffers, getParentModel().body, e, age);
+      Heart.worn(pose, buffers, light, getParentModel().body, e, age);
       State s = ALL.get(e.getId());
       if (s == null) {
          return;

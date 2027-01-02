@@ -145,6 +145,7 @@ public final class Forge {
             e.accept(PRINTER_ITEM.get());
             e.accept(dev.skyforge.ai.care.Care.BAY_ITEM.get());
             e.accept(NANO_CORE.get());
+            READY.forEach((id, c) -> e.accept(coreItem(id, c.tier)));
             dev.skyforge.ai.gear.Gear.items().forEach(e::accept);
          }
          for (Suit s : Suit.values()) {
@@ -227,6 +228,11 @@ public final class Forge {
       return id == null ? null : CORES.get(id);
    }
 
+   /** A core of their own making, as against Skyforge's. */
+   public static boolean changeable(String name) {
+      return CORES.entrySet().stream().anyMatch(e -> e.getValue().name.equals(name) && !e.getKey().equals(NANO) && !e.getKey().startsWith("ready_"));
+   }
+
    public static CoreSpec coreIn(LivingEntity e) {
       return core(SuitHelper.socket(e));
    }
@@ -282,6 +288,7 @@ public final class Forge {
          o.getAsJsonObject("cores").entrySet().forEach(e -> CORES.put(e.getKey(), new CoreSpec(e.getValue().getAsJsonObject())));
       }
       CORES.put(NANO, nanoCore());
+      CORES.putAll(READY);
       if (o.has("mechanics")) {
          o.getAsJsonObject("mechanics").entrySet().forEach(e -> {
             Power p = Power.read(e.getValue().getAsJsonObject());
@@ -305,6 +312,27 @@ public final class Forge {
    /** Still exactly as it came with the mod. */
    private static boolean untouched(int slot) {
       return slot >= FIRST && SUITS[slot] != null && SUITS[slot].write().equals(new Blueprint(BUILT_IN.get(slot - FIRST)).write());
+   }
+
+   /** Cores everybody has: one of each shape, each with its own light. */
+   private static final Map<String, CoreSpec> READY = ready();
+
+   private static Map<String, CoreSpec> ready() {
+      Map<String, CoreSpec> out = new java.util.LinkedHashMap<>();
+      String[][] all = {{"Halo", "circle", "coils", "#6FE3FF", "Ten coils that hand one spark round and round.", "1.6", "2", "1.5"}, {"Delta", "triangle", "rings", "#8CF0FF", "Three sides, and everything falls inwards.", "1.3", "3.2", "1"},
+         {"Hive", "hexagon", "web", "#FFB23E", "Six walls strung with live wire.", "2.4", "1.4", "2"}, {"Shard", "diamond", "stone", "#B57BFF", "A single cut stone that never dims.", "2", "1.8", "1"},
+         {"Pulsar", "star", "spokes", "#FF5A6E", "It throws a spark to every point.", "1.2", "2.6", "3"}, {"Vault", "square", "vortex", "#5CFFB0", "Four thick walls round a slow whirlpool.", "3.2", "0.9", "2"},
+         {"Maelstrom", "circle", "vortex", "#4E8CFF", "A storm with a rim round it.", "1.8", "2.2", "1"}, {"Trident", "triangle", "spokes", "#FFD24A", "Three beams meet in the middle.", "1.4", "2.4", "2"}};
+      for (String[] c : all) {
+         JsonObject o = new JsonObject();
+         String[] key = {"name", "shape", "design", "colour", "story", "capacity", "recharge", "cooling"};
+         for (int i = 0; i < key.length; i++) {
+            o.addProperty(key[i], i == 0 ? c[0] + " Core" : c[i]);
+         }
+         o.addProperty("tier", 3);
+         out.put("ready_" + c[0].toLowerCase(java.util.Locale.ROOT), new CoreSpec(o));
+      }
+      return out;
    }
 
    private static CoreSpec nanoCore() {
@@ -391,6 +419,20 @@ public final class Forge {
          case "suit" -> suit(p, name, spec, !o.has("build") || o.get("build").getAsBoolean(), o.has("machine") && o.get("machine").getAsBoolean());
          case "core" -> newCore(p, name, spec, !o.has("build") || o.get("build").getAsBoolean());
          case "mechanic" -> mechanic(p, name, spec, !o.has("build") || o.get("build").getAsBoolean());
+         case "core_look" -> {                     // the two buttons on the Forge's core page
+            String id = find(CORES, c -> c.name, name);
+            if (id == null || NANO.equals(id) || READY.containsKey(id)) {
+               yield "That one keeps its look. Design your own to change it.";
+            }
+            JsonObject now = CORES.get(id).write();
+            boolean design = o.has("design");
+            List<String> of = design ? CoreSpec.DESIGNS : CoreSpec.SHAPES;
+            String key = design ? "design" : "shape";
+            now.addProperty(key, of.get((of.indexOf(now.get(key).getAsString()) + 1) % of.size()));
+            CORES.put(id, new CoreSpec(now));
+            changed(p);
+            yield name + ": " + now.get("shape").getAsString() + " with " + now.get("design").getAsString();
+         }
          case "list" -> list();
          case "describe" -> describe(name);
          case "build" -> stock(name) != null ? stock(p, stock(name)) : build(p, name);
@@ -539,6 +581,9 @@ public final class Forge {
       if (NANO.equals(id)) {
          return "The Nano Core can't be changed, but I can design another one like it.";
       }
+      if (id != null && READY.containsKey(id)) {
+         return CORES.get(id).name + " is one of Skyforge's own and can't be changed, but I can design another one like it.";
+      }
       if (id != null) {
          JsonObject was = CORES.get(id).write();
          JsonObject inner = inside(spec);
@@ -568,7 +613,7 @@ public final class Forge {
          spec.addProperty("tier", Math.max(3, (int)new Spec(spec).number("tier", 3, 1, 4)));     // weaker ones can't run a nano suit
       }
       CoreSpec c = new CoreSpec(spec);
-      if (CORES.size() >= MOST) {
+      if (CORES.size() - READY.size() >= MOST) {
          return "The core shelf is full. Remove one first. " + list();
       }
       if (CORES.values().stream().anyMatch(k -> same(k.name, c.name))) {
@@ -916,6 +961,9 @@ public final class Forge {
       String core = find(CORES, c -> c.name, name), m = find(MECHANICS, Power::name, name);
       if (NANO.equals(core)) {
          return "The Nano Core is part of the suits and stays.";
+      }
+      if (core != null && READY.containsKey(core)) {
+         return name + " is one of Skyforge's own cores and stays.";
       }
       if (core != null && same(CORES.get(core).name, name)) {
          CORES.remove(core);

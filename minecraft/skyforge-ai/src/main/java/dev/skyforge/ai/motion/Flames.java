@@ -185,6 +185,7 @@ public final class Flames extends RenderType {
    }
 
    static void clear() {
+      Jets.wearer = null;
       JETS.clear();
       NOZZLES.clear();
    }

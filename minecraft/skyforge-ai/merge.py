@@ -343,10 +343,44 @@ files[A + "textures/item/nova_seed_light.png.mcmeta"] = files[A + "textures/item
 files[A + "models/item/nova_seed.json"] = json.dumps({"parent": "minecraft:item/generated", "textures": {
     "layer0": "skyforge:item/nova_seed", "layer1": "skyforge:item/nova_seed_light"}}).encode()
 
+# no metal maps: shader packs that read them take all colour off a metal, and a suit with the sun behind it turned black
+for n in [n for n in files if re.match(r"assets/skyforge/textures/suit/\w+_s\.png$", n)]:
+    del files[n]
+
+# the shapes a designed core can have, as icons: a metal frame and the light in it
+def shaped(name):
+    n = {"triangle": 3, "hexagon": 6, "diamond": 4, "square": 4, "star": 10}.get(name, 40)
+    turn = {"triangle": -math.pi / 2, "square": math.pi / 4}.get(name, math.pi / 2)
+    size, up = 32, 8
+    pts = lambda r: [(size * up / 2 + math.cos(i * 2 * math.pi / n + turn) * r * up * (.55 if name == "star" and i % 2 else 1.16 if n == 3 else 1) * (.76 if name == "diamond" else 1),
+                      size * up / 2 - math.sin(i * 2 * math.pi / n + turn) * r * up * (.55 if name == "star" and i % 2 else 1.16 if n == 3 else 1) - (3 * up if n == 3 else 0)) for i in range(n)]
+    from PIL import ImageDraw
+    def draw(steps):
+        im = Image.new("RGBA", (size * up, size * up)); d = ImageDraw.Draw(im)
+        for r, c in steps: d.polygon(pts(r), fill=c)
+        return im.resize((size, size), Image.BOX)
+    g = lambda v, a=255: (v, v, v, a)
+    none = (0, 0, 0, 0)
+    return draw([(14.5, (28, 31, 38, 255)), (13.6, (150, 158, 170, 255)), (12.2, (96, 104, 118, 255)), (11.2, (20, 23, 30, 255))]), draw([(10.6, g(225)), (9, g(120)), (7.6, g(200)), (6.2, g(90)), (4.6, g(255))])
+SHAPES = ["classic", "circle", "triangle", "hexagon", "diamond", "star", "square"]
+for s_ in SHAPES[1:]:
+    a_, b2 = shaped(s_)
+    files[A + f"textures/item/core_{s_}_metal.png"], files[A + f"textures/item/core_{s_}_light.png"] = png(a_), png(b2)
+    files[A + f"models/item/core_{s_}.json"] = json.dumps({"parent": "minecraft:item/generated", "textures": {"layer0": f"skyforge:item/core_{s_}_metal", "layer1": f"skyforge:item/core_{s_}_light"}}).encode()
+for t in range(1, 5):
+    o = json.loads(files[A + f"models/item/forged_core_{t}.json"])
+    o["overrides"] = [{"predicate": {"skyforge:shape": i / 10 - .01}, "model": f"skyforge:item/core_{s_}"} for i, s_ in enumerate(SHAPES) if i]
+    files[A + f"models/item/forged_core_{t}.json"] = json.dumps(o).encode()
+
 # the heart slot: every core fits
 CORES = ["scrap_core", "flux_core", "star_core", "prism_core", "nano_core", "guard_core", "nova_seed"] + ["forged_core_%d" % t for t in (1, 2, 3, 4)]
 files["data/skyforge/curios/slots/heart.json"] = json.dumps({"order": 20, "size": 1, "icon": "skyforge:slot/heart", "validators": ["curios:tag"]}).encode()
-files["data/skyforge/curios/entities/heart.json"] = json.dumps({"entities": ["player"], "slots": ["heart"]}).encode()
+files["data/skyforge/curios/entities/heart.json"] = json.dumps({"entities": ["player"], "slots": ["heart", "jet_gloves", "jet_boots"]}).encode()
+for i, (slot_, kind) in enumerate({"jet_gloves": "palm_thruster", "jet_boots": "jet_boot"}.items()):
+    files[f"data/skyforge/curios/slots/{slot_}.json"] = json.dumps({"order": 21 + i, "size": 2, "icon": f"skyforge:slot/{slot_}", "validators": ["curios:tag"]}).encode()
+    files[f"data/curios/tags/item/{slot_}.json"] = json.dumps({"values": [f"skyforge:{side}_{kind}" for side in ("left", "right")]}).encode()
+    shade = Image.open(io.BytesIO(files[A + f"textures/item/left_{kind}.png"])).convert("RGBA").resize((16, 16), Image.BOX)
+    files[A + f"textures/slot/{slot_}.png"] = png(Image.merge("RGBA", [Image.new("L", (16, 16), 85)] * 3 + [shade.getchannel("A").point(lambda v: 255 if v > 110 else 0)]))
 files["data/curios/tags/item/heart.json"] = json.dumps({"values": ["skyforge:" + c for c in CORES]}).encode()
 slot = Image.new("RGBA", (16, 16))
 for y, row in enumerate(["", "", "", "...##..##.......", "..#..##..#......", "..#......#......", "..#..##..#......", "...#.##.#.......", "....#..#........", ".....##.........", "", "", ""]):
@@ -354,7 +388,7 @@ for y, row in enumerate(["", "", "", "...##..##.......", "..#..##..#......", "..
         if c == "#": slot.putpixel((x + 2, y + 1), (85, 85, 85, 255))
 files[A + "textures/slot/heart.png"] = png(slot)
 lang = json.loads(files[A + "lang/en_us.json"])
-lang.update({"curios.identifier.heart": "Heart", "curios.modifiers.heart": "In your heart:", "key.skyforge.take_off": "Take the suit off", "key.skyforge.form": "Call suit / nano weapon",
+lang.update({"curios.identifier.jet_gloves": "Jet gloves", "curios.identifier.jet_boots": "Jet boots", "curios.modifiers.jet_gloves": "On your hands:", "curios.modifiers.jet_boots": "On your feet:", "curios.identifier.heart": "Heart", "curios.modifiers.heart": "In your heart:", "key.skyforge.take_off": "Take the suit off", "key.skyforge.form": "Call suit / nano weapon",
              "entity.skyforge.parked_suit": "Parked Suit"})
 lang.update({"key.skyforge.next_blaster": "Next blaster", "key.skyforge.look_blaster": "Look over blaster", "entity.skyforge.plasma_ball": "Plasma"})
 files[A + "lang/en_us.json"] = json.dumps(lang, indent=1).encode()

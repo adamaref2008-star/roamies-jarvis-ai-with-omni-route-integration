@@ -20,10 +20,18 @@ public abstract class HoldPose<T extends LivingEntity, M extends EntityModel<T>>
    @Shadow
    protected M model;
 
+   /** Once before the body itself is drawn, for the parts of it that show, */
+   @Inject(method = "render(Lnet/minecraft/world/entity/LivingEntity;FFLcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/MultiBufferSource;I)V", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/renderer/entity/LivingEntityRenderer;getRenderType(Lnet/minecraft/world/entity/LivingEntity;ZZZ)Lnet/minecraft/client/renderer/RenderType;"))
+   private void ai$first(T e, float yaw, float partial, PoseStack pose, MultiBufferSource buffers, int light, CallbackInfo ci) {
+      ai$hold(e, yaw, partial, pose, buffers, light, ci);
+   }
+
+   /** and once after, for the suit on top of it. */
    @Inject(method = "render(Lnet/minecraft/world/entity/LivingEntity;FFLcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/MultiBufferSource;I)V", at = @At(value = "INVOKE", target = "Ljava/util/List;iterator()Ljava/util/Iterator;"))
    private void ai$hold(T e, float yaw, float partial, PoseStack pose, MultiBufferSource buffers, int light, CallbackInfo ci) {
       if (e instanceof Player && model instanceof PlayerModel<?> m) {
          Motion.of(e).flight.hold(m);
+         dev.skyforge.ai.motion.Still.measure(dev.skyforge.suit.SuitHelper.active(e) != null ? m : null);
       }
    }
 }

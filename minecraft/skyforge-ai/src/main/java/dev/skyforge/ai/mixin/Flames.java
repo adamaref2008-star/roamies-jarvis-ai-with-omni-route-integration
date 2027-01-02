@@ -16,13 +16,22 @@ public abstract class Flames {
       var own = dev.skyforge.ai.forge.Forge.of(dev.skyforge.suit.SuitHelper.active(e));
       Jets.who = e.getId() + 1;
       Jets.count = 0;
+      Jets.wearer = e;
       Jets.flame = own == null ? -1 : own.flame;
    }
 
-   /** A palm that points ahead is reaching, not pushing. */
+   /** The flame of a hand starts at the end of that suit's own glove. A palm that points ahead is reaching, not pushing. */
    @Inject(method = "flame", at = @At("HEAD"), cancellable = true)
    private void ai$reach(PoseStack pose, VertexConsumer vc, net.minecraft.client.model.geom.ModelPart part, float x, float y, float throttle, float size, float time, CallbackInfo ci) {
-      if (size == 0.6F && part.xRot < -1.5F) {
+      if (size == 0.6F) {
+         if (part.xRot >= -1.5F) {
+            var at = dev.skyforge.ai.motion.Palms.end(dev.skyforge.suit.SuitHelper.worn(Jets.wearer, net.minecraft.world.entity.EquipmentSlot.CHEST), Jets.wearer, x > 0);
+            pose.pushPose();
+            part.translateAndRotate(pose);
+            pose.translate(at.x / 16, (at.y - 0.25F) / 16, at.z / 16);
+            Jets.plume(pose, vc, throttle, size, time);
+            pose.popPose();
+         }
          ci.cancel();
       }
    }

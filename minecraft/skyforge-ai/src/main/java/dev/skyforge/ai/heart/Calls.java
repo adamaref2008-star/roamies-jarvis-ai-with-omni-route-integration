@@ -90,6 +90,10 @@ public final class Calls {
       if (suit == null || p.isSpectator() || p.getVehicle() != null || JOBS.containsKey(p.getUUID()) || PowerSystem.data(p).deploying != null) {
          return;
       }
+      if (Jets.only(p)) {
+         Jets.off(p);
+         return;
+      }
       boolean held = p.getAbilities().flying || p.isInWater() || p.onClimbable();      // nothing to fall from
       if (!held && (PowerSystem.data(p).flying || !p.onGround())) {
          Vec3 from = p.position();
@@ -146,7 +150,7 @@ public final class Calls {
 
    /** X with no suit on. */
    static void call(ServerPlayer p) {
-      if (SuitHelper.active(p) != null || p.isSpectator() || JOBS.containsKey(p.getUUID()) || PowerSystem.data(p).deploying != null) {
+      if (SuitHelper.active(p) != null && !Jets.only(p) || p.isSpectator() || JOBS.containsKey(p.getUUID()) || PowerSystem.data(p).deploying != null) {
          return;
       }
       ItemStack heart = Heart.get(p);

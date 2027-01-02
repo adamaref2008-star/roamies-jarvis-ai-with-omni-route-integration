@@ -54,7 +54,7 @@ public final class NanoKey {
             spent = true;
             if (nano || p.getItemBySlot(EquipmentSlot.CHEST).getItem() instanceof NovaSeedItem) {
                FlightController.send(Action.NANO);
-            } else if (SuitHelper.active(p) == null) {
+            } else if (SuitHelper.active(p) == null || dev.skyforge.ai.heart.Jets.only(p)) {
                dev.skyforge.ai.heart.HeartClient.call();
             }
          } else if (!down) {                       // down and up again within one tick

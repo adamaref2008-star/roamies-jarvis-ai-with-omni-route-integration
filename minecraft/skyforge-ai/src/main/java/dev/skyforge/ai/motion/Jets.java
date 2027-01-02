@@ -19,6 +19,7 @@ public final class Jets {
 
    /** Whose flames are being drawn, and how many so far. */
    public static int who, count;
+   public static net.minecraft.world.entity.LivingEntity wearer;
 
    private Jets() {
    }
@@ -46,9 +47,6 @@ public final class Jets {
          : new int[]{0xE6F6FF, warm(0x86C6FF, 0xFFD070, push), warm(0x3C82FF, 0xFF7E1C, push), warm(0x1A3CC8, 0xC02606, push)};
       boolean palm = size == 0.6F;                  // the size the suits ask for at a hand
       pose.pushPose();
-      if (palm) {
-         pose.translate(0, -1.1F / 16, 0);          // starts inside the hand, not under it
-      }
       boolean taken = Flames.jet(pose, length * 1.45F, wide * (palm ? 1.15F : 1.2F), heat, 0.35F + 0.65F * push, time, count, 0.5F, who * 16 + ++count, palm);
       pose.popPose();
       if (taken) {

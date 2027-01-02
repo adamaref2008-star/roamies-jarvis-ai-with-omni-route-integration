@@ -182,7 +182,15 @@ public final class Loom<T extends LivingEntity, M extends HumanoidModel<T>> exte
          pose.pushPose();
          body.body.translateAndRotate(pose);
          pose.translate(0, 3.5F / 16, (p.getItemBySlot(EquipmentSlot.CHEST).isEmpty() ? -2.35F : -3.3F) / 16);
-         light(Gfx.energy(buffers), pose, 0.1F, age * 0.05F, 1, 0xFFFFFF, glow, 0.9F);
+         var spec = dev.skyforge.ai.forge.Forge.core(dev.skyforge.ai.heart.Heart.get(p));
+         if (spec != null && spec.shaped()) {
+            pose.mulPose(Axis.XP.rotationDegrees(180));
+            CoreLook.frame(pose, buffers, light, spec, 0.11F, 0xFFD2DAE4);
+            pose.translate(0, 0, 0.012F);
+            CoreLook.light(pose, Gfx.energy(buffers), spec, 0.11F, age, 1);
+         } else {
+            light(Gfx.energy(buffers), pose, 0.1F, age * 0.05F, 1, 0xFFFFFF, glow, 0.9F);
+         }
          pose.popPose();
       }
       if (s.seed) {

@@ -14,7 +14,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 public abstract class HudView {
    @Inject(method = "render", at = @At("HEAD"), cancellable = true)
    private static void ai$inside(GuiGraphics g, DeltaTracker delta, CallbackInfo ci) {
-      if (Visor.draw(g, delta)) {
+      if (Visor.draw(g, delta) || dev.skyforge.ai.view.SmallHud.draw(g)) {
          ci.cancel();
       }
    }

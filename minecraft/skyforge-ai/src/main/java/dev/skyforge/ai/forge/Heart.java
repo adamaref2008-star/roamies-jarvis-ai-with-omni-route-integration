@@ -26,15 +26,27 @@ public final class Heart {
    }
 
    /** On the chest of whoever has one fitted. */
-   public static void worn(PoseStack pose, MultiBufferSource buffers, ModelPart body, LivingEntity e, float time) {
+   public static void worn(PoseStack pose, MultiBufferSource buffers, int light, ModelPart body, LivingEntity e, float time) {
       Suit suit = SuitHelper.worn(e, EquipmentSlot.CHEST);
-      if (suit == null || suit == Suit.RIG || !SuitHelper.powered(e) || !nano(Forge.coreIn(e))) {
+      CoreSpec own = Forge.coreIn(e);
+      if (suit == null || suit == Suit.RIG || !SuitHelper.powered(e) || !nano(own) && (own == null || !own.shaped())) {
          return;
       }
       float depth = (suit == Suit.COLOSSUS ? -4.3F : suit.nano() ? -3.25F : -3.8F) * HardSurface.TORSO.blend(SuitModel.shape(suit)).z(3.5F) - 0.35F;
       pose.pushPose();
       body.translateAndRotate(pose);
       pose.translate(0, 3.5F / 16, depth / 16 - 0.05F);
+      if (own.shaped()) {
+         var state = dev.skyforge.client.ClientState.POSES.get(e.getId());
+         float live = dev.skyforge.client.Fx.awake(e, time) * (state != null && (state.firing() || state.boosting()) ? 1.2F : 0.95F);
+         pose.mulPose(Axis.XP.rotationDegrees(180));             // a body hangs upside down from its neck
+         pose.translate(0, 0, 0.02F);
+         dev.skyforge.ai.motion.CoreLook.frame(pose, buffers, light, own, 0.125F, 0xFFD2DAE4);
+         pose.translate(0, 0, 0.012F);
+         dev.skyforge.ai.motion.CoreLook.light(pose, Gfx.energy(buffers), own, 0.125F, time, live);
+         pose.popPose();
+         return;
+      }
       cage(pose, Gfx.energy(buffers), 0.155F, time, 0x4C9BFF, 0.85F);
       pose.popPose();
    }
@@ -45,6 +57,13 @@ public final class Heart {
       if (nano(c)) {
          Draw.galaxy(vc, pose, size * 0.62F, time * 0.05F, 1, 0xA8D0FF, rgb, 1);
          cage(pose, vc, size, time, 0x1E5FE0, 0.6F);
+         return;
+      }
+      if (c.shaped()) {
+         pose.pushPose();
+         pose.mulPose(Axis.XP.rotationDegrees(180));           // a screen counts downwards
+         dev.skyforge.ai.motion.CoreLook.light(pose, vc, c, size * 0.95F, time, 1);
+         pose.popPose();
          return;
       }
       pose.pushPose();

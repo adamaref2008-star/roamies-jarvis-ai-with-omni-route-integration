@@ -35,7 +35,7 @@ public final class Flight {
    private final Spring rightUp = new Spring(), leftUp = new Spring();
    private final Spring[] free = {new Spring(), new Spring()};
    private final float[] share = new float[LOOPS.length];
-   private float spin, spinOld, lastPace, push, power, yawWas = Float.NaN, fell, near, twirl, twirlOld;
+   private float spin, spinOld, lastPace, push, power, yawWas = Float.NaN, facing = Float.NaN, along, across, fell, near, twirl, twirlOld;
    private int liftoff = LIFTOFF, surge = SURGE, flare = FLARE, rolling, rollDir = 1, calm;
    private int crash, crashFor, turns, crashDir, adrift, falling;
    private boolean flew, boosted, dropping, hard;
@@ -126,6 +126,11 @@ public final class Flight {
       landing = null;
    }
 
+   /** Anything of this suit's on the body at all: then other animation mods let go of it. */
+   public boolean busy() {
+      return air.now > 0.01F || air.old > 0.01F || crash > 0;
+   }
+
    public boolean crashing() {
       return crash > 0;
    }
@@ -139,7 +144,11 @@ public final class Flight {
       boolean ours = SuitHelper.active(p) != null, others = p.getAbilities().flying || p.isFallFlying() || p.isPassenger() || p.isSleeping();
       boolean flying = ours && !p.isPassenger() && !p.isSleeping() && state != null && state.flying(), boosting = flying && state.boosting();
       if (flying && crash == 0) {
-         p.yBodyRot = Mth.rotLerp(boosting ? 0.6F : 0.35F, p.yBodyRot, p.getYHeadRot());
+         // from where we left it: the game turns the body round to walk backwards and sideways, every tick
+         facing = Float.isNaN(facing) ? p.yBodyRotO : Mth.rotLerp(boosting ? 0.6F : 0.35F, facing, p.getYHeadRot());
+         p.yBodyRot = facing;
+      } else {
+         facing = Float.NaN;
       }
       float yaw = p.yBodyRot * Mth.DEG_TO_RAD, t = p.tickCount;
       double dx = p.getX() - p.xo, dy = p.getY() - p.yo, dz = p.getZ() - p.zo;
@@ -178,7 +187,9 @@ public final class Flight {
       float[] want;
       boolean landingNow = false;
       if (flying) {
-         want = drift(t, ahead, right, (float)dy, braking);
+         along += (ahead - along) * 0.24F;      // from forwards to backwards through the middle, not in one jump
+         across += (right - across) * 0.3F;
+         want = drift(t, along, across, (float)dy, braking);
          mix(want, race(t, dx, dy, dz, p.getXRot()), smooth(fast.now));
          want[TILT] += Mth.clamp(push * 60, -7, 7) * (1 - fast.now);     // leans into speeding up, sits back from slowing down
          float line = want[LEAN];
@@ -190,6 +201,7 @@ public final class Flight {
          limp(p, want, t);
          landing = null;
       } else {
+         along = across = 0;
          want = new float[SIZE];
          if (dropping) {
             want = Clips.at("freefall", t);
@@ -452,7 +464,7 @@ public final class Flight {
    }
 
    private final float[] kept = new float[36];
-   private boolean keeps;
+   private boolean keeps, arms;
 
    private static net.minecraft.client.model.geom.ModelPart[] parts(net.minecraft.client.model.PlayerModel<?> m) {
       return new net.minecraft.client.model.geom.ModelPart[]{m.head, m.body, m.rightArm, m.leftArm, m.rightLeg, m.leftLeg};
@@ -460,7 +472,14 @@ public final class Flight {
 
    /** Remembers the finished pose, so that {@link #hold} can put it back if anything moves the body between here and the drawing. */
    public void keep(net.minecraft.client.model.PlayerModel<?> m, float partial) {
-      keeps = weight(partial) > 0.01F;
+      keep(m, partial, false);
+   }
+
+   /** {@code armed}: a weapon is in use, so the arms and the turn of the chest are kept as well, whoever else wants them. */
+   public void keep(net.minecraft.client.model.PlayerModel<?> m, float partial, boolean armed) {
+      boolean flying = weight(partial) > 0.01F;
+      arms = armed && !flying;
+      keeps = flying || armed;
       if (keeps) {
          int i = 0;
          for (var p : parts(m)) {
@@ -478,6 +497,10 @@ public final class Flight {
       if (keeps) {
          int i = 0;
          for (var p : parts(m)) {
+            if (arms && p != m.body && p != m.rightArm && p != m.leftArm) {
+               i += 6;                          // legs and head stay as the walk has them
+               continue;
+            }
             p.xRot = kept[i++];
             p.yRot = kept[i++];
             p.zRot = kept[i++];

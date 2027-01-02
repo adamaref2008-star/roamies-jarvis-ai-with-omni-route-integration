@@ -23,7 +23,7 @@ import net.minecraft.world.phys.Vec3;
 
 /** What each suited player's arms are up to: swings, blocks, recoil and launches. */
 public final class Motion {
-   static final int SWING = 11, GROW = 28, ROCKET = 14, TOUCH = 24, FOLD = 12, ENGAGE = 44, RELEASE = 18;
+   static final int SWING = 12, GROW = 28, ROCKET = 14, TOUCH = 24, FOLD = 12, ENGAGE = 44, RELEASE = 18;
    private static final Map<Integer, Motion> ALL = new HashMap<>();
 
    public final Flight flight = new Flight();
@@ -42,11 +42,12 @@ public final class Motion {
    float offKick, offKickOld, guard, guardOld, pair, pairOld;
    /** What the arm has turned into, or the palm when it is an arm. */
    Gun form = Gun.PALM;
-   private float whip;
+   private float whip, aimSpeed;
    private int vent;
    private int lastSwing, lastHurt;
    private boolean swung;
    private double lastPace;
+   private float look;
 
    public static Motion of(LivingEntity e) {
       return ALL.computeIfAbsent(e.getId(), k -> new Motion());
@@ -134,7 +135,11 @@ public final class Motion {
          Shots.ring(at, Vec3.directionFromRotation(0, p.yBodyRot), color(p), 0.05F, 0.9F, 7);
       }
       firing &= !edge;
-      aim += ((firing ? 1 : 0) - aim) * 0.5F;
+      aimSpeed = (aimSpeed + ((firing ? 1 : 0) - aim) * 0.34F) * 0.58F;      // up, a touch too far, steady
+      aim += aimSpeed;
+      if (!firing && aim < 0.01F) {
+         aim = aimSpeed = 0;
+      }
       ready += ((heavy() && grow == 0 ? 1 : 0) - ready) * 0.2F;
       lastHurt = p.hurtTime;
 
@@ -283,18 +288,18 @@ public final class Motion {
       return swing == 0 ? 0 : Mth.clamp((span - swing + partial) / span, 0, 1);
    }
 
-   /** The blade's own journey: back a little, across fast, then hold. */
+   /** The blade's own journey: drawn back, faster and faster into the blow, a little past it, and home. */
    static float strike(float t) {
-      if (t < 0.24F) {
-         return -0.14F * Mth.sin(t / 0.24F * Mth.HALF_PI);
+      if (t < 0.3F) {
+         return -0.2F * smooth(t / 0.3F);
       }
-      float k = Mth.clamp((t - 0.24F) / 0.3F, 0, 1);
-      return -0.14F + 1.14F * (1 - (1 - k) * (1 - k) * (1 - k));
+      float k = Mth.clamp((t - 0.3F) / 0.28F, 0, 1), cut = k * k * (3 - 2 * k), over = Mth.clamp((t - 0.58F) / 0.3F, 0, 1);
+      return -0.2F + 1.27F * cut - 0.07F * smooth(over);
    }
 
-   /** How much of the swing's pose to use: all of it, easing out at the end. */
+   /** How much of the swing's pose to use: in and out without a jolt. */
    static float hold(float t) {
-      return t <= 0 ? 0 : Math.min(1, t * 9) * Mth.clamp((1 - t) / 0.3F, 0, 1);
+      return t <= 0 ? 0 : smooth(Math.min(1, t * 5)) * smooth(Mth.clamp((1 - t) / 0.34F, 0, 1));
    }
 
    float bell(int left, int all, float partial) {
@@ -323,7 +328,12 @@ public final class Motion {
 
    /** In the middle of a weapon move, a climb or anything else of the suit's that uses the limbs. */
    boolean acting() {
-      return swing > 0 || grow > 0 || rocket > 0 || touch > 0 || fold > 0 || engage > 0 || aim > 0.05F || kick > 0.05F || hang > 0.02F || climb > 0.02F || ready > 0.05F || kick < -0.03F;
+      return swing > 0 || grow > 0 || rocket > 0 || fold > 0 || aim > 0.05F || kick > 0.05F || ready > 0.05F || kick < -0.03F;
+   }
+
+   /** A weapon has the arms right now. */
+   public boolean armed() {
+      return swing > 0 || grow > 0 || rocket > 0 || fold > 0 || aim > 0.02F || Math.abs(kick) > 0.03F || guard > 0.02F || pair > 0.02F || ready > 0.05F || form.edged() || look > 0.02F;
    }
 
    private static float smooth(float k) {
@@ -386,8 +396,8 @@ public final class Motion {
             twist(m, Mth.lerp(c, 0.95F, -0.95F) * h);
             if (still) {
                m.body.xRot += 0.12F * h;
-               set(m.leftLeg, h * 0.8F, -0.35F, 0, -0.18F);
-               set(m.rightLeg, h * 0.8F, 0.35F, 0, 0.18F);
+               leg(m.leftLeg, h * 0.8F, -0.35F, 0, -0.18F);
+               leg(m.rightLeg, h * 0.8F, 0.35F, 0, 0.18F);
             }
          }
          default -> { // over the top; from the air with the knees up and both hands
@@ -398,8 +408,8 @@ public final class Motion {
             if (still) {
                m.body.xRot += Mth.lerp(c, -0.15F, 0.42F) * h;
                if (dive) {
-                  set(m.leftLeg, h * 0.8F, Mth.lerp(c, 0.5F, -1.1F), 0, 0);
-                  set(m.rightLeg, h * 0.8F, Mth.lerp(c, 0.75F, 0.2F), 0, 0);
+                  leg(m.leftLeg, h * 0.8F, Mth.lerp(c, 0.5F, -1.1F), 0, 0);
+                  leg(m.rightLeg, h * 0.8F, Mth.lerp(c, 0.75F, 0.2F), 0, 0);
                } else {
                   step(m, h, 0.47F);
                }
@@ -408,9 +418,16 @@ public final class Motion {
       }
    }
 
+   /** How much of the legs a weapon may have: all when standing, none when walking or off the ground. */
+   private static float feet;
+
+   private static void leg(ModelPart p, float k, float x, float y, float z) {
+      set(p, k * feet, x, y, z);
+   }
+
    private static void step(PlayerModel<?> m, float h, float far) {
-      set(m.leftLeg, h * 0.7F, -far, 0, 0);
-      set(m.rightLeg, h * 0.7F, far, 0, 0);
+      leg(m.leftLeg, h * 0.7F, -far, 0, 0);
+      leg(m.rightLeg, h * 0.7F, far, 0, 0);
    }
 
    public void apply(PlayerModel<?> m, LivingEntity e, float partial) {
@@ -419,6 +436,7 @@ public final class Motion {
          return;
       }
       boolean still = !pose.flying(), left = SuitHelper.leftHanded(e);
+      feet = still && e.onGround() && !e.isCrouching() ? Mth.clamp(1 - e.walkAnimation.speed(partial) * 3, 0, 1) : 0;
       ModelPart gun = left ? m.leftArm : m.rightArm, other = left ? m.rightArm : m.leftArm;
       int s = left ? -1 : 1;
       float time = e.tickCount + partial, k = Mth.lerp(partial, kickOld, kick), a = Mth.lerp(partial, aimOld, aim);
@@ -439,7 +457,7 @@ public final class Motion {
          set(gun, rest * 0.7F, -0.75F + breath, s * -0.35F, 0);
          set(other, rest * 0.7F, -0.95F + breath, s * 0.6F, 0);
       }
-      float look = Arsenal.looking(e, partial);
+      look = Arsenal.looking(e, partial);
       if (look > 0.02F && still && swing == 0) {       // the forearm brought up in front of the eyes and turned over
          float turn = Mth.sin(time * 0.11F) * 0.22F;
          set(gun, look, -1.45F, s * -0.62F, s * (0.25F + turn));
@@ -452,20 +470,6 @@ public final class Motion {
       if (f > 0 && grow == 0 && swing == 0) {
          set(gun, f, -0.7F, s * 0.4F, s * 0.7F);
       }
-      float line = Mth.lerp(partial, hangOld, hang), up2 = Mth.lerp(partial, climbOld, climb);
-      if (line > 0.02F) {                       // hanging from the cable: one arm up the line, legs together behind
-         float sway = Mth.sin(time * 0.12F) * 0.08F;
-         set(m.rightArm, line, -2.95F, 0, -0.12F);
-         set(m.leftArm, line * 0.8F, 0.35F + sway, 0, -0.55F);
-         set(m.rightLeg, line, 0.38F + sway, 0, 0.02F);
-         set(m.leftLeg, line, 0.38F + sway, 0, -0.02F);
-      } else if (up2 > 0.02F) {                 // hand over hand up a wall
-         float pull = Mth.sin((float)e.getY() * 3.4F);
-         set(m.rightArm, up2, -2.35F + pull * 0.5F, 0, 0.18F);
-         set(m.leftArm, up2, -2.35F - pull * 0.5F, 0, -0.18F);
-         set(m.rightLeg, up2, -0.55F - pull * 0.45F, 0.25F, 0);
-         set(m.leftLeg, up2, -0.55F + pull * 0.45F, -0.25F, 0);
-      }
       float open = Seam.open(e, partial);
       if (open > 0.02F) {                       // chest first: both arms thrown back while the seam burns
          float shiver = Mth.sin(time * 2.9F) * 0.03F * open;
@@ -473,8 +477,8 @@ public final class Motion {
          set(m.leftArm, open, 0.75F - shiver, 0, -0.85F);
          if (still) {
             m.body.xRot -= open * 0.12F;
-            set(m.rightLeg, open * 0.8F, -0.35F, 0, 0.08F);
-            set(m.leftLeg, open * 0.8F, 0.35F, 0, -0.08F);
+            leg(m.rightLeg, open * 0.8F, -0.35F, 0, 0.08F);
+            leg(m.leftLeg, open * 0.8F, 0.35F, 0, -0.08F);
          }
       }
       // the new shape growing out of the arm: hold it up and turn it over
@@ -487,6 +491,10 @@ public final class Motion {
          m.head.xRot = Mth.lerp(g, m.head.xRot, 0.3F);
       }
 
+      float up = form.edged() ? 0 : Mth.clamp(Math.max(a, Math.min(1, Math.abs(k) * 1.4F)), 0, 1);
+      if (up > 0.01F) {                         // on the line of sight, and it stays there until the kick is over
+         set(gun, smooth(up), -Mth.HALF_PI + m.head.xRot, m.head.yRot, 0);
+      }
       // aiming: the off hand steadies a cannon, or balances
       if (a > 0.05F) {
          boolean heavy = heavy();
@@ -507,9 +515,16 @@ public final class Motion {
          }
       }
       if (Math.abs(k) > 0.02F) {
-         float snap = Math.min(1.6F, k);
-         gun.xRot -= snap * 0.62F;
-         gun.z += snap * 2.2F;
+         float snap = Mth.clamp(k, -0.4F, 1);
+         float side = s * (e.tickCount % 2 == 0 ? 0.05F : -0.03F);
+         gun.xRot -= snap * 0.7F;
+         gun.yRot += side * snap;
+         gun.zRot += s * 0.12F * snap;
+         gun.z += snap * 2.6F;
+         gun.y -= snap * 0.5F;
+         if (still) {                             // the shoulder takes it, then the hips
+            m.body.yRot += s * 0.16F * snap;
+         }
          m.head.xRot -= snap * 0.09F;
          m.body.xRot -= still ? snap * 0.07F : 0;
       }
@@ -517,8 +532,8 @@ public final class Motion {
       float jolt = Blow.recoil(e, partial);
       if (still && Math.abs(jolt) > 0.02F) {      // one foot slides back to catch it, the off arm swings out
          float hold = Math.min(1, Math.abs(jolt) * 1.6F);
-         set(left ? m.rightLeg : m.leftLeg, hold, -0.42F * Math.min(1, jolt * 1.4F), 0, 0);
-         set(left ? m.leftLeg : m.rightLeg, hold, 0.55F * Math.min(1, jolt * 1.4F), 0, 0);
+         leg(left ? m.rightLeg : m.leftLeg, hold, -0.42F * Math.min(1, jolt * 1.4F), 0, 0);
+         leg(left ? m.leftLeg : m.rightLeg, hold, 0.55F * Math.min(1, jolt * 1.4F), 0, 0);
          if (!heavy() && jolt < 0.9F) {
             other.zRot += s * 0.5F * jolt;
          }
@@ -527,7 +542,7 @@ public final class Motion {
       float two = Mth.lerp(partial, pairOld, pair), hold2 = Mth.lerp(partial, guardOld, guard);
       if (two > 0.02F) {                        // both arms level, each with its own kick
          float back = Mth.lerp(partial, offKickOld, offKick);
-         set(other, two, gun.xRot + Math.min(1.6F, k) * 0.62F - back * 0.62F, -gun.yRot * 0.6F, 0);
+         set(other, two, gun.xRot + Mth.clamp(k, -0.4F, 1) * 0.62F - back * 0.62F, -gun.yRot * 0.6F, 0);
          other.z += back * 2.2F;
          if (still) {
             twist(m, 0);
@@ -557,8 +572,8 @@ public final class Motion {
             set(other, hold2 * 0.9F, -1.05F, s * 0.7F, 0);
          }
          if (still) {
-            set(left ? m.leftLeg : m.rightLeg, hold2 * 0.7F, 0.4F, 0, 0);
-            set(left ? m.rightLeg : m.leftLeg, hold2 * 0.7F, -0.34F, 0, 0);
+            leg(left ? m.leftLeg : m.rightLeg, hold2 * 0.7F, 0.4F, 0, 0);
+            leg(left ? m.rightLeg : m.leftLeg, hold2 * 0.7F, -0.34F, 0, 0);
          }
       }
 
@@ -569,8 +584,8 @@ public final class Motion {
          set(m.leftArm, r, 0.55F, 0, -0.62F);
          m.head.xRot -= r * 0.12F;
          if (still) {
-            set(m.rightLeg, r * 0.7F, 0.38F, 0, 0.1F);
-            set(m.leftLeg, r * 0.7F, -0.32F, 0, -0.1F);
+            leg(m.rightLeg, r * 0.7F, 0.38F, 0, 0.1F);
+            leg(m.leftLeg, r * 0.7F, -0.32F, 0, -0.1F);
          }
       }
 
@@ -581,28 +596,6 @@ public final class Motion {
             h = smooth(t / 0.25F);
          }
          slash(m, cut, h, strike(t), still, form == Gun.TWIN);
-      }
-
-      float n = bell(touch, TOUCH, partial);
-      if (n > 0 && !left) { // two fingers to the side of the helmet
-         n = Math.min(1, n * 1.8F);
-         set(m.leftArm, n, -2.35F, 0.62F, 0.12F);
-         m.head.yRot += Mth.sin(time * 0.35F) * 0.22F * n;
-      }
-
-      // the autopilot waking up: a hand to the chest, the head drops, then it all snaps upright
-      float w = engage == 0 ? 0 : Mth.clamp((ENGAGE - engage + partial) / ENGAGE, 0, 1);
-      if (w > 0) {
-         float down = Mth.clamp(w * 5, 0, 1) * Mth.clamp((0.62F - w) / 0.12F, 0, 1), wide = Mth.clamp((w - 0.55F) / 0.1F, 0, 1) * Mth.clamp((1 - w) / 0.25F, 0, 1);
-         set(m.rightArm, down, -1.0F, -0.75F, 0);
-         set(m.leftArm, down, 0.1F, 0, -0.12F);
-         m.head.xRot = Mth.lerp(down, m.head.xRot, 0.6F);
-         set(m.rightArm, wide, 0.25F, 0, 0.75F);
-         set(m.leftArm, wide, 0.25F, 0, -0.75F);
-         m.head.xRot = Mth.lerp(wide, m.head.xRot, -0.25F);
-      } else if (auto && work != null) {        // building: one palm to the work, the other hand keeping the plan
-         set(m.rightArm, 1, -1.5F + m.head.xRot + Mth.sin(time * 0.5F) * 0.06F, m.head.yRot - 0.08F, 0);
-         set(m.leftArm, 0.8F, -1.0F, 0.55F + Mth.sin(time * 0.16F) * 0.1F, 0);
       }
 
       m.hat.copyFrom(m.head);

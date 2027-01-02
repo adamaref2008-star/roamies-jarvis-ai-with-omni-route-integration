@@ -30,6 +30,6 @@ final class Fresh {
    private static boolean busy(Player p) {
       Motion m = Motion.of(p);
       PosePayload pose = ClientState.POSES.get(p.getId());
-      return !m.flight.still(1) || !m.flight.still(0) || m.acting() || pose != null && pose.firing();
+      return !m.flight.still(1) || !m.flight.still(0) || m.acting() || m.armed() || pose != null && pose.firing();
    }
 }

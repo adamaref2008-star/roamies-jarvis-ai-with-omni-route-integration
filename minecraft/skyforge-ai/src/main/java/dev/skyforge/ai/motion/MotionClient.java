@@ -84,6 +84,11 @@ public final class MotionClient {
             e.setPosY(e.getPosY() - 26);
          }
       });
+      NeoForge.EVENT_BUS.addListener((net.neoforged.neoforge.client.event.ScreenEvent.Opening e) -> {
+         if (e.getNewScreen() instanceof dev.skyforge.client.BeaconScreen) {
+            e.setNewScreen(new dev.skyforge.ai.view.BeaconView());
+         }
+      });
       NeoForge.EVENT_BUS.addListener((RenderLevelStageEvent e) -> Shots.render(e));
       NeoForge.EVENT_BUS.addListener((net.neoforged.neoforge.client.event.ComputeFovModifierEvent e) -> Kit.view(e));
       NeoForge.EVENT_BUS.addListener((RenderLevelStageEvent e) -> {

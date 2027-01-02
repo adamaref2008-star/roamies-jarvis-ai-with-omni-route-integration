@@ -62,7 +62,7 @@ public final class Heart {
       ItemStack held = e.getItemStack();
       // using a Guard Core sends out a guard, so that one needs a sneak
       boolean guard = held.is(dev.skyforge.ai.gear.Gear.GUARD_CORE.get());
-      if (!(held.getItem() instanceof CoreItem || held.getItem() instanceof NovaSeedItem || guard) || p.isShiftKeyDown() != guard || SuitHelper.active(p) != null || !get(p).isEmpty()) {
+      if (!(held.getItem() instanceof CoreItem || held.getItem() instanceof NovaSeedItem || guard) || p.isShiftKeyDown() != guard || SuitHelper.active(p) != null && !Jets.only(p) || !get(p).isEmpty()) {
          return;
       }
       if (p instanceof ServerPlayer sp) {
@@ -71,7 +71,7 @@ public final class Heart {
          }
          held.consume(1, p);
          PowerSystem.sound(sp, ModContent.CORE_INSERT.get(), 0.8F, 1.3F);
-         PowerSystem.message(sp, "Core in your heart slot - press X to call your suit");
+         PowerSystem.message(sp, Jets.only(p) ? "Core in your heart slot, jets powered" : "Core in your heart slot - press X to call your suit");
       }
       e.setCancellationResult(InteractionResult.sidedSuccess(p.level().isClientSide));
       e.setCanceled(true);

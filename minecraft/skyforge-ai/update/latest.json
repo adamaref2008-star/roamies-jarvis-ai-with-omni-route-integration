@@ -1,11 +1,14 @@
 {
- "version": "1.23.0",
+ "version": "1.24.0",
  "base": "1.18.1",
- "file": "skyforge-1.23.0-changes.zip",
- "sha256": "b6053d46810d1b7585a815c4f9a95637cc0c0d3bae193945e4f077ec1ab93f8e",
+ "file": "skyforge-1.24.0-changes.zip",
+ "sha256": "33de1dc6bfa9afe1591bd1fc3e56542eae440578181ac0ae2d6197bc48ab5a7d",
  "news": [
-  "Weapon workshop: a Parts page in the Suit menu with barrels, chambers, cooling, muzzles, cores and aiming",
-  "Three new weapons for nano suits: twin blades, blade and shield, energy bow",
-  "Sword combos, spin strike, jump strike, and a counter when you guard just in time"
+  "Jet gloves and jet boots have their own Curios slots, powered by the core in your Heart slot",
+  "Eight new cores with shapes: circle, triangle, hexagon, diamond, star and square",
+  "Flames come out of the hands themselves on every suit; no more lights floating beside the body",
+  "Smooth forwards and backwards flight, and no walking in the air",
+  "Stronger shots, cutting beam and rotary gun, with new aiming and recoil",
+  "Only flight and weapons move your body now"
  ]
 }

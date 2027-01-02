@@ -133,10 +133,16 @@ final class Shots {
       if (SHOTS.size() < MOST) {
          SHOTS.add(new Shot(b, b.width() == 0 ? 4 : steady(b) ? 2 : Charge.of(b.width()) >= 0 ? 9 : 7));
       }
+      if (!steady(b) && b.width() > 0) {
+         muzzle(b);
+      }
       if (!steady(b) && b.width() > 0.04F && b.impact()) {
          Vec3 back = b.from().subtract(b.to()).normalize();
          ring(b.to(), back, b.color(), 0.1F, 0.7F + b.width() * 7, 8);
          int level = Charge.of(b.width());
+         if (level >= 1) {
+            Lamps.flash(b.to().add(back.scale(0.4)));
+         }
          if (level >= 0) {                                 // white-hot bits thrown back off whatever it hit
             var dice = Minecraft.getInstance().level.random;
             for (int i = 0; i < 6 + level * 7; i++) {
@@ -150,6 +156,32 @@ final class Shots {
                }
             }
          }
+      }
+   }
+
+   /** What a shot leaves behind at the hand: gas pushed out sideways in a ring, or from the rotary gun a spent case. */
+   private static void muzzle(BeamPayload b) {
+      var dice = Minecraft.getInstance().level.random;
+      Vec3 dir = b.to().subtract(b.from()).normalize(), side = dir.cross(Math.abs(dir.y) > 0.9 ? new Vec3(1, 0, 0) : new Vec3(0, 1, 0)).normalize(), up = side.cross(dir);
+      int level = Charge.of(b.width());
+      if (level < 0) {
+         Puffs.spark(b.from(), side.scale(0.16 + dice.nextDouble() * 0.06).add(0, 0.14, 0), 0xFFC060);
+         if (dice.nextInt(3) == 0) {
+            Puffs.add(b.from().add(dir.scale(0.15)), dir.scale(0.03).add(0, 0.02, 0), 0.02F, 0.03F, 0.16F, 12, 0, 0.7F, 0.25F);
+         }
+         return;
+      }
+      int n = 5 + level * 3;
+      for (int i = 0; i < n; i++) {
+         double a = i * Math.PI * 2 / n + dice.nextDouble() * 0.3;
+         Vec3 out = side.scale(Math.cos(a)).add(up.scale(Math.sin(a)));
+         Puffs.add(b.from().add(dir.scale(0.12)).add(out.scale(0.08)), out.scale(0.07 + 0.025 * level).add(dir.scale(0.05)), 0.004F, 0.03F, 0.14F + 0.05F * level, 9 + level * 3, 0, 0.9F, 0.22F);
+         if (level > 0) {
+            Puffs.spark(b.from().add(dir.scale(0.1)), out.scale(0.12).add(dir.scale(0.1 + dice.nextDouble() * 0.25)), b.color());
+         }
+      }
+      if (level >= 2) {
+         Lamps.flash(b.from());
       }
    }
 
@@ -349,14 +381,32 @@ final class Shots {
          // a thread winding round the beam
          Vec3 side = dir.cross(Math.abs(dir.y) > 0.9 ? new Vec3(1, 0, 0) : new Vec3(0, 1, 0)).normalize(), up = dir.cross(side);
          int n = (int)Math.min(40, length * 2.5);
+         float beat = 1 + 0.18F * Mth.sin(time * 2.1F);
+         Draw.beam(vc, pose, from, from.add(path), w * 2.4F * beat, b.color(), 0.22F);
+         Draw.beam(vc, pose, from, from.add(path), w * 0.5F * beat, 0xFFFFFF, 0.95F);
+         for (int i = 0; i < 6; i++) {               // rings run down it, the faster the further
+            double d = length * Mth.frac(time * 0.09F + i / 6F);
+            ringAt(vc, pose, from.add(dir.scale(d)), dir, (float)(w * (2.2 + Math.min(d, 8) * 0.12)), b.color(), 0.55F * (float)Math.min(1, d));
+         }
+         if (b.impact()) {                         // where it cuts: a white-hot point that spits
+            var dice = new java.util.Random((long)time * 7919L + b.hashCode());
+            for (int i = 0; i < 9; i++) {
+               Vec3 out = side.scale(dice.nextGaussian()).add(up.scale(dice.nextGaussian())).subtract(dir.scale(0.3 + dice.nextDouble())).normalize().scale(0.15 + dice.nextDouble() * 0.5);
+               Vec3 hit = from.add(dir.scale(length - 0.03));
+               Draw.beam(vc, pose, hit.add(out.scale(0.25)), hit.add(out), 0.012F, i % 3 == 0 ? 0xFFFFFF : 0xFFC060, 0.9F);
+            }
+            flash(vc, pose, from.add(dir.scale(length - 0.05)), face, w * 7 * beat, time * 0.5F, b.color(), 0.8F);
+         }
+         for (int k = 0; k < 2; k++) {
          Vec3 last = null;
          for (int i = 0; i <= n; i++) {
-            double d = length * i / n, a = d * 2.6 - time * 1.3, r = w * 1.7;
+            double d = length * i / n, a = d * 2.6 - time * 1.3 + k * Math.PI, r = w * 1.9;
             Vec3 at = from.add(dir.scale(d)).add(side.scale(Math.cos(a) * r)).add(up.scale(Math.sin(a) * r));
             if (last != null) {
                Draw.beam(vc, pose, last, at, w * 0.22F, b.color(), 0.35F);
             }
             last = at;
+         }
          }
          flash(vc, pose, from, face, w * 5, time, b.color(), 0.35F);
          return;
@@ -378,6 +428,14 @@ final class Shots {
          pose.popPose();
       }
       float fade = Math.max(0, 1 - t / s.life);
+      if (w <= 0.04F) {                            // the rotary gun: three barrels' worth of fire, thrown wide, and a hot line that lingers
+         if (t < 2) {
+            for (int i = 0; i < 3; i++) {
+               flash(vc, pose, from.add(dir.scale(0.06 + i * 0.1)), face, (0.2F - i * 0.05F) * (1 - t / 2), b.to().x * 9 + i * 2, i == 0 ? b.color() : 0xFFB040, 0.9F * (1 - t / 2));
+            }
+         }
+         Draw.beam(vc, pose, from, from.add(path), w * 0.5F * fade, b.color(), 0.35F * fade);
+      }
       if (w > 0.04F) {
          for (int i = 0; i < 4; i++) {
             double d = 0.9 + i * (1.1 + w * 5);

@@ -38,13 +38,12 @@ public abstract class LatePose {
       }
       if (e instanceof Player p) {
          float right = m.rightLeg.xRot, left = m.leftLeg.xRot;
-         Dress.pose(m, p, partial);
          GoliathLook.ride(m, p);
          if (ai$suited(e) || right != m.rightLeg.xRot || left != m.leftLeg.xRot) {
             m.rightPants.copyFrom(m.rightLeg);
             m.leftPants.copyFrom(m.leftLeg);
          }
-         flight.keep(m, partial);
+         flight.keep(m, partial, Motion.of(e).armed());
       }
    }
 
