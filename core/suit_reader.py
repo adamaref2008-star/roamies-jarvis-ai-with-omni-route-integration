@@ -376,6 +376,8 @@ def tidy(spec: dict, most: int = 48, probe=None) -> dict:
             mirror, lo[0], t[1], t[2] = False, -size[0] / 2, 0, 0  # one piece in the middle, not two through each other
         paint = str(p.get("paint") or "p").strip().lower()[:1]
         way = "front" if front else "back" if lo[2] + size[2] > shell[2] + shell[5] + g else "side"
+        if way == "side" and part in ("head", "body") and abs(lo[0] + size[0] / 2) < 1:
+            way = "front"                                         # a crest along the middle is seen from the front
         art = skin.get(f"{part}_{way}")
         if art and paint != "g":
             low, wide = (shell[2], shell[5]) if way == "side" else (shell[0], shell[3])
@@ -405,7 +407,8 @@ def tidy(spec: dict, most: int = 48, probe=None) -> dict:
                 share = text.count(real) / len(text)
                 if way == "front" and share < (.8 if size[0] * size[1] > 20 else .55) and size[0] * size[1] > 5:
                     continue                                      # it would lie flat over details the picture has there
-                paint = real
+                if text.count(paint) < len(text) * .25:           # a crest or stripe the picture does show there keeps its colour
+                    paint = real
         if probe:                                                 # the part of it that shows past the body has to be in the picture
             x0, y0, x1, y1 = lo[0], lo[1], lo[0] + size[0], lo[1] + size[1]
             left, top, right, foot = shell[0] - .5, shell[1] - .5, shell[0] + shell[3] + .5, shell[1] + shell[4] + .5

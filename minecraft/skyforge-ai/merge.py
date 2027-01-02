@@ -191,6 +191,7 @@ for name, label, heart, chip in (("scale", "Scale", "slime_block", "advanced_chi
     gear(name + "_module", label + (" Module" if name not in ("strider", "goliath") else ""), "", [], (0, 0, 0), (["HWH", "XCX", "HEH"], {"H": "hardsteel_ingot", "W": "carbon_weave", "X": M + heart, "C": chip, "E": "pulse_emitter"}))
 gear("autopilot_module", "Autopilot Module", "", [], (0, 0, 0), (["HAH", "XCX", "HEH"], {"H": "hardsteel_ingot", "A": "advanced_chip", "X": M + "observer", "C": M + "compass", "E": "pulse_emitter"}))
 gear("remote_module", "Remote Module", "", [], (0, 0, 0), (["HAH", "XCX", "HEH"], {"H": "hardsteel_ingot", "A": "advanced_chip", "X": M + "ender_pearl", "C": M + "redstone_block", "E": "pulse_emitter"}))
+files.pop("data/skyforge/recipe/remote_module.json", None)          # every normal suit answers the remote key now; old modules stay as they are
 gear("mender_disc", "Mender Disc", "", [], (0, 0, 0), ([" H ", "XCX", " H "], {"H": "hardsteel_ingot", "X": "nanoweave", "C": "advanced_chip"}))
 gear("upgrade_kit", "Upgrade Kit", "", [], (0, 0, 0), (["HDH", "WCW", "HSH"], {"H": "hardsteel_ingot", "D": M + "diamond", "W": "carbon_weave", "C": "advanced_chip", "S": "servo_motor"}))
 gear("core_flush", "Core Flush", "", [], (0, 0, 0), ([" K ", "CBC", " Q "], {"K": M + "dried_kelp", "C": M + "charcoal", "B": M + "glass_bottle", "Q": M + "quartz"}, 2))
@@ -235,7 +236,7 @@ for suit, _ in found:
         if parts: does.insert(0, {"function": "minecraft:set_components", "components": parts})
         pools.append({"rolls": 1, "entries": [{"type": "minecraft:item", "name": f"skyforge:{suit}_{piece}", "functions": does}]})
     files[f"data/skyforge/loot_table/chests/suit_{suit}.json"] = find(pools)
-spare = [{"type": "minecraft:item", "name": "skyforge:" + n, "weight": w} for n, w in (("remote_module", 2), ("autopilot_module", 1), ("control_chip", 5), ("hardsteel_ingot", 6), ("scrap_core", 4), ("upgrade_kit", 2))]
+spare = [{"type": "minecraft:item", "name": "skyforge:" + n, "weight": w} for n, w in (("autopilot_module", 1), ("control_chip", 5), ("hardsteel_ingot", 6), ("scrap_core", 4), ("upgrade_kit", 2))]
 fixes = []
 for where, chance in (("weaponsmith", .12), ("armorer", .08), ("toolsmith", .06)):
     files[f"data/skyforge/loot_table/chests/{where}.json"] = find([pool(chance, [{"type": "minecraft:loot_table", "value": f"skyforge:chests/suit_{s}", "weight": w} for s, w in found]), pool(.15, spare)])
@@ -285,7 +286,13 @@ files[A + "models/item/suit_stand.json"] = json.dumps({"parent": "skyforge:block
 for n in [n for n in files if n.startswith("data/") and "/tags/block/" in n]:
     if b"assembly_cradle" in files[n]:
         t = json.loads(files[n]); t["values"].append("skyforge:suit_stand"); files[n] = json.dumps(t, indent=1).encode()
-lang.update({"block.skyforge.suit_stand": "Suit Stand", "key.skyforge.house_party": "House Party Protocol"})
+lang.update({"block.skyforge.suit_stand": "Suit Stand", "key.skyforge.house_party": "House Party Protocol", "key.skyforge.remote": "Remote control: pick a suit", "key.skyforge.second_fire": "Secondary fire (hold)",
+    "advancements.skyforge.first_suit.title": "It Starts With One", "advancements.skyforge.first_suit.description": "Make your first suit",
+    "advancements.skyforge.ten_suits.title": "House Party Protocol", "advancements.skyforge.ten_suits.description": "Make ten suits. They come when a Legion Core calls"})
+# making suits: the first, and ten of them, which opens the House Party Protocol (see Made)
+for name, icon, n, more in (("first_suit", "suit_printer", 1, {"background": "minecraft:textures/block/polished_deepslate.png"}), ("ten_suits", "suit_stand", 10, {"frame": "challenge"})):
+    files[f"data/skyforge/advancement/{name}.json"] = json.dumps({**({"parent": "skyforge:first_suit"} if n > 1 else {}), "display": {"icon": {"id": "skyforge:" + icon}, "title": {"translate": f"advancements.skyforge.{name}.title"},
+        "description": {"translate": f"advancements.skyforge.{name}.description"}, **more}, "criteria": {f"made_{i + 1}": {"trigger": "minecraft:impossible"} for i in range(n)}}).encode()
 files[A + "lang/en_us.json"] = json.dumps(lang, indent=1).encode()
 
 # the nano suits: new paint, and pictures of them being woven
@@ -309,11 +316,12 @@ for n in ("assets/skyforge/blockstates/%s.json", "assets/skyforge/models/block/%
 pad = Image.new("RGBA", (64, 64)); wall = Image.new("RGBA", (64, 64))
 for y in range(64):
     for x in range(64):
-        r = math.hypot(x - 31.5, y - 31.5); a = math.degrees(math.atan2(y - 31.5, x - 31.5)) % 360
-        k = 38 + (x * 7 + y * 13) % 5 + (8 if r < 24 else 0) - (14 if a % 45 < 1.6 and r > 12 else 0)
+        ex, ey = abs(x - 31.5), abs(y - 31.5); r = max(ex, ey, (ex + ey) * 0.72)                  # a square with its corners cut
+        k = 40 + (x * 7 + y * 13) % 5 + (9 if r < 20 else 0) - (15 if (x % 16 == 0 or y % 16 == 0) and r < 26 else 0)
         c = (k, k + 4, k + 10)
-        if 25 < r < 26.6 or 11 < r < 12: c = (70, 205, 235)
-        if 27 < r < 28 or r > 31: c = (16, 18, 24)
+        if 26 < r < 27.6: c = (70, 205, 235)
+        if 27.6 <= r < 28.6 or r > 31: c = (16, 18, 24)
+        if r > 33: c = (214, 150, 60) if (x + y) % 8 < 4 and (x < 32) == (y < 32) or (x - y) % 8 < 4 and (x < 32) != (y < 32) else (26, 28, 34)
         pad.putpixel((x, y), c + (255,))
         k = 46 + (x * 5 + y * 3) % 6 - (16 if x % 16 == 0 else 0)
         wall.putpixel((x, y), ((70, 205, 235) if y % 16 in (12, 13) and x % 16 > 3 else (k, k + 4, k + 10)) + (255,))
@@ -325,14 +333,33 @@ def slab(x0, z0, x1, z1, y0, y1):
     return {"from": [x0, y0, z0], "to": [x1, y1, z1], "faces": {"up": top, "down": {**top, "cullface": "down"}, "north": side, "south": side, "east": side, "west": side}}
 
 
-# three slabs across each other read as a round pad
 files[A + "models/block/suit_printer.json"] = json.dumps({"parent": "minecraft:block/block", "textures": {
     "top": "skyforge:block/suit_printer_top", "side": "skyforge:block/suit_printer_side", "particle": "skyforge:block/suit_printer_side"},
-    "elements": [slab(4, 0, 12, 16, 0, 2), slab(0, 4, 16, 12, 0, 2), slab(2, 2, 14, 14, 0, 2), slab(3, 3, 13, 13, 2, 3)]}).encode()
-files[A + "models/item/suit_printer.json"] = json.dumps({"parent": "skyforge:block/suit_printer"}).encode()
+    "elements": [slab(0, 0, 16, 16, 0, 2), slab(2, 2, 14, 14, 2, 3)]}).encode()
+
+
+def bar(x0, y0, z0, x1, y1, z1, tex="#side", lit=0):
+    f = {"uv": [2, 3, 2 + min(12, max(x1 - x0, z1 - z0)), 3 + min(12, y1 - y0)] if tex == "#side" else [0, 0, 16, 16], "texture": tex}
+    return {"from": [x0, y0, z0], "to": [x1, y1, z1], **({"light_emission": lit} if lit else {}), "faces": {s: f for s in ("up", "down", "north", "south", "east", "west")}}
+
+
+# in the hand and the inventory it shows the whole gate, with a suit standing in it
+lamp = Image.new("RGBA", (16, 16), (120, 235, 255, 255)); coat = Image.new("RGBA", (16, 16), (150, 34, 30, 255)); trim = Image.new("RGBA", (16, 16), (226, 168, 72, 255))
+for i in range(16):
+    for im, c in ((coat, (182, 52, 42)), (trim, (250, 206, 110))): im.putpixel((i, 0), c + (255,)); im.putpixel((0, i), c + (255,))
+for n, im in (("lamp", lamp), ("coat", coat), ("trim", trim)): files[A + f"textures/block/suit_printer_{n}.png"] = png(im)
+files[A + "models/item/suit_printer.json"] = json.dumps({"parent": "minecraft:block/block", "textures": {"side": "skyforge:block/suit_printer_side", "top": "skyforge:block/suit_printer_top",
+    "lamp": "skyforge:block/suit_printer_lamp", "coat": "skyforge:block/suit_printer_coat", "trim": "skyforge:block/suit_printer_trim"}, "elements": [
+    slab(1, 1, 15, 15, 0, 1.5), bar(1, 1.5, 10, 3.4, 17, 13), bar(12.6, 1.5, 10, 15, 17, 13), bar(3.4, 1.5, 12, 12.6, 17, 12.6), bar(1, 17, 8.6, 15, 19.4, 13.4),
+    bar(1.9, 3, 9.8, 2.5, 16, 10, "#lamp", 15), bar(13.5, 3, 9.8, 14.1, 16, 10, "#lamp", 15), bar(7, 17.4, 8.4, 9, 19, 8.6, "#lamp", 15),
+    bar(3, 9, 4, 4, 10, 11, "#trim"), bar(12, 9, 4, 13, 10, 11, "#trim"),
+    bar(6.1, 1.5, 7, 7.7, 6.6, 9, "#coat"), bar(8.3, 1.5, 7, 9.9, 6.6, 9, "#coat"), bar(6, 6.6, 6.9, 10, 11.8, 9.1, "#coat"), bar(4.5, 6.8, 7, 5.9, 11.8, 9, "#trim"), bar(10.1, 6.8, 7, 11.5, 11.8, 9, "#trim"),
+    bar(6.5, 12, 6.6, 9.5, 15, 9.4, "#coat"), bar(7.5, 9.4, 6.7, 8.5, 10.4, 6.9, "#lamp", 15), bar(7, 13.3, 6.4, 9, 13.8, 6.6, "#lamp", 15)],
+    "display": {"gui": {"rotation": [18, 205, 0], "translation": [0, -1.4, 0], "scale": [0.72, 0.72, 0.72]}}}).encode()
 recipe = json.loads(files["data/skyforge/recipe/assembly_cradle.json"])
-recipe["pattern"] = ["SES", "A A", "APA"]
-recipe["key"]["E"] = {"item": "skyforge:pulse_emitter"}
+# late in the game on purpose: a cradle, four netherite ingots, a diamond block and two advanced chips go into it
+recipe["pattern"] = ["NEN", "CKC", "NDN"]
+recipe["key"] = {"N": {"item": "minecraft:netherite_ingot"}, "E": {"item": "skyforge:pulse_emitter"}, "C": {"item": "skyforge:advanced_chip"}, "K": {"item": "skyforge:assembly_cradle"}, "D": {"item": "minecraft:diamond_block"}}
 recipe["result"]["id"] = "skyforge:suit_printer"
 files["data/skyforge/recipe/suit_printer.json"] = json.dumps(recipe, indent=1).encode()
 for n in [n for n in files if n.startswith("data/") and "/tags/block/" in n]:
@@ -474,6 +501,11 @@ toml += '\n[[dependencies.skyforge]]\nmodId="curios"\ntype="required"\nversionRa
 assert '"create"' not in toml and "ad_astra" in toml
 assert version in toml and "skyforge_ai" in toml
 files["META-INF/neoforge.mods.toml"] = toml.encode()
+
+# the updater never replaces a picture of the original mod, so the jets' new ones go by names of their own
+for n in ("left_jet_boot", "right_jet_boot", "left_palm_thruster", "right_palm_thruster"):
+    files[A + f"textures/item/kit_{n}.png"] = files.pop(A + f"textures/item/{n}.png")
+    files[A + f"models/item/{n}.json"] = json.dumps({"parent": "minecraft:item/generated", "textures": {"layer0": f"skyforge:item/kit_{n}"}}).encode()
 
 os.makedirs(os.path.dirname(out), exist_ok=True)
 with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as z:

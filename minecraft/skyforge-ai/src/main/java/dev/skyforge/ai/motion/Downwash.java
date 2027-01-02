@@ -123,6 +123,10 @@ public final class Downwash {
    }
 
    private static int glow(Player p) {
+      var own = dev.skyforge.ai.forge.Forge.of(SuitHelper.active(p));
+      if (own != null && own.flame >= 0) {
+         return own.flame;
+      }
       Suit s = SuitHelper.active(p);
       return s == null || Jets.only(p) ? 0x8CD8FF : SuitRender.glowColor(s) & 0xFFFFFF;
    }

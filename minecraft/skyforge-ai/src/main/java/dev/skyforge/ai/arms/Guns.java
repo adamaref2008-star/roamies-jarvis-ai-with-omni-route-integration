@@ -242,7 +242,7 @@ public final class Guns {
          spit(p, d, b);
          return true;
       }
-      int rgb = WeaponCalls.ai$color(suit);
+      int rgb = Fires.gun(p, WeaponCalls.ai$color(suit));
       Vec3 from = muzzle(p), look = p.getViewVector(1);
       switch (g) {
          case PRECISION -> {
@@ -329,7 +329,7 @@ public final class Guns {
    /** One shot, with everything the parts do to it. */
    private static HitResult one(ServerPlayer p, Parts.Build b, double range, float damage, Vec3 from, float mark, double spread, float push) {
       Suit suit = SuitHelper.active(p);
-      int rgb = WeaponCalls.ai$color(suit);
+      int rgb = Fires.gun(p, WeaponCalls.ai$color(suit));
       float hurt = damage * b.roll(p.getRandom());
       double far = range * b.reach(), wide = spread * b.spread();
       HitResult hit = Aim.with(p, b, far, 0, () -> hit(p, far, hurt, from, rgb, mark, wide));

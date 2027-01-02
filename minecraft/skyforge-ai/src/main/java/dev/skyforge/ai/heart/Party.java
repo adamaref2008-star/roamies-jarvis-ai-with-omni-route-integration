@@ -138,6 +138,10 @@ public final class Party {
       if (!able(p)) {
          return "The House Party Protocol takes a Legion Core, in your heart slot or in your suit";
       }
+      int made = Made.count(p);
+      if (made < Made.PARTY) {
+         return "The House Party Protocol opens once you have made " + Made.PARTY + " suits. You have made " + made;
+      }
       boolean first = sq == null;
       if (first) {
          sq = muster(p);
@@ -205,7 +209,7 @@ public final class Party {
    private static Squad muster(ServerPlayer p) {
       Squad sq = new Squad();
       for (ServerLevel level : p.server.getAllLevels()) {
-         for (ParkedSuit s : List.copyOf(level.getEntities(dev.skyforge.ai.gear.Gear.PARKED.get(), s -> p.getUUID().equals(s.owner()) && s.ghost == 0 && s.suit() != null && (!s.busy || travelling(s))))) {
+         for (ParkedSuit s : List.copyOf(level.getEntities(dev.skyforge.ai.gear.Gear.PARKED.get(), s -> p.getUUID().equals(s.owner()) && s.ghost == 0 && s.suit() != null && (!s.busy || travelling(s) || Sentry.on(s))))) {
             if (sq.units.size() < MOST) {
                enlist(p, sq, s);
             }
@@ -248,6 +252,7 @@ public final class Party {
 
    private static void enlist(ServerPlayer p, Squad sq, ParkedSuit one) {
       TRIPS.removeIf(t -> t.s == one);
+      Sentry.drop(one);
       ParkedSuit s = one;
       if (s.home == null) {
          s.home = Home.of(s);
@@ -270,7 +275,7 @@ public final class Party {
       sq.units.add(u);
    }
 
-   private static void lift(ParkedSuit s) {
+   static void lift(ParkedSuit s) {
       s.busy = true;
       s.setNoGravity(true);
       s.noPhysics = true;
@@ -300,7 +305,7 @@ public final class Party {
    // ---- what the rest of the mod asks ----
 
    static boolean flying(ParkedSuit s) {
-      return travelling(s) || SQUADS.values().stream().anyMatch(q -> q.units.stream().anyMatch(u -> u.s == s));
+      return travelling(s) || Sentry.on(s) || SQUADS.values().stream().anyMatch(q -> q.units.stream().anyMatch(u -> u.s == s));
    }
 
    private static boolean travelling(ParkedSuit s) {
@@ -310,6 +315,7 @@ public final class Party {
    /** Its owner calls this one to wear it: it leaves the party. */
    static void release(ParkedSuit s) {
       TRIPS.removeIf(t -> t.s == s);
+      Sentry.drop(s);
       SQUADS.values().forEach(q -> q.units.removeIf(u -> u.s == s));
       s.home = null;
    }
@@ -531,11 +537,11 @@ public final class Party {
       }
    }
 
-   private static float to(Entity from, Vec3 at) {
+   static float to(Entity from, Vec3 at) {
       return (float)(Mth.atan2(at.z - from.getZ(), at.x - from.getX()) * Mth.RAD_TO_DEG) - 90;
    }
 
-   private static void shoot(ServerPlayer p, ParkedSuit s, LivingEntity foe) {
+   static void shoot(ServerPlayer p, ParkedSuit s, LivingEntity foe) {
       Vec3 at = foe.getBoundingBox().getCenter(), on = at.subtract(s.getEyePosition()).normalize();
       Vec3 from = s.getEyePosition().add(Vec3.directionFromRotation(0, s.getYRot() + 90).scale(0.34)).add(0, -0.28, 0).add(on.scale(0.8));
       Blueprint b = Forge.of(s.suit());

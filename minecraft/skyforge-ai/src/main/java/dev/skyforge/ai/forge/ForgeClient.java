@@ -33,7 +33,7 @@ import net.neoforged.neoforge.network.PacketDistributor;
 
 /** The forge on the player's own screen: keys, the power list, icon colours and answers coming back. */
 public final class ForgeClient {
-   private static final KeyMapping[] USE = {key("suit_power1", 91), key("suit_power2", 93), key("suit_power3", 92)};
+   private static final KeyMapping[] USE = {key("suit_power1", 91), key("suit_power2", 93), key("suit_power3", 296)};
    private static final KeyMapping OPEN = key("forge", 77), LOOK = key("display_settings", 39), SHAPE = key("suit_shape", 73), STYLE = key("flight_style", 61), NEXT = key("next_blaster", 96), INSPECT = key("look_blaster", 45);
    private static int holding;
    private static final Map<String, long[]> WAIT = new HashMap<>();
@@ -100,7 +100,9 @@ public final class ForgeClient {
                answers.accept(id, text);
             } else if (mc.screen instanceof ForgeScreen s) {
                s.told(text);
-            } else if (id == 0 && mc.player != null) {
+            } else if (mc.screen instanceof dev.skyforge.ai.heart.RemoteScreen s && !text.isEmpty()) {
+               s.say(text);
+            } else if (id == 0 && mc.player != null && !text.isEmpty()) {
                mc.player.displayClientMessage(Component.literal(text), true);
             }
          }
@@ -111,8 +113,14 @@ public final class ForgeClient {
          case "goliath" -> dev.skyforge.ai.motion.GoliathLook.told(o);
          case "cough" -> dev.skyforge.ai.motion.Hurt.cough(o);
          case "toxin" -> dev.skyforge.ai.gear.Body.toxin = o.get("v").getAsInt();
+         case "cores" -> {
+            if (mc.screen == null) {
+               mc.setScreen(new CoreScreen(o));
+            }
+         }
+         case "remotes" -> dev.skyforge.ai.heart.RemoteScreen.told(o);
          case "site" -> dev.skyforge.ai.NanoPilot.site(o);
-         case "printed" -> dev.skyforge.ai.Link.tell("arrived", o.get("name").getAsString() + " is finished in the Suit Printer. They step into the machine to put it on.");
+         case "printed" -> dev.skyforge.ai.Link.tell("arrived", o.get("name").getAsString() + " is printed. Now they pick its core and its two fires on the screen at the machine, or tell you which; then they step into it to put it on.");
          case "all" -> {
             if (mc.screen instanceof ForgeScreen s) {
                s.refresh();

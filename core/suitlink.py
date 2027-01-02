@@ -687,20 +687,19 @@ def _kind(words: str) -> str:
 
 def picture(where: str, dropped: str = ""):
     """The picture they mean, as (image, None) or (None, what to tell them).
-    `where`: file (given to the app or sent from the phone), clipboard, screen, camera, or a path."""
+    `where`: file (given to the app or sent from the phone), clipboard, screen, camera, a web address, or a path."""
     import io
-    from PIL import Image, ImageOps
+    from PIL import Image
+    from core import suit_picture
     where, img = (where or "file").strip().strip('"'), None
     try:
         low = where.lower()
-        if low == "clipboard":
-            from PIL import ImageGrab
-            got = ImageGrab.grabclipboard()
-            if isinstance(got, list) and got:         # a file copied in Explorer
-                got = Image.open(got[0])
-            if not isinstance(got, Image.Image):
-                return None, "There is no picture on the clipboard. Copy one, then ask again."
-            img = got
+        if suit_picture.link(where):                  # an address, also one with words round it
+            img = suit_picture.fetch(suit_picture.link(where))
+        elif low == "clipboard":
+            img = suit_picture.clipboard()
+            if img is None:
+                return None, "There is no picture on the clipboard. Right-click one, choose Copy image, then ask again."
         elif low == "screen":
             import mss
             with mss.mss() as grab:
@@ -713,23 +712,18 @@ def picture(where: str, dropped: str = ""):
             file = Path(where) if low not in ("file", "phone", "picture", "photo", "image", "true") else _given(dropped)
             if file is None or not file.is_file():
                 return None, ("I don't have a picture. They can drop one on the app or on the game's forge screen, send one from the phone, "
-                              "or copy one and say it is on the clipboard.")
+                              "paste a link to one, or copy one and say it is on the clipboard.")
             if file.suffix.lower() not in PICTURES:
                 return None, f"{file.name} isn't a picture I can read."
             img = Image.open(file)
-        img = ImageOps.exif_transpose(img)            # phone photos are often stored sideways
-        img.thumbnail((1400, 1400))
-        if img.mode in ("RGBA", "LA", "P"):           # a cut-out would turn black when saved
-            img = img.convert("RGBA")
-            back = Image.new("RGBA", img.size, "#8a8f98")
-            back.alpha_composite(img)
-            img = back
-        return img.convert("RGB"), None
+        return suit_picture.ready(img), None
+    except ValueError as e:                           # already in words for them
+        return None, str(e)
     except Exception as e:                            # a broken file, no camera, a screen that can't be read
         return None, f"I couldn't read that picture: {e}"
 
 
-PICTURES = (".png", ".jpg", ".jpeg", ".webp", ".bmp", ".gif")
+PICTURES = (".png", ".jpg", ".jpeg", ".jfif", ".webp", ".avif", ".bmp", ".gif", ".tif", ".tiff")
 SCHEMATICS = (".schem", ".schematic", ".litematic", ".nbt")
 
 

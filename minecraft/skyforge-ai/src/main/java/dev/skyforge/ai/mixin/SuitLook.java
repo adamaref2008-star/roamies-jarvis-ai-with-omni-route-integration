@@ -29,6 +29,13 @@ public abstract class SuitLook {
       }
    }
 
+   @Inject(method = "model", at = @At("RETURN"))
+   private static void ai$fit(Suit suit, EquipmentSlot slot, LivingEntity wearer, CallbackInfoReturnable<SuitModel> cir) {
+      if (suit == Suit.RIG) {
+         dev.skyforge.ai.forge.JetKit.fit(cir.getReturnValue(), wearer, slot);
+      }
+   }
+
    @Inject(method = "glowColor", at = @At("HEAD"), cancellable = true)
    private static void ai$glow(Suit suit, CallbackInfoReturnable<Integer> cir) {
       Blueprint b = Forge.of(suit);

@@ -36,7 +36,7 @@ import net.neoforged.neoforge.network.PacketDistributor;
 public class PrinterBlock extends BaseEntityBlock {
    private static final MapCodec<PrinterBlock> CODEC = simpleCodec(PrinterBlock::new);
    private static final VoxelShape PAD = box(0, 0, 0, 16, 3, 16), FULL = box(0, 0, 0, 16, 16, 16);
-   public static final int TIME = 260;
+   public static final int TIME = 260, SEATED = 34;
    /** Opens the forge screen; set by the game's own side. */
    public static Runnable open = () -> { };
 
@@ -54,6 +54,15 @@ public class PrinterBlock extends BaseEntityBlock {
       return RenderShape.MODEL;
    }
 
+   /** It turns its open side to whoever puts it down. */
+   @Override
+   public void setPlacedBy(net.minecraft.world.level.Level l, BlockPos at, BlockState s, net.minecraft.world.entity.LivingEntity who, net.minecraft.world.item.ItemStack stack) {
+      if (who != null && l.getBlockEntity(at) instanceof Machine m) {
+         m.yaw = who.getDirection().getOpposite().toYRot();
+         m.setChanged();
+      }
+   }
+
    @Override
    protected VoxelShape getShape(BlockState s, BlockGetter l, BlockPos p, CollisionContext c) {
       return FULL;                                 // easy to click, though only the pad is solid
@@ -67,9 +76,15 @@ public class PrinterBlock extends BaseEntityBlock {
    /** Stepping into the machine puts a finished suit on. */
    @Override
    protected void entityInside(BlockState state, Level level, BlockPos pos, Entity who) {
-      if (who instanceof ServerPlayer p && p.blockPosition().equals(pos) && level.getBlockEntity(pos) instanceof Machine m && m.suit() != null && m.age >= TIME + 20
-         && Forge.wear(p, m.suit(), true)) {
-         m.clear();
+      if (who instanceof ServerPlayer p && p.blockPosition().equals(pos) && level.getBlockEntity(pos) instanceof Machine m && m.suit() != null && m.age >= TIME + 20) {
+         if (!m.cored) {
+            if (level.getGameTime() - m.inside > 5) {        // just stepped in, not still standing there
+               Seat.offer(p, m);
+            }
+            m.inside = level.getGameTime();
+         } else if (m.seat >= SEATED && Forge.wear(p, m.suit(), true, m.tier, m.core)) {
+            m.clear();
+         }
       }
    }
 
@@ -93,7 +108,11 @@ public class PrinterBlock extends BaseEntityBlock {
          } else if (player instanceof ServerPlayer p) {
             if (m.age < TIME) {
                PowerSystem.message(p, m.suit().displayName + " is " + m.age * 100 / TIME + "% printed");
-            } else if (Forge.wear(p, Forge.slot(m.suit()))) {
+            } else if (!m.cored) {
+               Seat.offer(p, m);
+            } else if (m.seat < SEATED) {
+               PowerSystem.message(p, "The core is going in");
+            } else if (Forge.wear(p, m.suit(), false, m.tier, m.core)) {
                m.clear();
             } else {
                PowerSystem.message(p, "Another suit is already on its way to you");
@@ -106,7 +125,7 @@ public class PrinterBlock extends BaseEntityBlock {
    @Override
    protected void onRemove(BlockState state, Level level, BlockPos pos, BlockState now, boolean moved) {
       if (!state.is(now.getBlock()) && level.getBlockEntity(pos) instanceof Machine m && !level.isClientSide && m.suit() != null && (m.paid || m.age >= TIME)) {
-         Forge.pieces(m.suit()).values().forEach(s -> popResource(level, pos, s));
+         Forge.cored(Forge.pieces(m.suit()), m.tier, m.core).values().forEach(s -> popResource(level, pos, s));
       }
       super.onRemove(state, level, pos, now, moved);
    }
@@ -115,6 +134,11 @@ public class PrinterBlock extends BaseEntityBlock {
       public int slot = -1, age;
       public float yaw;
       boolean paid;
+      /** The core picked for it: its tier, which designed one it is, and how far it is on its way in. */
+      public boolean cored;
+      public int tier, seat;
+      public String core = "";
+      long inside;
       private UUID owner;
 
       public Machine(BlockPos pos, BlockState state) {
@@ -129,6 +153,7 @@ public class PrinterBlock extends BaseEntityBlock {
       void begin(ServerPlayer p, int what, boolean cost) {
          slot = what;
          age = 0;
+         empty();
          paid = cost;
          owner = p.getUUID();
          yaw = (float)Math.toDegrees(Math.atan2(p.getZ() - worldPosition.getZ() - 0.5, p.getX() - worldPosition.getX() - 0.5)) - 90;
@@ -139,8 +164,24 @@ public class PrinterBlock extends BaseEntityBlock {
       void clear() {
          slot = -1;
          age = 0;
+         empty();
          paid = false;
          tell();
+      }
+
+      private void empty() {
+         cored = false;
+         tier = seat = 0;
+         core = "";
+      }
+
+      void seat(int strong, String id) {
+         cored = true;
+         tier = strong;
+         core = id;
+         seat = 0;
+         tell();
+         level.playSound(null, worldPosition, ModContent.CORE_INSERT.get(), SoundSource.BLOCKS, 1, 0.9F);
       }
 
       private void tell() {
@@ -149,6 +190,12 @@ public class PrinterBlock extends BaseEntityBlock {
       }
 
       private void tick() {
+         if (slot >= 0 && cored && seat < SEATED) {
+            seat++;
+            if (seat == 26 && !level.isClientSide) {
+               level.playSound(null, worldPosition, ModContent.CORE_ON.get(), SoundSource.BLOCKS, 1, 1.2F);
+            }
+         }
          if (slot < 0 || age >= TIME + 20) {
             return;
          }
@@ -173,11 +220,15 @@ public class PrinterBlock extends BaseEntityBlock {
             tell();
             level.playSound(null, worldPosition, ModContent.CORE_ON.get(), SoundSource.BLOCKS, 1, 1);
             if (owner != null && level.getPlayerByUUID(owner) instanceof ServerPlayer p) {
-               PowerSystem.message(p, suit().displayName + " is ready - step into the machine to put it on");
+               PowerSystem.message(p, suit().displayName + " is printed - pick its core");
                JsonObject o = new JsonObject();
                o.addProperty("t", "printed");
                o.addProperty("name", suit().displayName);
                PacketDistributor.sendToPlayer(p, Note.of(o));
+               if (p.distanceToSqr(worldPosition.getCenter()) < 100) {
+                  Seat.offer(p, this);
+                  inside = level.getGameTime() + 20;
+               }
             }
          }
       }
@@ -189,6 +240,10 @@ public class PrinterBlock extends BaseEntityBlock {
          tag.putInt("age", age);
          tag.putFloat("yaw", yaw);
          tag.putBoolean("paid", paid);
+         tag.putBoolean("cored", cored);
+         tag.putInt("tier", tier);
+         tag.putInt("seat", seat);
+         tag.putString("core", core);
          if (owner != null) {
             tag.putUUID("owner", owner);
          }
@@ -201,6 +256,10 @@ public class PrinterBlock extends BaseEntityBlock {
          age = tag.getInt("age");
          yaw = tag.getFloat("yaw");
          paid = tag.getBoolean("paid");
+         cored = tag.getBoolean("cored");
+         tier = tag.getInt("tier");
+         seat = tag.getInt("seat");
+         core = tag.getString("core");
          owner = tag.hasUUID("owner") ? tag.getUUID("owner") : null;
       }
 

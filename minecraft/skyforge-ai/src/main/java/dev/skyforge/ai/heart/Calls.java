@@ -56,7 +56,7 @@ public final class Calls {
    }
 
    /** Where a suit was last seen. */
-   record Spot(UUID suit, UUID owner, ResourceLocation level, BlockPos at) {
+   record Spot(UUID suit, UUID owner, ResourceLocation level, BlockPos at, String name, int tier, String core) {
    }
 
    private static final Map<UUID, Job> JOBS = new HashMap<>();
@@ -217,47 +217,40 @@ public final class Calls {
       return stored(p, hurry);
    }
 
-   /** Sneak and X with no suit on: take the controls of one that is standing somewhere. */
-   static void remote(ServerPlayer p) {
-      if (SuitHelper.active(p) != null) {
-         say(p, Jets.only(p) ? "Take the jets off first" : "Get out of the suit first: hold R");
-         return;
+   /** Why this can't be done right now, or null. */
+   private static String hindered(ServerPlayer p) {
+      return SuitHelper.active(p) != null ? Jets.only(p) ? "Take the jets off first." : "Get out of the suit first: hold R."
+         : p.isSpectator() || p.isPassenger() || busy(p) || Remote.on(p) ? "Not right now."
+         : !p.onGround() && !p.isInWater() ? "Stand somewhere safe first. Your body stays there." : null;
+   }
+
+   /** Take the controls of a suit that is awake. */
+   static String remote(ServerPlayer p, ParkedSuit s) {
+      String no = hindered(p);
+      no = no == null ? Hearts.refuses(p, s) : no;
+      if (no != null) {
+         return no;
       }
-      if (p.isSpectator() || p.isPassenger() || busy(p) || Remote.on(p)) {
-         return;
+      if (s.busy && !Party.flying(s)) {
+         return "That suit is busy.";
       }
-      if (!p.onGround() && !p.isInWater()) {
-         say(p, "Stand somewhere safe first. Your body stays there");
-         return;
+      Party.release(s);
+      Remote.link(p, s);
+      return "";
+   }
+
+   /** Or of one in a place that has to be woken first. */
+   static String remote(ServerPlayer p, Spot spot) {
+      String no = hindered(p);
+      ServerLevel there = p.server.getLevel(ResourceKey.create(Registries.DIMENSION, spot.level));
+      if (no != null || there == null) {
+         return no != null ? no : "That suit can't be reached.";
       }
-      ParkedSuit best = null;
-      String why = null;
-      for (ServerLevel level : p.server.getAllLevels()) {
-         for (ParkedSuit s : level.getEntities(dev.skyforge.ai.gear.Gear.PARKED.get(), s -> p.getUUID().equals(s.owner()) && !s.busy && s.suit() != null)) {
-            String no = Remote.refuses(s);
-            if (no != null) {
-               why = why == null ? no : why;
-            } else if (best == null || level == p.level() && (best.level() != level || s.distanceToSqr(p) < best.distanceToSqr(p))) {
-               best = s;
-            }
-         }
-      }
-      if (best != null) {
-         Remote.link(p, best);
-         return;
-      }
-      Spot last = Spots.of(p.server).last(p.getUUID());
-      ServerLevel there = last == null || why != null && last.level.equals(p.level().dimension().location()) && p.serverLevel().getEntity(last.suit) != null ? null
-         : p.server.getLevel(ResourceKey.create(Registries.DIMENSION, last.level));
-      if (there == null) {
-         say(p, why != null ? why : "No suit to fly. Hold R to step out of one and it waits for you");
-         return;
-      }
-      there.getChunkSource().addRegionTicket(TicketType.PORTAL, new ChunkPos(last.at), 3, last.at);
+      there.getChunkSource().addRegionTicket(TicketType.PORTAL, new ChunkPos(spot.at), 3, spot.at);
       Job j = start(p, Stage.FETCH, null);
-      j.spot = last;
+      j.spot = spot;
       j.remote = true;
-      say(p, "Opening the link to your suit");
+      return "Opening the link to your suit";
    }
 
    /** Nothing is standing anywhere: the last one put away in the hangar comes. */
@@ -382,8 +375,13 @@ public final class Calls {
       found.forEach((who, s) -> {
          ServerPlayer p = server.getPlayerList().getPlayer(who);
          if (asked.get(who).remote) {
-            Party.release(s);
-            Remote.link(p, s);
+            String no = Hearts.refuses(p, s);
+            if (no != null) {
+               say(p, no);
+            } else {
+               Party.release(s);
+               Remote.link(p, s);
+            }
          } else {
             fly(p, s, asked.get(who).hurry);
          }
@@ -502,7 +500,8 @@ public final class Calls {
 
    static void remember(ParkedSuit s) {
       if (s.owner() != null && s.level() instanceof ServerLevel level) {
-         Spots.of(level.getServer()).put(new Spot(s.getUUID(), s.owner(), level.dimension().location(), s.blockPosition()));
+         Hearts.Lock lock = Hearts.Lock.of(s);
+         Spots.of(level.getServer()).put(new Spot(s.getUUID(), s.owner(), level.dimension().location(), s.blockPosition(), s.suit() == null ? "" : s.suit().displayName, lock.tier(), lock.core()));
       }
    }
 
@@ -547,7 +546,7 @@ public final class Calls {
             CompoundTag c = (CompoundTag)t;
             ResourceLocation level = ResourceLocation.tryParse(c.getString("level"));
             if (level != null) {
-               out.all.put(c.getUUID("suit"), new Spot(c.getUUID("suit"), c.getUUID("owner"), level, BlockPos.of(c.getLong("at"))));
+               out.all.put(c.getUUID("suit"), new Spot(c.getUUID("suit"), c.getUUID("owner"), level, BlockPos.of(c.getLong("at")), c.getString("name"), c.getInt("tier"), c.getString("core")));
             }
          }
          return out;
@@ -562,6 +561,9 @@ public final class Calls {
             c.putUUID("owner", s.owner);
             c.putString("level", s.level.toString());
             c.putLong("at", s.at.asLong());
+            c.putString("name", s.name);
+            c.putInt("tier", s.tier);
+            c.putString("core", s.core);
             list.add(c);
          }
          tag.put("suits", list);

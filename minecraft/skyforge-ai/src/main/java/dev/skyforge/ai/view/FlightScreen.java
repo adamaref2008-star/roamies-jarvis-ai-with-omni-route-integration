@@ -214,7 +214,7 @@ public final class FlightScreen extends Screen {
          }
       } else if (page == 7) {
          LocalPlayer me = minecraft.player;
-         boolean nano = SuitHelper.active(me).nano(), fitted = dev.skyforge.ai.gear.Gear.has(me, nano ? "autopilot_module" : "remote_module");
+         boolean nano = SuitHelper.active(me).nano(), fitted = dev.skyforge.ai.gear.Gear.has(me, "autopilot_module");
          swap("Save me", 0, "guardian", FlightStyle.GUARDIAN, true);
          if (nano) {
             swap("Attack mobs", 1, "attack", FlightStyle.ATTACK, fitted);
@@ -436,10 +436,10 @@ public final class FlightScreen extends Screen {
          }
       }
       if (page == 7) {
-         boolean nano = SuitHelper.active(p) != null && SuitHelper.active(p).nano(), fitted = dev.skyforge.ai.gear.Gear.has(p, nano ? "autopilot_module" : "remote_module");
+         boolean nano = SuitHelper.active(p) != null && SuitHelper.active(p).nano(), fitted = dev.skyforge.ai.gear.Gear.has(p, "autopilot_module");
          int line = y + 34;
          for (String say : new String[]{"Save me: no suit on and you fall, or drop below half health? It comes to you.", nano ? fitted ? "Autopilot: the suit plays by itself. Pick what it may do." : "Autopilot needs an Autopilot Module in this suit."
-            : fitted ? "Remote: hold R to step out, then sneak + X to fly it from there." : "Remote control needs a Remote Module in this suit."}) {
+            : "Remote: hold R to step out, then press " + dev.skyforge.ai.heart.HeartClient.remoteKey() + " with a core in your heart slot. Pick the suit to fly, or leave it on autopilot."}) {
             for (var part : font.split(Component.literal(say), SIDE)) {
                g.drawString(font, part, right, line, say.contains("needs") ? 0xFFFFB060 : 0xFFC4D3DF, false);
                line += 10;

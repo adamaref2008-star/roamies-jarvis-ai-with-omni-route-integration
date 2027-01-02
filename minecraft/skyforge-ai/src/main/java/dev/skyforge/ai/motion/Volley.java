@@ -112,6 +112,7 @@ final class Volley {
             mc.level.addParticle(new BlockParticleOption(ParticleTypes.BLOCK, block), at.x, at.y, at.z, out.x, out.y, out.z);
          }
       }
+      Strike.scar(mc, at, way, b.color(), ball ? 1.6F : g == Gun.CANNON || g == Gun.PARTICLE ? 1.45F : g == Gun.PRECISION ? 0.9F : g == Gun.BARRELS || g == Gun.BEAM ? 0.5F : 0.65F);
       if (g != Gun.BEAM || mc.level.getGameTime() % 3 == 0) {
          for (int i = 0; i < many / 2 + 1; i++) {
             Puffs.spark(at.add(back.scale(0.08)), back.scale(0.1).add(dice.nextGaussian() * 0.08, dice.nextGaussian() * 0.08 + 0.05, dice.nextGaussian() * 0.08), b.color());
@@ -130,6 +131,20 @@ final class Volley {
    }
 
    // ── its line through the air ──
+
+   /** The line a fast shot leaves hanging for a moment: brightest at the muzzle, so a shot into the open still shows. */
+   private static void tracer(VertexConsumer vc, PoseStack pose, Vec3 from, Vec3 dir, double length, float w, int rgb, float alpha, float eye) {
+      if (alpha <= 0.02F) {
+         return;
+      }
+      double start = eye < 1 ? 0.6 : 0.1, far = Math.min(length, 24);
+      for (int i = 0; i < 4 && start < far; i++) {
+         Vec3 a = from.add(dir.scale(start + (far - start) * i / 4)), c = from.add(dir.scale(start + (far - start) * (i + 1) / 4));
+         float k = alpha * (1 - i * 0.2F) * (0.4F + 0.6F * eye);
+         Draw.beam(vc, pose, a, c, w, rgb, k * 0.7F);
+         Draw.beam(vc, pose, a, c, w * 0.4F, 0xFFFFFF, k);
+      }
+   }
 
    static void draw(VertexConsumer vc, PoseStack pose, BeamPayload b, float t, int life, float time, Vec3 cam, Quaternionf face) {
       Vec3 from = b.from().subtract(cam), path = b.to().subtract(b.from()), dir = path.normalize(), to = from.add(path);
@@ -171,6 +186,10 @@ final class Volley {
                   ring(vc, pose, from.add(dir.scale(d)), dir, (0.06F + t * 0.016F) * (1 + 0.14F * level), 0.25F, rgb, fade * (1 - i * 0.11F) * (i == 0 ? eye : 1));
                }
             }
+            Strike.knots(vc, pose, from, dir, Math.min(length, 30), 1.9, t * 0.3F, 0.02F + 0.008F * level, rgb, fade, eye < 1 ? 1.6 : 0.4);
+            if (t < 2) {
+               Strike.cone(vc, pose, to, dir, side, up, 0.4F + 0.12F * level, t, 6, rgb, 1 - t / 2);
+            }
             if (t < 2.5F) {
                star(vc, pose, from, face, (0.13F + 0.04F * level) * eye, b.to().x, rgb, 1 - t / 2.5F);
             }
@@ -179,8 +198,7 @@ final class Volley {
             double head = length * Math.min(1, (t + 0.5) / 3), tail = Math.max(eye < 1 ? 0.5 : 0, head - 4 - level);
             if (head > tail) {
                float gone = Mth.clamp((t - 2.5F) / 3.5F, 0, 1);
-               Draw.beam(vc, pose, from.add(dir.scale(tail)), from.add(dir.scale(head)), 0.06F + 0.012F * level, rgb, 0.8F * (1 - gone));
-               Draw.beam(vc, pose, from.add(dir.scale(tail)), from.add(dir.scale(head)), 0.024F, 0xFFFFFF, 1 - gone);
+               Strike.comet(vc, pose, from.add(dir.scale(tail)), from.add(dir.scale(head)), 0.07F + 0.014F * level, rgb, 1 - gone);
                Vec3 tip = from.add(dir.scale(head));
                for (int i = 0; i < 4; i++) {
                   Vec3 out = side.scale(Math.cos(i * Math.PI / 2)).add(up.scale(Math.sin(i * Math.PI / 2)));
@@ -204,20 +222,26 @@ final class Volley {
             }
          }
          case RAPID, BARRELS, FLOAT -> {                                    // short darts
-            double head = length * Math.min(1, (t + 0.4) / 3), tail = Math.max(eye < 1 ? 0.5 : 0, head - 5);
+            double head = length * Math.min(1, (t + 0.4) / 3), tail = Math.max(eye < 1 ? 0.5 : 0, head - Math.max(5, length * 0.5));
+            tracer(vc, pose, from, dir, length, 0.022F, rgb, 1 - t / 4, eye);
             if (t < 3.2F && head > tail) {
-               Draw.beam(vc, pose, from.add(dir.scale(tail)), from.add(dir.scale(head)), 0.05F, rgb, 0.7F);
-               Draw.beam(vc, pose, from.add(dir.scale(tail + (head - tail) * 0.3)), from.add(dir.scale(head)), 0.022F, 0xFFFFFF, 1);
+               Strike.comet(vc, pose, from.add(dir.scale(tail)), from.add(dir.scale(head)), 0.055F, rgb, 1);
+               if (head > 2) {
+                  Strike.cone(vc, pose, from.add(dir.scale(head)), dir, side, up, 0.16F, t * 2, 3, rgb, 0.7F);
+               }
             }
             if (t < 2) {
                star(vc, pose, from, face, 0.11F * (0.5F + 0.5F * eye) * 1.4F, b.to().x * 9, rgb, (1 - t / 2) * (0.5F + 0.5F * eye));
             }
          }
          case BURST, DUAL -> {                                              // a fat slug with a collar on it
-            double head = length * Math.min(1, (t + 0.3) / 2.6), tail = Math.max(eye < 1 ? 0.5 : 0, head - 3.2);
+            double head = length * Math.min(1, (t + 0.3) / 2.6), tail = Math.max(eye < 1 ? 0.5 : 0, head - Math.max(3.2, length * 0.4));
+            tracer(vc, pose, from, dir, length, 0.034F, rgb, 1 - t / 5, eye);
             if (t < 2.8F && head > tail) {
-               Draw.beam(vc, pose, from.add(dir.scale(tail)), from.add(dir.scale(head)), 0.075F, rgb, 0.65F);
-               Draw.beam(vc, pose, from.add(dir.scale(tail)), from.add(dir.scale(head)), 0.032F, 0xFFFFFF, 1);
+               Strike.comet(vc, pose, from.add(dir.scale(tail)), from.add(dir.scale(head)), 0.085F, rgb, 1);
+               if (head > 1.5) {
+                  Strike.cone(vc, pose, from.add(dir.scale(head)), dir, side, up, 0.28F, t * 1.6F, 4, rgb, 0.85F);
+               }
                for (int i = 0; i < 2; i++) {
                   if (head > 1.5 + i) {
                      ring(vc, pose, from.add(dir.scale(head - 0.3 - i * 0.7)), dir, 0.16F - 0.04F * i, 0.3F, rgb, 0.9F);
@@ -246,14 +270,19 @@ final class Volley {
             double head = length * Math.min(1, (t + 0.5) / 3.2), tail = Math.max(eye < 1 ? 0.6 : 0, head - 7);
             float w = 0.11F + 0.03F * level;
             if (t < 4 && head > tail) {
-               Draw.beam(vc, pose, from.add(dir.scale(tail)), from.add(dir.scale(head)), w, rgb, 0.7F);
-               Draw.beam(vc, pose, from.add(dir.scale(tail + (head - tail) * 0.4)), from.add(dir.scale(head)), w * 0.5F, 0xFFFFFF, 1);
+               Strike.comet(vc, pose, from.add(dir.scale(tail)), from.add(dir.scale(head)), w * 1.25F, rgb, 1);
+               if (head > 2) {
+                  Strike.cone(vc, pose, from.add(dir.scale(head)), dir, side, up, 0.6F + 0.12F * level, t * 0.8F, 8, rgb, 0.9F);
+               }
             }
             for (int i = 0; i < 9; i++) {
                double d = 1.4 + i * 2.2;
                if (d < head) {
                   ring(vc, pose, from.add(dir.scale(d)), dir, (0.14F + t * 0.05F) * (1 + 0.15F * level), 0.3F, i % 2 == 0 ? rgb : 0xFFFFFF, fade * fade * (1 - i * 0.08F) * (i == 0 ? eye : 1));
                }
+            }
+            if (t < 5) {
+               Strike.vents(vc, pose, from.add(dir.scale(0.2)), dir, side, up, 0.8F * eye, t * 0.8F, rgb, (1 - t / 5) * (0.4F + 0.6F * eye));
             }
             if (t < 4) {
                star(vc, pose, from, face, (0.5F + 0.1F * level) * eye, b.to().x * 3, rgb, 1 - t / 4);
@@ -283,6 +312,10 @@ final class Volley {
                   last = at;
                }
             }
+            Strike.knots(vc, pose, from, dir, Math.min(length, 30), 1.5, t * 0.35F, w * 0.9F * fade, rgb, fade, eye < 1 ? 1.6 : 0.4);
+            if (t < 5) {
+               Strike.vents(vc, pose, from.add(dir.scale(0.15)), dir, side, up, 0.55F * eye, t * 0.7F, rgb, (1 - t / 5) * (0.4F + 0.6F * eye));
+            }
             for (int i = 0; i < 4; i++) {
                float k = Mth.clamp((t - i * 0.6F) / 7, 0, 1);
                if (k > 0 && k < 1) {
@@ -299,6 +332,7 @@ final class Volley {
             Draw.beam(vc, pose, near, to, 0.075F * beat * (0.55F + 0.45F * eye), rgb, 0.4F);
             Draw.beam(vc, pose, near, to, 0.034F * beat, rgb, 0.9F);
             Draw.beam(vc, pose, near, to, 0.017F * Math.min(1, beat), 0xFFFFFF, 1);
+            Strike.knots(vc, pose, from, dir, Math.min(length, 26), 1.7, time * 0.42F, 0.05F * Math.min(1, beat), rgb, Math.min(1, beat), eye < 1 ? 1.3 : 0.2);
             double wound = Math.min(length, 16);
             int n = (int)(wound * 3);
             for (int k = 0; k < 2; k++) {
@@ -380,6 +414,18 @@ final class Volley {
             pose.mulPose(Axis.XP.rotation(time * 0.31F * (i == 1 ? -1 : 1) + i));
             Draw.ring(vc, pose, r * 1.22F, r * 1.4F, 20, time * 0.2F, 0.72F, i == 1 ? 0xFFFFFF : rgb, 0.75F);
             pose.popPose();
+         }
+         java.util.Random dice = new java.util.Random((long)(time * 0.5F) * 31 + b.getId());
+         for (int i = 0; i < 4; i++) {
+            double yaw = dice.nextDouble() * 6.283, tilt = (dice.nextDouble() - 0.5) * 2.4;
+            Vec3 last = new Vec3(Math.cos(yaw) * Math.cos(tilt), Math.sin(tilt), Math.sin(yaw) * Math.cos(tilt)).scale(r * 0.9);
+            for (int k = 0; k < 4; k++) {
+               yaw += (dice.nextDouble() - 0.5) * 1.5;
+               tilt += (dice.nextDouble() - 0.5) * 1.1;
+               Vec3 next = new Vec3(Math.cos(yaw) * Math.cos(tilt), Math.sin(tilt), Math.sin(yaw) * Math.cos(tilt)).scale(r * (k == 3 ? 1.9 : 1.15 + 0.15 * k));
+               Draw.beam(vc, pose, last, next, r * 0.035F, k % 2 == 0 ? 0xFFFFFF : rgb, 0.9F);
+               last = next;
+            }
          }
          for (int i = 1; i < 6; i++) {                                      // and what it drags behind it
             Vec3 back = dir.scale(-i * r * 1.25 * Math.min(1, time / 4));

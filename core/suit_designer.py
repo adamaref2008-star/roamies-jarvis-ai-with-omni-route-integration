@@ -34,7 +34,7 @@ _SHAPES = {
     "suit": f"""{{"name": "1-2 words", "story": "one short sentence", "body": one of BODIES, "primary", "secondary", "accent", "dark", "glow": colours,
 "pattern": "plain" | "stripes" | "panels" | "camo" | "circuit" | "scales" | "fade" | "steel",
 "power", "recharge", "speed", "agility", "armour", "damage": 1-10 each (5 is an ordinary suit; give it weak points as well as strong ones),
-"punch", "run", "jump": 0-10 extra, "size": 0.6-1.6 (1 is normal), "weapons": 1-4 of ["pulse", "beam", "flame", "rotary"],
+"punch", "run", "jump": 0-10 extra, "size": 0.6-1.6 (1 is normal), "weapons": 1-4 of ["pulse", "beam", "flame", "rotary"] (the first is the primary fire, the second the secondary fire), optional "primary_fire_colour" and "secondary_fire_colour": hex, only when they ask for a colour of fire or the picture shows one, optional "flame": hex, the colour its jets burn in when flying, under the same rule,
 "missiles": 0-16, "homing": bool, "lance": bool (big chest beam), "ice_proof": bool (flies high without icing), "space": 0-4,
 "arrival": "sequence" | "remote" | "case" (how it flies onto them)}}
 {_COLOURS}
@@ -85,6 +85,32 @@ or the letter paintings. Colours that change half way down an arm or leg are pla
 If the picture shows a character or suit from a film, comic, game or brand, do not copy it: keep its feel (heavy, sleek, winged) and
 make a new suit with its own name, outline, colour scheme and face, and add "note": "one short sentence saying you made an original one"."""
 
+_SERIOUS = """
+Make it look SERIOUS: real military hardware, never a toy or a cartoon.
+- "frame": "lean". Athletic and narrow at the waist; nothing balloons. Plates stand 0.4 to 1 out and lie close together, in two or three thin layers.
+- Three or four deep, desaturated main colours with metal between them; "pattern": "steel". One small light colour, used only for the eyes, the core and thin seams.
+- The mask: narrow angled eyes one row high, a brow over them, cheeks and a jaw in different paints. Never round eyes, a smile, teeth or big flat areas.
+- Build it in layers: brow, cheek guards, jaw and a low crest on the head; collar, split chest plates round the core, ribs, belt and a back unit; two-step shoulders;
+  forearm guards; thigh, knee and shin plates, with a dark joint showing between each.
+- No oversized shoulders, spikes, capes, logos or stickers unless they asked for them."""
+_PLAYFUL = ("cute", "cartoon", "funny", "silly", "chibi", "toy", "goofy", "kawaii", "playful", "anime")
+
+
+def serious(request: str) -> bool:
+    """Every suit is a serious one unless they ask for something else."""
+    return not any(w in request.lower() for w in _PLAYFUL)
+
+
+def _sample() -> str:
+    """The plates of one of Skyforge's own suits: what good work looks like, in the same numbers."""
+    from pathlib import Path
+    try:
+        every = json.loads((Path(__file__).resolve().parent.parent / "minecraft/skyforge-ai/src/main/resources/skyforge_suits/builtin.json").read_text("utf-8"))
+        return ("\nThe plates of a finished suit, to show how fine the work should be. Do NOT reuse them; yours has another shape:\n"
+                + json.dumps(next(s for s in every if s.get("name") == "Vesper")["parts"], separators=(",", ":"))[:6000])
+    except (OSError, ValueError, KeyError, StopIteration):
+        return ""
+
 
 def _words(table: dict) -> str:
     return ", ".join(f"{k} ({v})" if v else k for k, v in table.items())
@@ -94,7 +120,7 @@ def prompt(kind: str, request: str, old: dict | None = None, taken: str = "", sc
     task = (f"Change this {kind}: {json.dumps(old)}\nReply with a JSON object holding only the fields that change." if old else
             f"Design one {kind}. Reply with one JSON object of this shape.")
     return (f"You design powered armour for a Minecraft mod.\n{task}\n\n{_SHAPES[kind]}\n\n"
-            f"{_PLATES if read else (_SCRATCH if scratch else '') + (_PICTURE if seen else '')}\n\nBODIES: {_words(BODIES)}\nTRIGGERS: {_words(TRIGGERS)}\nEFFECTS: {_words(EFFECTS)}\n"
+            f"{_PLATES if read else (_SCRATCH if scratch else '') + (_PICTURE if seen else '') + (_SERIOUS + _sample() if scratch and not seen and not old and serious(request) else '')}\n\nBODIES: {_words(BODIES)}\nTRIGGERS: {_words(TRIGGERS)}\nEFFECTS: {_words(EFFECTS)}\n"
             f"Already used names: {taken or 'none'}\n\n"
             "Follow what the player asked for exactly where they were specific, and be inventive where they weren't. "
             + ("Give it its own name, not one from a film, comic or game. " if read else

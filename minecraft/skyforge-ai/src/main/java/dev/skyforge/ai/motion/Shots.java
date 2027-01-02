@@ -81,6 +81,7 @@ final class Shots {
       Wake.clear();
       Downwash.clear();
       Lamps.clear();
+      Strike.clear();
    }
 
    static void ring(Vec3 at, Vec3 dir, int rgb, float from, float to, int life) {
@@ -141,6 +142,7 @@ final class Shots {
          Vec3 back = b.from().subtract(b.to()).normalize();
          ring(b.to(), back, b.color(), 0.1F, 0.7F + b.width() * 7, 8);
          int level = Charge.of(b.width());
+         Strike.scar(Minecraft.getInstance(), b.to(), back.scale(-1), b.color(), level < 0 ? 0.5F : 0.8F + 0.35F * level);
          if (level >= 1) {
             Lamps.flash(b.to().add(back.scale(0.4)));
          }
@@ -211,6 +213,7 @@ final class Shots {
       Wake.tick(mc);
       Downwash.tick(mc);
       Lamps.tick(mc);
+      Strike.tick();
       for (Entity e : mc.level.entitiesForRendering()) {
          if (e instanceof MissileEntity m && !TRAILS.containsKey(m.getId())) {
             Trail t = new Trail();
@@ -327,6 +330,7 @@ final class Shots {
 
 
       VertexConsumer vc = Gfx.energy(Flames.twice(buffers));
+      Ribbon.render(vc, pose, cam, partial, time);
       for (Shot s : SHOTS) {
          if (Volley.ours(s.b)) {
             if (s.who != null && (s.mouth == null || dev.skyforge.ai.arms.Gun.of(s.b.width()) == dev.skyforge.ai.arms.Gun.BEAM)) {
@@ -343,6 +347,7 @@ final class Shots {
             Volley.Ball.draw(ball, partial, pose, vc, cam);
          }
       }
+      Strike.render(vc, pose, partial, cam);
       Motion.lines(vc, pose, partial, cam);
       Seam.draw(vc, pose, partial, time, cam, e.getCamera().rotation());
       for (Wave w : WAVES) {
@@ -385,7 +390,8 @@ final class Shots {
          int n = (int)Math.min(40, length * 2.5);
          float beat = 1 + 0.18F * Mth.sin(time * 2.1F);
          Draw.beam(vc, pose, from, from.add(path), w * 2.4F * beat, b.color(), 0.22F);
-         Draw.beam(vc, pose, from, from.add(path), w * 0.5F * beat, 0xFFFFFF, 0.95F);
+         Draw.beam(vc, pose, from, from.add(path), w * 0.9F * beat, b.color(), 0.6F);
+         Draw.beam(vc, pose, from, from.add(path), w * 0.3F * beat, 0xFFFFFF, 0.95F);
          for (int i = 0; i < 6; i++) {               // rings run down it, the faster the further
             double d = length * Mth.frac(time * 0.09F + i / 6F);
             ringAt(vc, pose, from.add(dir.scale(d)), dir, (float)(w * (2.2 + Math.min(d, 8) * 0.12)), b.color(), 0.55F * (float)Math.min(1, d));
@@ -422,12 +428,7 @@ final class Shots {
       double head = length * at, tail = Math.max(0, head - 2.5 - w * 18);
       if (t < 3.6F) {
          Vec3 a = from.add(dir.scale(tail)), c = from.add(dir.scale(head));
-         Draw.beam(vc, pose, a, c, w * 1.1F, b.color(), 0.65F);
-         Draw.beam(vc, pose, a, c, w * 0.45F, 0xFFFFFF, 0.95F);
-         pose.pushPose();
-         pose.translate(c.x, c.y, c.z);
-         Draw.orb(vc, pose, 0.05F + w * 3.2F, b.color(), 0.9F);
-         pose.popPose();
+         Strike.comet(vc, pose, a, c, 0.02F + w * 1.2F, b.color(), 1);
       }
       float fade = Math.max(0, 1 - t / s.life);
       if (w <= 0.04F) {                            // the rotary gun: three barrels' worth of fire, thrown wide, and a hot line that lingers
@@ -476,8 +477,22 @@ final class Shots {
          if (eye == 1) {
             Draw.beam(vc, pose, from, end, w * 2.6F * hot, rgb, 0.28F * hot);
          }
-         Draw.beam(vc, pose, from, end, w * 1.2F * hot, rgb, 0.7F * hot);
-         Draw.beam(vc, pose, from, end, w * 0.55F * hot, 0xFFFFFF, hot);
+         Vec3 near = eye < 1 ? from.add(dir.scale(Math.min(head, 0.5))) : from;
+         float slim = eye < 1 ? 0.6F : 1;
+         Draw.beam(vc, pose, near, end, w * 1.2F * hot * slim, rgb, 0.7F * hot);
+         Draw.beam(vc, pose, near, end, w * 0.55F * hot * slim, 0xFFFFFF, hot);
+      }
+      if (t < 2.6F) {
+         Strike.comet(vc, pose, from.add(dir.scale(Math.max(eye < 1 ? Math.min(head - 0.1, 3.5) : 0, head - 3 - level))), end, 0.055F + 0.03F * level, rgb, 1);
+         if (head > (eye < 1 ? 7 : 1.5)) {
+            Strike.cone(vc, pose, end, dir, side, up, 0.34F + 0.14F * level, t * 1.1F, 4 + level, rgb, 0.9F);
+         }
+      }
+      if (t > 1 && t < all) {                                // what is left of it breaks up and drifts on
+         Strike.knots(vc, pose, from, dir, Math.min(length, 28), 1.1, t * 0.12F, w * 0.7F * fade, rgb, fade * 0.9F, eye < 1 ? 1.4 : 0.3);
+      }
+      if (t < 3.5F) {
+         Strike.vents(vc, pose, from.add(dir.scale(0.12)), dir, side, up, (0.3F + 0.14F * level) * eye, t, rgb, (1 - t / 3.5F) * (0.4F + 0.6F * eye));
       }
       double wound = Math.min(head, 18);                    // further out they have come apart: a long miss must not turn into zigzags
       int n = (int)(wound * 3);
@@ -554,17 +569,25 @@ final class Shots {
       pose.popPose();
    }
 
+   /** A flame in any colour: white-hot at the root, darker to the tip. 0 the body, 1 the outside, 2 the root. */
+   private static int[] burn(int rgb, int which) {
+      int hot = Strike.mix(rgb, 0xFFFFFF, 0.75F), deep = Strike.mix(rgb, 0, 0.5F);
+      return which == 2 ? new int[]{0xFFFFFF, hot, rgb, rgb} : which == 1 ? new int[]{hot, rgb, rgb, deep} : new int[]{0xFFFFFF, Strike.mix(rgb, 0xFFFFFF, 0.35F), rgb, deep};
+   }
+
    private static void torch(VertexConsumer fire, PoseStack pose, Shot s, float partial, float time, Vec3 cam) {
+      int rgb = s.b.color();
+      boolean plain = rgb == 0xFF8030;
       Vec3 path = s.b.to().subtract(s.b.from());
       float length = (float)Math.min(7, path.length()) * 1.05F, fade = Math.max(0, 1 - Math.max(0, s.age + partial - 1.5F) / 3);
       pose.pushPose();
       to(pose, s.b.from(), cam);
       pose.mulPose(Shapes.along(path.normalize()));
       for (int i = 0; i < 3; i++) {
-         Draw.fire(fire, pose, 0.3F, length * (0.8F + 0.2F * Mth.sin(time * 1.3F + i * 2)), Draw.OUTER, 0.5F * fade, time * (1.2F + i * 0.2F), i * 2.1F, 1.1F);
+         Draw.fire(fire, pose, 0.3F, length * (0.8F + 0.2F * Mth.sin(time * 1.3F + i * 2)), plain ? Draw.OUTER : burn(rgb, 1), 0.5F * fade, time * (1.2F + i * 0.2F), i * 2.1F, 1.1F);
       }
-      Draw.fire(fire, pose, 0.2F, length * 0.75F, Draw.BODY, 0.8F * fade, time * 1.6F, 1, 0.8F);
-      Draw.fire(fire, pose, 0.08F, length * 0.3F, Draw.BASE, fade, time * 2, 4, 0.2F);
+      Draw.fire(fire, pose, 0.2F, length * 0.75F, plain ? Draw.BODY : burn(rgb, 0), 0.8F * fade, time * 1.6F, 1, 0.8F);
+      Draw.fire(fire, pose, 0.08F, length * 0.3F, plain ? Draw.BASE : burn(rgb, 2), fade, time * 2, 4, 0.2F);
       pose.popPose();
    }
 

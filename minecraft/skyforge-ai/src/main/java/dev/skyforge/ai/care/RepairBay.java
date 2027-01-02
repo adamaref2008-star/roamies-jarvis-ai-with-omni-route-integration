@@ -28,7 +28,8 @@ import net.minecraft.world.phys.shapes.VoxelShape;
 import net.neoforged.neoforge.common.Tags;
 
 /** A pad that mends whatever suit stands on it, worn or parked. One iron ingot mends a tenth of one piece. */
-public class RepairBay extends Block {
+public class RepairBay extends net.minecraft.world.level.block.BaseEntityBlock {
+   private static final com.mojang.serialization.MapCodec<RepairBay> CODEC = simpleCodec(RepairBay::new);
    private static final int MOST = 32, PACE = 8;
    public static final IntegerProperty IRON = IntegerProperty.create("iron", 0, MOST);
    private static final VoxelShape PAD = box(0, 0, 0, 16, 3, 16);
@@ -36,6 +37,33 @@ public class RepairBay extends Block {
    public RepairBay(Properties props) {
       super(props);
       registerDefaultState(stateDefinition.any().setValue(IRON, 0));
+   }
+
+   @Override
+   protected com.mojang.serialization.MapCodec<RepairBay> codec() {
+      return CODEC;
+   }
+
+   @Override
+   protected net.minecraft.world.level.block.RenderShape getRenderShape(BlockState state) {
+      return net.minecraft.world.level.block.RenderShape.MODEL;
+   }
+
+   @Override
+   public net.minecraft.world.level.block.entity.BlockEntity newBlockEntity(BlockPos pos, BlockState state) {
+      return new Bay(pos, state);
+   }
+
+   /** Only there for the arms and the gauges. It keeps nothing. */
+   public static class Bay extends net.minecraft.world.level.block.entity.BlockEntity {
+      public final float[] reach = {0.66F, 0.66F, 0.66F, 0.66F}, height = {0.78F, 0.78F, 0.78F, 0.78F};
+      public float last, open;
+      public long looked;
+      public LivingEntity seen;
+
+      public Bay(BlockPos pos, BlockState state) {
+         super(Care.BAY_ENTITY.get(), pos, state);
+      }
    }
 
    @Override
@@ -76,6 +104,9 @@ public class RepairBay extends Block {
    /** Entities on the pad stand inside its block, so this comes every tick. */
    @Override
    protected void entityInside(BlockState state, Level level, BlockPos pos, Entity who) {
+      if (level.getGameTime() % 20 == 0) {
+         level.getBlockEntity(pos);                                            // bays from before they had arms grow them now
+      }
       if (!(level instanceof ServerLevel in) || level.getGameTime() % PACE != 0 || !who.blockPosition().equals(pos) || !(who instanceof ServerPlayer || who instanceof ParkedSuit)) {
          return;
       }

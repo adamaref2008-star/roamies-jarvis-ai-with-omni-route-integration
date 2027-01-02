@@ -177,6 +177,17 @@ public final class Motion {
       return s == null ? 0x70E8FF : dev.skyforge.client.SuitRender.glowColor(s);
    }
 
+   /** The light of whichever fire is in hand. */
+   static int fire(LivingEntity e) {
+      Suit s = SuitHelper.active(e);
+      if (s == null) {
+         return color(e);
+      }
+      boolean second = e == Minecraft.getInstance().player && !Arsenal.of(e).out() && s.weapons.size() > 1 && dev.skyforge.client.ClientState.status.weapon() % s.weapons.size() == 1;
+      int rgb = dev.skyforge.ai.arms.Fires.picked(s, second);
+      return rgb < 0 ? color(e) : rgb;
+   }
+
    /** A shot left from near this player's hand. */
    static void shot(BeamPayload b) {
       Minecraft mc = Minecraft.getInstance();

@@ -27,7 +27,10 @@ public abstract class SuitShape {
 
    @org.spongepowered.asm.mixin.injection.Inject(method = "create", at = @At("RETURN"))
    private static void ai$dress(Suit suit, net.minecraft.world.entity.EquipmentSlot slot, org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable<SuitModel> cir) {
-      if (suit.nano()) {
+      cir.getReturnValue().young = false;                        // a model counts as a child until something wears it
+      if (suit == Suit.RIG) {
+         dev.skyforge.ai.forge.JetKit.dress(cir.getReturnValue(), slot, lights(suit));
+      } else if (suit.nano()) {
          dev.skyforge.ai.forge.NanoBody.dress(cir.getReturnValue(), suit, slot, ai$art);
       } else {
          dev.skyforge.ai.forge.Detail.dress(cir.getReturnValue(), suit.id, slot, lights(suit), shape(suit));

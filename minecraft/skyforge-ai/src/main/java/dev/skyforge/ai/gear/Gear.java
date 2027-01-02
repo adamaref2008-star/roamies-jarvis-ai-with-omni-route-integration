@@ -88,7 +88,7 @@ public final class Gear {
       disc("guard_disc", "Guard Disc", "+4 armour and +2 toughness", 0, 0, 1);
       disc("mender_disc", "Mender Disc", "Slowly repairs every piece of the suit you wear", 0, 0, 0);
       disc("autopilot_module", "Autopilot Module", "For nano suits. The suit can fight, build and patrol by itself. Press ; to start it, and pick what it may do in the Suit menu", 0, 0, 0);
-      disc("remote_module", "Remote Module", "For normal suits. Leave the suit standing, then sneak and press X to fly it from where you are. Hold R to come back", 0, 0, 0);
+      disc("remote_module", "Remote Module", "Not needed any more: every normal suit answers the remote key now", 0, 0, 0);
       for (String part : new String[]{"hardsteel_blend", "hardsteel_ingot", "carbon_weave", "control_chip", "advanced_chip"}) {
          OTHERS.add(ITEMS.registerSimpleItem(part));
       }
@@ -149,7 +149,11 @@ public final class Gear {
 
    public static List<Item> items() {
       List<Item> out = new ArrayList<>();
-      MODULE_ITEMS.values().forEach(i -> out.add(i.get()));
+      MODULE_ITEMS.forEach((id, i) -> {
+         if (!id.equals("remote_module")) {
+            out.add(i.get());
+         }
+      });
       OTHERS.forEach(i -> out.add(i.get()));
       return out;
    }
@@ -220,8 +224,9 @@ public final class Gear {
          PowerSystem.message(p, "Only a nano suit can use the Autopilot Module");
          return false;
       }
-      if (m.id.equals("remote_module") && suit.nano()) {
-         PowerSystem.message(p, "The Remote Module is for normal suits. A nano suit lives in your heart");
+      now.remove("remote_module");                       // an old one only takes up a slot
+      if (m.id.equals("remote_module")) {
+         PowerSystem.message(p, "No module needed any more. Step out of the suit and press the remote key");
          return false;
       }
       if (now.contains(m.id) && !m.id.endsWith("_disc")) {

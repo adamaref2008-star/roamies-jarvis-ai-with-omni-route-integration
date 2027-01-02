@@ -33,7 +33,7 @@ public final class Jets {
 
    /** A flame that isn't a thruster's. */
    public static boolean other(PoseStack pose, float radius, float length, int[] ramp, float alpha, float time, float seed, float wild) {
-      int[] heat = ramp == dev.skyforge.client.Draw.BASE ? new int[]{0xE8F6FF, 0x8CC8FF, 0x3E7CFF, 0x1E3CC8} : new int[]{0xFFF6D8, 0xFFC04A, 0xFF7418, 0xA81E06};
+      int[] heat = Strike.own(ramp) ? ramp : ramp == dev.skyforge.client.Draw.BASE ? new int[]{0xE8F6FF, 0x8CC8FF, 0x3E7CFF, 0x1E3CC8} : new int[]{0xFFF6D8, 0xFFC04A, 0xFF7418, 0xA81E06};
       return Flames.jet(pose, length, radius * 1.15F, heat, alpha, time, seed, wild, 0, false);
    }
 

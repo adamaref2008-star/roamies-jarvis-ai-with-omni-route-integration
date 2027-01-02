@@ -57,7 +57,7 @@ final class Mech {
       }
       ItemStack chest = SuitHelper.socket(e);
       int[] c = READ.computeIfAbsent(SuitArmorItem.texture(suit, SuitArmorItem.paint(chest), false), Mech::read);
-      return new Paint(c[0], c[1], 0xFF000000 | SuitRender.glowColor(suit));
+      return new Paint(c[0], c[1], 0xFF000000 | Motion.fire(e));
    }
 
    /** The two paints a suit's picture has most of, told apart. */

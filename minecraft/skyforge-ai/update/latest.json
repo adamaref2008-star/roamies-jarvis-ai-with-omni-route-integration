@@ -1,11 +1,10 @@
 {
- "version": "1.26.0",
+ "version": "1.27.0",
  "base": "1.18.1",
- "file": "skyforge-1.26.0-changes.zip",
- "sha256": "aad0c31507ad58cc69a899e0802aa257e9da0d8c03ec855599ae864bf9ab71d8",
+ "file": "skyforge-1.27.0-changes.zip",
+ "sha256": "9cb22c0cae62ff338f34e4e3ebdaf6e9a3f7f4e1e792b67c08143e6d02860910",
  "news": [
-  "Suit stands and the Suit Hall Kit: a place to show off your suits",
-  "House Party Protocol (F6): with a Legion Core on, all your suits come and attack what you point at",
-  "Aurelian Reactor: a round nano reactor with a serious red and gold suit with blue eyes"
+  "what's new",
+  "New Suit Printer with a picker for the core, both fires and the flight fire, each in its own colour; cooler blasts; twisting flight trail; new jet gloves and boots; remote control on the \\ key; House Party after ten suits; Suit Stand takes the suit off."
  ]
 }

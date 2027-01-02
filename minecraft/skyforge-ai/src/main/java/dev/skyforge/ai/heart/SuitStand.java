@@ -87,6 +87,27 @@ public class SuitStand extends BaseEntityBlock {
       return SHAPE;
    }
 
+   /** Who stood on which stand, and when last. Only someone who comes from elsewhere is helped out of their suit. */
+   private static final java.util.Map<Player, long[]> STOOD = new java.util.WeakHashMap<>();
+
+   /** Step on it in a suit and the suit stays here. */
+   @Override
+   public void stepOn(Level level, BlockPos pos, BlockState state, net.minecraft.world.entity.Entity who) {
+      super.stepOn(level, pos, state, who);
+      if (!(who instanceof ServerPlayer p) || !(level instanceof ServerLevel in)) {
+         return;
+      }
+      long[] was = STOOD.put(p, new long[]{pos.asLong(), level.getGameTime()});
+      if (was != null && was[0] == pos.asLong() && level.getGameTime() - was[1] < 12 || p.isShiftKeyDown() || p.isSpectator() || SuitHelper.active(p) == null || Jets.only(p) || Remote.on(p) || Calls.busy(p)) {
+         return;
+      }
+      if (on(level, pos) != null || Party.expected(in, pos)) {
+         PowerSystem.message(p, "This stand is taken");
+      } else {
+         Calls.takeOff(p, home(level, pos));
+      }
+   }
+
    @Override
    public BlockEntity newBlockEntity(BlockPos pos, BlockState state) {
       return new Plate(pos, state);

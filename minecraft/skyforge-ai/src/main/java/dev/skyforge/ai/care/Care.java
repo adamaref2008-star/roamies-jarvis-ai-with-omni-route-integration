@@ -36,6 +36,9 @@ public final class Care {
    private static final DeferredRegister.Items ITEMS = DeferredRegister.createItems("skyforge");
    public static final DeferredBlock<RepairBay> BAY = BLOCKS.register("repair_bay", () -> new RepairBay(
       BlockBehaviour.Properties.of().strength(3.5F).requiresCorrectToolForDrops().sound(SoundType.METAL).noOcclusion().lightLevel(s -> s.getValue(RepairBay.IRON) > 0 ? 9 : 3)));
+   private static final DeferredRegister<net.minecraft.world.level.block.entity.BlockEntityType<?>> KINDS = DeferredRegister.create(net.minecraft.core.registries.Registries.BLOCK_ENTITY_TYPE, "skyforge");
+   public static final java.util.function.Supplier<net.minecraft.world.level.block.entity.BlockEntityType<RepairBay.Bay>> BAY_ENTITY = KINDS.register("repair_bay",
+      () -> net.minecraft.world.level.block.entity.BlockEntityType.Builder.of(RepairBay.Bay::new, BAY.get()).build(null));
    public static final DeferredItem<BlockItem> BAY_ITEM = ITEMS.registerSimpleBlockItem(BAY);
    private static final ModConfigSpec SPEC;
    private static final ModConfigSpec.BooleanValue FIELD, FAULTS;
@@ -61,6 +64,7 @@ public final class Care {
    public static void register(IEventBus bus, ModContainer container) {
       BLOCKS.register(bus);
       ITEMS.register(bus);
+      KINDS.register(bus);
       container.registerConfig(ModConfig.Type.COMMON, SPEC, "skyforge-care.toml");
       NeoForge.EVENT_BUS.addListener((PlayerTickEvent.Post e) -> {
          if (e.getEntity() instanceof ServerPlayer p && p.tickCount % 20 == 0 && p.isAlive()) {
@@ -164,7 +168,7 @@ public final class Care {
       return true;
    }
 
-   static int percent(net.minecraft.world.entity.LivingEntity e) {
+   public static int percent(net.minecraft.world.entity.LivingEntity e) {
       float left = 0;
       int n = 0;
       for (EquipmentSlot slot : SuitHelper.ARMOR) {

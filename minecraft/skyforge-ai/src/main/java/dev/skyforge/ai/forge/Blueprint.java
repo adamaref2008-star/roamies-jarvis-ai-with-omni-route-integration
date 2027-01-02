@@ -23,6 +23,8 @@ public final class Blueprint {
    /** Helmet, leggings and boots may come from other suits than the chest. */
    public final Suit head, legs, boots;
    public final int primary, secondary, accent, dark, glow;
+   /** What colour each fire is, or -1 for the one it always had. */
+   public final int fireOne, fireTwo;
    /** Three spare paints for a body made from nothing. */
    public final int[] more;
    public final String pattern;
@@ -58,6 +60,8 @@ public final class Blueprint {
       accent = s.colour("accent", 0xE0A030);
       dark = s.colour("dark", 0x161B24);
       glow = s.colour("glow", 0x7FE8FF);
+      fireOne = s.colour("primary_fire_colour", -1);
+      fireTwo = s.colour("secondary_fire_colour", -1);
       more = new int[]{s.colour("colour1", primary), s.colour("colour2", secondary), s.colour("colour3", accent)};
       String pat = s.word("pattern", "plain");
       pattern = PATTERNS.contains(pat) ? pat : "plain";
@@ -89,7 +93,9 @@ public final class Blueprint {
       }
       style = st == DeployStyle.NANO && !base.nano() ? DeployStyle.SEQUENCE : st;
       List<Weapon> w = new ArrayList<>();
-      for (String key : s.words("weapons")) {
+      List<String> keys = new ArrayList<>(List.of(s.word("primary_fire", ""), s.word("secondary_fire", "")));
+      keys.addAll(s.words("weapons"));                 // the first is the primary fire, the second the secondary
+      for (String key : keys) {
          for (Weapon k : Weapon.values()) {
             if (k != Weapon.NONE && !w.contains(k) && key.contains(k.name().toLowerCase(Locale.ROOT))) {
                w.add(k);
@@ -133,6 +139,12 @@ public final class Blueprint {
       o.addProperty("accent", Spec.hex(accent));
       o.addProperty("dark", Spec.hex(dark));
       o.addProperty("glow", Spec.hex(glow));
+      if (fireOne >= 0) {
+         o.addProperty("primary_fire_colour", Spec.hex(fireOne));
+      }
+      if (fireTwo >= 0) {
+         o.addProperty("secondary_fire_colour", Spec.hex(fireTwo));
+      }
       o.addProperty("pattern", pattern);
       o.addProperty("power", power);
       o.addProperty("recharge", recharge);

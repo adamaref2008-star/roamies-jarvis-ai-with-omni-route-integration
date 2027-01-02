@@ -399,9 +399,13 @@ public final class Forge {
             : word(o, "op").equals("shape") ? dev.skyforge.ai.gear.Stance.next(p)
             : word(o, "op").equals("style") ? dev.skyforge.ai.gear.FlightStyle.pick(p, word(o, "name"))
             : word(o, "op").equals("party") ? dev.skyforge.ai.heart.Party.asked(p, word(o, "name"))
+            : word(o, "op").equals("remote") ? dev.skyforge.ai.heart.Hearts.asked(p, word(o, "name"))
+            : word(o, "op").equals("seat") ? Seat.pick(p, o)
+            : word(o, "op").equals("second") ? dev.skyforge.ai.arms.Second.press(p, word(o, "name").equals("1"))
             : word(o, "op").equals("voyage") ? dev.skyforge.ai.space.Voyage.asked(p, word(o, "stage"), word(o, "name"))
             : word(o, "op").equals("house") ? dev.skyforge.ai.house.Builder.asked(p, word(o, "name"), word(o, "size"), word(o, "material"), o.has("count") ? o.get("count").getAsInt() : 1)
             : word(o, "op").equals("schematic") ? dev.skyforge.ai.house.Builder.drawn(p, o)
+            : word(o, "op").equals("fires") && allowed(p) ? refire(p, o)
             : allowed(p) ? make(p, o) : "On this server only operators can design suits. They can change that in skyforge-forge.toml.";
       } catch (RuntimeException e) {
          LogUtils.getLogger().warn("[Skyforge] a design could not be made", e);
@@ -763,6 +767,7 @@ public final class Forge {
             }
             PowerSystem.data(p).setEnergy(suit(inner), 1000000, suit(inner).capacity);
             give(p, holding(core, c, inner));
+            dev.skyforge.ai.heart.Made.add(p);
             return c.name + " is in the inventory with the " + SUITS[inner].name + " nano suit inside it. Right-click it to wear it as a heart, then press X to suit up and hold R to fold it away.";
          }
          ItemStack stack = coreItem(core, c.tier);
@@ -832,6 +837,62 @@ public final class Forge {
       return out;
    }
 
+   /** The same pieces with another core in the chest. */
+   static Map<EquipmentSlot, ItemStack> cored(Map<EquipmentSlot, ItemStack> pieces, int tier, String core) {
+      if (tier > 0) {
+         pieces.get(EquipmentSlot.CHEST).set(ModContent.CORE.get(), tier);
+         if (!core.isEmpty()) {
+            pieces.get(EquipmentSlot.CHEST).set(CORE_ID.get(), core);
+         }
+      }
+      return pieces;
+   }
+
+   /** New fires for a design: the first two in its list of weapons. */
+   /** A colour: empty leaves it as it is, "suit" goes back to the one it came with. */
+   private static void colour(JsonObject o, String key, String rgb) {
+      if (rgb.equals("suit")) {
+         o.remove(key);
+      } else if (rgb.matches("#?[0-9a-fA-F]{6}")) {
+         o.addProperty(key, rgb.replace("#", ""));
+      }
+   }
+
+   static String refire(ServerPlayer p, JsonObject o) {
+      dev.skyforge.suit.Suit worn = dev.skyforge.suit.SuitHelper.active(p);
+      int slot = word(o, "name").isEmpty() ? worn == null ? -1 : slot(worn) : findSuit(word(o, "name"));
+      if (slot < 0 || SUITS[slot] == null) {
+         return "Only designed suits can change their fires. " + list();
+      }
+      String one = Seat.weapon(word(o, "first")), two = Seat.weapon(word(o, "second"));
+      var now = suit(slot).weapons;
+      fires(p, slot, one.isEmpty() ? now.get(0).name().toLowerCase(Locale.ROOT) : one, two.isEmpty() ? now.size() > 1 ? now.get(1).name().toLowerCase(Locale.ROOT) : "" : two,
+         word(o, "first_colour"), word(o, "second_colour"), word(o, "flight_colour"));
+      return SUITS[slot].name + " has its new fires.";
+   }
+
+   static void fires(ServerPlayer p, int slot, String primary, String secondary, String one, String two, String jets) {
+      JsonObject was = SUITS[slot].write(), now = was.deepCopy();
+      com.google.gson.JsonArray list = new com.google.gson.JsonArray();
+      list.add(primary);
+      if (!secondary.isEmpty() && !secondary.equals("none")) {
+         list.add(secondary);
+      }
+      now.add("weapons", list);
+      colour(now, "primary_fire_colour", one);
+      colour(now, "secondary_fire_colour", two);
+      colour(now, "flame", jets);
+      Blueprint b = new Blueprint(now);
+      if (!b.write().equals(was)) {
+         put(slot, b);
+         changed(p);
+      }
+   }
+
+   static Map<String, CoreSpec> ready0() {
+      return READY;
+   }
+
    /** Send a finished suit onto the player. False when one is already on its way. */
    static boolean wear(ServerPlayer p, int slot) {
       return wear(p, suit(slot), false);
@@ -839,13 +900,18 @@ public final class Forge {
 
    /** {@code inside}: they are standing in the machine, which puts it on them plate by plate. */
    static boolean wear(ServerPlayer p, Suit suit, boolean inside) {
+      return wear(p, suit, inside, 0, "");
+   }
+
+   /** With the core that was picked for it, if one was. */
+   static boolean wear(ServerPlayer p, Suit suit, boolean inside, int tier, String core) {
       SuitData d = PowerSystem.data(p);
       if (d.deploying != null) {
          return false;
       }
       PowerSystem.setFlying(p, false);
       StoredSuit kit = new StoredSuit(suit);
-      kit.pieces.putAll(pieces(suit));
+      kit.pieces.putAll(cored(pieces(suit), tier, core));
       d.setEnergy(suit, 1000000, suit.capacity);
       d.deploying = kit;                          // Skyforge flies the pieces in and puts them on
       d.deployTick = 0;
@@ -865,6 +931,7 @@ public final class Forge {
          return missing;
       }
       wear(p, slot);
+      dev.skyforge.ai.heart.Made.add(p);
       return b.name + " is assembling around them now, with a core fitted.";
    }
 
@@ -888,7 +955,14 @@ public final class Forge {
       if (free == null && any) {
          return b.name + " is saved, but the Suit Printer still has a suit in it. Use the machine to take that one, then print again.";
       }
+      boolean own = p.getAbilities().instabuild;
+      if (free == null && !own && p.getInventory().countItem(PRINTER_ITEM.get()) == 0) {
+         return b.name + " is saved. Printing it takes a Suit Printer: craft one (it needs netherite) and place it, or carry it with you.";
+      }
       BlockPos at = free != null ? free.getBlockPos() : spot(p);
+      if (at == null && !own) {
+         return b.name + " is saved. There is no room here for the Suit Printer. Place it somewhere open and print again.";
+      }
       if (at == null) {
          give(p, new ItemStack(PRINTER_ITEM.get()));
          return b.name + " is saved. There is no room here for the Suit Printer, so it is in the inventory: place it somewhere open and print again.";
@@ -898,6 +972,9 @@ public final class Forge {
          return missing;
       }
       if (free == null) {
+         if (!own) {
+            p.getInventory().clearOrCountMatchingItems(s -> s.is(PRINTER_ITEM.get()), 1, p.inventoryMenu.getCraftSlots());
+         }
          p.level().setBlockAndUpdate(at, PRINTER.get().defaultBlockState());
          free = p.level().getBlockEntity(at) instanceof PrinterBlock.Machine m ? m : null;
       }
@@ -906,7 +983,7 @@ public final class Forge {
       }
       free.begin(p, slot, MATERIALS.get() && !p.getAbilities().instabuild);
       int far = (int)Math.sqrt(at.distSqr(p.blockPosition()));
-      return "The Suit Printer" + (far > 7 ? ", " + far + " blocks away," : "") + " is building " + b.name + " now. It takes " + PrinterBlock.TIME / 20 + " seconds, then they step into it to put it on.";
+      return "The Suit Printer" + (far > 7 ? ", " + far + " blocks away," : "") + " is building " + b.name + " now. It takes " + PrinterBlock.TIME / 20 + " seconds. Then they pick its core and its fires, and step into it to put it on.";
    }
 
    /** Open ground near the player, in front of them if possible. */

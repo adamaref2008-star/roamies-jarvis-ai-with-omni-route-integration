@@ -33,9 +33,7 @@ public final class Heart {
    public static void register(IEventBus bus) {
       bus.addListener((RegisterPayloadHandlersEvent e) -> e.registrar("1").playToServer(HeartKey.TYPE, HeartKey.CODEC, (key, ctx) -> {
          if (ctx.player() instanceof ServerPlayer p) {
-            if (key.what() == 2) {
-               Calls.remote(p);
-            } else if (key.what() == 1) {
+            if (key.what() == 1) {
                Calls.call(p);
             } else {
                Calls.takeOff(p);
@@ -48,6 +46,8 @@ public final class Heart {
       Remote.listen();
       Party.listen();
       HallKit.listen();
+      Sentry.listen();
+      Made.listen();
    }
 
    public static ItemStack get(LivingEntity e) {

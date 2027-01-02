@@ -343,22 +343,36 @@ def cell():
     return i.put(rect(15, 5, 17, 27), GRAPHITE, True, 0.2).done()
 
 
+def turbine(i, x, y, r, glow):
+    """The fan on the outside of every jet: a ring, four swept blades in a dark well, and a lit hub."""
+    i.put(disc(x, y, r), BRASS).hole(disc(x, y, r - 1.3))
+    for k in range(4):
+        a = math.pi / 2 * k + 0.5
+        i.put(line(x + math.cos(a) * 1.2, y + math.sin(a) * 1.2, x + math.cos(a + 0.45) * (r - 1.6), y + math.sin(a + 0.45) * (r - 1.6), 1.7) & disc(x, y, r - 1.3), STEEL, False)
+    return i.light(disc(x, y, r * 0.36), glow)
+
+
 def boot(left):
     i = Icon(25)
-    i.put(poly((9, 3), (20, 3), (20, 17), (29, 21), (29, 27), (8, 27)), GRAPHITE).put(rect(8, 7, 21, 11), COPPER).put(rect(13, 6, 16, 12), BRASS)
-    i.put(poly((10, 13), (18, 13), (18, 18), (25, 21.6), (10, 22)), DARK).put(rect(4, 8, 8, 20, 1), STEEL).light(rect(5, 11, 7, 17), (90, 170, 255), False)
-    i.put(rect(8, 24, 29, 27), (46, 50, 62)).light(poly((10, 28), (17, 28), (13.5, 32)), (80, 150, 255)).light(poly((20, 28), (26, 28), (23, 31.4)), (255, 140, 50), False)
-    return turned(i, left)
+    i.light(poly((11, 27), (18, 27), (14.5, 32)), (80, 170, 255)).light(poly((21, 27), (27, 27), (24, 31)), (80, 170, 255), False)
+    i.put(poly((3, 6), (9, 10), (9, 20), (5, 17)), STEEL).light(line(5.5, 9.5, 6.5, 15.5, 1.2), (110, 220, 255), False)       # the wing at the heel
+    i.put(poly((9, 5), (20, 5), (20, 17), (28, 20.5), (30, 24), (8, 24)), DARK)
+    i.put(rect(8, 2, 21, 6, 1), GRAPHITE).put(rect(8.6, 6, 20.4, 7.6), COPPER)
+    i.put(poly((17, 9), (21, 9), (22, 17), (18, 16)), GRAPHITE).light(rect(19, 10.4, 20, 15), (110, 220, 255), False)          # shin
+    i.put(poly((22, 17.6), (28, 20), (30, 23.6), (22, 23.6)), COPPER)                                                          # toe
+    i.put(poly((7, 23), (31, 23), (30, 27), (8, 27)), GRAPHITE)
+    return turned(turbine(i, 13.4, 15, 5.6, (80, 214, 255)), left)
 
 
 def palm(left):
     i = Icon(27)
-    i.put(rect(9, 1, 23, 8, 1), GRAPHITE).put(rect(8, 4, 24, 7), COPPER)
-    for x in (7, 11.6, 16.2, 20.8):
-        i.put(rect(x, 24, x + 3.6, 31, 1), DARK)
-    i.put(rect(6, 8, 26, 25, 3), GRAPHITE).put(rect(26, 13, 30, 22, 1.4), DARK).put(disc(16, 16.5, 7), STEEL).hole(disc(16, 16.5, 5.6)).light(disc(16, 16.5, 4.8), (80, 214, 255))
-    screw(i, (7, 9), (23, 9), (7, 22), (23, 22))
-    return turned(i, left)
+    i.light(poly((12, 27), (20, 27), (16, 32)), (80, 190, 255))
+    i.put(poly((8, 9), (2, 6), (2, 13), (8, 20)), STEEL).light(line(3.6, 8.6, 3.9, 12.6, 1.2), (110, 220, 255), False)         # an open flap
+    i.put(rect(8, 7, 24, 24), DARK)
+    i.put(rect(7, 1, 25, 6, 1), GRAPHITE).put(rect(8, 6, 24, 7.6), COPPER).light(rect(13, 3, 19, 4), (110, 220, 255), False)
+    i.put(rect(24, 9, 27.4, 20, 1), COPPER).put(rect(24, 13.6, 28, 15.4), DARK)                                               # fuel cell
+    i.put(rect(7.4, 21, 24.6, 25, 1), GRAPHITE).put(poly((11, 25), (21, 25), (19.6, 27.6), (12.4, 27.6)), BRASS)
+    return turned(turbine(i, 16, 14.4, 6.8, (80, 214, 255)), left)
 
 
 def turned(i, left):

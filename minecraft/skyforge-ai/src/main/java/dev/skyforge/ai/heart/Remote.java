@@ -1,7 +1,6 @@
 package dev.skyforge.ai.heart;
 
 import dev.skyforge.registry.ModContent;
-import dev.skyforge.ai.gear.Gear;
 import dev.skyforge.power.PowerSystem;
 import dev.skyforge.suit.Suit;
 import dev.skyforge.suit.SuitHelper;
@@ -36,7 +35,6 @@ import net.neoforged.neoforge.network.PacketDistributor;
  */
 public final class Remote {
    private static final String KEY = "skyforge_remote";
-   public static final String MODULE = "remote_module";
    private static final Map<UUID, StandIn> LIVE = new HashMap<>();
 
    private Remote() {
@@ -73,9 +71,6 @@ public final class Remote {
       Suit suit = s.suit();
       if (suit == null || suit.nano()) {
          return "Only a normal suit can be flown from afar";
-      }
-      if (SuitHelper.worn(s, EquipmentSlot.CHEST) == null || Gear.in(s.getItemBySlot(EquipmentSlot.CHEST)).stream().noneMatch(m -> m.id().equals(MODULE))) {
-         return suit.displayName + " needs a Remote Module first. Wear it and use the module";
       }
       return SuitHelper.powered(s) ? null : suit.displayName + " has no working core";
    }
@@ -126,7 +121,7 @@ public final class Remote {
       p.getFoodData().setFoodLevel(20);
       tell(p, true);
       PowerSystem.sound(p, ModContent.SERVO.get(), 0.9F, 1.3F);
-      PowerSystem.message(p, "Remote link open. Hold R to come back");
+      PowerSystem.message(p, "Remote link open. Autopilot is on. Hold R to come back");
    }
 
    private static void tell(ServerPlayer p, boolean on) {
@@ -172,7 +167,7 @@ public final class Remote {
    }
 
    /** The suit stays where it is, standing; the pilot is home again just as they were. */
-   static void end(ServerPlayer p, String why) {
+   static ParkedSuit end(ServerPlayer p, String why) {
       CompoundTag k = p.getPersistentData().getCompound(KEY);
       p.getPersistentData().remove(KEY);                 // first, so nothing here can run twice
       StandIn body = LIVE.remove(p.getUUID());
@@ -221,5 +216,6 @@ public final class Remote {
       PacketDistributor.sendToPlayer(p, new RemoteLink(false, true, 0, 0, 0));
       PowerSystem.sound(p, ModContent.SERVO.get(), 0.7F, 0.9F);
       PowerSystem.message(p, why);
+      return s.isRemoved() || s.suit() == null ? null : s;
    }
 }

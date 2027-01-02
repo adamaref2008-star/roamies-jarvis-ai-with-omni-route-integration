@@ -40,7 +40,7 @@ public class BenchScreen extends Screen {
    private static final Map<String, Integer> NUMBERS = new TreeMap<>();
    private static final Suit[] PARTS = {Suit.VANGUARD, Suit.VANGUARD, Suit.VANGUARD, Suit.VANGUARD};
    private static final int[] COLOURS = {0x2457C5, 0xD9DDE3, 0xE8B93A, 0x14171D, 0x7FE8FF};
-   private static final List<Weapon> GUNS = new ArrayList<>(List.of(Weapon.PULSE));
+   private static final List<Weapon> GUNS = new ArrayList<>(List.of(Weapon.PULSE, Weapon.BEAM));
    private static String name = "";
    private static int paint, pattern, space;
    private Blueprint trial;
@@ -84,7 +84,7 @@ public class BenchScreen extends Screen {
       o.addProperty("space", space);
       o.addProperty("ice_proof", space > 0);
       JsonArray w = new JsonArray();
-      GUNS.forEach(g -> w.add(g.name().toLowerCase(java.util.Locale.ROOT)));
+      GUNS.stream().filter(g -> g != Weapon.NONE).forEach(g -> w.add(g.name().toLowerCase(java.util.Locale.ROOT)));
       o.add("weapons", w);
       return o;
    }
@@ -124,20 +124,10 @@ public class BenchScreen extends Screen {
       for (int i = 0; i < STAT.length; i++) {
          addRenderableWidget(new Bar(x + 268, y + 22 + i * 10, 128, STAT[i]));
       }
-      int n = 0;
-      for (Weapon w : Weapon.values()) {
-         if (w != Weapon.NONE) {
-            Chip c = new Chip(x + 268 + n % 2 * 65, y + 124 + n / 2 * 11, w.label, () -> GUNS.contains(w), () -> {
-               if (!GUNS.remove(w)) {
-                  GUNS.add(w);
-               }
-               if (GUNS.isEmpty()) {
-                  GUNS.add(Weapon.PULSE);
-               }
-            });
-            addRenderableWidget(c);
-            n++;
-         }
+      for (int i = 0; i < 2; i++) {
+         int k = i;
+         small("<", x + 268, y + 124 + i * 15, 12, b -> arm(k, -1));
+         small(">", x + 384, y + 124 + i * 15, 12, b -> arm(k, 1));
       }
       small(range(), x + 268, y + TALL - 16, 128, b -> {
          space = space == 0 ? 2 : space == 4 ? 0 : space + 1;
@@ -155,6 +145,14 @@ public class BenchScreen extends Screen {
 
    private void small(String text, int x, int y, int w, Button.OnPress go) {
       addRenderableWidget(Sleek.of(text, x, y, w, 14, go));
+   }
+
+   private static void arm(int i, int by) {
+      int other = 1 - i;
+      GUNS.set(i, CoreScreen.next(GUNS.get(i), by, i == 1));
+      if (GUNS.get(0) == GUNS.get(1)) {
+         GUNS.set(i == 0 ? other : i, CoreScreen.next(GUNS.get(1), i == 0 ? 1 : by, true));
+      }
    }
 
    private void swap(List<Suit> all, int i, int by) {
@@ -290,8 +288,13 @@ public class BenchScreen extends Screen {
          g.fill(a, y + 134 + i * 7, a + 1, y + 142 + i * 7, 0xFFFFFFFF);
       }
       Ink.text(g, "NUMBERS", x + 268, y + 12, 0.7F, glow);
-      Ink.text(g, "WEAPONS", x + 268, y + 116, 0.7F, glow);
-      Ink.text(g, "POWERS: 3 MODULE SLOTS", x + 268, y + 126 + (Weapon.values().length) / 2 * 11, 0.7F, glow);
+      Ink.text(g, "PRIMARY AND SECONDARY FIRE", x + 268, y + 116, 0.7F, glow);
+      for (int i = 0; i < 2; i++) {
+         g.fill(x + 281, y + 124 + i * 15, x + 383, y + 138 + i * 15, 0x30FFFFFF);
+         Ink.text(g, i == 0 ? "1st" : "2nd", x + 284, y + 129 + i * 15, 0.65F, 0xFF8FA3B5);
+         Ink.right(g, GUNS.get(i).label, x + 380, y + 127.5F + i * 15, 0.9F, 0xFFFFFFFF);
+      }
+      Ink.text(g, "POWERS: 3 MODULE SLOTS", x + 268, y + 158, 0.7F, glow);
       if (!said.isEmpty()) {
          Ink.centre(g, said, x + 197, y + 8, 0.9F, 0xFFFFC46A);
       }
@@ -372,36 +375,6 @@ public class BenchScreen extends Screen {
          Ink.line(g, a, y, a + w * v / top, y, 3, glow);
          Ink.band(g, a + w * v / top, y, 0, isHovered() ? 4 : 3.2F, 0, 1, 0xFFFFFFFF, 0xFFFFFFFF, 1, 1);
          Ink.right(g, String.valueOf(v), getX() + width, getY() + 1.5F, 0.75F, 0xFFFFFFFF);
-      }
-
-      @Override
-      protected void updateWidgetNarration(net.minecraft.client.gui.narration.NarrationElementOutput out) {
-         defaultButtonNarrationText(out);
-      }
-   }
-
-   private static final class Chip extends AbstractWidget {
-      private final java.util.function.BooleanSupplier on;
-      private final Runnable flip;
-
-      Chip(int x, int y, String text, java.util.function.BooleanSupplier on, Runnable flip) {
-         super(x, y, 63, 10, Component.literal(text));
-         this.on = on;
-         this.flip = flip;
-      }
-
-      @Override
-      public void onClick(double mx, double my) {
-         flip.run();
-      }
-
-      @Override
-      protected void renderWidget(GuiGraphics g, int mx, int my, float partial) {
-         boolean lit = on.getAsBoolean();
-         int glow = 0xFF000000 | COLOURS[4];
-         g.fill(getX(), getY(), getX() + width, getY() + 10, lit ? Ink.fade(glow, 0.45F) : isHovered() ? 0x40FFFFFF : 0x22FFFFFF);
-         g.fill(getX(), getY(), getX() + 2, getY() + 10, lit ? glow : 0x50FFFFFF);
-         Ink.text(g, getMessage().getString(), getX() + 5, getY() + 2, 0.75F, lit ? 0xFFFFFFFF : 0xFFA9B7C4);
       }
 
       @Override

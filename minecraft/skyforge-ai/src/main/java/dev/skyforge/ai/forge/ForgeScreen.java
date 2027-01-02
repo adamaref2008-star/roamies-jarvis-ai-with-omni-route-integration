@@ -33,9 +33,9 @@ public class ForgeScreen extends Screen {
    private boolean sure;
    private ArmorStand stand;
    private EditBox ask;
-   private Button outline, pattern, build, print, remove, connect;
+   private Button outline, pattern, build, print, remove, connect, fires;
    private boolean was = Link.up();
-   private static Path picture;
+   private static String picture;
 
    public ForgeScreen() {
       super(Component.literal("The Forge"));
@@ -54,13 +54,18 @@ public class ForgeScreen extends Screen {
             refresh();
          }).on(() -> tab == k));
       }
-      ask = Sleek.box(x + 7, y + TALL - 22, WIDE - 74, 16, "Ask");
-      ask.setMaxLength(240);
-      ask.setHint(Component.literal(Link.up() ? "Tell " + Link.name + " what to make, or drop a picture here" : "Connect the assistant to design new ones"));
+      ask = Sleek.box(x + 7, y + TALL - 22, WIDE - 140, 16, "Ask");
+      ask.setMaxLength(2000);
+      ask.setHint(Component.literal(Link.up() ? "Tell " + Link.name + " what to make, or give a picture" : "Connect the assistant to design new ones"));
       ask.setValue(asked);
       ask.setResponder(s -> asked = s);
       addRenderableWidget(ask);
       addRenderableWidget(Sleek.of("Make it", x + WIDE - 62, y + TALL - 22, 56, 16, b -> send()).strong());
+      addRenderableWidget(Sleek.of("Paste image", x + WIDE - 132, y + TALL - 22, 67, 16, b -> {
+         if (!paste()) {
+            said = "Copy a picture, or a link to one, first.";
+         }
+      }));
       build = addRenderableWidget(Sleek.of("Build", x + 256, y + TALL - 44, 40, 16, b -> {
          ForgeClient.ask(0, "build", picked);
          if (tab == 0) {
@@ -79,6 +84,7 @@ public class ForgeScreen extends Screen {
          refresh();
       }));
       outline = addRenderableWidget(Sleek.of("Shape", x + 134, y + 43, 54, 14, b -> restyle(false)));
+      fires = addRenderableWidget(Sleek.of("Fires", x + 192, y + 43, 54, 14, b -> suits().stream().filter(s -> s.displayName.equals(picked)).findFirst().ifPresent(s -> minecraft.setScreen(CoreScreen.fires(s)))));
       pattern = addRenderableWidget(Sleek.of("Light", x + 192, y + 43, 54, 14, b -> restyle(true)));
       addRenderableWidget(Sleek.of("Design by hand", x + 256, y + TALL - 62, 118, 16, b -> minecraft.setScreen(new BenchScreen())));
       addRenderableWidget(Sleek.of("Schematics", x + WIDE - 132, y + 3, 66, 13, b -> minecraft.setScreen(new dev.skyforge.ai.house.Drafts())));
@@ -95,7 +101,7 @@ public class ForgeScreen extends Screen {
       if (up != was) {
          was = up;
          said = up ? Link.name + " is connected" : "";
-         ask.setHint(Component.literal(up ? "Tell " + Link.name + " what to make, or drop a picture here" : "Connect the assistant to design new ones"));
+         ask.setHint(Component.literal(up ? "Tell " + Link.name + " what to make, or give a picture" : "Connect the assistant to design new ones"));
       }
    }
 
@@ -115,7 +121,7 @@ public class ForgeScreen extends Screen {
       if (picture != null) {
          if (Link.up()) {
             Link.picture(picture, text);
-            said = Link.name + " is studying " + picture.getFileName();
+            said = Link.name + " is studying your picture";
             picture = null;
             ask.setValue("");
          } else {
@@ -124,6 +130,15 @@ public class ForgeScreen extends Screen {
          return;
       }
       if (text.isEmpty()) {
+         return;
+      }
+      var link = java.util.regex.Pattern.compile("(https?://|data:image/)\\S+").matcher(text);
+      if (link.find()) {                                // an address typed or pasted in among the words
+         if (Link.up()) {
+            Link.picture(link.group(), text.replace(link.group(), "").strip());
+         }
+         ask.setValue("");
+         said = Link.up() ? Link.name + " is fetching that picture" : "The assistant is not connected.";
          return;
       }
       SuitLink.typed(text);
@@ -141,19 +156,40 @@ public class ForgeScreen extends Screen {
             drafts.take(f);
             return;
          }
-         if (f.toString().toLowerCase(java.util.Locale.ROOT).matches(".*\\.(png|jpe?g|webp|bmp|gif)")) {
-            picture = f;
-            said = "Picture ready: " + f.getFileName();
-            ask.setHint(Component.literal("Any changes? Then press Make it"));
-            setFocused(ask);
+         if (f.toString().toLowerCase(java.util.Locale.ROOT).matches(".*\\.(png|jpe?g|jfif|webp|avif|bmp|gif|tiff?)")) {
+            hold(f.toAbsolutePath().toString(), "Picture ready: " + f.getFileName());
             return;
          }
       }
       said = "Drop a picture or a schematic.";
    }
 
+   private void hold(String where, String news) {
+      picture = where;
+      said = news;
+      ask.setHint(Component.literal("Any changes? Then press Make it"));
+      setFocused(ask);
+   }
+
+   /** What was copied in the browser: the picture itself, or the address of one. */
+   private boolean paste() {
+      String text = minecraft.keyboardHandler.getClipboard().strip();
+      if (text.matches("https?://\\S+")) {
+         hold(text, "Link ready: " + font.plainSubstrByWidth(text.replaceFirst("^https?://(www\\.)?", ""), 90));
+         return true;
+      }
+      if (text.isEmpty() || text.startsWith("data:image/")) {
+         hold("clipboard", "The copied picture is ready");
+         return true;
+      }
+      return false;
+   }
+
    @Override
    public boolean keyPressed(int key, int scan, int mods) {
+      if (isPaste(key) && tab == 0 && paste()) {
+         return true;
+      }
       if ((key == 257 || key == 335) && ask.isFocused()) {
          send();
          return true;
@@ -213,6 +249,7 @@ public class ForgeScreen extends Screen {
          rows.add(addRenderableWidget(b));
       }
       print.visible = tab == 0;
+      fires.visible = tab == 0 && suits().stream().anyMatch(s -> s.displayName.equals(picked) && Forge.of(s) != null);
       outline.visible = pattern.visible = tab == 1 && Forge.changeable(picked);
       build.active = !picked.isEmpty();
       print.active = remove.active = build.active && (tab != 0 || Forge.stock(picked) == null) && !(tab == 1 && picked.equals("Nano Core"));
@@ -242,7 +279,7 @@ public class ForgeScreen extends Screen {
       Sleek.tint = tint;
       Sleek.panel(g, x, y, WIDE, TALL, tint);
       Sleek.scroll(g, x + 126, y + 40, ROWS * 15 - 1, first, ROWS, names().size());
-      Sleek.entry(g, ask, x + 7, y + TALL - 22, WIDE - 74, 16);
+      Sleek.entry(g, ask, x + 7, y + TALL - 22, WIDE - 140, 16);
       g.drawString(font, "THE FORGE", x + 7, y + 6, tint);
       g.fillGradient(x + 130, y + 40, x + 250, y + TALL - 28, 0x08FFFFFF, Ink.fade(tint, 0.16F));
       g.fill(x + 130, y + TALL - 29, x + 250, y + TALL - 28, Ink.fade(tint, 0.6F));

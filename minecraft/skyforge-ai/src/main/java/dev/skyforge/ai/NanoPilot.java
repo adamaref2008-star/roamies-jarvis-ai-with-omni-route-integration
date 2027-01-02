@@ -89,13 +89,14 @@ public final class NanoPilot {
 
    static String begin(LocalPlayer p) {
       Suit suit = SuitHelper.active(p);
-      if (suit == null || !suit.nano()) {
-         return "Only a nano suit can fight by itself. Put on Nova, Tempest or Umbra.";
+      boolean afar = dev.skyforge.ai.heart.RemoteState.on();
+      if (suit == null || !suit.nano() && !afar) {
+         return "A nano suit can fight by itself while you wear it. A normal suit can when you fly it from afar.";
       }
       if (!SuitHelper.powered(p) || !SuitHelper.fullSet(p, suit)) {
-         return "I need the whole nano suit on, with a working core.";
+         return "I need the whole suit on, with a working core.";
       }
-      if (!dev.skyforge.ai.gear.Gear.has(p, "autopilot_module")) {
+      if (!afar && !dev.skyforge.ai.gear.Gear.has(p, "autopilot_module")) {
          return "This suit has no Autopilot Module. Craft one and use it while wearing the suit.";
       }
       Autopilot.stop();
@@ -120,7 +121,7 @@ public final class NanoPilot {
    }
 
    private static boolean attacks(LocalPlayer p) {
-      return dev.skyforge.ai.gear.FlightStyle.on(p, dev.skyforge.ai.gear.FlightStyle.ATTACK);
+      return dev.skyforge.ai.heart.RemoteState.on() || dev.skyforge.ai.gear.FlightStyle.on(p, dev.skyforge.ai.gear.FlightStyle.ATTACK);
    }
 
    static String off(LocalPlayer p) {
@@ -151,6 +152,11 @@ public final class NanoPilot {
       return was;
    }
 
+   /** Stops without a word, when something else says what happens next. */
+   public static void hush() {
+      stop();
+   }
+
    private static void trigger(boolean down) {
       if (down != firing) {
          firing = down;
@@ -167,12 +173,13 @@ public final class NanoPilot {
          return;
       }
       Suit suit = SuitHelper.active(p);
-      if (suit == null || !suit.nano() || !SuitHelper.powered(p) || !p.isAlive()) {
+      boolean afar = dev.skyforge.ai.heart.RemoteState.on();
+      if (suit == null || !suit.nano() && !afar || !SuitHelper.powered(p) || !p.isAlive()) {
          stop();
-         Link.send("failed", "The nano suit is off, so its autopilot stopped.");
+         Link.send("failed", "The suit is off, so its autopilot stopped.");
          return;
       }
-      if (!dev.skyforge.ai.gear.Gear.has(p, "autopilot_module")) {
+      if (!afar && !dev.skyforge.ai.gear.Gear.has(p, "autopilot_module")) {
          stop();
          Link.show("The Autopilot Module is out. You have the controls.");
          Link.send("failed", "The autopilot module was taken out, so the autopilot stopped.");
@@ -403,7 +410,7 @@ public final class NanoPilot {
    private static void form(LocalPlayer p, Gun want) {
       if (shape > 0) {
          shape--;
-      } else if (Guns.of(p) != want && dev.skyforge.ai.forge.ForgeClient.ready()) {
+      } else if (SuitHelper.active(p) != null && SuitHelper.active(p).nano() && Guns.of(p) != want && dev.skyforge.ai.forge.ForgeClient.ready()) {
          dev.skyforge.ai.forge.ForgeClient.ask(-1, "style", "gun:" + want.ordinal());
          shape = 70;                              // long enough to unfold and be of use
       }

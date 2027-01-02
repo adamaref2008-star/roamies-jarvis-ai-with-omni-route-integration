@@ -196,15 +196,25 @@ final class Commands {
          case "autopilot":
             return off || what.equals("stop") ? NanoPilot.off(p) : NanoPilot.on() ? "It is already on: " + NanoPilot.doing() + "." : NanoPilot.begin(p);
          case "remote":
-            if (off) {
-               dev.skyforge.ai.heart.HeartClient.remote(false);
-               return "Closing the link. They wake up where their body sits.";
-            }
             if (dev.skyforge.ai.heart.RemoteState.on()) {
-               return "They are already flying that suit from afar.";
+               boolean stay = what.contains("auto") || what.contains("stay");
+               if (!off && !stay) {
+                  return "They are already flying a suit from afar.";
+               }
+               NanoPilot.hush();
+               dev.skyforge.ai.forge.ForgeClient.ask(-1, "remote", stay ? "stay" : "home");
+               return stay ? "They are home, and the suit fights on by itself." : "Closing the link. They wake up where their body sits.";
             }
-            dev.skyforge.ai.heart.HeartClient.remote(true);
-            return "Asked for the link. It needs a normal suit left standing somewhere, with a Remote Module in it. The game shows if it opened.";
+            if (off) {
+               return "No link is open.";
+            }
+            if (what.isEmpty() || what.equals("on") || what.equals("list")) {
+               dev.skyforge.ai.heart.HeartClient.remote(true);
+               return "The list of their suits is open in the game. They pick one, or tell you its name.";
+            }
+            boolean alone = what.startsWith("auto");
+            dev.skyforge.ai.forge.ForgeClient.ask(0, "remote", (alone ? "auto:" : "fly:") + (alone ? what.replaceFirst("^auto(pilot)?[: ]*", "") : what));
+            return "Asked for it. The game shows if it worked; it needs a core in the heart slot that can run that suit.";
          case "guardian":
             dev.skyforge.ai.forge.ForgeClient.ask(-1, "style", "guardian:" + (off ? 0 : 1));
             return off ? "The suit no longer comes by itself." : "The suit comes by itself when they fall or drop below half health.";

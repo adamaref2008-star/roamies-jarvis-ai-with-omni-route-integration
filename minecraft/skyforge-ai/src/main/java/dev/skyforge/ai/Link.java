@@ -108,10 +108,11 @@ public final class Link {
    }
 
    /** A picture dropped on the forge screen, by its place on this PC, and what they want changed. */
-   public static void picture(java.nio.file.Path file, String words) {
+   /** {@code where}: a file, a web address, or "clipboard" for what was copied. */
+   public static void picture(String where, String words) {
       JsonObject o = new JsonObject();
       o.addProperty("t", "picture");
-      o.addProperty("path", file.toAbsolutePath().toString());
+      o.addProperty("path", where);
       o.addProperty("text", words);
       send(o);
    }

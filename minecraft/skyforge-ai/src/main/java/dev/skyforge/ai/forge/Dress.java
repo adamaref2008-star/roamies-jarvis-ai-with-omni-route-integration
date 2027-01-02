@@ -27,6 +27,7 @@ final class Dress {
       body.leftLeg.setPos(1.9F, 12, 0);
       body.rightArm.zRot = 0.08F;
       body.leftArm.zRot = -0.08F;
+      body.young = false;                                   // until something wears it, a model thinks it is a child
       body.showOnly(slot);
    }
 

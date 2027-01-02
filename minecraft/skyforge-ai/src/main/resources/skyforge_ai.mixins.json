@@ -2,8 +2,10 @@
   "required": true,
   "package": "dev.skyforge.ai.mixin",
   "compatibilityLevel": "JAVA_21",
-  "mixins": ["Assembly", "Blaster", "Climber", "CorePower", "CoreSwap", "MissileSmoke", "NoCreate", "CoreName", "JetSlots", "JetStrap", "JetCore", "PartsList", "PlanetPass", "PlanetReach", "SkyMenu", "Reactor", "ShotsSeen", "SuitFields", "SuitPiece", "SuitSlots", "WeaponCalls", "WeaponTune"],
-  "client": ["ArmPose", "ChestLight", "CoreLight", "DarkCoat", "DarkLayer", "Flames", "FlightBody", "FlightCrash", "FlightGear", "HoldPose", "HudName", "JetLook", "JetArm", "NoAirWalk", "PlainBody", "EasyBrake", "OnePose", "OnePoseLight", "CoreShape", "HudParts", "HudView", "LatePose",
+  "mixins": [
+    "FireTint","Assembly", "Blaster", "Climber", "CorePower", "CoreSwap", "MissileSmoke", "NoCreate", "CoreName", "JetSlots", "JetStrap", "JetCore", "PartsList", "PlanetPass", "PlanetReach", "SkyMenu", "Reactor", "ShotsSeen", "SuitFields", "SuitPiece", "SuitSlots", "WeaponCalls", "WeaponTune", "WorkshopMade"],
+  "client": [
+    "PalmTint","ArmPose", "CradleLook", "ChestLight", "CoreLight", "DarkCoat", "DarkLayer", "Flames", "FlightBody", "FlightCrash", "FlightGear", "HoldPose", "HudName", "JetLook", "JetArm", "NoAirWalk", "PlainBody", "EasyBrake", "OnePose", "OnePoseLight", "CoreShape", "HudParts", "HudView", "LatePose",
     "LightsOut", "NoFingers", "FireKey", "FireLook", "MapKey", "NoRegrow", "OwnTilt", "PackGlow", "PackFade", "Flicker", "OwnHands", "PieceHidden",
     "PieceIcon", "Scanning", "Shake", "ShieldHand", "SkinFiles", "SuitLook", "SuitShape", "SwiftDisc", "Veiled", "WorkshopList", "WrenLines", "WrenQueue"],
   "injectors": {"defaultRequire": 1}

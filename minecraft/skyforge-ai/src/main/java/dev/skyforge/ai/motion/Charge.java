@@ -30,6 +30,11 @@ public final class Charge {
       return -1;
    }
 
+   /** Whether a beam this wide comes out of a suit's own weapons. */
+   public static boolean fired(float width) {
+      return of(width) >= 0 || width > 0.034F && width < 0.036F || width > 0.215F && width < 0.225F || width > 0.29F && width < 0.31F;
+   }
+
    /** Where the marks sit on the charging ring, 0 to 1. */
    public static float mark(int level) {
       return Mth.clamp(FROM[level] / 30F, 0, 1);
