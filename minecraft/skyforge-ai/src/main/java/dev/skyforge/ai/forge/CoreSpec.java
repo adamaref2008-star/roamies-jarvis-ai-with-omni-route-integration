@@ -5,7 +5,7 @@ import java.util.List;
 
 /** A power core made during play: it changes how the suit it sits in runs. */
 public final class CoreSpec {
-   public static final List<String> SHAPES = List.of("classic", "circle", "triangle", "hexagon", "diamond", "star", "square"), DESIGNS = List.of("stone", "rings", "spokes", "coils", "vortex", "web");
+   public static final List<String> SHAPES = List.of("classic", "circle", "triangle", "hexagon", "diamond", "star", "square"), DESIGNS = List.of("stone", "rings", "spokes", "coils", "vortex", "web", "orbits");
    public final String name, story;
    /** The designed nano suit that lives in it, by name, or empty. */
    public final String suit;

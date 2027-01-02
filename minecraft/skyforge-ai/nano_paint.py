@@ -83,6 +83,51 @@ def design(suit, part, x, y, side, w):
     return "g" if y == 6 and m == 1 else "d" if y in (3, 10) else "s" if 4 <= y <= 8 else "p"
 
 
+AURELIAN = {"p": (92, 9, 15), "s": (150, 106, 38), "a": (190, 148, 72), "d": (21, 23, 28), "g": (64, 168, 255)}
+
+
+def aurelian(part, fx, fy, side):
+    """Four steps to a pixel: flush crimson plate, thin dark seams, gold where the limbs are bare of it, dark metal at the joints."""
+    s = abs(fx)
+    seam = lambda v: abs(v) < 0.022
+    if part == "visor":
+        if side:
+            return "p"
+        band = 0.44 - 0.1 * s                        # one dark visor right across, and two thin cold slits in it
+        k = (s - 0.16) / 0.7
+        if 0 < k < 1 and abs(fy - band) < 0.033 * min(1, 5 * k + 0.4, 3.5 * (1 - k) + 0.3):
+            return "g"
+        if abs(fy - band) < 0.115 + 0.03 * (1 - s):
+            return "d"
+        if s < 0.05 or fy < band and abs(fy - 0.3 + 0.2 * s) < 0.02 and s < 0.5:
+            return "s"                              # the ridge down the middle, forked over the brow
+        if fy > 0.62 and s < 0.62 - 0.3 * (fy - 0.62):
+            return "d" if (fy - 0.62) % 0.11 < 0.045 else "p"       # louvres where a mouth would be
+        return "d" if abs(s - 0.8 + 0.25 * (fy - 0.55)) < 0.025 and fy > 0.55 else "p"
+    if part == "head":
+        return "d" if fy > 0.9 or side == 2 and seam(fy - 0.55) else "p"
+    if part == "waist":
+        return "d"
+    if part == "body":
+        if side == 0 and math.hypot(s * 4, (fy - 0.29) * 12) < 2.1 or side == 2 and fy > 0.35 and s < 0.72:
+            return "d"
+        cut = 0.44 - 0.1 * s
+        if seam(fy - cut) or s < 0.03 and fy < cut:
+            return "d"
+        if fy < cut:
+            return "p"
+        rib = (fy - cut) % 0.13
+        return "d" if rib < 0.03 or s > 0.78 else "p" if fy < 0.86 else "d"
+    if part == "boot":
+        return "d" if fy > 0.78 or seam(fy - 0.2) else "p"
+    joint = 0.40 < fy < 0.50
+    if joint:
+        return "d"
+    if part == "arm":
+        return "d" if fy > 0.9 or seam(fy - 0.86) or 0.16 < fy < 0.4 and s > 0.5 else "p"
+    return "d" if seam(fy - 0.06) or side == 2 and s < 0.12 else "p"
+
+
 def grow(part, fx, fy, side):
     """When the weaving gets here, 0 to 1: outwards from the core, down the limbs, and the face last."""
     if part == "body":
@@ -95,12 +140,15 @@ def grow(part, fx, fy, side):
     return fy
 
 
+OWN = {"apogee": TONES, "aurelian": AURELIAN}
+
+
 def paint(files, A):
     T = A + "textures/suit/"
     # Apogee is a nano suit in the mod's own list; it borrows Nova's scratches and shine map
     for name in [k for k in files if k.startswith(T + "nova")]:
-        files[name.replace(T + "nova", T + "apogee")] = files[name]
-    for suit in ("apogee", "nova", "tempest", "umbra"):
+        files[name.replace(T + "nova", T + "apogee")] = files[name.replace(T + "nova", T + "aurelian")] = files[name]
+    for suit in ("apogee", "aurelian", "nova", "tempest", "umbra"):
         letters = np.full((SIZE, SIZE), ".", "<U1")
         when, shade = np.ones((SIZE, SIZE)), np.ones((SIZE, SIZE))
         for part, (u, v, w, h, d) in SHELLS.items():
@@ -113,6 +161,8 @@ def paint(files, A):
                     if suit == "apogee":
                         tx, ty = min(int(gx * 2) % (2 * (2 * d + 2 * w)) - 2 * (0 if gx < d else d if gx < d + w else d + w if gx < 2 * d + w else 2 * d + w), 2 * wide - 1), int(gy * 2)
                         letters[y, x] = "p" if part == "visor" and side else orbit(part, tx, ty, side, min(tx, 2 * wide - 1 - tx))
+                    elif suit == "aurelian":
+                        letters[y, x] = aurelian(part, fx, fy, side)
                     else:
                         letters[y, x] = design(suit, part, px, int(gy), side, wide)
                     fx, fy = (px + 0.5) / wide * 2 - 1, (int(gy) + 0.5) / h
@@ -125,21 +175,24 @@ def paint(files, A):
         tx, ty = xx % (2 * K), yy % (2 * K)
         each = np.kron(np.random.default_rng(11).uniform(0.86, 1.12, (SIZE // K // 2, SIZE // K // 2)), np.ones((2 * K, 2 * K)))
         weave = (0.55 * weave + 0.45) * each * np.where((tx == 2 * K - 1) | (ty == 2 * K - 1), 0.66, np.where((tx == 0) | (ty == 0), 1.2, 1))
+        if suit == "aurelian":                     # one sheet of brushed metal, no tiles
+            rng = np.random.default_rng(23)
+            weave = 0.93 + 0.1 * np.kron(rng.random((SIZE, SIZE // 8)), np.ones((1, 8))) + 0.05 * rng.random((SIZE, SIZE))
         swatch = (yy >= 32 * K) & (yy < 64 * K)
         when = np.where(swatch, (yy % (16 * K)) / (16 * K), when)
         when = 0.68 * when + 0.32 * np.kron(np.random.default_rng(5).random((SIZE // K, SIZE // K)), np.ones((K, K)))
         old_base, old_glow, old_shine = load(files[T + suit + ".png"]), load(files[T + suit + "_glow.png"]), load(files[T + suit + "_shine.png"])
         solid = old_base[..., 3] > 0
         fit = np.polyfit(old_base[solid][:, :3].ravel(), old_shine[solid][:, :3].ravel(), 1)
-        light = old_glow[48 * K:64 * K, :32 * K, :3].mean((0, 1)) if suit != "apogee" else np.array(TONES["g"], float)
+        light = old_glow[48 * K:64 * K, :32 * K, :3].mean((0, 1)) if suit not in OWN else np.array(OWN[suit]["g"], float)
         ours = (letters != ".") & solid
         shining = np.where(ours, letters == "g", old_glow[..., 3] > 0)
         for end in ("", "_stealth", "_arctic", "_ember", "_steel"):
             a = load(files[T + suit + end + ".png"])
             tone = {k: np.median(a[33 * K:47 * K, i * 32 * K:(i + 1) * 32 * K, :3], (0, 1)) for i, k in enumerate("psad")}
             tone["g"] = light
-            if suit == "apogee":
-                tone = {k: np.array(v, float) for k, v in TONES.items()}
+            if suit in OWN:
+                tone = {k: np.array(v, float) for k, v in OWN[suit].items()}
                 tops = solid & ~ours
                 a[tops, :3] = tone["p"][None] * np.clip(a[tops, :3].mean(1) / 60, 0.7, 1.15)[:, None]
                 a[48 * K:64 * K, :32 * K, :3] = light
@@ -160,7 +213,7 @@ def paint(files, A):
             shine[ours, :3] = np.clip(a[ours, :3] * fit[0] + fit[1], 0, 255)
             files[T + suit + "_shine.png"] = png(shine)
             g = np.zeros_like(a)
-            g[shining, :3] = np.where(ours[shining][:, None] | (suit == "apogee"), light[None], old_glow[shining][:, :3])
+            g[shining, :3] = np.where(ours[shining][:, None] | (suit in OWN), light[None], old_glow[shining][:, :3])
             g[shining, 3] = 255
             files[T + suit + "_glow.png"] = png(g)
             for i in range(FRAMES):

@@ -45,6 +45,12 @@ public final class Gear {
    public static final Supplier<DataComponentType<Integer>> LEVEL = PARTS.register("suit_level",
       () -> DataComponentType.<Integer>builder().persistent(Codec.INT).networkSynchronized(ByteBufCodecs.VAR_INT).build());
    public static final int TOP = 4;
+   private static final DeferredRegister.Blocks BLOCKS = DeferredRegister.createBlocks(ID);
+   private static final DeferredRegister<net.minecraft.world.level.block.entity.BlockEntityType<?>> PLATES = DeferredRegister.create(Registries.BLOCK_ENTITY_TYPE, ID);
+   public static final net.neoforged.neoforge.registries.DeferredBlock<dev.skyforge.ai.heart.SuitStand> STAND = BLOCKS.register("suit_stand", () -> new dev.skyforge.ai.heart.SuitStand(
+      net.minecraft.world.level.block.state.BlockBehaviour.Properties.of().strength(3).requiresCorrectToolForDrops().sound(net.minecraft.world.level.block.SoundType.METAL).noOcclusion().lightLevel(s -> 11)));
+   public static final Supplier<net.minecraft.world.level.block.entity.BlockEntityType<dev.skyforge.ai.heart.SuitStand.Plate>> STAND_ENTITY = PLATES.register("suit_stand",
+      () -> net.minecraft.world.level.block.entity.BlockEntityType.Builder.of(dev.skyforge.ai.heart.SuitStand.Plate::new, STAND.get()).build(null));
 
    /** One module: a power on a key, or a disc that is always at work. */
    public record Module(String id, String name, String about, Power power, float force, float swift, float guard) {
@@ -53,6 +59,11 @@ public final class Gear {
    private static final Map<String, Module> ALL = new LinkedHashMap<>();
    private static final Map<String, DeferredItem<Item>> MODULE_ITEMS = new LinkedHashMap<>();
    private static final List<DeferredItem<Item>> OTHERS = new ArrayList<>();
+
+   @SuppressWarnings("unchecked")
+   private static DeferredItem<Item> plain(DeferredItem<?> i) {
+      return (DeferredItem<Item>)i;
+   }
 
    static {
       module("tether", "Tether", "Fires a cable and reels you to a block, or a creature to you", "aim", 6, 1, 2, 2, 30, "tether");
@@ -95,6 +106,8 @@ public final class Gear {
       OTHERS.add(ITEMS.register("hardsteel_axe", () -> new net.minecraft.world.item.AxeItem(Tools.HARDSTEEL, new Item.Properties().attributes(net.minecraft.world.item.AxeItem.createAttributes(Tools.HARDSTEEL, 5, -3)))));
       OTHERS.add(ITEMS.register("hardsteel_shovel", () -> new net.minecraft.world.item.ShovelItem(Tools.HARDSTEEL, new Item.Properties().attributes(net.minecraft.world.item.ShovelItem.createAttributes(Tools.HARDSTEEL, 1.5F, -3)))));
       OTHERS.add(ITEMS.register("hardsteel_hoe", () -> new net.minecraft.world.item.HoeItem(Tools.HARDSTEEL, new Item.Properties().attributes(net.minecraft.world.item.HoeItem.createAttributes(Tools.HARDSTEEL, -3, 0)))));
+      OTHERS.add(plain(ITEMS.registerSimpleBlockItem(STAND)));
+      OTHERS.add(ITEMS.register("suit_hall", () -> new dev.skyforge.ai.heart.HallKit(new Item.Properties().stacksTo(4))));
       OTHERS.add(ITEMS.register("service_key", () -> new Tools.ServiceKey(new Item.Properties().stacksTo(1))));
    }
 
@@ -117,6 +130,8 @@ public final class Gear {
    public static void register(IEventBus bus) {
       ITEMS.register(bus);
       PARTS.register(bus);
+      BLOCKS.register(bus);
+      PLATES.register(bus);
       ENTITIES.register(bus);
       dev.skyforge.ai.arms.Guns.register(bus);
       bus.addListener((net.neoforged.neoforge.event.entity.EntityAttributeCreationEvent e) -> {

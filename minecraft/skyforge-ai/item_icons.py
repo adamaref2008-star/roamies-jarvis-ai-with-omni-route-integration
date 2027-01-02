@@ -465,6 +465,49 @@ def seed():
     return b.getvalue()
 
 
+def round_reactor():
+    """The reactor of a ring of coils: a steel rim in four clamps, ten coils of light and a white heart."""
+    m, l = Icon(70), Icon(70)
+    m.put(disc(16, 16, 14.6), (46, 50, 58)).put(ring(16, 16, 14, 11.4), (168, 176, 190)).put(disc(16, 16, 11), (18, 21, 27))
+    for a in range(4):
+        c, s = math.cos(a * math.pi / 2 + math.pi / 4), math.sin(a * math.pi / 2 + math.pi / 4)
+        m.put(line(16 + 10.6 * c, 16 + 10.6 * s, 16 + 15 * c, 16 + 15 * s, 4.4), (196, 142, 52)).put(disc(16 + 12.8 * c, 16 + 12.8 * s, 1), (96, 20, 24))
+    w = (232, 232, 232)
+    for a in range(10):
+        c, s = math.cos(a * math.tau / 10), math.sin(a * math.tau / 10)
+        l.light(line(16 + 6.6 * c, 16 + 6.6 * s, 16 + 9.4 * c, 16 + 9.4 * s, 2.3), w if a % 2 else (190, 190, 190), False)
+    l.light(ring(16, 16, 5.6, 4.6), (170, 170, 170), False).light(disc(16, 16, 3.1), (255, 255, 255), False)
+    return m.done((40, 40, 40)), l.done((40, 40, 40))
+
+
+def legion():
+    """Three broken rings inside one another in a heavy gold rim with eight studs: one core for a house of suits."""
+    m, l = Icon(70), Icon(70)
+    m.put(disc(16, 16, 15), (40, 34, 26)).put(ring(16, 16, 14.4, 12), (206, 152, 58)).put(disc(16, 16, 11.6), (18, 18, 22))
+    for a in range(8):
+        c, s = math.cos(a * math.tau / 8), math.sin(a * math.tau / 8)
+        m.put(disc(16 + 13.2 * c, 16 + 13.2 * s, 1.5), (92, 98, 110))
+    for r, n, v, off in ((10, 9, 235, 0), (7.3, 6, 190, 0.35), (4.8, 4, 225, 0.8)):
+        for a in range(n):
+            t0, t1 = a * math.tau / n + off, (a + 0.66) * math.tau / n + off
+            steps = 5
+            for k in range(steps):
+                u, w = t0 + (t1 - t0) * k / steps, t0 + (t1 - t0) * (k + 1) / steps
+                l.light(line(16 + r * math.cos(u), 16 + r * math.sin(u), 16 + r * math.cos(w), 16 + r * math.sin(w), 1.7), (v, v, v), False)
+    l.light(disc(16, 16, 2.6), (255, 255, 255), False)
+    return m.done((40, 40, 40)), l.done((40, 40, 40))
+
+
+def hall():
+    """A dark hall with three lit stands in it."""
+    i = Icon(50)
+    i.put(poly((2, 11), (16, 3), (30, 11), (30, 29), (2, 29)), (52, 58, 70)).put(rect(5, 12, 27, 27), (18, 21, 28))
+    for x, c, top in ((10, (196, 142, 52), 15), (16, (150, 24, 30), 13.4), (22, (110, 120, 138), 15)):
+        i.put(disc(x, top + 1.2, 1.3), c).put(rect(x - 2, top + 2.8, x + 2, top + 7.4), c).put(rect(x - 1.5, top + 7.4, x + 1.5, 24.6), c)
+        i.light(rect(x - 2.5, 25, x + 2.5, 26.4), (120, 220, 255), False)
+    return i.light(rect(12, 6.8, 20, 8.2), (255, 214, 120), False).done()
+
+
 def sizes(i, g):
     man = lambda x, y, k: disc(x, y, 1.5 * k) | rect(x - 1.7 * k, y + 1.7 * k, x + 1.7 * k, y + 5 * k) | rect(x - 1.4 * k, y + 5 * k, x + 1.4 * k, y + 8 * k)
     i.light(man(18.6, 8.4, 1.55), g, False).light(man(11, 15.4, 0.75), (255, 255, 255), False)
@@ -604,6 +647,7 @@ def everything():
     out["upgrade_kit"], out["glazed_doughnut"], out["breaker_hammer"] = crate(), doughnut(), tool("hammer")
     out["core_flush"] = phial((120, 226, 255), rect(15, 17, 17, 25) | rect(12, 20, 20, 22))
     out["ember_serum"] = phial((255, 124, 40), poly((16, 15.6), (19.6, 20.6), (18.4, 25), (13.6, 25), (12.4, 20.6)))
+    out["suit_hall"] = hall()
     for kind in ("sword", "pickaxe", "axe", "shovel", "hoe"):
         out["hardsteel_" + kind] = tool(kind)
     return out

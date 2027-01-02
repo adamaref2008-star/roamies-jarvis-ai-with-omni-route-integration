@@ -81,7 +81,7 @@ public final class Blueprint {
       reactor = in.has("reactor") && in.get("reactor").isJsonObject() ? new CoreSpec(in.getAsJsonObject("reactor")) : null;
       flame = in.has("flame") ? s.colour("flame", -1) : -1;
       flagship = s.flag("flagship");
-      art = base.nano() && s.word("art", "").equals("apogee") ? "apogee" : "";
+      art = base.nano() && List.of("apogee", "aurelian").contains(s.word("art", "")) ? s.word("art", "") : "";
       DeployStyle st = base.style;
       try {
          st = DeployStyle.valueOf(s.word("arrival", st.name()).toUpperCase(Locale.ROOT));

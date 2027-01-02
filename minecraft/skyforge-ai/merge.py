@@ -3,7 +3,7 @@ import io, json, os, re, sys, zipfile
 from PIL import Image
 
 stock, ours, out, version = sys.argv[1:]
-SLOTS = 39
+SLOTS = 40
 PIECES = {"helmet": "Helmet", "chestplate": "Chestplate", "leggings": "Leggings", "boots": "Boots"}
 LAYERS = ("primary", "secondary", "dark", "glow")
 A = "assets/skyforge/"
@@ -210,7 +210,7 @@ files[A + "lang/en_us.json"] = json.dumps(lang, indent=1).encode()
 
 # the suits that come with the mod: names on their pieces, and a crafting-table recipe for each
 presets = json.loads(files["skyforge_suits/builtin.json"])
-for i, (suit, mark) in enumerate(zip(presets, ("clock", "copper_block", "cauldron", "leather", "amethyst_shard", "iron_sword", "tripwire_hook", "glow_ink_sac", "echo_shard", "blast_furnace", "feather", "ender_eye", "amethyst_block", "crying_obsidian", "blackstone", "netherite_scrap", "ghast_tear", "polished_blackstone", "redstone_block", "gold_block", "nether_wart_block"))):
+for i, (suit, mark) in enumerate(zip(presets, ("clock", "copper_block", "cauldron", "leather", "amethyst_shard", "iron_sword", "tripwire_hook", "glow_ink_sac", "echo_shard", "blast_furnace", "feather", "ender_eye", "amethyst_block", "crying_obsidian", "blackstone", "netherite_scrap", "ghast_tear", "polished_blackstone", "redstone_block", "gold_block", "nether_wart_block", "nether_star"))):
     slot = f"forge{SLOTS - len(presets) + i + 1:02d}"
     base = {"P": "hardsteel_ingot", "X": M + mark}
     for piece, rows, more, times in (("helmet", ["PXP", "P P"], {}, 11), ("chestplate", ["P P", "CXC", "PEP"], {"C": "advanced_chip", "E": "pulse_emitter"}, 16),
@@ -224,7 +224,7 @@ for i, (suit, mark) in enumerate(zip(presets, ("clock", "copper_block", "cauldro
 def find(pools): return json.dumps({"type": "minecraft:chest", "pools": pools}).encode()
 def pool(chance, entries): return {"rolls": 1, "conditions": [{"condition": "minecraft:random_chance", "chance": chance}], "entries": entries}
 found = [(s, w) for s, w in (("anvil", 10), ("kestrel", 8), ("vanguard", 6), ("courier", 9), ("swarm", 6), ("warden", 6), ("manta", 7), ("wraith", 5), ("cinder", 7), ("quarry", 9), ("lifeline", 7), ("courser", 8), ("colossus", 2))]
-found += [(f"forge{SLOTS - len(presets) + i + 1:02d}", 2 if s["name"] in ("Vesper", "Harrow", "Halcyon", "Requiem", "Cardinal", "Vermeil", "Sunder") else 3) for i, s in enumerate(presets) if not s.get("flagship") and s["name"] != "Apogee"]
+found += [(f"forge{SLOTS - len(presets) + i + 1:02d}", 2 if s["name"] in ("Vesper", "Harrow", "Halcyon", "Requiem", "Cardinal", "Vermeil", "Sunder") else 3) for i, s in enumerate(presets) if not s.get("flagship") and s["name"] != "Apogee" and s.get("art") != "aurelian"]
 for suit, _ in found:
     pools = []
     for piece in PIECES:
@@ -244,6 +244,50 @@ for where, chance in (("weaponsmith", .12), ("armorer", .08), ("toolsmith", .06)
     fixes.append("skyforge:" + where)
 files["data/neoforge/loot_modifiers/global_loot_modifiers.json"] = json.dumps({"replace": False, "entries": fixes}).encode()
 
+# the two round cores that are made on a table: one calls a whole house of suits, one has a suit asleep in it
+NS = "skyforge:"
+def made(name, rows, key, result):
+    files[f"data/skyforge/recipe/{name}.json"] = json.dumps({"type": "minecraft:crafting_shaped", "category": "equipment", "pattern": rows, "key": {k: {"item": v if ":" in v else NS + v} for k, v in key.items()}, "result": result}).encode()
+made("legion_core", ["GAG", "PNP", "GSG"], {"G": M + "gold_block", "A": "advanced_chip", "P": "prism_core", "N": M + "nether_star", "S": "star_core"}, {"id": NS + "forged_core_4", "count": 1, "components": {NS + "forged_core": "ready_legion"}})
+last = f"forge{SLOTS:02d}"; assert presets[-1]["name"] == "Aurelian"
+inside = []
+for n_, (piece, times) in enumerate((("helmet", 11), ("chestplate", 16), ("leggings", 15), ("boots", 13))):
+    parts = {"minecraft:max_damage": times * int(15 + presets[-1]["armour"] * 8)}
+    if piece == "chestplate": parts |= {NS + "core": 4, NS + "forged_core": "ready_aurelian"}
+    inside.append({"slot": n_, "item": {"id": f"{NS}{last}_{piece}", "count": 1, "components": parts}})
+made("aurelian_reactor", ["GWG", "WCW", "RWR"], {"G": M + "gold_ingot", "R": M + "redstone_block", "W": "nanoweave", "C": "prism_core"}, {"id": NS + "nova_seed", "count": 1, "components": {"minecraft:container": inside, NS + "forged_core": "ready_aurelian"}})
+
+# the Suit Stand, and the box with a whole hall in it
+gear("suit_hall", "Suit Hall Kit", "", [], (0, 0, 0), (["TCT", "DLD", "DDD"], {"T": "suit_stand", "C": "advanced_chip", "L": M + "sea_lantern", "D": M + "deepslate_tiles"}))
+craft("suit_stand", [" C ", "HGH", "DDD"], {"C": "control_chip", "H": "hardsteel_ingot", "G": M + "glowstone", "D": M + "polished_deepslate"}, 2)
+files["data/skyforge/loot_table/blocks/suit_stand.json"] = files["data/skyforge/loot_table/blocks/assembly_cradle.json"].replace(b"assembly_cradle", b"suit_stand")
+top, side_, under = (Image.new("RGBA", (64, 64)) for _ in range(3))
+for y in range(64):
+    for x in range(64):
+        r = math.hypot(x - 31.5, y - 31.5); a_ = math.degrees(math.atan2(y - 31.5, x - 31.5)) % 360; noise = (x * 7 + y * 13) % 5
+        k = 50 + noise + (8 if r < 24 else 0) - (16 if a_ % 60 < 1.8 and 13 < r < 24 else 0)
+        c = (k, k + 3, k + 9)
+        if 24 < r < 30.5: c = (14, 17, 22)
+        if r > 30.5: c = (34 + noise, 37 + noise, 43 + noise)
+        if 11.5 < r < 12.8: c = (150, 118, 58)
+        if min(x, y, 63 - x, 63 - y) < 2: c = (150, 118, 58)
+        top.putpixel((x, y), c + (255,))
+        k = 40 + noise - (12 if y % 16 > 13 else 0) + (14 if y % 16 < 2 else 0); side_.putpixel((x, y), (k, k + 3, k + 9, 255))
+        under.putpixel((x, y), (18, 21, 27, 255) if 6 < x < 57 else (150, 118, 58, 255))
+files[A + "textures/block/suit_stand_top.png"], files[A + "textures/block/suit_stand_side.png"], files[A + "textures/block/suit_stand_front.png"] = png(top), png(side_), png(under)
+def block_(x0, y0, z0, x1, y1, z1, **own):
+    face = lambda n_: {"texture": "#" + own.get(n_, "top" if n_ in ("up", "down") else "side")} | ({"uv": [0, 0, 16, 16]} if own.get(n_) == "front" else {})
+    return {"from": [x0, y0, z0], "to": [x1, y1, z1], "faces": {n_: face(n_) for n_ in ("up", "down", "north", "south", "east", "west")}}
+files[A + "models/block/suit_stand.json"] = json.dumps({"parent": "minecraft:block/block", "textures": {"top": "skyforge:block/suit_stand_top", "side": "skyforge:block/suit_stand_side", "front": "skyforge:block/suit_stand_front", "particle": "skyforge:block/suit_stand_side"},
+    "elements": [block_(0, 0, 0, 16, 1, 16), block_(0.5, 1, 0.5, 15.5, 3, 15.5), block_(1, 0.9, 15.4, 15, 2.9, 16, south="front"), block_(0, 3, 0, 16, 4, 16)]}).encode()
+files[A + "blockstates/suit_stand.json"] = json.dumps({"variants": {f"facing={d_}": {"model": "skyforge:block/suit_stand", **({"y": turn_} if turn_ else {})} for d_, turn_ in (("south", 0), ("west", 90), ("north", 180), ("east", 270))}}).encode()
+files[A + "models/item/suit_stand.json"] = json.dumps({"parent": "skyforge:block/suit_stand"}).encode()
+for n in [n for n in files if n.startswith("data/") and "/tags/block/" in n]:
+    if b"assembly_cradle" in files[n]:
+        t = json.loads(files[n]); t["values"].append("skyforge:suit_stand"); files[n] = json.dumps(t, indent=1).encode()
+lang.update({"block.skyforge.suit_stand": "Suit Stand", "key.skyforge.house_party": "House Party Protocol"})
+files[A + "lang/en_us.json"] = json.dumps(lang, indent=1).encode()
+
 # the nano suits: new paint, and pictures of them being woven
 import nano_paint
 nano_paint.paint(files, A)
@@ -253,6 +297,9 @@ for name, data in item_icons.everything().items():
     files[A + f"textures/item/{name}.png"] = data
 for name, data in item_icons.effects().items():
     files[A + f"textures/mob_effect/{name}.png"] = data
+for name, (a_, b2) in (("round_reactor", item_icons.round_reactor()), ("core_legion", item_icons.legion())):
+    files[A + f"textures/item/{name}_metal.png"], files[A + f"textures/item/{name}_light.png"] = a_, b2
+    files[A + f"models/item/{name}.json"] = json.dumps({"parent": "minecraft:item/generated", "textures": {"layer0": f"skyforge:item/{name}_metal", "layer1": f"skyforge:item/{name}_light"}}).encode()
 import suit_detail
 files["skyforge_suits/detail.json"] = json.dumps(suit_detail.everything(json.loads(files["skyforge_suits/builtin.json"])), separators=(",", ":")).encode()
 
@@ -367,7 +414,7 @@ for i, (r, g, b_, al) in enumerate(seed.getdata()):
 files[A + "textures/item/nova_seed_light.png"] = png(shine)
 files[A + "textures/item/nova_seed_light.png.mcmeta"] = files[A + "textures/item/nova_seed.png.mcmeta"]
 files[A + "models/item/nova_seed.json"] = json.dumps({"parent": "minecraft:item/generated", "textures": {
-    "layer0": "skyforge:item/nova_seed", "layer1": "skyforge:item/nova_seed_light"}}).encode()
+    "layer0": "skyforge:item/nova_seed", "layer1": "skyforge:item/nova_seed_light"}, "overrides": [{"predicate": {"skyforge:shape": 1}, "model": "skyforge:item/round_reactor"}]}).encode()
 
 # no metal maps: shader packs that read them take all colour off a metal, and a suit with the sun behind it turned black
 for n in [n for n in files if re.match(r"assets/skyforge/textures/suit/\w+_s\.png$", n)]:
@@ -395,7 +442,7 @@ for s_ in SHAPES[1:]:
     files[A + f"models/item/core_{s_}.json"] = json.dumps({"parent": "minecraft:item/generated", "textures": {"layer0": f"skyforge:item/core_{s_}_metal", "layer1": f"skyforge:item/core_{s_}_light"}}).encode()
 for t in range(1, 5):
     o = json.loads(files[A + f"models/item/forged_core_{t}.json"])
-    o["overrides"] = [{"predicate": {"skyforge:shape": i / 10 - .01}, "model": f"skyforge:item/core_{s_}"} for i, s_ in enumerate(SHAPES) if i]
+    o["overrides"] = [{"predicate": {"skyforge:shape": i / 10 - .01}, "model": f"skyforge:item/core_{s_}"} for i, s_ in enumerate(SHAPES) if i] + [{"predicate": {"skyforge:shape": .89}, "model": "skyforge:item/core_legion"}]
     files[A + f"models/item/forged_core_{t}.json"] = json.dumps(o).encode()
 
 # the heart slot: every core fits

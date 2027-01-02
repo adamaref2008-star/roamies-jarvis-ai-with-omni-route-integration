@@ -36,6 +36,8 @@ public final class Heart {
       Blueprint b = Forge.of(suit);
       if (b != null && b.shape != null && b.shape.lean) {
          depth = -2.35F;
+      } else if (b != null && b.art.equals("aurelian")) {
+         depth = -2.6F;                                       // sunk between the breastplates
       }
       pose.pushPose();
       body.translateAndRotate(pose);

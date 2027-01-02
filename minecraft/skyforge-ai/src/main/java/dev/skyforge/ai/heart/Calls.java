@@ -56,7 +56,7 @@ public final class Calls {
    }
 
    /** Where a suit was last seen. */
-   private record Spot(UUID suit, UUID owner, ResourceLocation level, BlockPos at) {
+   record Spot(UUID suit, UUID owner, ResourceLocation level, BlockPos at) {
    }
 
    private static final Map<UUID, Job> JOBS = new HashMap<>();
@@ -99,6 +99,11 @@ public final class Calls {
 
    /** R held down: a nano suit folds into its core; any other suit opens, lets you out and stays standing there. */
    static void takeOff(ServerPlayer p) {
+      takeOff(p, null);
+   }
+
+   /** With a home given the suit flies there by itself once you are out; a nano suit then stays a suit as well. */
+   static void takeOff(ServerPlayer p, Party.Home home) {
       if (Remote.on(p)) {
          Remote.end(p, "Back home. The suit waits where you left it");
          return;
@@ -124,7 +129,7 @@ public final class Calls {
          return;
       }
       PowerSystem.setFlying(p, false);
-      if (suit.nano()) {
+      if (suit.nano() && home == null) {
          if (NovaSeedItem.toggle(p)) {
             return;
          }                                               // nothing to fold it into: it is left standing like the others
@@ -151,6 +156,7 @@ public final class Calls {
          }
          return;
       }
+      s.home = home;
       remember(s);
       s.state(ParkedSuit.OPEN);
       Job j = start(p, Stage.OUT, s);
@@ -189,7 +195,7 @@ public final class Calls {
 
    private static boolean summon(ServerPlayer p, boolean hurry) {
       ParkedSuit near = null;
-      for (ParkedSuit s : p.serverLevel().getEntities(dev.skyforge.ai.gear.Gear.PARKED.get(), s -> p.getUUID().equals(s.owner()) && !s.busy && s.suit() != null)) {
+      for (ParkedSuit s : p.serverLevel().getEntities(dev.skyforge.ai.gear.Gear.PARKED.get(), s -> p.getUUID().equals(s.owner()) && s.ghost == 0 && (!s.busy || Party.flying(s)) && s.suit() != null)) {
          near = near == null || s.distanceToSqr(p) < near.distanceToSqr(p) ? s : near;
       }
       if (near != null) {
@@ -279,6 +285,7 @@ public final class Calls {
    }
 
    private static void fly(ServerPlayer p, ParkedSuit s, boolean hurry) {
+      Party.release(s);
       if (s.level() != p.level() || s.distanceToSqr(p) > 56 * 56) {   // too far to watch: it comes in over the horizon
          ParkedSuit here = ParkedSuit.make(p, away(p, hurry), p.getYRot() + 180);
          for (EquipmentSlot slot : SuitHelper.ARMOR) {
@@ -375,6 +382,7 @@ public final class Calls {
       found.forEach((who, s) -> {
          ServerPlayer p = server.getPlayerList().getPlayer(who);
          if (asked.get(who).remote) {
+            Party.release(s);
             Remote.link(p, s);
          } else {
             fly(p, s, asked.get(who).hurry);
@@ -485,6 +493,11 @@ public final class Calls {
          p.fallDistance = 0;
          PowerSystem.setFlying(p, true);
       }
+   }
+
+   /** Every place where a suit of theirs was last seen standing. */
+   static List<Spot> spots(ServerPlayer p) {
+      return Spots.of(p.server).all.values().stream().filter(s -> s.owner.equals(p.getUUID())).toList();
    }
 
    static void remember(ParkedSuit s) {

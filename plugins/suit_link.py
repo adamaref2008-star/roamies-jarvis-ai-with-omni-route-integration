@@ -33,7 +33,8 @@ PLUGIN = {
         "scratch=true makes a brand new body from words alone. Those are built by the Suit Printer, a machine in the game that prints the suit | "
         "print (what=name: print a designed suit in the machine) | change (what=name of a designed one, request=what to change, picture= if they give a new one) | "
         "build (what=name: put a designed suit on them, or fit a core or mechanic) | unfit (what=mechanic) | "
-        "remove (what=exact name) | designs (what has been made; twenty-one come with the mod and can be built by name: Apogee the red and gold space nano suit, Meridian the flagship, Tinpot scrap brawler, Carryall unpacks from a case, Overbright lightning, Armiger armoury, Halyard dock crane, Lanternmoth wings, Duskglass stealth, Broadside heavy guns, Swiftlet speed, Farside space, Patchwork thrown pieces, Monolith giant; serious dark ones: Vesper, Harrow, Halcyon, Requiem; red and gold with blue eyes and a round core: Cardinal, Vermeil, Sunder) | power (what=name of a fitted module or mechanic to use; suits and cores have no powers of their own, each suit has three slots: Tether, Blackout, Rime Charge, Torch, Hush, Shade, Lodestone, Cutter, Dazzle, Hornet Rack, Scale (shrinks them; to become a giant they hold crouch while it is used; use it again for normal size), Mirage decoys, Grip (lifts a creature, use again to throw), Edge wrist blades, Blink teleport; they craft modules and discs and right-click to fit up to three; a Mender Disc repairs the suit, Upgrade Kits raise its level up to 4). Scrap and Flux cores slowly poison the wearer (core_toxin_percent in status; core sickness from 50); a Core Flush drink cures it, taking the suit off lets it fade, Star and Prism cores are clean | forge (open the in-game forge screen). "
+        "party (the House Party Protocol, needs a Legion Core: every suit they own comes and fights. what=on to call them, that to attack what the player looks at, a creature name such as zombie, all for everything hostile, off to send them home) | "
+        "remove (what=exact name) | designs (what has been made; twenty-two come with the mod and can be built by name: Apogee the red and gold space nano suit, Aurelian the serious dark red and gold nano suit with blue eyes that sleeps in the round Aurelian Reactor, Meridian the flagship, Tinpot scrap brawler, Carryall unpacks from a case, Overbright lightning, Armiger armoury, Halyard dock crane, Lanternmoth wings, Duskglass stealth, Broadside heavy guns, Swiftlet speed, Farside space, Patchwork thrown pieces, Monolith giant; serious dark ones: Vesper, Harrow, Halcyon, Requiem; red and gold with blue eyes and a round core: Cardinal, Vermeil, Sunder) | power (what=name of a fitted module or mechanic to use; suits and cores have no powers of their own, each suit has three slots: Tether, Blackout, Rime Charge, Torch, Hush, Shade, Lodestone, Cutter, Dazzle, Hornet Rack, Scale (shrinks them; to become a giant they hold crouch while it is used; use it again for normal size), Mirage decoys, Grip (lifts a creature, use again to throw), Edge wrist blades, Blink teleport; they craft modules and discs and right-click to fit up to three; a Mender Disc repairs the suit, Upgrade Kits raise its level up to 4). Scrap and Flux cores slowly poison the wearer (core_toxin_percent in status; core sickness from 50); a Core Flush drink cures it, taking the suit off lets it fade, Star and Prism cores are clean | forge (open the in-game forge screen). "
         "Before design or change say one short line like 'Designing it now', because it takes a few seconds, and from a picture or from scratch one to three minutes, in the background; you will be told when it is done. "
         "Fire weapons only when the user asks. Reply in one short sentence: they are mid-flight."
     ),
@@ -118,6 +119,8 @@ def run(parameters: dict, player=None, session_memory=None) -> str:
             return suitlink.forge({"op": "open" if action == "forge" else "list"})
         if action in ("build_house", "house"):
             return suitlink.house(what, str(p.get("size") or ""), str(p.get("material") or ""), _number(p.get("amount")) or 1)
+        if action == "party":
+            return suitlink.forge({"op": "party", "name": what or "on"})
         if action == "schematic":
             return suitlink.schematic(what, dropped, str(p.get("place") or "").lower() == "auto")
         if action == "remind":
@@ -129,7 +132,7 @@ def run(parameters: dict, player=None, session_memory=None) -> str:
         if action == "navigate":
             action = "planet"
         if action not in ORDERS:
-            return "The suit can do: status, mark, places, design, change, build, print, build_house, schematic, unfit, remove, designs, power, forge, remind, reminders, forget, " + ", ".join(ORDERS) + "."
+            return "The suit can do: status, mark, places, design, change, build, print, build_house, schematic, unfit, remove, designs, power, forge, party, remind, reminders, forget, " + ", ".join(ORDERS) + "."
         return suitlink.order(action, what, _number(p.get("amount")) or 0)
     except Exception as e:
         return f"The suit link had a problem: {e}"

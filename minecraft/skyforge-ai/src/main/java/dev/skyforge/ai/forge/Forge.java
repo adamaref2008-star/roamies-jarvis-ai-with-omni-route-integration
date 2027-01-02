@@ -145,7 +145,7 @@ public final class Forge {
             e.accept(PRINTER_ITEM.get());
             e.accept(dev.skyforge.ai.care.Care.BAY_ITEM.get());
             e.accept(NANO_CORE.get());
-            READY.forEach((id, c) -> e.accept(coreItem(id, c.tier)));
+            READY.forEach((id, c) -> e.accept(living(c) >= 0 ? holding(id, c, living(c)) : coreItem(id, c.tier)));
             dev.skyforge.ai.gear.Gear.items().forEach(e::accept);
          }
          for (Suit s : Suit.values()) {
@@ -156,7 +156,7 @@ public final class Forge {
                   for (EquipmentSlot k : SuitHelper.ARMOR) {
                      e.accept(set.get(k));
                   }
-                  if (s.nano()) {                  // and all four folded into a reactor
+                  if (s.nano() && READY.values().stream().noneMatch(c -> living(c) == slot(s))) {                  // and all four folded into a reactor
                      ItemStack seed = new ItemStack(ModContent.NOVA_SEED.get());
                      seed.set(net.minecraft.core.component.DataComponents.CONTAINER, net.minecraft.world.item.component.ItemContainerContents.fromItems(java.util.stream.Stream.of(SuitHelper.ARMOR).map(set::get).toList()));
                      if (!e.getParentEntries().contains(seed)) {      // the stock tab may have folded the same one already
@@ -332,14 +332,18 @@ public final class Forge {
       String[][] all = {{"Halo", "circle", "coils", "#6FE3FF", "Ten coils that hand one spark round and round.", "1.6", "2", "1.5"}, {"Delta", "triangle", "rings", "#8CF0FF", "Three sides, and everything falls inwards.", "1.3", "3.2", "1"},
          {"Hive", "hexagon", "web", "#FFB23E", "Six walls strung with live wire.", "2.4", "1.4", "2"}, {"Shard", "diamond", "stone", "#B57BFF", "A single cut stone that never dims.", "2", "1.8", "1"},
          {"Pulsar", "star", "spokes", "#FF5A6E", "It throws a spark to every point.", "1.2", "2.6", "3"}, {"Vault", "square", "vortex", "#5CFFB0", "Four thick walls round a slow whirlpool.", "3.2", "0.9", "2"},
-         {"Maelstrom", "circle", "vortex", "#4E8CFF", "A storm with a rim round it.", "1.8", "2.2", "1"}, {"Trident", "triangle", "spokes", "#FFD24A", "Three beams meet in the middle.", "1.4", "2.4", "2"}};
+         {"Maelstrom", "circle", "vortex", "#4E8CFF", "A storm with a rim round it.", "1.8", "2.2", "1"}, {"Trident", "triangle", "spokes", "#FFD24A", "Three beams meet in the middle.", "1.4", "2.4", "2"},
+         {"Legion", "circle", "orbits", "#FFC25A", "Strong enough for a whole house of suits. They come when it calls.", "4", "5", "4"}, {"Aurelian", "circle", "coils", "#7FDCFF", "A ring of coils with a red and gold suit asleep inside.", "3", "3.5", "3"}};
       for (String[] c : all) {
          JsonObject o = new JsonObject();
          String[] key = {"name", "shape", "design", "colour", "story", "capacity", "recharge", "cooling"};
          for (int i = 0; i < key.length; i++) {
-            o.addProperty(key[i], i == 0 ? c[0] + " Core" : c[i]);
+            o.addProperty(key[i], i == 0 ? c[0] + (c[0].equals("Aurelian") ? " Reactor" : " Core") : c[i]);
          }
-         o.addProperty("tier", 3);
+         o.addProperty("tier", c[0].equals("Legion") || c[0].equals("Aurelian") ? 4 : 3);
+         if (c[0].equals("Aurelian")) {
+            o.addProperty("suit", "Aurelian");
+         }
          out.put("ready_" + c[0].toLowerCase(java.util.Locale.ROOT), new CoreSpec(o));
       }
       return out;
@@ -394,6 +398,7 @@ public final class Forge {
          said = word(o, "op").equals("power") ? Powers.press(p, word(o, "name"))
             : word(o, "op").equals("shape") ? dev.skyforge.ai.gear.Stance.next(p)
             : word(o, "op").equals("style") ? dev.skyforge.ai.gear.FlightStyle.pick(p, word(o, "name"))
+            : word(o, "op").equals("party") ? dev.skyforge.ai.heart.Party.asked(p, word(o, "name"))
             : word(o, "op").equals("voyage") ? dev.skyforge.ai.space.Voyage.asked(p, word(o, "stage"), word(o, "name"))
             : word(o, "op").equals("house") ? dev.skyforge.ai.house.Builder.asked(p, word(o, "name"), word(o, "size"), word(o, "material"), o.has("count") ? o.get("count").getAsInt() : 1)
             : word(o, "op").equals("schematic") ? dev.skyforge.ai.house.Builder.drawn(p, o)
@@ -701,11 +706,15 @@ public final class Forge {
       chest.set(ModContent.CORE.get(), c.tier);
       chest.set(CORE_ID.get(), id);
       seed.set(DataComponents.CONTAINER, net.minecraft.world.item.component.ItemContainerContents.fromItems(java.util.stream.Stream.of(SuitHelper.ARMOR).map(set::get).toList()));
+      seed.set(CORE_ID.get(), id);                         // so it is still known while the suit is out
       return seed;
    }
 
    /** The designed core a loaded reactor was grown round, or null. */
    public static CoreSpec heartOf(ItemStack seed) {
+      if (seed.has(CORE_ID.get()) && dev.skyforge.deploy.NovaSeedItem.contents(seed).isEmpty()) {
+         return core(seed);
+      }
       for (ItemStack s : dev.skyforge.deploy.NovaSeedItem.contents(seed)) {
          if (s.has(CORE_ID.get())) {
             CoreSpec c = core(s);

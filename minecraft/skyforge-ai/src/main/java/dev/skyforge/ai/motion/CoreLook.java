@@ -135,6 +135,17 @@ public final class CoreLook {
             }
             hub(vc, pose, size * 0.2F, rgb, a);
          }
+         case "orbits" -> {                         // rings inside one another, turning against each other, with a mark of light for every suit
+            for (int ring = 0; ring < 3; ring++) {
+               int n = 12 - ring * 3, way = ring % 2 == 0 ? 1 : -1;
+               for (int i = 0; i < n; i++) {
+                  double t = i / (double)n + way * time * (0.0035 + 0.002 * ring);
+                  float r = size * (0.84F - 0.2F * ring);
+                  bar(vc, pose, on(o, t).scale(r), on(o, t + 0.62 / n).scale(r), size * 0.19F, ring == 1 ? pale : rgb, a * (i % 3 == 0 ? 1 : 0.6F));
+               }
+            }
+            hub(vc, pose, size * (0.27F + 0.03F * Mth.sin(time * 0.11F)), rgb, a);
+         }
          case "web" -> {                            // a lattice: every point tied to the ones across from it
             int n = o.length == ROUND ? 8 : o.length == 3 ? 6 : o.length == 4 ? 8 : o.length;
             for (int i = 0; i < n; i++) {

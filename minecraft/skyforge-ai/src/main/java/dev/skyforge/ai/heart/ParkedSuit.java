@@ -25,23 +25,35 @@ import net.minecraft.world.phys.Vec3;
 
 /** A suit left standing where its pilot stepped out. It holds the real pieces, so nothing is copied. */
 public class ParkedSuit extends ArmorStand {
-   public static final int OPEN = 1, FLYING = 2;
+   public static final int OPEN = 1, FLYING = 2, HOVER = 4, AIM = 8;
    private static final EntityDataAccessor<Byte> STATE = SynchedEntityData.defineId(ParkedSuit.class, EntityDataSerializers.BYTE);
    private UUID owner;
    /** Being boarded, left or flown. Not saved: after a restart it simply stands. */
    boolean busy;
+   /** Where it goes back to by itself, or null while it is where it belongs. Saved. */
+   Party.Home home;
    /** Already worn: for a blink this is only its picture, so the suit never flickers. Never saved, never dropped. */
    int ghost;
    // how far the plates are apart and how much it is flying, for the picture
-   private float open, openOld, air, airOld;
+   private float open, openOld, air, airOld, tilt, tiltOld, aim, aimOld, spin, spinOld;
+   private boolean turning;
 
    public ParkedSuit(EntityType<? extends ParkedSuit> type, Level level) {
       super(type, level);
    }
 
    static ParkedSuit make(ServerPlayer p, Vec3 at, float yaw) {
-      ParkedSuit s = new ParkedSuit(dev.skyforge.ai.gear.Gear.PARKED.get(), p.level());
-      s.owner = p.getUUID();
+      return stand(p.level(), p.getUUID(), at, yaw);
+   }
+
+   /** Another stand for the same owner, still empty. */
+   static ParkedSuit copy(ParkedSuit from, Level level, Vec3 at, float yaw) {
+      return stand(level, from.owner, at, yaw);
+   }
+
+   private static ParkedSuit stand(Level level, UUID owner, Vec3 at, float yaw) {
+      ParkedSuit s = new ParkedSuit(dev.skyforge.ai.gear.Gear.PARKED.get(), level);
+      s.owner = owner;
       s.moveTo(at.x, at.y, at.z, yaw, 0);
       s.face(yaw);
       s.yBodyRotO = s.yHeadRotO = yaw;
@@ -97,7 +109,21 @@ public class ParkedSuit extends ArmorStand {
          openOld = open;
          airOld = air;
          open = Mth.clamp(open + (has(OPEN) ? 0.14F : -0.12F), 0, 1);
-         air = Mth.clamp(air + (has(FLYING) ? 0.16F : -0.14F), 0, 1);
+         air = Mth.clamp(air + (has(FLYING) || has(HOVER) ? 0.16F : -0.14F), 0, 1);
+         tiltOld = tilt;
+         tilt = Mth.clamp(tilt + (has(FLYING) ? 0.12F : -0.12F), 0, 1);
+         aimOld = aim;
+         aim = Mth.clamp(aim + (has(AIM) ? 0.3F : -0.18F), 0, 1);
+         if (tickCount % 10 == 1) {
+            var under = level().getBlockState(blockPosition());
+            turning = under.getBlock() instanceof SuitStand && under.getValue(SuitStand.TURN);
+         }
+         spinOld = spin;
+         spin = turning && !has(FLYING) && !has(HOVER) ? spin + 1.2F : Mth.rotLerp(0.15F, spin, 0);
+         if (Math.abs(spin) > 360) {
+            spin -= 360;
+            spinOld -= 360;
+         }
       } else {
          if (ghost > 0) {
             if (--ghost == 0) {
@@ -110,6 +136,8 @@ public class ParkedSuit extends ArmorStand {
             setPos(getX(), level().getMinBuildHeight() - 6, getZ());
             setDeltaMovement(Vec3.ZERO);
             setNoGravity(true);
+         } else if (!busy && home != null) {
+            Party.home(this, 0);
          } else if (!busy && tickCount % 40 == 1) {
             Calls.remember(this);
          }
@@ -124,6 +152,20 @@ public class ParkedSuit extends ArmorStand {
    public float air(float partial) {
       float k = Mth.lerp(partial, airOld, air);
       return k * k * (3 - 2 * k);
+   }
+
+   /** How far it lies forward in flight; upright when it hovers. */
+   public float tilt(float partial) {
+      float k = Mth.lerp(partial, tiltOld, tilt);
+      return k * k * (3 - 2 * k);
+   }
+
+   public float aim(float partial) {
+      return Mth.lerp(partial, aimOld, aim);
+   }
+
+   public float spin(float partial) {
+      return Mth.lerp(partial, spinOld, spin);
    }
 
    @Override
@@ -144,6 +186,10 @@ public class ParkedSuit extends ArmorStand {
             }
             Calls.forget(this);
             discard();
+         } else if (p.getItemInHand(hand).getItem() instanceof dev.skyforge.suit.SuitArmorItem piece && piece.suit == suit() && getItemBySlot(piece.getEquipmentSlot()).isEmpty()) {
+            setItemSlot(piece.getEquipmentSlot(), p.getItemInHand(hand).copyWithCount(1));      // a piece that was still missing
+            p.getItemInHand(hand).shrink(1);
+            dev.skyforge.power.PowerSystem.sound(p, dev.skyforge.registry.ModContent.SERVO.get(), 0.9F, 1);
          } else {
             Calls.board(p, this);
          }
@@ -186,33 +232,38 @@ public class ParkedSuit extends ArmorStand {
       return s == null ? super.getName() : Component.literal(s.displayName);
    }
 
+   private float hover() {
+      return air(1) * (1 - tilt(1));
+   }
+
    private float limb(float rest, float wide) {
       return rest + (wide - rest) * open(1);
    }
 
    @Override
    public Rotations getHeadPose() {
-      return new Rotations(level().isClientSide ? 9 * (1 - open(1)) - 60 * air(1) : 0, 0, 0);
+      return new Rotations(level().isClientSide ? Mth.lerp(aim(1), 9 * (1 - open(1)) * (1 - air(1)) - 60 * tilt(1), getXRot()) : 0, 0, 0);
    }
 
    @Override
    public Rotations getRightArmPose() {
-      return new Rotations(0, 0, limb(4 + Mth.sin(tickCount * 0.05F), 24));
+      float a = aim(1);
+      return new Rotations(a * (getXRot() - 90), 0, (1 - a) * (limb(4 + Mth.sin(tickCount * 0.05F), 24) + hover() * 9));
    }
 
    @Override
    public Rotations getLeftArmPose() {
-      return new Rotations(0, 0, -limb(4 + Mth.sin(tickCount * 0.05F), 24));
+      return new Rotations(0, 0, -limb(4 + Mth.sin(tickCount * 0.05F), 24) - hover() * 9);
    }
 
    @Override
    public Rotations getRightLegPose() {
-      return new Rotations(0, 0, 0);
+      return new Rotations(hover() * (7 + 3 * Mth.sin(tickCount * 0.09F)), 0, 0);
    }
 
    @Override
    public Rotations getLeftLegPose() {
-      return new Rotations(0, 0, 0);
+      return new Rotations(hover() * (2 + 3 * Mth.sin(tickCount * 0.09F + 1)), 0, 0);
    }
 
    @Override
@@ -221,12 +272,16 @@ public class ParkedSuit extends ArmorStand {
       if (owner != null) {
          tag.putUUID("Pilot", owner);
       }
+      if (home != null) {
+         tag.put("Home", home.save());
+      }
    }
 
    @Override
    public void readAdditionalSaveData(CompoundTag tag) {
       super.readAdditionalSaveData(tag);
       owner = tag.hasUUID("Pilot") ? tag.getUUID("Pilot") : null;
+      home = tag.contains("Home") ? Party.Home.load(tag.getCompound("Home")) : null;
       setNoGravity(false);
    }
 }

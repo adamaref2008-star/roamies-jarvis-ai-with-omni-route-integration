@@ -9608,5 +9608,39 @@
   "lance": true,
   "ice_proof": true,
   "powers": []
+ },
+ {
+  "name": "Aurelian",
+  "story": "It sleeps in a ring of light and wakes without a word.",
+  "body": "nova",
+  "art": "aurelian",
+  "primary": "#6A0D14",
+  "secondary": "#A5762C",
+  "accent": "#D9AE58",
+  "dark": "#15171B",
+  "glow": "#4FB4FF",
+  "pattern": "plain",
+  "trail": true,
+  "flame": "#9FE4FF",
+  "arrival": "nano",
+  "power": 9,
+  "recharge": 9,
+  "speed": 9,
+  "agility": 9,
+  "armour": 8,
+  "damage": 8,
+  "punch": 5,
+  "run": 5,
+  "jump": 5,
+  "missiles": 8,
+  "core": 3,
+  "space": 3,
+  "weapons": [
+   "pulse",
+   "beam"
+  ],
+  "homing": true,
+  "lance": true,
+  "ice_proof": true
  }
 ]

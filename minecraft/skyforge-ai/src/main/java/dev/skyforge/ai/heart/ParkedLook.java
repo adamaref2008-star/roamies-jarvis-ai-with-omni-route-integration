@@ -57,7 +57,8 @@ public final class ParkedLook extends ArmorStandRenderer {
    @Override
    protected void setupRotations(ArmorStand e, PoseStack pose, float age, float yaw, float partial, float scale) {
       super.setupRotations(e, pose, age, yaw, partial, scale);
-      float air = ((ParkedSuit)e).air(partial);
+      pose.mulPose(Axis.YP.rotationDegrees(((ParkedSuit)e).spin(partial)));
+      float air = ((ParkedSuit)e).tilt(partial);
       if (air > 0) {
          pose.translate(0, 0.95F, 0);
          pose.mulPose(Axis.XP.rotationDegrees(-68 * air));

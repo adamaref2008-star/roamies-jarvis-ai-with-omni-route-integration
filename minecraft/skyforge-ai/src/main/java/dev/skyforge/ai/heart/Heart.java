@@ -46,6 +46,8 @@ public final class Heart {
       Calls.listen();
       Guardian.listen();
       Remote.listen();
+      Party.listen();
+      HallKit.listen();
    }
 
    public static ItemStack get(LivingEntity e) {

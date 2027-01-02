@@ -194,9 +194,13 @@ public final class Loom<T extends LivingEntity, M extends HumanoidModel<T>> exte
          pose.popPose();
       }
       if (s.seed) {
-         seat(pose, buffers, light, body.body, Math.min(p.tickCount - s.seedSince + partial, 1000), off, age);
+         if (!shaped(p)) {
+            seat(pose, buffers, light, body.body, Math.min(p.tickCount - s.seedSince + partial, 1000), off, age);
+         }
       } else if (on >= 0 && on < 22 && dev.skyforge.ai.heart.Heart.get(p).getItem() instanceof NovaSeedItem) {
-         seat(pose, buffers, light, body.body, 1000, on < 12 ? 0 : ALL_OFF + (on - 12) * 0.6F, age);           // it opens, and the suit comes out of it
+         if (!shaped(p)) {
+            seat(pose, buffers, light, body.body, 1000, on < 12 ? 0 : ALL_OFF + (on - 12) * 0.6F, age);           // it opens, and the suit comes out of it
+         }
       }
       // the core flares as it lets the suit go, and again when it has it back
       float flare = on >= 0 && on < 16 ? Mth.sin(on / 16 * Mth.PI) : off > ALL_OFF - 7 && off < ALL_OFF + 6 ? Mth.sin((off - ALL_OFF + 7) / 13 * Mth.PI) : 0;
@@ -243,6 +247,12 @@ public final class Loom<T extends LivingEntity, M extends HumanoidModel<T>> exte
    }
 
    /** The reactor by itself on the chest. Its four studs slide apart when it is put there and make room for a suit coming home. */
+   /** A core with a body of its own needs no studs to hold it. */
+   private static boolean shaped(net.minecraft.world.entity.player.Player p) {
+      var spec = dev.skyforge.ai.forge.Forge.core(dev.skyforge.ai.heart.Heart.get(p));
+      return spec != null && spec.shaped();
+   }
+
    private static void seat(PoseStack pose, MultiBufferSource buffers, int light, ModelPart torso, float since, float off, float time) {
       if (leaf == null) {
          leaf = NanoBody.leaf();

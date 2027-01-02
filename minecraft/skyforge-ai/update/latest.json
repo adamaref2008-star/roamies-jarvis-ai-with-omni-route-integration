@@ -1,14 +1,11 @@
 {
- "version": "1.25.0",
+ "version": "1.26.0",
  "base": "1.18.1",
- "file": "skyforge-1.25.0-changes.zip",
- "sha256": "b98e6ec447b131ffe2c57c57ce435ed2d1fb39eb8d349fa97e47483e0366ac1d",
+ "file": "skyforge-1.26.0-changes.zip",
+ "sha256": "aad0c31507ad58cc69a899e0802aa257e9da0d8c03ec855599ae864bf9ab71d8",
  "news": [
-  "Seven new lean suits: Vesper, Harrow, Halcyon, Requiem, and red and gold Cardinal, Vermeil, Sunder with blue eyes and a round core",
-  "Falling, or below half health? Your suit comes to you",
-  "Remote Module: sneak + X flies a suit you left standing, hold R to come back",
-  "Autopilot Module: nano suits need it to fight and build; switch each on the new Auto page (=)",
-  "Suits can turn up in village smith chests",
-  "Violet plasma for emergency landings, and a new look for hovering over ground and water"
+  "Suit stands and the Suit Hall Kit: a place to show off your suits",
+  "House Party Protocol (F6): with a Legion Core on, all your suits come and attack what you point at",
+  "Aurelian Reactor: a round nano reactor with a serious red and gold suit with blue eyes"
  ]
 }

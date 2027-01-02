@@ -64,8 +64,13 @@ public final class ForgeClient {
       bus.addListener((net.neoforged.fml.event.lifecycle.FMLClientSetupEvent e) -> e.enqueueWork(() -> Forge.CORE_ITEMS.forEach(i -> net.minecraft.client.renderer.item.ItemProperties.register(i.get(),
          ResourceLocation.fromNamespaceAndPath("skyforge", "shape"), (stack, level, who, seed) -> {
             CoreSpec c = Forge.core(stack);
-            return c == null ? 0 : CoreSpec.SHAPES.indexOf(c.shape) / 10F;
+            return c == null ? 0 : c.design.equals("orbits") && c.shape.equals("circle") ? 0.9F : CoreSpec.SHAPES.indexOf(c.shape) / 10F;
          }))));
+      bus.addListener((net.neoforged.fml.event.lifecycle.FMLClientSetupEvent e) -> e.enqueueWork(() -> net.minecraft.client.renderer.item.ItemProperties.register(ModContent.NOVA_SEED.get(),
+         ResourceLocation.fromNamespaceAndPath("skyforge", "shape"), (stack, level, who, seed) -> {
+            CoreSpec c = Forge.heartOf(stack);
+            return c != null && c.shape.equals("circle") ? 1 : 0;
+         })));
       bus.addListener((EntityRenderersEvent.RegisterRenderers e) -> e.registerBlockEntityRenderer(Forge.PRINTER_ENTITY.get(), c -> new PrinterRenderer()));
       PrinterBlock.open = () -> Minecraft.getInstance().setScreen(new BenchScreen());
       NeoForge.EVENT_BUS.addListener(net.neoforged.bus.api.EventPriority.HIGHEST, (ClientTickEvent.Post e) -> mine());
