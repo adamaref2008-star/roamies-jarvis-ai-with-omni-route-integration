@@ -1,7 +1,6 @@
 """Puts a new version where every installed Skyforge finds it when the game starts.
 
-    python3 publish.py base  <full jar>                      once: remember the fingerprints of the version people downloaded by hand
-    python3 publish.py patch <full jar> "what's new" "..."   every later version: only what differs from that one
+    python3 publish.py patch <full jar> "what's new" "..."   "..." are the lines players read
 
 update/ is public. It holds our own files, and for anything that belongs to the original Skyforge only fingerprints:
 a file from there that would have to be shipped stops this script.
@@ -18,35 +17,46 @@ TEXT = (".json", ".toml", ".mcmeta", ".MF")
 lines = lambda b: b.decode().splitlines(keepends=True) if b"\r" not in b else re.split(r"(?<=\n)", b.decode())
 
 
-def base(jar):
-    files = read(jar)
-    OUT.mkdir(exist_ok=True)
-    (OUT / "base.json").write_text(json.dumps({"version": version(jar), "files": {n: [sha(b)] + ([[sha(l.encode())[:16] for l in lines(b)]] if n.endswith(TEXT) else []) for n, b in sorted(files.items())}}, separators=(",", ":")))
-    (OUT / "latest.json").write_text(json.dumps({"version": version(jar), "base": version(jar), "file": "none.zip", "sha256": "", "news": []}, indent=1))
+def change(was, now):
+    """How to get from the lines of an older text, known by their fingerprints, to the lines of the new one."""
+    out = []
+    for tag, a0, a1, b0, b1 in difflib.SequenceMatcher(None, was, [sha(l.encode())[:16] for l in now], False).get_opcodes():
+        if tag == "equal": out.append([a0, a1])
+        elif b1 > b0: out.append("".join(now[b0:b1]))
+    return out
 
 
 def patch(jar, news):
+    """Our own files always go in whole. A text of the original Skyforge that we changed goes in as changes, once from every version
+    of it that was ever published, so any installed version can be brought up to date without anything else."""
     old = json.loads((OUT / "base.json").read_text())
+    past_at = OUT / "history.json"                   # {file: {fingerprint: [fingerprints of its lines]}}, oldest first
+    past = json.loads(past_at.read_text())
     [stock] = (HERE / "libs").glob("skyforge-0*.jar")
     stock = read(stock)
     plan, ship = [], {}
     for n, b in read(jar).items():
-        e = {"n": n, "h": sha(b)}
+        h = sha(b)
+        e = {"n": n, "h": h}
         was = old["files"].get(n)
-        if was and was[0] == e["h"]:
-            pass
-        elif was and n in stock:
-            if len(was) < 2:
-                sys.exit(f"{n} belongs to the original Skyforge and changed: this one needs a full download")
-            now = lines(b)
-            e["b"], e["t"] = was[0], []
-            for tag, a0, a1, b0, b1 in difflib.SequenceMatcher(None, was[1], [sha(l.encode())[:16] for l in now], False).get_opcodes():
-                if tag == "equal": e["t"].append([a0, a1])
-                elif b1 > b0: e["t"].append("".join(now[b0:b1]))
+        if n in stock and sha(stock[n]) != h:
+            if not n.endswith(TEXT):
+                if not was or was[0] != h:
+                    sys.exit(f"{n} belongs to the original Skyforge and changed: this one needs a full download")
+            else:
+                now = lines(b)
+                seen = past.setdefault(n, {})
+                seen.setdefault(sha(stock[n]), [sha(l.encode())[:16] for l in lines(stock[n])])
+                e["a"] = [{"b": k, "t": change(v, now)} for k, v in seen.items() if k != h]
+                first = old.get("legacy", {}).get(n)     # 1.27.0 only knows one way, and starts from itself
+                if first and first != h:
+                    e.update(next(a for a in e["a"] if a["b"] == first))
+                seen[h] = [sha(l.encode())[:16] for l in now]
         elif n in stock:
-            sys.exit(f"{n} is from the original Skyforge and not in the base")
+            pass
         elif n.endswith(".jar"):
-            sys.exit(f"{n} is somebody else's mod: this one needs a full download")
+            if not was or was[0] != h:
+                sys.exit(f"{n} is somebody else's mod: this one needs a full download")
         else:
             ship[n] = b
         plan.append(e)
@@ -57,9 +67,10 @@ def patch(jar, news):
     for f in OUT.glob("skyforge-*.zip"): f.unlink()
     v = version(jar); name = f"skyforge-{v}-changes.zip"
     (OUT / name).write_bytes(raw.getvalue())
+    past_at.write_text(json.dumps(past, separators=(",", ":")))
     (OUT / "latest.json").write_text(json.dumps({"version": v, "base": old["version"], "file": name, "sha256": sha(raw.getvalue()), "news": news}, indent=1))
-    print(name, len(raw.getvalue()) // 1024, "KB,", len(ship), "files shipped,", sum("t" in e for e in plan), "texts changed")
+    print(name, len(raw.getvalue()) // 1024, "KB,", len(ship), "files shipped,", sum("a" in e for e in plan), "texts changed")
 
 
 if __name__ == "__main__":
-    base(sys.argv[2]) if sys.argv[1] == "base" else patch(sys.argv[2], sys.argv[3:])
+    patch(sys.argv[2], sys.argv[3:])

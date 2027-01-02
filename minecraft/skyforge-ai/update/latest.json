@@ -1,10 +1,11 @@
 {
- "version": "1.27.0",
- "base": "1.18.1",
- "file": "skyforge-1.27.0-changes.zip",
- "sha256": "9cb22c0cae62ff338f34e4e3ebdaf6e9a3f7f4e1e792b67c08143e6d02860910",
+ "version": "1.27.1",
+ "base": "1.27.0",
+ "file": "skyforge-1.27.1-changes.zip",
+ "sha256": "25279b0af55e9aa2450b6521a1770dacdf9600504a6281e4d30e63e6ddbe2448",
  "news": [
-  "what's new",
-  "New Suit Printer with a picker for the core, both fires and the flight fire, each in its own colour; cooler blasts; twisting flight trail; new jet gloves and boots; remote control on the \\ key; House Party after ten suits; Suit Stand takes the suit off."
+  "The mod now really updates itself, whichever version you have",
+  "Display screen: shows the update status, with a Check now button",
+  "New in 1.27: Suit Printer, colours for both fires and the jets, twisting flight trail"
  ]
 }

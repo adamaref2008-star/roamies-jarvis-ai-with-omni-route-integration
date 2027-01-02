@@ -7,7 +7,7 @@ import net.minecraft.network.chat.Component;
 
 /** Switches for the helmet display. Lit means shown. */
 public final class LookScreen extends Screen {
-   private static final int WIDE = 248, TALL = 186;
+   private static final int WIDE = 248, TALL = 212;
    private int x, y;
 
    public LookScreen() {
@@ -26,6 +26,7 @@ public final class LookScreen extends Screen {
          i++;
       }
       addRenderableWidget(Sleek.of("Update by itself", x + 126, y + 168, 114, 16, b -> flip(Look.UPDATES)).on(Look.UPDATES::get));
+      addRenderableWidget(Sleek.of("Check now", x + 180, y + 188, 60, 16, b -> dev.skyforge.ai.Updater.now()));
       Look.Quality[] all = Look.Quality.values();
       for (int k = 0; k < all.length; k++) {
          Look.Quality q = all[k];
@@ -47,6 +48,8 @@ public final class LookScreen extends Screen {
       g.drawString(font, title, x + 9, y + 7, 0xFFF2FAFF, false);
       g.drawString(font, "Sparks and smoke", x + 9, y + 139, 0xFFB8D8E6, false);
       g.drawString(font, "Lit buttons are on", x + 9, y + 172, 0xFF7F9AA8, false);
+      g.drawString(font, "Skyforge " + dev.skyforge.ai.Updater.version(), x + 9, y + 188, 0xFFB8D8E6, false);
+      dev.skyforge.ai.view.Ink.text(g, font.plainSubstrByWidth(dev.skyforge.ai.Updater.state(), 220), x + 9, y + 198, 0.75F, 0xFF7F9AA8);
    }
 
    @Override

@@ -43,17 +43,62 @@ public final class Updater {
    private static final String HOME = System.getProperty("skyforge.updates",
       "https://raw.githubusercontent.com/adamaref2008-star/roamies-jarvis-ai-with-omni-route-integration/main/minecraft/skyforge-ai/update/");
    private static final int MOST = 64 << 20;
-   private static final Pattern JAR = Pattern.compile("skyforge-(\\d+(?:\\.\\d+)*)\\.jar");
+   private static final Pattern JAR = Pattern.compile("skyforge-(\\d+(?:\\.\\d+)*)(?: ?\\(\\d+\\)| - .{1,12})?\\.jar");
+   /** Minutes between two looks while the game stays open. */
+   private static final int AGAIN = 20;
    private static volatile List<String> say = List.of();
+   /** What the last look came to, for the settings screen. */
+   private static volatile String state = "Not checked yet";
+   private static volatile boolean busy;
+   private static String told = "";
 
    private Updater() {
    }
 
    static void start() {
-      if (Look.UPDATES.get()) {
-         Thread t = new Thread(Updater::run, "Skyforge updates");
+      Thread t = new Thread(() -> {
+         try {
+            while (true) {
+               if (Look.UPDATES.get()) {
+                  run(false);
+               } else {
+                  state = "Turned off";
+               }
+               Thread.sleep(Duration.ofMinutes(AGAIN));
+            }
+         } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+         }
+      }, "Skyforge updates");
+      t.setDaemon(true);
+      t.start();
+   }
+
+   public static String state() {
+      return state;
+   }
+
+   public static String version() {
+      return SuitLink.VERSION;
+   }
+
+   /** The button. */
+   public static void now() {
+      if (!busy) {
+         state = "Checking...";
+         Thread t = new Thread(() -> run(true), "Skyforge update check");
          t.setDaemon(true);
          t.start();
+      }
+   }
+
+   /** The same thing is only said once, however often it is looked at. */
+   private static void tell(String s) {
+      if (!told.equals(s)) {
+         told = s;
+         List<String> all = new ArrayList<>(say);
+         all.add("\u00a7b[Skyforge] \u00a7f" + s);
+         say = all;
       }
    }
 
@@ -67,11 +112,14 @@ public final class Updater {
       }
    }
 
-   private static void run() {
+   private static synchronized void run(boolean asked) {
+      busy = true;
       try {
          Path own = ModList.get().getModFileById("skyforge").getFile().getFilePath(), mods = FMLPaths.MODSDIR.get().toRealPath();
          if (!Files.isRegularFile(own) || !own.toRealPath().getParent().equals(mods)) {
-            return;                                     // not a jar in the mods folder: nothing of ours to replace
+            LOG.info("[Skyforge] running from {}, not from a jar in {}: updates are off", own, mods);
+            state = "Can't update: not in the mods folder";
+            return;
          }
          Path kept = Files.createDirectories(FMLPaths.GAMEDIR.get().resolve("skyforge-update"));
          tidy(own, mods, kept);
@@ -79,34 +127,48 @@ public final class Updater {
          JsonObject latest = JsonParser.parseString(new String(get("latest.json", 1 << 20), StandardCharsets.UTF_8)).getAsJsonObject();
          String version = latest.get("version").getAsString(), file = latest.get("file").getAsString();
          if (!version.matches("\\d+(\\.\\d+)*") || compare(version, SuitLink.VERSION) <= 0 || !file.matches("[\\w.-]+\\.zip")) {
+            LOG.info("[Skyforge] {} is the newest version", SuitLink.VERSION);
+            state = "You have the newest version";
             return;
          }
          Path target = mods.resolve("skyforge-" + version + ".jar");
          if (!Files.exists(target)) {
             LOG.info("[Skyforge] {} is out, fetching it", version);
+            state = "Downloading " + version + "...";
             byte[] patch = get(file, MOST);
             if (!hash(patch).equals(latest.get("sha256").getAsString())) {
                throw new IOException("the download arrived damaged");
             }
             Path zip = kept.resolve("download.zip"), made = kept.resolve("new.jar");
             Files.write(zip, patch);
-            Path base = kept.resolve("base-" + latest.get("base").getAsString() + ".jar");
-            if (!Files.exists(base) && SuitLink.VERSION.equals(latest.get("base").getAsString())) {
-               Files.copy(own, base);                   // later versions are built on this one too
+            List<Path> have = new ArrayList<>(List.of(own));           // ours is enough; copies kept by older versions can only help
+            try (Stream<Path> all = Files.list(kept)) {
+               all.filter(p -> p.getFileName().toString().matches("(base-[\\d.]+|previous)\\.jar")).forEach(have::add);
             }
-            build(zip, List.of(own, base), made);
+            build(zip, have, made);
             Files.writeString(kept.resolve("news.json"), latest.toString());
             Files.move(made, target, StandardCopyOption.REPLACE_EXISTING);
             Files.deleteIfExists(zip);
          }
          LOG.info("[Skyforge] {} is ready for the next start", version);
-         say = List.of("§b[Skyforge] §f" + version + " is ready. Restart Minecraft to play it.");
+         state = version + " is ready: restart Minecraft";
+         if (told.contains(version + " is ready")) {
+            return;
+         }
+         tell(version + " is ready. Close Minecraft and start it again to play it.");
          Minecraft mc = Minecraft.getInstance();
          mc.execute(() -> SystemToast.add(mc.getToasts(), SystemToast.SystemToastId.PERIODIC_NOTIFICATION, Component.literal("Skyforge " + version + " is ready"), Component.literal("Restart Minecraft to play it")));
       } catch (InterruptedException e) {
          Thread.currentThread().interrupt();
+      } catch (java.net.ConnectException | java.net.http.HttpTimeoutException | java.nio.channels.UnresolvedAddressException | java.net.UnknownHostException e) {
+         LOG.warn("[Skyforge] no update this time, GitHub can't be reached: {}", e.toString());
+         state = "Can't reach GitHub, trying again later";
       } catch (Exception e) {
          LOG.warn("[Skyforge] no update this time: {}", e.toString());
+         state = "Didn't work: " + (e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage());
+         tell("The update didn't work: " + (e.getMessage() == null ? e.toString() : e.getMessage()) + ". It tries again in " + AGAIN + " minutes.");
+      } finally {
+         busy = false;
       }
    }
 
@@ -137,6 +199,7 @@ public final class Updater {
          for (JsonElement e : o.getAsJsonArray("news")) {
             out.add("§7 - " + e.getAsString());
          }
+         out.addAll(say);
          say = out;
          Files.delete(at);
       }
@@ -155,7 +218,7 @@ public final class Updater {
          for (JsonElement e : all) {
             JsonObject o = e.getAsJsonObject();
             String name = o.get("n").getAsString(), want = o.get("h").getAsString();
-            byte[] data = zip.getEntry("f/" + name) != null ? read(zip, "f/" + name) : o.has("t") ? lines(find(old, name, o.get("b").getAsString()), o.getAsJsonArray("t")) : find(old, name, want);
+            byte[] data = zip.getEntry("f/" + name) != null ? read(zip, "f/" + name) : made(old, name, want, o);
             if (!hash(data).equals(want)) {
                throw new IOException(name + " doesn't match");
             }
@@ -170,6 +233,23 @@ public final class Updater {
       }
    }
 
+   /** As it is in a jar we have, or made from whichever older one of it we have. */
+   private static byte[] made(List<ZipFile> old, String name, String want, JsonObject o) throws IOException {
+      byte[] same = find(old, name, want);
+      if (same == null && o.has("a")) {
+         for (JsonElement e : o.getAsJsonArray("a")) {
+            byte[] from = find(old, name, e.getAsJsonObject().get("b").getAsString());
+            if (from != null) {
+               return lines(from, e.getAsJsonObject().getAsJsonArray("t"));
+            }
+         }
+      }
+      if (same == null) {
+         throw new IOException(name + " is missing here, this copy needs one full download");
+      }
+      return same;
+   }
+
    private static byte[] find(List<ZipFile> old, String name, String want) throws IOException {
       for (ZipFile z : old) {
          if (z.getEntry(name) != null) {
@@ -179,7 +259,7 @@ public final class Updater {
             }
          }
       }
-      throw new IOException(name + " is missing here; this copy needs one full download");
+      return null;
    }
 
    /** A changed text: runs of lines from the old one, and new lines between them. */
